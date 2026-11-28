@@ -873,8 +873,8 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
           (!['0', 'gnd'].includes(port.net.toLowerCase()) && !nets.has(port.net.toLowerCase())))) {
           throw numericError('INVALID_CIRCUIT', `${component.name} requires two valid source ports`, 'validation');
         }
-        if (component.params.repeat !== undefined || typeof component.params.points === 'string') {
-          unsupported('pwl-options', 'PWL string points and repeat are not supported');
+        if (typeof component.params.points === 'string') {
+          unsupported('pwl-options', 'PWL string points are not supported');
         }
         if (['dc', ...pulseFields, ...sinFields].filter(key => key !== 'delay').some(key => component.params[key] !== undefined)) {
           unsupported('device-parameters', 'PWL parameters cannot be mixed with other waveforms');
@@ -894,6 +894,15 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
             throw numericError('INVALID_CIRCUIT', `${component.name} requires finite PWL points in nondecreasing nonnegative time order`, 'validation');
           }
           previous = point.time;
+        }
+        const repeat = component.params.repeat;
+        if (repeat !== undefined) {
+          if (typeof repeat !== 'number' || !Number.isFinite(repeat) || repeat < 0) {
+            throw numericError('INVALID_CIRCUIT', `${component.name} requires a finite nonnegative PWL repeat time`, 'validation');
+          }
+          if (repeat >= previous) {
+            unsupported('pwl-options', 'PWL repeat must precede the final point');
+          }
         }
       } else if (component.params.points !== undefined || component.params.repeat !== undefined) {
         unsupported('device-parameters', 'PWL parameters require a PWL source');
