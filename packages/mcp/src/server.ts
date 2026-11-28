@@ -377,6 +377,7 @@ export const MCP_TOOLS = Object.freeze([
       ...requestInputSchema,
       required: ['request', 'output'],
       properties: { ...requestInputSchema.properties, ...acMetricsProperties },
+      dependencies: { phaseCrossingOccurrence: ['phaseCrossingsDeg'] },
     },
     outputSchema: {
       type: 'object', oneOf: [acMetricsOutputSchema, toolFailureOutputSchema],
