@@ -61,11 +61,23 @@ describe('source-loaded transfer contract', () => {
     { sourceResistanceOhm: 1, loadResistanceOhm: 1 },
     { sourceResistanceOhm: 1, input_source: 'I1' },
     { sourceResistanceOhm: 1, output: 'i(V1)' },
+    { sourceResistanceOhm: 1, output: 'v(' },
+    { sourceResistanceOhm: 1, output: 'v(out) trailing' },
+    { sourceResistanceOhm: 1, output: 'v({out},0)' },
+    { sourceResistanceOhm: 1, output: 'v(out,{0})' },
+    { sourceResistanceOhm: 1, input_source: 'V1 bad' },
+    { sourceResistanceOhm: 1, input_source: 'V1)' },
     { sourceResistanceOhm: 1, unknown: 1 },
   ])('rejects invalid combinations in published schema and runtime: %j', async extra => {
     const request = { ...args, ...extra };
     expect(validate(request).valid).toBe(false);
     expect(await executeTool('spice_tf', request)).toMatchObject({ isError: true, structuredContent: { error: { code: 'INVALID_REQUEST' } } });
+  });
+
+  it.each(['v(in)', 'V(in,0)', 'v({node})'])('accepts valid voltage selector syntax in schema and runtime: %s', output => {
+    const request = { ...args, output, sourceResistanceOhm: 1 };
+    expect(validate(request).valid).toBe(true);
+    expect(tfArgs(request)).toEqual(request);
   });
 
   it.each([Infinity, -Infinity, NaN])('rejects non-finite resistance %s', async sourceResistanceOhm => {

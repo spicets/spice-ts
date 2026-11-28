@@ -12,7 +12,10 @@ export const tfInputSchema = {
   },
   allOf: [{ if: { required: ['sourceResistanceOhm'] }, then: {
     not: { required: ['loadResistanceOhm'] },
-    properties: { output: { pattern: '^[vV]\\(' }, input_source: { pattern: '^[vV]' } },
+    properties: {
+      output: { pattern: '^[vV]\\((?:[^\\s(),]+|[^\\s(),{}]+,[^\\s(),{}]+)\\)$' },
+      input_source: { pattern: '^[vV][^\\s(),]*$' },
+    },
   } }],
 };
 const quantities = {
