@@ -794,9 +794,11 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
     if (request.options && Object.keys(request.options).some(key => key !== 'limits')) unsupported('native-transient-options', 'Only resource limits are supported');
   }
   const nets = new Set(document.circuit.nets.map(net => net.toLowerCase()));
+  const hasCoupling = components.some(component => component.type.toUpperCase() === 'K');
   for (const component of components) {
     const type = component.type.toUpperCase();
-    if (!['R', 'C', 'L', 'I', 'V', 'E', 'G', 'F', 'H'].includes(type) || component.model !== undefined || component.subcircuit !== undefined) {
+    if (type === 'K' && nativeAnalysis.type === 'ac' && component.model === undefined && component.subcircuit === undefined) continue;
+    if ((hasCoupling && !['R', 'C', 'L', 'I', 'V'].includes(type)) || !['R', 'C', 'L', 'I', 'V', 'E', 'G', 'F', 'H'].includes(type) || component.model !== undefined || component.subcircuit !== undefined) {
       unsupported('device', 'Only R, C, L, I, V, VCVS, VCCS, CCCS and CCVS devices are supported');
     }
     if (type === 'E' || type === 'G' || type === 'F' || type === 'H') {
