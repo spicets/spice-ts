@@ -74,7 +74,9 @@ describe('phase occurrence public API', () => {
   it('requires levels at runtime and accepts the upper bound', async () => {
     expect(impedanceArgs({ port, phaseLevelsDeg: [0], phaseCrossingOccurrence: 1000 }).phaseCrossingOccurrence).toBe(1000);
     expect(impedanceProperties.phaseCrossingOccurrence).toMatchObject({ type: 'integer', minimum: 1, maximum: 1000 });
-    const response = await executeTool('spice_impedance', { request, port, phaseCrossingOccurrence: 1 });
+    const args = { request, port, phaseCrossingOccurrence: 1 };
+    expect(valid(tool.inputSchema, args)).toBe(false);
+    const response = await executeTool('spice_impedance', args);
     expect(response).toMatchObject({ isError: true, structuredContent: { error: { code: 'INVALID_REQUEST', phase: 'validation', retryable: false } } });
     expect(valid(tool.outputSchema!, response.structuredContent)).toBe(true);
   });
