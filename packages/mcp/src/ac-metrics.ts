@@ -5,7 +5,7 @@ type Metric = typeof metricNames[number];
 const reasonCodes = ['NON_FINITE_GAIN', 'NO_HALF_POWER_CROSSING', 'NO_UNITY_GAIN_CROSSING', 'NO_PHASE_CROSSING'] as const;
 type ReasonCode = typeof reasonCodes[number];
 type GainCrossingDirection = 'ascending' | 'descending' | 'either';
-export interface AcMetricsArgs { output: string; input?: string; analysis?: number; step?: number; groupDelayAtHz?: number; groupDelayFrequenciesHz?: number[]; includeBandpass?: boolean; includeComplexTransfer?: boolean; frequenciesHz?: number[]; gainCrossingsDb?: number[]; gainCrossingDirection?: GainCrossingDirection; phaseCrossingsDeg?: number[]; phaseCrossingDirection?: GainCrossingDirection; phaseCrossingOccurrence?: number }
+export interface AcMetricsArgs { output: string; input?: string; analysis?: number; step?: number; groupDelayAtHz?: number; groupDelayFrequenciesHz?: number[]; includeBandpass?: boolean; includeComplexTransfer?: boolean; frequenciesHz?: number[]; gainCrossingsDb?: number[]; gainCrossingDirection?: GainCrossingDirection; gainCrossingOccurrence?: number; phaseCrossingsDeg?: number[]; phaseCrossingDirection?: GainCrossingDirection; phaseCrossingOccurrence?: number }
 const bandpassNames = ['peakFrequencyHz', 'lowerHalfPowerHz', 'upperHalfPowerHz', 'bandwidthHz', 'qualityFactor'] as const;
 type BandpassMetric = typeof bandpassNames[number];
 type BandpassReason = 'NON_FINITE_GAIN' | 'NO_LOWER_HALF_POWER_CROSSING' | 'NO_UPPER_HALF_POWER_CROSSING' | 'NON_FINITE_BANDPASS';
@@ -15,8 +15,9 @@ export const acMetricsProperties = {
   analysis: { type: 'integer', minimum: 0 },
   step: { type: 'integer', minimum: 0 },
   frequenciesHz: { type: 'array', minItems: 1, maxItems: 128, items: { type: 'number', exclusiveMinimum: 0 }, description: 'Transfer spots in request order. Gain dB and unwrapped phase are interpolated linearly in log frequency; no extrapolation.' },
-  gainCrossingsDb: { type: 'array', minItems: 1, maxItems: 32, items: { type: 'number' }, description: 'Requested gain targets in dB; first qualifying crossing in sweep order, interpolated in log frequency without extrapolation. Direction defaults to descending.' },
-  gainCrossingDirection: { type: 'string', enum: ['ascending', 'descending', 'either'], description: 'Direction for gainCrossingsDb only, default descending. First qualifying non-flat segment wins; exact-target endpoints count, flat target plateaus do not. Zero gain permits an exact finite endpoint but no interpolation through it.' },
+  gainCrossingsDb: { type: 'array', minItems: 1, maxItems: 32, items: { type: 'number' }, description: 'Requested gain targets in dB; qualifying crossings in sweep order, interpolated in log frequency without extrapolation. Direction defaults to descending.' },
+  gainCrossingDirection: { type: 'string', enum: ['ascending', 'descending', 'either'], description: 'Direction for gainCrossingsDb only, default descending. Qualifying non-flat segments count; shared endpoints count once and flat target plateaus do not. Zero gain permits an exact finite endpoint but no interpolation through it.' },
+  gainCrossingOccurrence: { type: 'integer', minimum: 1, maximum: 1000, description: 'One-based qualifying gain crossing occurrence per target, default 1; requires gainCrossingsDb.' },
   phaseCrossingsDeg: { type: 'array', minItems: 1, maxItems: 32, items: { type: 'number' }, description: 'Requested phase targets in degrees; qualifying unwrapped phase crossings in sweep order, interpolated in log frequency without extrapolation. Zero magnitude breaks continuity; unwrapping restarts at principal phase.' },
   phaseCrossingOccurrence: { type: 'integer', minimum: 1, maximum: 1000, description: 'One-based qualifying phase crossing occurrence per target, default 1; requires phaseCrossingsDeg.' },
   phaseCrossingDirection: { type: 'string', enum: ['ascending', 'descending', 'either'], description: 'Direction for phaseCrossingsDeg only, which is required. Default descending. Qualifying non-flat segments count; shared endpoints count once and flat plateaus do not.' },
@@ -103,6 +104,12 @@ function validateGainCrossingDirection(value: unknown): void {
   }
 }
 
+function validateGainCrossingOccurrence(value: unknown, targets: unknown): void {
+  if (value !== undefined && (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 1000 || targets === undefined)) {
+    invalid('Gain crossing occurrence requires gainCrossingsDb and must be an integer from 1 to 1000', { reason: 'INVALID_GAIN_CROSSING_OCCURRENCE' });
+  }
+}
+
 function validatePhaseCrossings(value: unknown): void {
   if (value !== undefined && (!Array.isArray(value) || value.length < 1 || value.length > 32
     || Array.from(value).some(deg => typeof deg !== 'number' || !Number.isFinite(deg)))) {
@@ -129,13 +136,14 @@ export function acMetricsArgs(raw: unknown): AcMetricsArgs {
   validateFrequencies(a.groupDelayFrequenciesHz);
   validateGainCrossings(a.gainCrossingsDb);
   validateGainCrossingDirection(a.gainCrossingDirection);
+  validateGainCrossingOccurrence(a.gainCrossingOccurrence, a.gainCrossingsDb);
   validatePhaseCrossings(a.phaseCrossingsDeg);
   validatePhaseCrossingDirection(a.phaseCrossingDirection, a.phaseCrossingsDeg);
   validatePhaseCrossingOccurrence(a.phaseCrossingOccurrence, a.phaseCrossingsDeg);
   if (a.groupDelayAtHz !== undefined && (typeof a.groupDelayAtHz !== 'number' || !Number.isFinite(a.groupDelayAtHz) || a.groupDelayAtHz <= 0)) {
     invalid('Group delay frequency must be finite and positive', { reason: 'INVALID_GROUP_DELAY_FREQUENCY' });
   }
-  if (Object.keys(a).some(key => !['request', 'output', 'input', 'analysis', 'step', 'groupDelayAtHz', 'groupDelayFrequenciesHz', 'includeBandpass', 'includeComplexTransfer', 'frequenciesHz', 'gainCrossingsDb', 'gainCrossingDirection', 'phaseCrossingsDeg', 'phaseCrossingDirection', 'phaseCrossingOccurrence'].includes(key))
+  if (Object.keys(a).some(key => !['request', 'output', 'input', 'analysis', 'step', 'groupDelayAtHz', 'groupDelayFrequenciesHz', 'includeBandpass', 'includeComplexTransfer', 'frequenciesHz', 'gainCrossingsDb', 'gainCrossingDirection', 'gainCrossingOccurrence', 'phaseCrossingsDeg', 'phaseCrossingDirection', 'phaseCrossingOccurrence'].includes(key))
     || (a.includeComplexTransfer !== undefined && typeof a.includeComplexTransfer !== 'boolean')
     || (a.includeBandpass !== undefined && typeof a.includeBandpass !== 'boolean')
     || typeof a.output !== 'string' || !a.output.length || a.output.length > 256
@@ -153,6 +161,7 @@ export function acMetrics(result: SimulationResultV1, args: AcMetricsArgs) {
   validateFrequencies(args.groupDelayFrequenciesHz);
   validateGainCrossings(args.gainCrossingsDb);
   validateGainCrossingDirection(args.gainCrossingDirection);
+  validateGainCrossingOccurrence(args.gainCrossingOccurrence, args.gainCrossingsDb);
   validatePhaseCrossings(args.phaseCrossingsDeg);
   validatePhaseCrossingDirection(args.phaseCrossingDirection, args.phaseCrossingsDeg);
   validatePhaseCrossingOccurrence(args.phaseCrossingOccurrence, args.phaseCrossingsDeg);
@@ -259,11 +268,14 @@ export function acMetrics(result: SimulationResultV1, args: AcMetricsArgs) {
     for (let i = 1; i < f.length; i++) {
       // Zero gain can match the adjacent finite endpoint in the appropriate
       // direction, but cannot support interpolation through -Infinity.
-      if (allowZeroGainEndpoint && direction !== 'ascending' && values[i - 1] === target && values[i] === -Infinity) {
-        return { hz: f[i - 1], index: i, fraction: 0 };
-      }
-      if (allowZeroGainEndpoint && direction !== 'descending' && values[i - 1] === -Infinity && values[i] === target) {
-        return { hz: f[i], index: i, fraction: 1 };
+      const zeroEndpoint = allowZeroGainEndpoint && direction !== 'ascending' && values[i - 1] === target && values[i] === -Infinity ? i - 1
+        : allowZeroGainEndpoint && direction !== 'descending' && values[i - 1] === -Infinity && values[i] === target ? i : -1;
+      if (zeroEndpoint !== -1) {
+        if (zeroEndpoint !== lastEndpoint) {
+          lastEndpoint = zeroEndpoint;
+          if (++count === occurrence) return { hz: f[zeroEndpoint], index: i, fraction: zeroEndpoint === i ? 1 : 0 };
+        }
+        continue;
       }
       if (!Number.isFinite(values[i - 1]) || !Number.isFinite(values[i])) continue;
       if ((direction !== 'ascending' && values[i - 1] >= target && values[i] <= target && values[i - 1] > values[i])
@@ -384,7 +396,7 @@ export function acMetrics(result: SimulationResultV1, args: AcMetricsArgs) {
       : gain;
   });
   const gainCrossings = args.gainCrossingsDb?.map(targetDb => {
-    const c = crossing(crossingDb!, targetDb, true, args.gainCrossingDirection);
+    const c = crossing(crossingDb!, targetDb, true, args.gainCrossingDirection, args.gainCrossingOccurrence);
     if (!c) return { targetDb, frequencyHz: null };
     // The frequency ratio can overflow even when both endpoints are finite.
     const hz = Number.isFinite(c.hz) ? c.hz : Math.exp((1 - c.fraction) * Math.log(f[c.index - 1]) + c.fraction * Math.log(f[c.index]));
