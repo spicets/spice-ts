@@ -4,10 +4,11 @@ import { paramsSchema } from './params.js';
 
 type ACAnalysis = Extract<AnalysisDirective, { type: 'ac' }>;
 
-export interface ImpedanceSelectors { reactanceCrossingOccurrence?: number; reactanceCrossingDirection?: 'rising' | 'falling' | 'either'; magnitudeCrossingDirection?: 'rising' | 'falling' | 'either'; magnitudeCrossingOccurrence?: number; phaseLevelsDeg?: number[]; phaseCrossingDirection?: 'rising' | 'falling' | 'either'; port: { positive: string; negative: string }; sweep?: ACAnalysis; includeAdmittance?: boolean; includeSeriesEquivalent?: boolean; includeParallelEquivalent?: boolean; spotFrequenciesHz?: number[]; reactanceLevelsOhm?: number[]; magnitudeLevelsOhm?: number[]; referenceResistanceOhm?: number; includeMatchingMetrics?: boolean; includeQualityFactor?: boolean }
+export interface ImpedanceSelectors { phaseCrossingOccurrence?: number; reactanceCrossingOccurrence?: number; reactanceCrossingDirection?: 'rising' | 'falling' | 'either'; magnitudeCrossingDirection?: 'rising' | 'falling' | 'either'; magnitudeCrossingOccurrence?: number; phaseLevelsDeg?: number[]; phaseCrossingDirection?: 'rising' | 'falling' | 'either'; port: { positive: string; negative: string }; sweep?: ACAnalysis; includeAdmittance?: boolean; includeSeriesEquivalent?: boolean; includeParallelEquivalent?: boolean; spotFrequenciesHz?: number[]; reactanceLevelsOhm?: number[]; magnitudeLevelsOhm?: number[]; referenceResistanceOhm?: number; includeMatchingMetrics?: boolean; includeQualityFactor?: boolean }
 export interface ImpedanceSpectrum { frequencyHz: number[]; positive: { magnitude: number; phaseDegrees: number }[]; negative: { magnitude: number; phaseDegrees: number }[] }
 export const impedanceProperties = {
   phaseLevelsDeg: { type: 'array', minItems: 1, maxItems: 128, items: { type: 'number', minimum: -Number.MAX_VALUE, maximum: Number.MAX_VALUE }, description: 'Unwrapped phase levels anchored to the first defined principal phase. Sampled crossings interpolate in sweep coordinates, not a new solve or proof of resonance; zero impedance breaks the phase trace.' },
+  phaseCrossingOccurrence: { type: 'integer', minimum: 1, maximum: 1000, description: 'Select the 1-based matching phase crossing per level in sweep order (default 1); requires phaseLevelsDeg. Consecutive exact-level samples form one hit.' },
   phaseCrossingDirection: { enum: ['rising', 'falling', 'either'], description: 'Phase direction in sweep traversal order; defaults to either. Flat exact hits match either only.' },
   magnitudeCrossingOccurrence: { type: 'integer', minimum: 1, maximum: 128, description: 'Select the 1-based matching magnitude crossing per level in sweep order (default 1); requires magnitudeLevelsOhm. Consecutive exact-level samples form one hit; directional hits use the first qualifying segment endpoint.' },
   magnitudeCrossingDirection: { enum: ['rising', 'falling', 'either'], description: 'Magnitude direction in sweep traversal order; defaults to either. Flat exact hits match either only; requires magnitudeLevelsOhm.' },
@@ -35,7 +36,7 @@ const extremum = { type: 'object', additionalProperties: false, required: ['magn
 export const impedanceOutputSchema = {
   type: 'object', additionalProperties: false, required: ['port', 'points', 'summary'], properties: {
     port: impedanceProperties.port,
-    phaseCrossings: { type: 'array', minItems: 1, maxItems: 128, description: 'First sampled unwrapped phase crossing per level in request order. Undefined zero-impedance samples break the trace.', items: { type: 'object', additionalProperties: false, required: ['phaseDeg', 'frequencyHz'], properties: { phaseDeg: finiteNumber, frequencyHz: { anyOf: [finiteNumber, { type: 'null' }] }, reason: { const: 'undefined_phase' } } } },
+    phaseCrossings: { type: 'array', minItems: 1, maxItems: 128, description: 'Selected sampled unwrapped phase crossing per level in request order. Undefined zero-impedance samples break the trace.', items: { type: 'object', additionalProperties: false, required: ['phaseDeg', 'frequencyHz'], properties: { phaseDeg: finiteNumber, frequencyHz: { anyOf: [finiteNumber, { type: 'null' }] }, reason: { const: 'undefined_phase' } } } },
     magnitudeCrossings: { type: 'array', minItems: 1, maxItems: 128, description: 'Selected sampled/interpolated magnitude-level crossings in sweep order, not physical resonance or a new simulation; null when absent.', items: { type: 'object', additionalProperties: false, required: ['magnitudeOhm', 'frequencyHz'], properties: { magnitudeOhm: { type: 'number', exclusiveMinimum: 0, maximum: Number.MAX_VALUE }, frequencyHz: { anyOf: [finiteNumber, { type: 'null' }] } } } },
     reactanceCrossings: { type: 'array', minItems: 1, maxItems: 128, description: 'Selected sampled/interpolated reactance-level crossings in sweep order, not proof of physical resonance; null when absent.', items: { type: 'object', additionalProperties: false, required: ['reactanceOhm', 'frequencyHz'], properties: { reactanceOhm: finiteNumber, frequencyHz: { anyOf: [finiteNumber, { type: 'null' }] } } } },
     spots: { type: 'array', maxItems: 128, description: 'Requested frequencies in input order. Complex impedance is interpolated in log frequency, or linear frequency for lin sweeps; out-of-range values are null.', items: { type: 'object', additionalProperties: false,
@@ -88,12 +89,13 @@ export function impedanceInvalid(message: string, reason?: typeof impedanceError
 }
 export function impedanceArgs(raw: unknown): ImpedanceSelectors {
   const a = raw as Record<string, unknown> | null;
-  if (!a || typeof a !== 'object' || Array.isArray(a) || Object.keys(a).some(k => !['request', 'port', 'sweep', 'params', 'includeAdmittance', 'includeSeriesEquivalent', 'includeParallelEquivalent', 'spotFrequenciesHz', 'referenceResistanceOhm', 'includeMatchingMetrics', 'includeQualityFactor', 'reactanceLevelsOhm', 'reactanceCrossingOccurrence', 'reactanceCrossingDirection', 'magnitudeLevelsOhm', 'magnitudeCrossingDirection', 'magnitudeCrossingOccurrence', 'phaseLevelsDeg', 'phaseCrossingDirection'].includes(k))) impedanceInvalid('Expected request, port and supported impedance options');
+  if (!a || typeof a !== 'object' || Array.isArray(a) || Object.keys(a).some(k => !['request', 'port', 'sweep', 'params', 'includeAdmittance', 'includeSeriesEquivalent', 'includeParallelEquivalent', 'spotFrequenciesHz', 'referenceResistanceOhm', 'includeMatchingMetrics', 'includeQualityFactor', 'reactanceLevelsOhm', 'reactanceCrossingOccurrence', 'reactanceCrossingDirection', 'magnitudeLevelsOhm', 'magnitudeCrossingDirection', 'magnitudeCrossingOccurrence', 'phaseLevelsDeg', 'phaseCrossingDirection', 'phaseCrossingOccurrence'].includes(k))) impedanceInvalid('Expected request, port and supported impedance options');
   if (a.reactanceCrossingOccurrence !== undefined && (typeof a.reactanceCrossingOccurrence !== 'number' || !Number.isInteger(a.reactanceCrossingOccurrence) || a.reactanceCrossingOccurrence < 1 || a.reactanceCrossingOccurrence > 1000 || a.reactanceLevelsOhm === undefined)) impedanceInvalid('Expected reactance crossing occurrence 1 to 1000 with reactance levels');
   if (a.reactanceCrossingDirection !== undefined && (!['rising', 'falling', 'either'].includes(a.reactanceCrossingDirection as string) || a.reactanceLevelsOhm === undefined)) impedanceInvalid('Expected rising, falling or either reactance crossing direction with reactance levels');
   if (a.magnitudeCrossingOccurrence !== undefined && (typeof a.magnitudeCrossingOccurrence !== 'number' || !Number.isInteger(a.magnitudeCrossingOccurrence) || a.magnitudeCrossingOccurrence < 1 || a.magnitudeCrossingOccurrence > 128 || a.magnitudeLevelsOhm === undefined)) impedanceInvalid('Expected magnitude crossing occurrence 1 to 128 with magnitude levels');
   if (a.magnitudeCrossingDirection !== undefined && (!['rising', 'falling', 'either'].includes(a.magnitudeCrossingDirection as string) || a.magnitudeLevelsOhm === undefined)) impedanceInvalid('Expected rising, falling or either magnitude crossing direction with magnitude levels');
   if (a.phaseLevelsDeg !== undefined && (!Array.isArray(a.phaseLevelsDeg) || a.phaseLevelsDeg.length < 1 || a.phaseLevelsDeg.length > 128 || !a.phaseLevelsDeg.every(v => typeof v === 'number' && Number.isFinite(v)))) impedanceInvalid('Expected 1 to 128 finite phase levels');
+  if (a.phaseCrossingOccurrence !== undefined && (typeof a.phaseCrossingOccurrence !== 'number' || !Number.isInteger(a.phaseCrossingOccurrence) || a.phaseCrossingOccurrence < 1 || a.phaseCrossingOccurrence > 1000 || a.phaseLevelsDeg === undefined)) impedanceInvalid('Expected phase crossing occurrence 1 to 1000 with phase levels');
   if (a.phaseCrossingDirection !== undefined && !['rising', 'falling', 'either'].includes(a.phaseCrossingDirection as string)) impedanceInvalid('Expected rising, falling or either phase crossing direction');
   if (a.includeQualityFactor !== undefined && typeof a.includeQualityFactor !== 'boolean') impedanceInvalid('Expected includeQualityFactor to be a boolean');
   if (a.referenceResistanceOhm !== undefined && (typeof a.referenceResistanceOhm !== 'number' || !Number.isFinite(a.referenceResistanceOhm) || a.referenceResistanceOhm <= 0)) impedanceInvalid('Expected a positive finite reference resistance');
@@ -120,7 +122,7 @@ export function impedanceArgs(raw: unknown): ImpedanceSelectors {
   if (a.spotFrequenciesHz !== undefined && (!Array.isArray(a.spotFrequenciesHz) || a.spotFrequenciesHz.length > 128 || !a.spotFrequenciesHz.every(v => typeof v === 'number' && Number.isFinite(v) && v > 0))) impedanceInvalid('Expected at most 128 positive finite spot frequencies');
   if (a.reactanceLevelsOhm !== undefined && (!Array.isArray(a.reactanceLevelsOhm) || a.reactanceLevelsOhm.length < 1 || a.reactanceLevelsOhm.length > 128 || !a.reactanceLevelsOhm.every(v => typeof v === 'number' && Number.isFinite(v)))) impedanceInvalid('Expected 1 to 128 finite reactance levels');
   if (a.magnitudeLevelsOhm !== undefined && (!Array.isArray(a.magnitudeLevelsOhm) || a.magnitudeLevelsOhm.length < 1 || a.magnitudeLevelsOhm.length > 128 || !a.magnitudeLevelsOhm.every(v => typeof v === 'number' && Number.isFinite(v) && v > 0))) impedanceInvalid('Expected 1 to 128 positive finite magnitude levels');
-  return { port, sweep, reactanceCrossingOccurrence: a.reactanceCrossingOccurrence as number | undefined, magnitudeCrossingOccurrence: a.magnitudeCrossingOccurrence as number | undefined, reactanceCrossingDirection: a.reactanceCrossingDirection as ImpedanceSelectors['reactanceCrossingDirection'], magnitudeCrossingDirection: a.magnitudeCrossingDirection as ImpedanceSelectors['magnitudeCrossingDirection'], phaseLevelsDeg: a.phaseLevelsDeg as number[] | undefined, phaseCrossingDirection: a.phaseCrossingDirection as ImpedanceSelectors['phaseCrossingDirection'], magnitudeLevelsOhm: a.magnitudeLevelsOhm as number[] | undefined, reactanceLevelsOhm: a.reactanceLevelsOhm as number[] | undefined, includeQualityFactor: a.includeQualityFactor as boolean | undefined, includeMatchingMetrics: a.includeMatchingMetrics as boolean | undefined, includeAdmittance: a.includeAdmittance as boolean | undefined, includeSeriesEquivalent: a.includeSeriesEquivalent as boolean | undefined, includeParallelEquivalent: a.includeParallelEquivalent as boolean | undefined, spotFrequenciesHz: a.spotFrequenciesHz as number[] | undefined, referenceResistanceOhm: a.referenceResistanceOhm as number | undefined };
+  return { port, sweep, phaseCrossingOccurrence: a.phaseCrossingOccurrence as number | undefined, reactanceCrossingOccurrence: a.reactanceCrossingOccurrence as number | undefined, magnitudeCrossingOccurrence: a.magnitudeCrossingOccurrence as number | undefined, reactanceCrossingDirection: a.reactanceCrossingDirection as ImpedanceSelectors['reactanceCrossingDirection'], magnitudeCrossingDirection: a.magnitudeCrossingDirection as ImpedanceSelectors['magnitudeCrossingDirection'], phaseLevelsDeg: a.phaseLevelsDeg as number[] | undefined, phaseCrossingDirection: a.phaseCrossingDirection as ImpedanceSelectors['phaseCrossingDirection'], magnitudeLevelsOhm: a.magnitudeLevelsOhm as number[] | undefined, reactanceLevelsOhm: a.reactanceLevelsOhm as number[] | undefined, includeQualityFactor: a.includeQualityFactor as boolean | undefined, includeMatchingMetrics: a.includeMatchingMetrics as boolean | undefined, includeAdmittance: a.includeAdmittance as boolean | undefined, includeSeriesEquivalent: a.includeSeriesEquivalent as boolean | undefined, includeParallelEquivalent: a.includeParallelEquivalent as boolean | undefined, spotFrequenciesHz: a.spotFrequenciesHz as number[] | undefined, referenceResistanceOhm: a.referenceResistanceOhm as number | undefined };
 }
 export function impedanceQualityFactor(resistanceOhm: number, reactanceOhm: number): number | null {
   const ratio = Math.abs(reactanceOhm) / resistanceOhm;
@@ -399,8 +401,12 @@ export function impedanceReport(s: ImpedanceSpectrum, selectors: ImpedanceSelect
     let previous: { phase: number; frequency: number } | undefined;
     let undefinedPhase = false;
     let plateauStart: number | undefined;
-    for (const point of points) {
-      if (point.magnitudeOhm === 0) { previous = undefined; plateauStart = undefined; undefinedPhase = true; continue; }
+    let plateauId: number | undefined;
+    let lastExactId: number | undefined;
+    let count = 0;
+    const occurrence = selectors.phaseCrossingOccurrence ?? 1;
+    for (const [index, point] of points.entries()) {
+      if (point.magnitudeOhm === 0) { previous = undefined; plateauStart = undefined; plateauId = undefined; undefinedPhase = true; continue; }
       let phase = point.phaseDeg;
       if (previous) {
         phase += 360 * Math.round((previous.phase - phase) / 360);
@@ -412,10 +418,19 @@ export function impedanceReport(s: ImpedanceSpectrum, selectors: ImpedanceSelect
           const frequencyHz = selectors.sweep?.variation === 'lin'
             ? (1 - t) * previous.frequency + t * point.frequencyHz
             : Math.exp((1 - t) * Math.log(previous.frequency) + t * Math.log(point.frequencyHz));
-          return { phaseDeg, frequencyHz: previous.phase === phaseDeg && plateauStart !== undefined ? plateauStart : Number.isFinite(frequencyHz) ? frequencyHz : null };
+          // Both edges of one exact-level run share an id, even across a plateau.
+          const exactId = previous.phase === phaseDeg ? plateauId : phase === phaseDeg ? index : undefined;
+          if (exactId === undefined || exactId !== lastExactId) {
+            lastExactId = exactId;
+            if (++count === occurrence) return { phaseDeg, frequencyHz: previous.phase === phaseDeg && plateauStart !== undefined ? plateauStart : Number.isFinite(frequencyHz) ? frequencyHz : null };
+          }
         }
       }
-      if (phase === phaseDeg && selectors.phaseCrossingDirection !== 'rising' && selectors.phaseCrossingDirection !== 'falling') return { phaseDeg, frequencyHz: point.frequencyHz };
+      if (phase === phaseDeg && selectors.phaseCrossingDirection !== 'rising' && selectors.phaseCrossingDirection !== 'falling' && (plateauId ?? index) !== lastExactId) {
+        lastExactId = plateauId ?? index;
+        if (++count === occurrence) return { phaseDeg, frequencyHz: point.frequencyHz };
+      }
+      plateauId = phase === phaseDeg ? (plateauId ?? index) : undefined;
       plateauStart = phase === phaseDeg ? (plateauStart ?? point.frequencyHz) : undefined;
       previous = { phase, frequency: point.frequencyHz };
     }
