@@ -230,7 +230,7 @@ export async function simulateProtocolV1(
       ? request.input.document.componentSweep : undefined;
     // A fresh native circuit per step avoids continuation and device-state leaks.
     const sourceSweep = request.input.format === 'spice-ts' ? request.input.document.sourceSweep : undefined;
-    const temperatureSweep = request.input.format === 'spice-ts' && analysis.type === 'ac' ? request.input.document.temperatureSweep : undefined;
+    const temperatureSweep = request.input.format === 'spice-ts' && (analysis.type === 'ac' || analysis.type === 'dc') ? request.input.document.temperatureSweep : undefined;
     const sweep = nativeSweep ?? sourceSweep ?? temperatureSweep;
     const runs = sweep ? sweep.values.map((value, index) => ({ value, index })) : [undefined];
     for (const run of runs) {
@@ -724,7 +724,7 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
     }
     if (document.analyses.length === 0) invalidNativeField('/input/document/analyses');
     for (const [index, analysis] of document.analyses.entries()) {
-      if (analysis?.type !== 'op' && !(analysis?.type === 'ac' && document.analyses.length === 1)) invalidNativeField(`/input/document/analyses/${index}/type`);
+      if (analysis?.type !== 'op' && !((analysis?.type === 'ac' || analysis?.type === 'dc') && document.analyses.length === 1)) invalidNativeField(`/input/document/analyses/${index}/type`);
     }
     if (document.noiseAnalyses?.length) invalidNativeField('/input/document/noiseAnalyses');
     if (document.poleZeroAnalyses?.length) invalidNativeField('/input/document/poleZeroAnalyses');
@@ -888,6 +888,17 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
   for (const [index, analysis] of document.analyses.entries()) {
     if (analysis.type === 'tran' && analysis.uic !== undefined && analysis.uic !== true) {
       invalidNativeField(`/input/document/analyses/${index}/uic`);
+    }
+    if (analysis.type === 'dc' && document.temperatureSweep) {
+      const path = `/input/document/analyses/${index}`;
+      if (typeof analysis.source !== 'string' || !/^[^\s]+$/.test(analysis.source)) invalidNativeField(`${path}/source`);
+      for (const field of ['start', 'stop', 'step'] as const) {
+        if (typeof analysis[field] !== 'number' || !Number.isFinite(analysis[field])) invalidNativeField(`${path}/${field}`);
+      }
+      if (analysis.step === 0 || (analysis.stop > analysis.start && analysis.step < 0)
+        || (analysis.stop < analysis.start && analysis.step > 0)) invalidNativeField(`${path}/step`);
+      const targets = circuit.compile(guard).devices.filter(device => (device instanceof VoltageSource || device instanceof CurrentSource || device instanceof Resistor) && device.name.toUpperCase() === analysis.source.toUpperCase());
+      if (analysis.source.toUpperCase() !== 'TEMP' && targets.length !== 1) invalidNativeField(`${path}/source`);
     }
     if (analysis.type === 'dc' && analysis.secondary !== undefined) {
       const path = `/input/document/analyses/${index}/secondary`;
