@@ -64,7 +64,7 @@ describe('native TEMP LIST', () => {
       const request = { apiVersion: '1', input: { format: 'spice-ts', document: { ...document, temperatureSweep: sweep } } } as unknown as SimulationRequestV1;
       await expect(simulateProtocolV1(request).catch(mapProtocolErrorV1)).resolves.toMatchObject({ code: 'INVALID_REQUEST', details: { path } });
     }
-    for (const analysis of [{ type: 'dc', source: 'V1', start: 0, stop: 1, step: 1 }, { type: 'tran', timestep: 1, stopTime: 1 }]) {
+    for (const analysis of [{ type: 'tran', timestep: 1, stopTime: 1 }]) {
       const request = { apiVersion: '1', input: { format: 'spice-ts', document: { ...document, analyses: [analysis], temperatureSweep: { values: [27] } } } } as SimulationRequestV1;
       await expect(simulateProtocolV1(request).catch(mapProtocolErrorV1)).resolves.toMatchObject({ code: 'INVALID_REQUEST', details: { path: '/input/document/analyses/0/type' } });
     }
@@ -86,7 +86,8 @@ describe('native TEMP LIST', () => {
     for (const values of [[], Array(17).fill(27), [NaN], [Infinity], [-273.15]]) expect(validate({ ...request, input: { ...request.input, document: { ...request.input.document, temperatureSweep: { values } } } })).toBe(false);
     expect(validate({ ...request, options: { temperature: 27 } })).toBe(false);
     expect(validate({ ...request, input: { ...request.input, document: { ...request.input.document, analyses: [] } } })).toBe(false);
-    expect(validate({ ...request, input: { ...request.input, document: { ...request.input.document, analyses: [{ type: 'dc', source: 'V1', start: 0, stop: 1, step: 1 }] } } })).toBe(false);
+    expect(validate({ ...request, input: { ...request.input, document: { ...request.input.document, analyses: [{ type: 'dc', source: 'V1', start: 0, stop: 1, step: 1 }] } } })).toBe(true);
+    expect(validate({ ...request, input: { ...request.input, document: { ...request.input.document, analyses: [{ type: 'dc', source: 'V1', start: 0, stop: 1, step: 1 }, { type: 'op' }] } } })).toBe(false);
   });
   it('retains result limits and cancellation', async () => {
     const request: SimulationRequestV1 = { apiVersion: '1', input: { format: 'spice-ts', document: { ...document, temperatureSweep: { values: [0, 27, 75] } } }, options: { limits: { maxResultPoints: 2 } } };
