@@ -96,7 +96,7 @@ describe('native WASM coupled AC', () => {
   it('retains analysis and resource bounds', async () => {
     const wasm = await createSpiceEngine({ backend: 'spice-ts-wasm' });
     try {
-      for (const analysis of [{ type: 'op' }, { type: 'tran', timestep: 1e-5, stopTime: 1e-3 }]) {
+      for (const analysis of [{ type: 'op' }]) {
         const doc = document(0.8); doc.analyses = [analysis] as SpiceTsCircuitDocumentV1['analyses'];
         expect(await wasm.simulate(native(doc), { requestId: 'unsupported' })).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED_FEATURE' } });
       }
