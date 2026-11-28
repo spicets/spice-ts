@@ -66,6 +66,8 @@ describe('AC phase crossing occurrence', () => {
       expect(bad).toMatchObject({ isError: true, structuredContent: { error: { code: 'INVALID_REQUEST', details: { reason: 'INVALID_PHASE_CROSSING_OCCURRENCE' } } } });
       expect(output(bad.structuredContent).valid).toBe(true);
     }
+    expect(input({ ...base, phaseCrossingOccurrence: 1 }).valid).toBe(false);
+    expect(input(base).valid).toBe(true);
     const missingTargets = await executeTool(tool.name, { ...base, phaseCrossingOccurrence: 1 });
     expect(missingTargets).toMatchObject({ isError: true, structuredContent: { error: { code: 'INVALID_REQUEST', details: { reason: 'INVALID_PHASE_CROSSING_OCCURRENCE' } } } });
     expect(output(missingTargets.structuredContent).valid).toBe(true);
@@ -76,6 +78,9 @@ describe('AC phase crossing occurrence', () => {
     const first = await queryCircuit({});
     const explicit = await queryCircuit({ phaseCrossingOccurrence: 1 });
     expect(first.isError).not.toBe(true);
+    const crossings = (first.structuredContent as { phaseCrossings: { frequencyHz: number | null }[] }).phaseCrossings;
+    expect(crossings[0].frequencyHz).not.toBeNull();
+    expect(crossings[0].frequencyHz!).toBeCloseTo(1 / (2 * Math.PI * 1e-3), 1);
     expect(explicit.structuredContent).toEqual(first.structuredContent);
     const later = await queryCircuit({ phaseCrossingOccurrence: 2 });
     expect(later.structuredContent).toMatchObject({ phaseCrossings: [missing(-45)] });
