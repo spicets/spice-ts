@@ -77,6 +77,7 @@ describe('AC gain crossing occurrence', () => {
       expect(result).toMatchObject({ isError: true, structuredContent: { error: { code: 'INVALID_REQUEST', details: { reason: 'INVALID_GAIN_CROSSING_OCCURRENCE' } } } });
       expect(output(result.structuredContent).valid).toBe(true);
     }
+    expect(input({ ...base, gainCrossingOccurrence: 1 }).valid).toBe(false);
     const result = await executeTool(tool.name, { ...base, gainCrossingOccurrence: 1 });
     expect(result).toMatchObject({ isError: true, structuredContent: { error: { code: 'INVALID_REQUEST', details: { reason: 'INVALID_GAIN_CROSSING_OCCURRENCE' } } } });
     expect(output(result.structuredContent).valid).toBe(true);
