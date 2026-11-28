@@ -873,11 +873,14 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
           (!['0', 'gnd'].includes(port.net.toLowerCase()) && !nets.has(port.net.toLowerCase())))) {
           throw numericError('INVALID_CIRCUIT', `${component.name} requires two valid source ports`, 'validation');
         }
-        if (component.params.delay !== undefined || component.params.repeat !== undefined || typeof component.params.points === 'string') {
-          unsupported('pwl-options', 'PWL string points, delay and repeat are not supported');
+        if (component.params.repeat !== undefined || typeof component.params.points === 'string') {
+          unsupported('pwl-options', 'PWL string points and repeat are not supported');
         }
-        if (['dc', ...pulseFields, ...sinFields].some(key => component.params[key] !== undefined)) {
+        if (['dc', ...pulseFields, ...sinFields].filter(key => key !== 'delay').some(key => component.params[key] !== undefined)) {
           unsupported('device-parameters', 'PWL parameters cannot be mixed with other waveforms');
+        }
+        if (component.params.delay !== undefined && (typeof component.params.delay !== 'number' || !Number.isFinite(component.params.delay) || component.params.delay < 0)) {
+          throw numericError('INVALID_CIRCUIT', `${component.name} requires a finite nonnegative PWL delay`, 'validation');
         }
         const points = component.params.points;
         if (!Array.isArray(points) || points.length === 0 || points.length > 1024) {

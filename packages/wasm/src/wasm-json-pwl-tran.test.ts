@@ -83,11 +83,18 @@ it('rejects malformed and unsupported PWL data during validation and simulation'
     [{ points: [{ time: -1, value: 0 }] }, 'INVALID_CIRCUIT'], [{ points: [{ time: 1, value: 0 }, { time: 0, value: 1 }] }, 'INVALID_CIRCUIT'],
     [{ points: [{ time: Infinity, value: 0 }] }, 'INVALID_REQUEST'], [{ points: [{ time: 0, value: NaN }] }, 'INVALID_REQUEST'],
     [{ points: [{ time: 0, value: 0, extra: 1 }] }, 'INVALID_CIRCUIT'],
-    [{ points: '0:0,1:1' }, 'UNSUPPORTED_FEATURE'], [{ points: valid, delay: 1 }, 'UNSUPPORTED_FEATURE'], [{ points: valid, repeat: 1 }, 'UNSUPPORTED_FEATURE'],
+    [{ points: '0:0,1:1' }, 'UNSUPPORTED_FEATURE'], [{ points: valid, repeat: 1 }, 'UNSUPPORTED_FEATURE'],
     [{ points: valid, dc: 1 }, 'UNSUPPORTED_FEATURE'], [{ points: valid, v1: 1 }, 'UNSUPPORTED_FEATURE'], [{ points: valid, amplitude: 1 }, 'UNSUPPORTED_FEATURE'], [{ points: valid, extra: 1 }, 'UNSUPPORTED_FEATURE'],
   ];
   const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
   try {
+    const delayed = structuredClone(request);
+    if (delayed.input.format !== 'spice-ts') throw new Error('native');
+    delayed.input.document.circuit.components[0]!.params = { waveform: 'pwl', points: valid, delay: 1 };
+    const delayedResult = await engine.simulate(delayed, { requestId: 'delay-beyond-stop' });
+    expect(delayedResult).toMatchObject({ ok: true, metadata: { backend: 'spice-ts-wasm' } });
+    if (!delayedResult.ok || delayedResult.data.analyses[0]?.type !== 'tran') throw new Error('transient required');
+    expect(delayedResult.data.analyses[0].voltagesV.in!.every(value => value === 0)).toBe(true);
     for (const [params, code] of cases) {
       const input = structuredClone(request);
       if (input.input.format !== 'spice-ts') throw new Error('native');
