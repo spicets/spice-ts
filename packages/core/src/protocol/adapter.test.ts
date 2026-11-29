@@ -216,6 +216,13 @@ describe('protocol v1 core adapter', () => {
     expect(sha256CanonicalJson(crossed)).toBe('b75b3b998b6d8552ea9c1aa526b27e07b96b24bac961e6efef611cf90c3be47d');
   });
 
+  it('preserves source pointers while branding ordinary error messages', () => {
+    const error = mapProtocolErrorV1(new TopologyPreflightError('FLOATING_COMPONENT', ['out'], ['/input/document/spice-ts']));
+    expect(error.details.sourcePaths).toEqual(['/input/document/spice-ts']);
+    expect(mapProtocolErrorV1({ code: 'INVALID_REQUEST', message: 'spice-ts validation', retryable: false, phase: 'validation', details: { path: '/input/spice-ts' } }))
+      .toMatchObject({ message: 'spice-ts-js validation', details: { path: '/input/spice-ts' } });
+  });
+
   it('sanitizes structured worker errors and makes unexpected failures opaque', () => {
     const publicFailure = mapProtocolErrorV1({
       code: 'RESOURCE_LIMIT', message: 'spice-ts worker ceiling', retryable: false, phase: 'transport',
