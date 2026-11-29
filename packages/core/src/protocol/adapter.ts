@@ -744,7 +744,7 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
   for (const model of document.models) circuit.addModel(coreModel(model));
   for (const [index, subcircuit] of document.subcircuits.entries()) {
     for (const [componentIndex, component] of subcircuit.components.entries()) {
-      validateResistorCoefficients(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
+      validateNativeResistor(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       validateNativeGeometry(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       if (jfet2Transient) validateTransientSource(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       if (['J', 'K'].includes(component.type.toUpperCase())) invalidNativeField(`/input/document/subcircuits/${index}/components/${componentIndex}/type`);
@@ -753,7 +753,7 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
   }
   for (const [index, component] of document.circuit.components.entries()) {
     const componentPath = `/input/document/circuit/components/${index}`;
-    validateResistorCoefficients(component, componentPath);
+    validateNativeResistor(component, componentPath);
     validateNativeGeometry(component, componentPath);
     if (jfet2Transient) validateTransientSource(component, componentPath);
     if (['V', 'I'].includes(component.type.toUpperCase()) && component.params.waveform === 'ac') {
@@ -1078,11 +1078,12 @@ function validateTransientSource(component: CircuitComponentV1, path: string): v
   }
 }
 
-function validateResistorCoefficients(component: CircuitComponentV1, path: string): void {
+function validateNativeResistor(component: CircuitComponentV1, path: string): void {
   if (component.type.toUpperCase() !== 'R') return;
-  for (const field of ['TC1', 'TC2']) {
+  for (const field of ['TC1', 'TC2', 'M', 'SCALE']) {
     const value = component.params[field];
-    if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value))) invalidNativeField(`${path}/params/${field}`);
+    if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value)
+      || (['M', 'SCALE'].includes(field) && value <= 0))) invalidNativeField(`${path}/params/${field}`);
   }
 }
 
@@ -1137,7 +1138,7 @@ function addComponent(circuit: Circuit, component: CircuitComponentV1): void {
   const named = (name: string, fallback: number): string => component.ports.find(port => port.name === name)?.net ?? nodes[fallback]!;
   const model = component.model ?? stringParam(p, 'modelName');
   switch (component.type.toUpperCase()) {
-    case 'R': circuit.addResistor(component.name, named('p', 0), named('n', 1), numberParam(p, 'resistance'), numberParams({ TC1: p.TC1, TC2: p.TC2 })); break;
+    case 'R': circuit.addResistor(component.name, named('p', 0), named('n', 1), numberParam(p, 'resistance'), numberParams({ TC1: p.TC1, TC2: p.TC2, M: p.M, SCALE: p.SCALE })); break;
     case 'C': circuit.addCapacitor(component.name, named('p', 0), named('n', 1), optionalNumber(p, 'capacitance'), model, numberParamsExcept(p, ['capacitance', 'modelName'])); break;
     case 'L': circuit.addInductor(component.name, named('p', 0), named('n', 1), optionalNumber(p, 'inductance'), model, numberParamsExcept(p, ['inductance', 'modelName'])); break;
     case 'V':
