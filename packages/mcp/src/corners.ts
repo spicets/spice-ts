@@ -8,7 +8,8 @@ import { overrideComponent } from './sweep.js';
 
 export const MAX_CORNERS = 64;
 type AcSourceOverride = { magnitude: number; phaseDegrees: number };
-type Corner = { name: string; params?: Record<string, number>; temp?: number; components?: Record<string, number>; sources?: Record<string, number>; acSources?: Record<string, AcSourceOverride> };
+type PulseSourceOverride = { v1: number; v2: number };
+type Corner = { name: string; params?: Record<string, number>; temp?: number; components?: Record<string, number>; sources?: Record<string, number>; acSources?: Record<string, AcSourceOverride>; pulseSources?: Record<string, PulseSourceOverride> };
 type CornerResult = { name: string; status: 'complete'; value: number; unit: string }
   | { name: string; status: 'failed'; error: unknown };
 type CornerSummary = { min: { name: string; value: number }; max: { name: string; value: number }; spread: number; unit: string };
@@ -52,6 +53,7 @@ export const cornersProperties = {
       components: { type: 'object', description: 'Case-insensitive top-level R/C/L component value overrides. Names must match ^[A-Za-z_][\\w.:-]*$; values must be finite and positive. Invalid names fail their corner.', additionalProperties: { type: 'number', exclusiveMinimum: 0 } },
       sources: { type: 'object', description: 'Case-insensitive top-level native spice-ts DC voltage or current source overrides. Values must be finite; invalid targets fail their corner.', additionalProperties: { type: 'number' } },
       acSources: { type: 'object', description: 'Case-insensitive top-level native V/I AC excitation overrides; targets must use an AC or DC waveform. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['magnitude', 'phaseDegrees'], additionalProperties: false, properties: { magnitude: { type: 'number', minimum: 0 }, phaseDegrees: { type: 'number' } } } },
+      pulseSources: { type: 'object', description: 'Case-insensitive top-level native V/I pulse level overrides. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['v1', 'v2'], additionalProperties: false, properties: { v1: { type: 'number' }, v2: { type: 'number' } } } },
       temp: { type: 'number', exclusiveMinimum: -273.15, description: 'Circuit temperature in degrees Celsius. Overrides SPICE temperature cards or native request options.temperature.' },
     },
   } },
@@ -90,7 +92,7 @@ export async function runCorners(
   const names = new Set<string>();
   for (const c of args.corners) {
     if (!record(c) || typeof c.name !== 'string' || !c.name.trim() || c.name.length > 128 || names.has(c.name)
-      || Object.keys(c).some(k => !['name', 'params', 'temp', 'components', 'sources', 'acSources'].includes(k))
+      || Object.keys(c).some(k => !['name', 'params', 'temp', 'components', 'sources', 'acSources', 'pulseSources'].includes(k))
       || (c.temp !== undefined && (typeof c.temp !== 'number' || !Number.isFinite(c.temp) || c.temp <= -273.15))) invalid('Invalid or duplicate corner name or temperature');
     names.add(c.name);
   }
@@ -160,6 +162,35 @@ export async function runCorners(
           const excitation = value as AcSourceOverride;
           changed = { ...changed, input: { ...input, document: { ...input.document, circuit: { ...input.document.circuit,
             components: components.map(c => c === target ? { ...c, params: { ...c.params, waveform: 'ac', magnitude: excitation.magnitude, phase: excitation.phaseDegrees } } : c),
+          } } } };
+        }
+      }
+      if (corner.pulseSources !== undefined) {
+        if (originalFormat !== 'spice-ts' || changed.input.format !== 'spice-ts') invalid('Pulse source overrides require native spice-ts JSON input');
+        if (!record(corner.pulseSources)) invalid('pulseSources must be a record of pulse levels');
+        const entries = Object.entries(corner.pulseSources);
+        const keys = entries.map(([name]) => name.toLowerCase());
+        if (new Set(keys).size !== keys.length || entries.some(([name, value]) =>
+          !/^[A-Za-z_][\w.:-]*$/.test(name) || !record(value) || Object.keys(value).some(k => !['v1', 'v2'].includes(k)) ||
+          typeof value.v1 !== 'number' || !Number.isFinite(value.v1) || typeof value.v2 !== 'number' || !Number.isFinite(value.v2))) invalid('Invalid or duplicate pulse source override');
+        for (const [index, [name, value]] of entries.entries()) {
+          if (index % 8 === 0) {
+            await new Promise<void>(resolve => setImmediate(resolve));
+            checkingLimits = true;
+            check(currentResult());
+            checkingLimits = false;
+          }
+          const input = changed.input;
+          if (input.format !== 'spice-ts') invalid('Pulse source overrides require native spice-ts JSON input');
+          const components = input.document?.circuit?.components;
+          if (!Array.isArray(components)) invalid('Expected native circuit components');
+          const matches = components.filter(c => typeof c.name === 'string' && c.name.toLowerCase() === name.toLowerCase());
+          const target = matches[0];
+          if (matches.length !== 1 || typeof target.type !== 'string' || !['V', 'I'].includes(target.type.toUpperCase()) ||
+            !record(target.params) || target.params.waveform !== 'pulse') invalid('Expected exactly one top-level pulse voltage or current source');
+          const levels = value as PulseSourceOverride;
+          changed = { ...changed, input: { ...input, document: { ...input.document, circuit: { ...input.document.circuit,
+            components: components.map(c => c === target ? { ...c, params: { ...c.params, v1: levels.v1, v2: levels.v2 } } : c),
           } } } };
         }
       }
