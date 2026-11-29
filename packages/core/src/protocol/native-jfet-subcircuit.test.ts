@@ -73,6 +73,7 @@ describe('native JFET subcircuit', () => {
     }
   });
   it.each([
+    ['malformed J name', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components[0]!.name = 'R1'; }, 'name'],
     ['missing model', (d: SpiceTsCircuitDocumentV1) => { delete d.subcircuits[0]!.components[0]!.model; }, 'model'],
     ['unknown model', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components[0]!.model = 'missing'; }, 'model'],
     ['level 2', (d: SpiceTsCircuitDocumentV1) => { d.models[0]!.params.LEVEL = 2; }, 'model'],
@@ -91,6 +92,13 @@ describe('native JFET subcircuit', () => {
     expect(await executeProtocolV1(native(d))).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST', details: { path: '/input/document/subcircuits/0/models' } } });
   });
 
+  it('accepts the subcircuit parameter alias and a lowercase J name', async () => {
+    const d = doc();
+    d.subcircuits[0]!.components[0]!.name = 'j1';
+    delete d.circuit.components[2]!.subcircuit;
+    d.circuit.components[2]!.params.subcircuit = 'CELL';
+    expect(await executeProtocolV1(native(d))).toMatchObject({ ok: true });
+  });
   it('does not drop AREA or M', async () => {
     const base = doc();
     const scaled = structuredClone(base);
@@ -102,6 +110,9 @@ describe('native JFET subcircuit', () => {
   });
   it.each([
     ['instance port count', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[2]!.ports.pop(); }, '/input/document/circuit/components/2/ports'],
+    ['unsupported instance parameter', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[2]!.params.BOGUS = 7; }, '/input/document/circuit/components/2/params/BOGUS'],
+    ['escaped instance parameter', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[2]!.params['bad/~key'] = 7; }, '/input/document/circuit/components/2/params/bad~1~0key'],
+    ['shadowed instance subcircuit', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[2]!.params.subcircuit = 'OTHER'; }, '/input/document/circuit/components/2/params/subcircuit'],
     ['duplicate model', (d: SpiceTsCircuitDocumentV1) => { d.models.push({ ...structuredClone(d.models[0]!), type: 'PJF' }); }, '/input/document/subcircuits/0/components/0/model'],
     ['invalid model parameter', (d: SpiceTsCircuitDocumentV1) => { d.models[0]!.params.BETA = 'bad'; }, '/input/document/models/0/params/BETA'],
     ['unsupported model parameter', (d: SpiceTsCircuitDocumentV1) => { d.models[0]!.params.BOGUS = 1; }, '/input/document/models/0/params/BOGUS'],

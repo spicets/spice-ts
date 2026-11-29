@@ -776,6 +776,7 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
         for (const field of ['id', 'name'] as const) {
           if (typeof component[field] !== 'string' || !/^\S+$/.test(component[field])) invalidNativeField(`${path}/${field}`);
         }
+        if (!/^j/i.test(component.name)) invalidNativeField(`${path}/name`);
         for (const [analysisIndex, analysis] of document.analyses.entries()) {
           if (!['op', 'dc'].includes(analysis.type)) invalidNativeField(`/input/document/analyses/${analysisIndex}/type`);
         }
@@ -797,8 +798,8 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
       if (def?.components.some(item => item.type.toUpperCase() === 'J')) {
         if (!Array.isArray(component.ports) || component.ports.length !== def.ports.length || component.ports.some(port => !port || typeof port.net !== 'string' || !/^\S+$/.test(port.net))) invalidNativeField(`${componentPath}/ports`);
         if (!component.params || typeof component.params !== 'object' || Array.isArray(component.params)) invalidNativeField(`${componentPath}/params`);
-        for (const [key, value] of Object.entries(component.params)) {
-          if (key !== 'subcircuit' && (typeof value !== 'number' || !Number.isFinite(value))) invalidNativeField(`${componentPath}/params/${jsonPointerSegment(key)}`);
+        for (const key of Object.keys(component.params)) {
+          if (key !== 'subcircuit' || component.subcircuit !== undefined) invalidNativeField(`${componentPath}/params/${jsonPointerSegment(key)}`);
         }
       }
     }
