@@ -4,7 +4,7 @@ import { measurementListSchema } from './measure.js';
 import { overrideComponent } from './sweep.js';
 
 export const MAX_MONTE_CARLO_RUNS = 1000;
-type Tolerance = { element: string; sigma: number; distribution: 'gaussian' | 'uniform' };
+type Tolerance = { element: string; sigma: number; distribution: 'gaussian' | 'uniform'; quantity?: 'value' | 'acMagnitude' };
 type Scalar = { value: number; unit: string };
 type Statistics = { count: number; unit: string; mean: number; std: number; min: number; max: number; p5: number; p95: number };
 
@@ -14,7 +14,7 @@ export const monteCarloProperties = {
   tolerances: { type: 'array', minItems: 1, maxItems: 128, items: {
     type: 'object', additionalProperties: false, required: ['element', 'sigma', 'distribution'], properties: {
       element: { type: 'string', minLength: 1 }, sigma: { type: 'number', minimum: 0, exclusiveMaximum: 0.5 },
-      distribution: { enum: ['gaussian', 'uniform'] },
+      distribution: { enum: ['gaussian', 'uniform'] }, quantity: { enum: ['value', 'acMagnitude'] },
     },
   } },
   measurements: measurementListSchema,
@@ -25,8 +25,9 @@ function invalid(message: string): never {
   throw { code: 'INVALID_REQUEST', message, phase: 'validation', retryable: false, details: {} } satisfies SpiceApiErrorV1;
 }
 
-/** Literal top-level passive values or native plain DC sources, never expressions or model cards. */
-function nominal(request: SimulationRequestV1, element: string): number {
+/** Literal top-level passive values, native plain DC sources, or explicit native AC magnitudes. */
+function nominal(request: SimulationRequestV1, element: string, quantity?: Tolerance['quantity']): number {
+  if (quantity === 'acMagnitude' && request.input.format !== 'spice-ts') invalid('AC magnitude tolerances require native spice-ts JSON');
   if (request.input.format === 'spice-ts') {
     const components = request.input.document?.circuit?.components;
     if (!Array.isArray(components)) invalid('Expected native circuit components');
@@ -36,6 +37,12 @@ function nominal(request: SimulationRequestV1, element: string): number {
     const type = element[0].toLowerCase();
     if (typeof component.type !== 'string' || component.type.toLowerCase() !== type) invalid(`Tolerance target ${element} must have matching component type`);
     const source = type === 'v' || type === 'i';
+    if (quantity === 'acMagnitude') {
+      if (!source || !record(component.params) || component.params.waveform !== 'ac') invalid('AC magnitude tolerances require an AC voltage or current source');
+      const magnitude = component.params.magnitude;
+      if (typeof magnitude !== 'number' || !Number.isFinite(magnitude) || magnitude <= 0) invalid('Nominal AC magnitude must be positive and finite');
+      return magnitude;
+    }
     if (source && (!record(component.params) || Object.keys(component.params).some(k => !['dc', 'waveform'].includes(k)) ||
       (component.params.waveform !== undefined && component.params.waveform !== 'dc'))) invalid('Tolerance targets require a plain DC source');
     const field = ({ r: 'resistance', c: 'capacitance', l: 'inductance', v: 'dc', i: 'dc' } as Record<string, string>)[type];
@@ -99,15 +106,16 @@ export async function runMonteCarlo(
   if (!Array.isArray(measurements) || !measurements.length || measurements.length > 128) invalid('Expected 1 through 128 measurements');
   const seen = new Set<string>();
   const targets = tolerances.map(raw => {
-    if (!record(raw) || Object.keys(raw).some(k => !['element', 'sigma', 'distribution'].includes(k))
+    if (!record(raw) || Object.keys(raw).some(k => !['element', 'sigma', 'distribution', 'quantity'].includes(k))
       || typeof raw.element !== 'string' || !/^[RCLVI][\w.:-]*$/i.test(raw.element)
       || typeof raw.sigma !== 'number' || !Number.isFinite(raw.sigma) || raw.sigma < 0 || raw.sigma >= 0.5
-      || !['gaussian', 'uniform'].includes(raw.distribution as string)) invalid('Invalid tolerance fields');
+      || !['gaussian', 'uniform'].includes(raw.distribution as string)
+      || (raw.quantity !== undefined && raw.quantity !== 'value' && raw.quantity !== 'acMagnitude')) invalid('Invalid tolerance fields');
     const tolerance = raw as Tolerance;
     const key = tolerance.element.toLowerCase();
     if (seen.has(key)) invalid('Duplicate tolerance target');
     seen.add(key);
-    return { ...tolerance, nominal: nominal(request, tolerance.element) };
+    return { ...tolerance, nominal: nominal(request, tolerance.element, tolerance.quantity) };
   });
   // Mulberry32; open interval prevents log(0) in the Box-Muller normal draw.
   let state = seed;
@@ -131,7 +139,7 @@ export async function runMonteCarlo(
         const input = changed.input;
         changed = { ...changed, input: { ...input, document: { ...input.document, circuit: { ...input.document.circuit,
           components: input.document.circuit.components.map(c => typeof c.name === 'string' && c.name.toLowerCase() === target.element.toLowerCase()
-            ? { ...c, params: { ...c.params, dc: value } } : c),
+            ? { ...c, params: { ...c.params, [target.quantity === 'acMagnitude' ? 'magnitude' : 'dc']: value } } : c),
         } } } };
       } else changed = overrideComponent(changed, target.element, value);
     }
