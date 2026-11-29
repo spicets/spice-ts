@@ -95,6 +95,7 @@ export interface SparamsArgs {
   includeStability?: boolean;
   includeGain?: boolean;
   transducerGain?: Terminations;
+  terminatedReflections?: Terminations;
 }
 export const sparamsInputSchema = {
   type: 'object', additionalProperties: false, required: ['netlist'],
@@ -106,6 +107,7 @@ export const sparamsInputSchema = {
     includeReciprocity: { type: 'boolean', description: 'Include the absolute dimensionless complex difference |Sij - Sji| at each sample. It depends on reference normalization; unequal-reference matrices cannot generally be judged reciprocal from this metric. This is not a dB ratio, passivity test or categorical verdict.' },
     includeStability: { type: 'boolean', description: 'Include sampled two-port Rollett stability metrics for equal positive real references. Not a global stability guarantee.' },
     transducerGain: { type: 'object', additionalProperties: false, required: ['source', 'load'], properties: Object.fromEntries(['source', 'load'].map(key => [key, { type: 'object', additionalProperties: false, required: ['real', 'imaginary'], properties: { real: { type: 'number' }, imaginary: { type: 'number' } } }])), description: 'Sampled transducer power gain for passive source and load reflection coefficients (magnitude < 1), relative to equal real port references.' },
+    terminatedReflections: { type: 'object', additionalProperties: false, required: ['source', 'load'], properties: Object.fromEntries(['source', 'load'].map(key => [key, { type: 'object', additionalProperties: false, required: ['real', 'imaginary'], properties: { real: { type: 'number' }, imaginary: { type: 'number' } } }])), description: 'Sampled input and output reflections with finite source and load gamma of magnitude < 1, referenced to equal positive real ports. Not a stability guarantee.' },
     includeGain: { type: 'boolean', description: 'Include sampled two-port MAG or potentially unstable MSG for equal positive real references. Not a global stability guarantee or a synthesis.' },
   },
 };
@@ -119,6 +121,7 @@ export const sparamsOutputSchema = {
       type: 'object', additionalProperties: false, required: ['frequencyHz', 'parameters'],
       properties: {
         frequencyHz: { type: 'number' },
+        terminatedReflections: { type: 'object', additionalProperties: false, required: ['input', 'output'], description: 'Loaded port reflections. Components are null with reason for a singular, denominator magnitude at most 32 machine epsilons times max(1, |Sii*gamma|), or nonrepresentable calculation.', properties: Object.fromEntries(['input', 'output'].map(key => [key, { type: 'object', additionalProperties: false, required: ['real', 'imaginary', 'reason'], properties: { real: nullable, imaginary: nullable, reason: { type: ['string', 'null'] } } }])) },
         transducerGain: { type: 'object', additionalProperties: false, required: ['linear', 'reason'], properties: { linear: nullable, reason: { type: ['string', 'null'] } }, description: 'Sampled transducer power gain, or null with reason if unavailable. Not a stability guarantee.' },
         gain: {
           type: 'object', additionalProperties: false, required: ['kind', 'linear', 'db', 'reason'],
@@ -150,7 +153,7 @@ export function sparamsInvalid(message: string, path?: string): never {
 export function sparamsArgs(args: unknown): SparamsArgs {
   if (!args || typeof args !== 'object' || Array.isArray(args)) sparamsInvalid('Expected S-parameter arguments');
   const a = args as Record<string, unknown>;
-  if (Object.keys(a).some(k => !['netlist', 'portPair', 'frequenciesHz', 'includeGroupDelay', 'includeReciprocity', 'includeStability', 'includeGain', 'transducerGain'].includes(k))
+  if (Object.keys(a).some(k => !['netlist', 'portPair', 'frequenciesHz', 'includeGroupDelay', 'includeReciprocity', 'includeStability', 'includeGain', 'transducerGain', 'terminatedReflections'].includes(k))
     || typeof a.netlist !== 'string' || !a.netlist.trim()
     || (a.includeGroupDelay !== undefined && typeof a.includeGroupDelay !== 'boolean')
     || (a.includeReciprocity !== undefined && typeof a.includeReciprocity !== 'boolean')
@@ -162,8 +165,9 @@ export function sparamsArgs(args: unknown): SparamsArgs {
       || !a.frequenciesHz.every(f => typeof f === 'number' && Number.isFinite(f) && f > 0)))) {
     sparamsInvalid('Expected netlist, optional one-based portPair [output,input], and positive finite frequenciesHz');
   }
-  if (a.transducerGain !== undefined) {
-    const t = a.transducerGain;
+  for (const key of ['transducerGain', 'terminatedReflections']) {
+    if (a[key] === undefined) continue;
+    const t = a[key];
     if (!t || typeof t !== 'object' || Array.isArray(t) || Object.keys(t).length !== 2
       || !['source', 'load'].every(key => {
         const c = (t as Record<string, unknown>)[key];
@@ -171,7 +175,7 @@ export function sparamsArgs(args: unknown): SparamsArgs {
         const { real, imaginary } = c as Record<string, unknown>;
         return typeof real === 'number' && Number.isFinite(real) && typeof imaginary === 'number'
           && Number.isFinite(imaginary) && Math.hypot(real, imaginary) < 1;
-      })) sparamsInvalid('Transducer gain requires passive finite complex source and load reflection coefficients');
+      })) sparamsInvalid(`${key === 'transducerGain' ? 'Transducer gain' : 'Terminated reflections'} requires passive finite complex source and load reflection coefficients`);
   }
   return a as unknown as SparamsArgs;
 }
@@ -285,6 +289,38 @@ function sampledGain(result: SParameterResult, index: number) {
   return { kind, linear, db: 10 * Math.log10(linear), reason: kind === 'MSG' ? 'Potentially unstable at this sample.' : null };
 }
 
+function sampledTerminatedReflections(result: SParameterResult, index: number, { source, load }: Terminations) {
+  const [s11, s12, s21, s22] = ['S_1_1', 'S_1_2', 'S_2_1', 'S_2_2'].map(key => result.vectors.get(key)![index]);
+  const calculate = (direct: Reflection, opposite: Reflection, gamma: Reflection) => {
+    const unavailable = () => ({ real: null, imaginary: null, reason: 'Singular, near-singular or nonrepresentable terminated reflection at this sample.' });
+    if (gamma.real === 0 && gamma.imaginary === 0) return { ...direct, reason: null };
+    let unsafe = false;
+    const times = (a: number, b: number) => {
+      const value = a * b;
+      if (!Number.isFinite(value) || (a !== 0 && b !== 0 && Math.abs(value) < 2 ** -1022)) unsafe = true;
+      return value;
+    };
+    const mul = (a: Reflection, b: Reflection): Reflection => ({ real: times(a.real, b.real) - times(a.imaginary, b.imaginary), imaginary: times(a.real, b.imaginary) + times(a.imaginary, b.real) });
+    const product = mul(opposite, gamma);
+    const denominator = { real: 1 - product.real, imaginary: -product.imaginary };
+    const magnitude = Math.hypot(denominator.real, denominator.imaginary);
+    if (!Number.isFinite(magnitude) || magnitude <= 32 * Number.EPSILON * Math.max(1, Math.hypot(product.real, product.imaginary))) return unavailable();
+    const numerator = mul(mul(s12, gamma), s21);
+    // Divide by a normalized denominator to avoid squaring a large magnitude.
+    const divide = (value: number) => {
+      const quotient = value / magnitude;
+      if (value !== 0 && Math.abs(quotient) < 2 ** -1022) unsafe = true;
+      return quotient;
+    };
+    const dr = divide(denominator.real), di = divide(denominator.imaginary);
+    const nr = divide(numerator.real), ni = divide(numerator.imaginary);
+    const real = direct.real + (times(nr, dr) + times(ni, di));
+    const imaginary = direct.imaginary + (times(ni, dr) - times(nr, di));
+    return !unsafe && Number.isFinite(real) && Number.isFinite(imaginary) ? { real, imaginary, reason: null } : unavailable();
+  };
+  return { input: calculate(s11, s22, load), output: calculate(s22, s11, source) };
+}
+
 function sampledTransducerGain(result: SParameterResult, index: number, { source, load }: Terminations) {
   const unavailable = () => ({ linear: null, reason: 'Singular or nonrepresentable transducer gain at this sample.' });
   let underflowed = false;
@@ -370,7 +406,7 @@ function sampledTransducerGain(result: SParameterResult, index: number, { source
 
 export function sparamsReport(results: SParameterResult[], args: SparamsArgs) {
   const { ports, referenceImpedances } = results[0];
-  if (args.includeStability || args.includeGain || args.transducerGain) {
+  if (args.includeStability || args.includeGain || args.transducerGain || args.terminatedReflections) {
     for (const result of results) {
       if (result.ports.length !== 2 || result.referenceImpedances.length !== 2
         || !Number.isFinite(result.referenceImpedances[0]) || result.referenceImpedances[0] <= 0
@@ -394,6 +430,7 @@ export function sparamsReport(results: SParameterResult[], args: SparamsArgs) {
       ...(args.includeStability ? { stability: sampledStability(result, index) } : {}),
       ...(args.includeGain ? { gain: sampledGain(result, index) } : {}),
       ...(args.transducerGain ? { transducerGain: sampledTransducerGain(result, index, args.transducerGain) } : {}),
+      ...(args.terminatedReflections ? { terminatedReflections: sampledTerminatedReflections(result, index, args.terminatedReflections) } : {}),
       parameters: Object.fromEntries(pairs.map(([i, j]) => {
         const vector = result.vectors.get(`S_${i}_${j}`)?.[index];
         if (!vector || !Number.isFinite(vector.real) || !Number.isFinite(vector.imaginary)) {
