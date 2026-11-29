@@ -745,7 +745,7 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
   for (const [index, subcircuit] of document.subcircuits.entries()) {
     for (const [componentIndex, component] of subcircuit.components.entries()) {
       validateResistorCoefficients(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
-      validateDiodeGeometry(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
+      validateNativeGeometry(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       if (jfet2Transient) validateTransientSource(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       if (['J', 'K'].includes(component.type.toUpperCase())) invalidNativeField(`/input/document/subcircuits/${index}/components/${componentIndex}/type`);
     }
@@ -754,7 +754,7 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
   for (const [index, component] of document.circuit.components.entries()) {
     const componentPath = `/input/document/circuit/components/${index}`;
     validateResistorCoefficients(component, componentPath);
-    validateDiodeGeometry(component, componentPath);
+    validateNativeGeometry(component, componentPath);
     if (jfet2Transient) validateTransientSource(component, componentPath);
     if (['V', 'I'].includes(component.type.toUpperCase()) && component.params.waveform === 'ac') {
       for (const field of ['dc', 'magnitude', 'phase']) {
@@ -1086,9 +1086,10 @@ function validateResistorCoefficients(component: CircuitComponentV1, path: strin
   }
 }
 
-function validateDiodeGeometry(component: CircuitComponentV1, path: string): void {
-  if (component.type.toUpperCase() !== 'D') return;
-  if (!Array.isArray(component.ports) || component.ports.length !== 2) invalidNativeField(`${path}/ports`);
+function validateNativeGeometry(component: CircuitComponentV1, path: string): void {
+  const type = component.type.toUpperCase();
+  if (type !== 'D' && type !== 'Q') return;
+  if (!Array.isArray(component.ports) || component.ports.length !== (type === 'D' ? 2 : 3)) invalidNativeField(`${path}/ports`);
   for (const [field, value] of Object.entries(component.params)) {
     if (field === 'modelName') {
       if (typeof value !== 'string') invalidNativeField(`${path}/params/modelName`);
@@ -1147,7 +1148,7 @@ function addComponent(circuit: Circuit, component: CircuitComponentV1): void {
       break;
     case 'I': circuit.addCurrentSource(component.name, named('p', 0), named('n', 1), waveform(p), optionalNumber(p, 'm')); break;
     case 'D': circuit.addDiode(component.name, named('anode', 0), named('cathode', 1), model, numberParamsExcept(p, ['modelName'])); break;
-    case 'Q': circuit.addBJT(component.name, named('collector', 0), named('base', 1), named('emitter', 2), required(model, 'model')); break;
+    case 'Q': circuit.addBJT(component.name, named('collector', 0), named('base', 1), named('emitter', 2), required(model, 'model'), undefined, undefined, numberParamsExcept(p, ['modelName'])); break;
     case 'J': {
       const params: JFETInstanceParams = {};
       for (const key of ['AREA', 'M', 'ICVDS', 'ICVGS'] as const) if (p[key] !== undefined) params[key] = p[key] as number;
