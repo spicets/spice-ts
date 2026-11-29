@@ -776,9 +776,31 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
       }
     }
   }
-  if (document.models.length || document.subcircuits.length || Object.keys(document).some(key =>
+  if (document.subcircuits.length || Object.keys(document).some(key =>
     !['format', 'schemaVersion', 'circuit', 'analyses', 'models', 'subcircuits'].includes(key))) {
     unsupported('native-document', 'Only flat native circuits without additional directives are supported');
+  }
+  const hasDiode = components.some(component => component.type.toUpperCase() === 'D');
+  if (document.models.length || hasDiode) {
+    if (nativeAnalysis.type !== 'op' || components.some(component => !['R', 'I', 'V', 'D'].includes(component.type.toUpperCase())) || Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) || Object.keys(nativeAnalysis).some(key => key !== 'type')) {
+      unsupported('native-diode-analysis', 'Native diode models require a flat R/I/V/D operating point');
+    }
+    const names = new Set<string>();
+    for (const model of document.models) {
+      if (model.type.toUpperCase() !== 'D') unsupported('native-model', 'Only diode models are supported');
+      if (!model.name || names.has(model.name.toUpperCase())) throw numericError('INVALID_CIRCUIT', 'Diode model names must be unique', 'validation');
+      names.add(model.name.toUpperCase());
+      const parameters = new Set<string>();
+      for (const [key, value] of Object.entries(model.params)) {
+        const name = key.toUpperCase();
+        if (parameters.has(name)) throw numericError('INVALID_CIRCUIT', `Duplicate diode model parameter ${key}`, 'validation');
+        parameters.add(name);
+        if (!['IS', 'N', 'RS', 'CJO', 'CJ0', 'VJ', 'M', 'FC', 'TT', 'BV', 'IBV'].includes(name)) unsupported('diode-model-parameter', `Unsupported diode model parameter ${key}`);
+        if (typeof value !== 'number' || !Number.isFinite(value) || (['IS', 'N', 'VJ', 'BV', 'IBV'].includes(name) && value <= 0) || (name === 'RS' && value < 0)) {
+          throw numericError('INVALID_CIRCUIT', `Invalid diode model parameter ${key}`, 'validation');
+        }
+      }
+    }
   }
   if (nativeAnalysis.type === 'tran') {
     if (Object.keys(nativeAnalysis).some(key => !['type', 'timestep', 'stopTime', 'startTime', 'maxTimestep'].includes(key)) ||
@@ -798,8 +820,19 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
   for (const component of components) {
     const type = component.type.toUpperCase();
     if (type === 'K' && (nativeAnalysis.type === 'ac' || nativeAnalysis.type === 'tran') && component.model === undefined && component.subcircuit === undefined) continue;
-    if ((hasCoupling && !['R', 'C', 'L', 'I', 'V'].includes(type)) || !['R', 'C', 'L', 'I', 'V', 'E', 'G', 'F', 'H'].includes(type) || component.model !== undefined || component.subcircuit !== undefined) {
+    if ((hasCoupling && !['R', 'C', 'L', 'I', 'V'].includes(type)) || !['R', 'C', 'L', 'I', 'V', 'E', 'G', 'F', 'H', 'D'].includes(type) || (type !== 'D' && component.model !== undefined) || component.subcircuit !== undefined) {
       unsupported('device', 'Only R, C, L, I, V, VCVS, VCCS, CCCS and CCVS devices are supported');
+    }
+    if (type === 'D') {
+      if (Object.keys(component).some(key => !['type', 'id', 'name', 'ports', 'params', 'model'].includes(key))) unsupported('diode-form', 'Only default two-terminal diode instances are supported');
+      if (typeof component.model !== 'string' || !document.models.some(model => model.name.toUpperCase() === component.model!.toUpperCase())) {
+        throw numericError('INVALID_CIRCUIT', `${component.name} requires a known diode model`, 'validation');
+      }
+      const ports = component.ports;
+      const named = ports.filter(port => ['anode', 'cathode'].includes(port.name)).length;
+      if (ports.length !== 2 || new Set(ports.map(port => port.name)).size !== 2 || (named !== 0 && named !== 2) || ports.some(port => typeof port.net !== 'string' || !port.net || (!['0', 'gnd'].includes(port.net.toLowerCase()) && !nets.has(port.net.toLowerCase())))) {
+        throw numericError('INVALID_CIRCUIT', `${component.name} requires valid diode ports`, 'validation');
+      }
     }
     if (type === 'E' || type === 'G' || type === 'F' || type === 'H') {
       const names = type === 'F' || type === 'H' ? ['outP', 'outN'] : ['outP', 'outN', 'ctrlP', 'ctrlN'];
@@ -830,7 +863,7 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
         throw numericError('INVALID_CIRCUIT', `${component.name} references an unknown net`, 'validation');
       }
     }
-    const allowed = type === 'R' ? ['resistance'] : type === 'C' ? ['capacitance'] : type === 'L' ? ['inductance'] : type === 'E' ? ['gain'] : type === 'F' || type === 'H' ? ['gain', 'controlSource'] : type === 'G' ? ['gm'] : nativeAnalysis.type === 'ac' ? ['dc', 'waveform', 'magnitude', 'phase'] : nativeAnalysis.type === 'tran' ? ['dc', 'waveform', 'v1', 'v2', 'delay', 'rise', 'fall', 'width', 'period', 'offset', 'amplitude', 'frequency', 'damping', 'phase', 'points', 'repeat', 'td1', 'tau1', 'td2', 'tau2', 'carrierFrequency', 'modulationIndex', 'signalFrequency', 'signalPhase', 'carrierPhase'] : ['dc', 'waveform'];
+    const allowed = type === 'D' ? [] : type === 'R' ? ['resistance'] : type === 'C' ? ['capacitance'] : type === 'L' ? ['inductance'] : type === 'E' ? ['gain'] : type === 'F' || type === 'H' ? ['gain', 'controlSource'] : type === 'G' ? ['gm'] : nativeAnalysis.type === 'ac' ? ['dc', 'waveform', 'magnitude', 'phase'] : nativeAnalysis.type === 'tran' ? ['dc', 'waveform', 'v1', 'v2', 'delay', 'rise', 'fall', 'width', 'period', 'offset', 'amplitude', 'frequency', 'damping', 'phase', 'points', 'repeat', 'td1', 'tau1', 'td2', 'tau2', 'carrierFrequency', 'modulationIndex', 'signalFrequency', 'signalPhase', 'carrierPhase'] : ['dc', 'waveform'];
     if (Object.keys(component.params).some(key => !allowed.includes(key)) ||
       (component.params.waveform !== undefined && component.params.waveform !== 'dc' && !(nativeAnalysis.type === 'ac' && component.params.waveform === 'ac') && !(nativeAnalysis.type === 'tran' && (component.params.waveform === 'pulse' || component.params.waveform === 'sin' || component.params.waveform === 'pwl' || component.params.waveform === 'exp' || component.params.waveform === 'sffm'))) ||
       (component.params.waveform !== 'ac' && component.params.magnitude !== undefined) ||
@@ -938,7 +971,15 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
     }
   }
   // Reuse core's native schema/compiler semantics, but perform the solve in WASM.
-  const nativeCircuit = circuitFromDocument(document);
+  // Core's native adapter preserves model spelling; normalize it without mutating the request.
+  const compileDocument = hasDiode ? {
+    ...document,
+    models: document.models.map(model => ({ ...model, params: Object.fromEntries(Object.entries(model.params).map(([key, value]) => [key.toUpperCase(), value])) })),
+    circuit: { ...document.circuit, components: components.map(component => component.type.toUpperCase() === 'D'
+      ? { ...component, model: document.models.find(model => model.name.toUpperCase() === component.model!.toUpperCase())!.name }
+      : component) },
+  } : document;
+  const nativeCircuit = circuitFromDocument(compileDocument);
   const compiled = nativeCircuit.compile();
   if (compiled.devices.length > componentLimit) throw resourceLimit('maxComponents', componentLimit, compiled.devices.length);
   const order = compiled.nodeCount + compiled.branchCount;
