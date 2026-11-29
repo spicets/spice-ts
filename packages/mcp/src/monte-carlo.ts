@@ -25,7 +25,7 @@ function invalid(message: string): never {
   throw { code: 'INVALID_REQUEST', message, phase: 'validation', retryable: false, details: {} } satisfies SpiceApiErrorV1;
 }
 
-/** Deliberately accepts literal top-level R/C/L values only, not expressions or model cards. */
+/** Literal top-level passive values or native plain DC sources, never expressions or model cards. */
 function nominal(request: SimulationRequestV1, element: string): number {
   if (request.input.format === 'spice-ts') {
     const components = request.input.document?.circuit?.components;
@@ -34,13 +34,17 @@ function nominal(request: SimulationRequestV1, element: string): number {
     if (matches.length !== 1) invalid(`Unknown or ambiguous top-level element: ${element}`);
     const component = matches[0];
     const type = element[0].toLowerCase();
-    if (typeof component.type !== 'string' || component.type.toLowerCase() !== type) invalid(`Tolerance target ${element} must have matching R/C/L component type`);
-    const field = ({ r: 'resistance', c: 'capacitance', l: 'inductance' } as Record<string, string>)[type];
+    if (typeof component.type !== 'string' || component.type.toLowerCase() !== type) invalid(`Tolerance target ${element} must have matching component type`);
+    const source = type === 'v' || type === 'i';
+    if (source && (!record(component.params) || Object.keys(component.params).some(k => !['dc', 'waveform'].includes(k)) ||
+      (component.params.waveform !== undefined && component.params.waveform !== 'dc'))) invalid('Tolerance targets require a plain DC source');
+    const field = ({ r: 'resistance', c: 'capacitance', l: 'inductance', v: 'dc', i: 'dc' } as Record<string, string>)[type];
     const value = component.params?.[field];
     if (typeof value !== 'number') invalid(`Tolerance target ${element} requires a literal numeric ${field}`);
-    if (!Number.isFinite(value) || value <= 0) invalid(`Nominal component value for ${element} must be finite and positive`);
+    if (!Number.isFinite(value) || (source ? value === 0 : value <= 0)) invalid(`Nominal component value for ${element} must be finite and ${source ? 'nonzero' : 'positive'}`);
     return value;
   }
+  if (/^[vi]/i.test(element)) invalid('DC source tolerances require native spice-ts JSON');
   if (request.input.format !== 'spice' || typeof request.input.source !== 'string') invalid('Monte Carlo requires SPICE text or native spice-ts JSON IR');
   let depth = 0; let control = false;
   const values: string[] = [];
@@ -96,7 +100,7 @@ export async function runMonteCarlo(
   const seen = new Set<string>();
   const targets = tolerances.map(raw => {
     if (!record(raw) || Object.keys(raw).some(k => !['element', 'sigma', 'distribution'].includes(k))
-      || typeof raw.element !== 'string' || !/^[RCL][\w.:-]*$/i.test(raw.element)
+      || typeof raw.element !== 'string' || !/^[RCLVI][\w.:-]*$/i.test(raw.element)
       || typeof raw.sigma !== 'number' || !Number.isFinite(raw.sigma) || raw.sigma < 0 || raw.sigma >= 0.5
       || !['gaussian', 'uniform'].includes(raw.distribution as string)) invalid('Invalid tolerance fields');
     const tolerance = raw as Tolerance;
@@ -120,9 +124,16 @@ export async function runMonteCarlo(
     for (const target of targets) {
       const draw = target.distribution === 'uniform' ? Math.sqrt(3) * (2 * random() - 1)
         : Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
+      // sigma is relative standard deviation: uniform draws span ±sqrt(3) sigma.
       const value = target.nominal * (1 + target.sigma * draw);
-      if (!Number.isFinite(value) || value <= 0) invalid('Perturbed component value is nonpositive or non-finite; reduce sigma');
-      changed = overrideComponent(changed, target.element, value);
+      if (!Number.isFinite(value) || value === 0 || Math.sign(value) !== Math.sign(target.nominal)) invalid('Perturbed component value crosses zero or is non-finite; reduce sigma');
+      if (/^[vi]/i.test(target.element) && changed.input.format === 'spice-ts') {
+        const input = changed.input;
+        changed = { ...changed, input: { ...input, document: { ...input.document, circuit: { ...input.document.circuit,
+          components: input.document.circuit.components.map(c => typeof c.name === 'string' && c.name.toLowerCase() === target.element.toLowerCase()
+            ? { ...c, params: { ...c.params, dc: value } } : c),
+        } } } };
+      } else changed = overrideComponent(changed, target.element, value);
     }
     const response = await execute(changed, measurements);
     if (response.isError) throw response.structuredContent!.error;

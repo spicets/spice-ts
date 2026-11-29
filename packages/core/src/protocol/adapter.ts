@@ -745,6 +745,7 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
   for (const [index, subcircuit] of document.subcircuits.entries()) {
     for (const [componentIndex, component] of subcircuit.components.entries()) {
       validateResistorCoefficients(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
+      validateDiodeGeometry(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       if (jfet2Transient) validateTransientSource(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       if (['J', 'K'].includes(component.type.toUpperCase())) invalidNativeField(`/input/document/subcircuits/${index}/components/${componentIndex}/type`);
     }
@@ -753,6 +754,7 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
   for (const [index, component] of document.circuit.components.entries()) {
     const componentPath = `/input/document/circuit/components/${index}`;
     validateResistorCoefficients(component, componentPath);
+    validateDiodeGeometry(component, componentPath);
     if (jfet2Transient) validateTransientSource(component, componentPath);
     if (['V', 'I'].includes(component.type.toUpperCase()) && component.params.waveform === 'ac') {
       for (const field of ['dc', 'magnitude', 'phase']) {
@@ -1084,6 +1086,18 @@ function validateResistorCoefficients(component: CircuitComponentV1, path: strin
   }
 }
 
+function validateDiodeGeometry(component: CircuitComponentV1, path: string): void {
+  if (component.type.toUpperCase() !== 'D') return;
+  if (!Array.isArray(component.ports) || component.ports.length !== 2) invalidNativeField(`${path}/ports`);
+  for (const [field, value] of Object.entries(component.params)) {
+    if (field === 'modelName') {
+      if (typeof value !== 'string') invalidNativeField(`${path}/params/modelName`);
+    } else if (!['AREA', 'M'].includes(field) || typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+      invalidNativeField(`${path}/params/${jsonPointerSegment(field)}`);
+    }
+  }
+}
+
 function invalidNativeField(path: string): never {
   throw new ProtocolExecutionError({ code: 'INVALID_REQUEST', message: `Invalid native field at ${path}`, phase: 'validation', retryable: false, details: { path } });
 }
@@ -1132,7 +1146,7 @@ function addComponent(circuit: Circuit, component: CircuitComponentV1): void {
         p.portnum === undefined ? undefined : { number: numberParam(p, 'portnum'), z0: optionalNumber(p, 'z0') ?? 50 });
       break;
     case 'I': circuit.addCurrentSource(component.name, named('p', 0), named('n', 1), waveform(p), optionalNumber(p, 'm')); break;
-    case 'D': circuit.addDiode(component.name, named('anode', 0), named('cathode', 1), model); break;
+    case 'D': circuit.addDiode(component.name, named('anode', 0), named('cathode', 1), model, numberParamsExcept(p, ['modelName'])); break;
     case 'Q': circuit.addBJT(component.name, named('collector', 0), named('base', 1), named('emitter', 2), required(model, 'model')); break;
     case 'J': {
       const params: JFETInstanceParams = {};
@@ -1287,7 +1301,9 @@ function apiError(code: SpiceApiErrorV1['code'], error: Error, phase: SpiceApiEr
 function wireApiError(error: SpiceApiErrorV1): SpiceApiErrorV1 {
   return {
     code: error.code,
-    message: wireMessage(error.message),
+    message: typeof error.details.path === 'string' && error.details.path !== ''
+      ? error.message.split(error.details.path).map(wireMessage).join(error.details.path)
+      : wireMessage(error.message),
     retryable: error.retryable,
     phase: error.phase,
     details: wireObject(error.details),
@@ -1337,7 +1353,9 @@ function wireMessage(message: string): string {
 function wireObject(value: JsonObject): JsonObject {
   return Object.fromEntries(Object.entries(value)
     .filter(([key]) => key.toLowerCase() !== 'stack')
-    .map(([key, entry]) => [key, wireValue(entry)]));
+    .map(([key, entry]) => [key, key === 'path' && typeof entry === 'string' ? entry
+      : key === 'sourcePaths' && Array.isArray(entry) ? entry.map(item => typeof item === 'string' ? item : wireValue(item))
+        : wireValue(entry)]));
 }
 
 function wireValue(value: JsonValue): JsonValue {
