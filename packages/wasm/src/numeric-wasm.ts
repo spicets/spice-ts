@@ -1006,7 +1006,11 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
   const pointCount = frequencyPointCount(compiledAnalysis, reltol, 'ac');
   const pointLimit = Math.min(NUMERIC_WASM_LIMITS.maxAcPoints, request.options?.limits?.maxResultPoints ?? Infinity);
   if (pointCount > pointLimit) throw resourceLimit('maxResultPoints', pointLimit, pointCount);
-  return { analysis: 'ac', compiled, order, frequenciesHz: frequencyGrid(compiledAnalysis, reltol, 'ac'), selection: selectNativeOpOutputs(request.outputs, compiled) };
+  const frequenciesHz = frequencyGrid(compiledAnalysis, reltol, 'ac');
+  if (frequenciesHz.length === 0 || frequenciesHz.some(frequency => !Number.isFinite(frequency))) {
+    throw numericError('INVALID_REQUEST', 'AC frequency grid is not representable', 'validation');
+  }
+  return { analysis: 'ac', compiled, order, frequenciesHz, selection: selectNativeOpOutputs(request.outputs, compiled) };
 }
 
 function selectNativeOpOutputs(outputs: SimulationRequestV1['outputs'], compiled: CompiledCircuit): PreparedLinearOp['selection'] {
