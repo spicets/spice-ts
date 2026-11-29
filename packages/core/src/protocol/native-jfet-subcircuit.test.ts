@@ -108,6 +108,20 @@ describe('native JFET subcircuit', () => {
     if (a?.type !== 'op' || b?.type !== 'op') throw new Error('expected OP');
     expect(Math.abs(b.currentsA.Vd! / a.currentsA.Vd! - 6)).toBeLessThan(1e-6);
   });
+  it('preserves a lowercase resistor body name and its load current', async () => {
+    const d = doc();
+    d.subcircuits[0]!.components.push({ type: 'R', id: 'Rextra', name: 'rextra', ports: [{ name: 'p', net: 'd' }, { name: 'n', net: '0' }], params: { resistance: 1000 } });
+    const result = await simulateProtocolV1(native(d));
+    const op = result.analyses[0];
+    if (op?.type !== 'op') throw new Error('expected OP');
+    expect(op.currentsA.Vd).toBeCloseTo(-0.004000000004, 10);
+  });
+  it.each(['*extra', '+extra', 'Cextra'])('rejects body resistor name %s that cannot serialize as a resistor', async name => {
+    const d = doc();
+    d.subcircuits[0]!.components.push({ type: 'R', id: 'Rextra', name, ports: [{ name: 'p', net: 'd' }, { name: 'n', net: '0' }], params: { resistance: 1000 } });
+    expect(await executeProtocolV1(native(d))).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST', phase: 'validation', details: { path: '/input/document/subcircuits/0/components/1/name' } } });
+  });
+
   it.each([
     ['instance port count', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[2]!.ports.pop(); }, '/input/document/circuit/components/2/ports'],
     ['unsupported instance parameter', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[2]!.params.BOGUS = 7; }, '/input/document/circuit/components/2/params/BOGUS'],

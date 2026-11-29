@@ -766,7 +766,7 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
         if (subcircuit.models !== undefined && (!Array.isArray(subcircuit.models) || subcircuit.models.length > 0)) invalidNativeField(`/input/document/subcircuits/${index}/models`);
         for (const [bodyIndex, body] of subcircuit.components.entries()) {
           const bodyPath = `/input/document/subcircuits/${index}/components/${bodyIndex}`;
-          if (!isSafeSubcircuitToken(body.name)) invalidNativeField(`${bodyPath}/name`);
+          if (!isSafeSubcircuitToken(body.name) || body.name[0]!.toUpperCase() !== body.type.toUpperCase()) invalidNativeField(`${bodyPath}/name`);
           if (!Array.isArray(body.ports) || body.ports.some(port => !port || !isSafeSubcircuitToken(port.net))) invalidNativeField(`${bodyPath}/ports`);
           const bodyModel = body.model ?? body.params?.modelName;
           if (bodyModel !== undefined && !isSafeSubcircuitToken(bodyModel)) invalidNativeField(`${bodyPath}/model`);
