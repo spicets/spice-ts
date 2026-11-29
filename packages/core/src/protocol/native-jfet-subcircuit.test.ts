@@ -123,4 +123,18 @@ describe('native JFET subcircuit', () => {
     expect(await executeProtocolV1(native(d))).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST', phase: 'validation', details: { path } } });
   });
 
+  it.each([
+    ['comma port and net', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.ports[0] = 'd,'; d.subcircuits[0]!.components[0]!.ports[0]!.net = 'd,'; }, '/input/document/subcircuits/0/ports'],
+    ['comment nested net', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components[0]!.ports[0]!.net = 'd//x'; }, '/input/document/subcircuits/0/components/0/ports'],
+    ['brace nested net', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components[0]!.ports[0]!.net = 'd{x'; }, '/input/document/subcircuits/0/components/0/ports'],
+    ['comma nested net', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components[0]!.ports[0]!.net = 'd,'; }, '/input/document/subcircuits/0/components/0/ports'],
+    ['comma nested name', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components[0]!.name = 'J,1'; }, '/input/document/subcircuits/0/components/0/name'],
+    ['malformed local models', (d: SpiceTsCircuitDocumentV1) => { (d.subcircuits[0] as unknown as { models: unknown }).models = {}; }, '/input/document/subcircuits/0/models'],
+    ['extra X field', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[2]!.model = 'IGNORED'; }, '/input/document/circuit/components/2/model'],
+    ['escaped J field', (d: SpiceTsCircuitDocumentV1) => { (d.subcircuits[0]!.components[0] as unknown as Record<string, unknown>)['bad/~key'] = 1; }, '/input/document/subcircuits/0/components/0/bad~1~0key'],
+  ] as const)('rejects review regression %s', async (_label, mutate, path) => {
+    const d = doc(); mutate(d);
+    expect(await executeProtocolV1(native(d))).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST', phase: 'validation', details: { path } } });
+  });
+
 });

@@ -760,10 +760,17 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
         for (const field of ['temperatureSweep', 'componentSweep', 'sourceSweep'] as const) {
           if (document[field] !== undefined) invalidNativeField(`/input/document/${field}`);
         }
-        if (typeof subcircuit.name !== 'string' || !/^\S+$/.test(subcircuit.name)) invalidNativeField(`/input/document/subcircuits/${index}/name`);
+        if (!isSafeSubcircuitToken(subcircuit.name)) invalidNativeField(`/input/document/subcircuits/${index}/name`);
         if (document.subcircuits.filter(item => item.name.toUpperCase() === subcircuit.name.toUpperCase()).length !== 1) invalidNativeField(`/input/document/subcircuits/${index}/name`);
-        if (!Array.isArray(subcircuit.ports) || subcircuit.ports.length === 0 || subcircuit.ports.some(port => typeof port !== 'string' || !/^\S+$/.test(port)) || new Set(subcircuit.ports.map(port => port.toUpperCase())).size !== subcircuit.ports.length) invalidNativeField(`/input/document/subcircuits/${index}/ports`);
-        if (subcircuit.models?.length) invalidNativeField(`/input/document/subcircuits/${index}/models`);
+        if (!Array.isArray(subcircuit.ports) || subcircuit.ports.length === 0 || subcircuit.ports.some(port => !isSafeSubcircuitToken(port)) || new Set(subcircuit.ports.map(port => port.toUpperCase())).size !== subcircuit.ports.length) invalidNativeField(`/input/document/subcircuits/${index}/ports`);
+        if (subcircuit.models !== undefined && (!Array.isArray(subcircuit.models) || subcircuit.models.length > 0)) invalidNativeField(`/input/document/subcircuits/${index}/models`);
+        for (const [bodyIndex, body] of subcircuit.components.entries()) {
+          const bodyPath = `/input/document/subcircuits/${index}/components/${bodyIndex}`;
+          if (!isSafeSubcircuitToken(body.name)) invalidNativeField(`${bodyPath}/name`);
+          if (!Array.isArray(body.ports) || body.ports.some(port => !port || !isSafeSubcircuitToken(port.net))) invalidNativeField(`${bodyPath}/ports`);
+          const bodyModel = body.model ?? body.params?.modelName;
+          if (bodyModel !== undefined && !isSafeSubcircuitToken(bodyModel)) invalidNativeField(`${bodyPath}/model`);
+        }
         validateNativeJFET(component, document, path);
         const modelName = (component.model ?? component.params.modelName) as string;
         const modelIndex = document.models.findIndex(candidate => candidate.name.toUpperCase() === modelName.toUpperCase());
@@ -796,6 +803,9 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
       const name = component.subcircuit ?? component.params?.subcircuit;
       const def = typeof name === 'string' ? document.subcircuits.find(item => item.name.toUpperCase() === name.toUpperCase()) : undefined;
       if (def?.components.some(item => item.type.toUpperCase() === 'J')) {
+        for (const key of Object.keys(component)) {
+          if (!['type', 'id', 'name', 'ports', 'params', 'subcircuit'].includes(key)) invalidNativeField(`${componentPath}/${jsonPointerSegment(key)}`);
+        }
         if (!Array.isArray(component.ports) || component.ports.length !== def.ports.length || component.ports.some(port => !port || typeof port.net !== 'string' || !/^\S+$/.test(port.net))) invalidNativeField(`${componentPath}/ports`);
         if (!component.params || typeof component.params !== 'object' || Array.isArray(component.params)) invalidNativeField(`${componentPath}/params`);
         for (const key of Object.keys(component.params)) {
@@ -1036,7 +1046,7 @@ function coreModel(model: CircuitModelV1): { name: string; type: string; params:
 
 function validateNativeJFET(component: CircuitComponentV1, document: SpiceTsCircuitDocumentV1, path: string): void {
   for (const key of Object.keys(component)) {
-    if (!['type', 'id', 'name', 'ports', 'params', 'model'].includes(key)) invalidNativeField(`${path}/${key}`);
+    if (!['type', 'id', 'name', 'ports', 'params', 'model'].includes(key)) invalidNativeField(`${path}/${jsonPointerSegment(key)}`);
   }
   if (!component.params || typeof component.params !== 'object' || Array.isArray(component.params)) invalidNativeField(`${path}/params`);
   const modelName = component.model ?? component.params?.modelName;
@@ -1091,6 +1101,11 @@ function validateNativeJFET(component: CircuitComponentV1, document: SpiceTsCirc
     } else if (!['AREA', 'M', 'ICVDS', 'ICVGS'].includes(field) || typeof value !== 'number'
       || !Number.isFinite(value) || (['AREA', 'M'].includes(field) && value <= 0)) invalidNativeField(`${path}/params/${field}`);
   }
+}
+
+// Serialized body identifiers must survive SPICE tokenization and comments unchanged.
+function isSafeSubcircuitToken(value: unknown): value is string {
+  return typeof value === 'string' && /^[^\s,()=;${}]+$/.test(value) && !value.includes('//');
 }
 
 function coreSubcircuit(subcircuit: SubcircuitV1): { name: string; ports: string[]; params: Record<string, number>; body: string[] } {
