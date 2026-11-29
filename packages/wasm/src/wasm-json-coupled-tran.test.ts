@@ -112,7 +112,7 @@ it('has no secondary response at zero K and reverses secondary polarity for oppo
   } finally { await wasm.close(); }
 });
 
-it.each<Record<string, number | string>>([{ dc: 1 }, { waveform: 'sin', offset: 0, amplitude: 1, frequency: 1000 }])('supports coupled transient source %s', async params => {
+it.each<Record<string, number | string>>([{ dc: 1 }, { waveform: 'sin', offset: 0, amplitude: 1, frequency: 1000 }, { waveform: 'exp', v1: 0, v2: 1, td1: 0.0001, tau1: 0.0002, td2: 0.002, tau2: 0.0002 }])('supports coupled transient source %s', async params => {
   const wasm = await createSpiceEngine({ backend: 'spice-ts-wasm' });
   try {
     const doc = document(0.8); doc.circuit.components[0]!.params = params;
@@ -120,14 +120,13 @@ it.each<Record<string, number | string>>([{ dc: 1 }, { waveform: 'sin', offset: 
   } finally { await wasm.close(); }
 });
 
-it('rejects coupled transients with dependent sources or out-of-scope waveforms', async () => {
+it('rejects coupled transients with dependent sources', async () => {
   const wasm = await createSpiceEngine({ backend: 'spice-ts-wasm' });
   try {
     const dependent = document(0.8);
     dependent.circuit.components.push({ type: 'G', name: 'G1', id: 'G1', ports: [{ name: 'outP', net: 'out' }, { name: 'outN', net: '0' }, { name: 'ctrlP', net: 'in' }, { name: 'ctrlN', net: '0' }], params: { gm: 1 } });
-    const exp = document(0.8); exp.circuit.components[0]!.params = { waveform: 'exp', v1: 0, v2: 1, td1: 0.0001, tau1: 0.0002, td2: 0.002, tau2: 0.0002 };
-    for (const doc of [dependent, exp]) for (const execute of [wasm.validate.bind(wasm), wasm.simulate.bind(wasm)]) {
-      expect(await execute(native(doc), { requestId: 'unsupported' })).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED_FEATURE', retryable: false } });
+    for (const execute of [wasm.validate.bind(wasm), wasm.simulate.bind(wasm)]) {
+      expect(await execute(native(dependent), { requestId: 'unsupported' })).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED_FEATURE', retryable: false } });
     }
   } finally { await wasm.close(); }
 });
