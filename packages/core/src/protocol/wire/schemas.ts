@@ -28,7 +28,11 @@ const measurement: Schema = { oneOf: [
   object(['name', 'kind', 'vector', 'when'], { name: measurementName, kind: { const: 'find' }, vector: measurementVector, when: crossing }),
   object(['name', 'kind', 'vector'], { name: measurementName, kind: { enum: ['avg', 'min', 'max', 'pp', 'rms', 'integ'] }, vector: measurementVector, from: number, to: number }),
 ] };
-const dcMeasurement: Schema = { oneOf: (measurement.oneOf as Schema[]).slice(1) };
+const dcCrossing: Schema = { ...crossing, not: { anyOf: [{ type: 'object', properties: { rise: {}, fall: {} }, required: ['rise', 'fall'] }, { type: 'object', properties: { rise: {}, cross: {} }, required: ['rise', 'cross'] }, { type: 'object', properties: { fall: {}, cross: {} }, required: ['fall', 'cross'] }] } };
+const dcMeasurement: Schema = { oneOf: [
+  object(['name', 'kind', 'trig', 'targ'], { name: measurementName, kind: { const: 'trig' }, trig: dcCrossing, targ: dcCrossing }),
+  ...(measurement.oneOf as Schema[]).slice(1),
+] };
 const tranMeasurement: Schema = { oneOf: [...measurement.oneOf as Schema[], object(['name', 'kind', 'crossing'], { name: measurementName, kind: { const: 'when' }, crossing })] };
 const acVector = { type: 'string', pattern: '^[vV](?:[mM]|[dD][bB]|[pP])\\([^\\s(),]+\\)$' };
 const frequency = { type: 'number', minimum: 0 };

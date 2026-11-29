@@ -55,7 +55,7 @@ describe('native DC measurements', () => {
     [[{ name: 'x', kind: 'find', vector: 'bad', at: 1 }], '/0/vector'],
     [[{ name: 'x', kind: 'min', vector: 'v(out)' }, { name: 'X', kind: 'max', vector: 'v(out)' }], '/1/name'],
     [Array.from({ length: 101 }, (_, i) => ({ name: `x${i}`, kind: 'min', vector: 'v(out)' })), ''],
-    [[{ name: 'x', kind: 'trig' }], '/0/kind'],
+    [[{ name: 'x', kind: 'trig' }], '/0/trig'],
   ])('rejects invalid DC measurements', async (entries, suffix) => {
     const input = request();
     if (input.input.format !== 'spice-ts') throw new Error('native');

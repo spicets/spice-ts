@@ -6,6 +6,7 @@ import { ProtocolExecutionError, type ProtocolExecutionGuard } from './execution
 import { measureCards } from '../measure/registry.js';
 import type { Circuit } from '../circuit.js';
 import type { SimulationResult } from '../results.js';
+import { realVector } from '../parser/control/vector.js';
 
 function invalid(path: string): never {
   throw new ProtocolExecutionError({ code: 'INVALID_REQUEST', phase: 'validation', retryable: false, message: `Invalid native measurement at ${path}`, details: { path } });
@@ -53,7 +54,6 @@ export function validateNativeMeasurements(request: SimulationRequestV1): void {
         if (analysis.type !== 'tran') invalid(`${at}/kind`);
         fields(o, ['name', 'kind', 'crossing'], at); crossing(o.crossing, `${at}/crossing`);
       } else if (o.kind === 'trig') {
-        if (analysis.type === 'dc') invalid(`${at}/kind`);
         fields(o, ['name', 'kind', 'trig', 'targ'], at); crossing(o.trig, `${at}/trig`); crossing(o.targ, `${at}/targ`);
       } else if (o.kind === 'find') {
         fields(o, ['name', 'kind', 'vector', 'at', 'when'], at);
@@ -105,6 +105,18 @@ export function nativeMeasurements(request: SimulationRequestV1, index: number, 
   if ((analysis.type !== 'tran' && analysis.type !== 'dc' && analysis.type !== 'ac') || !analysis.measurements) return undefined;
   const plot = measurePlot(directive, analysis.type === 'tran' ? { transient: result as TransientResult, warnings: [] } : analysis.type === 'dc' ? { dcSweep: result as DCSweepResult, warnings: [] } : { ac: result as ACResult, warnings: [] });
   if (!plot) return undefined;
+  if (analysis.type === 'dc' && plot.scale) {
+    const scale = plot.scale;
+    const resolve = plot.vector.bind(plot);
+    plot.vector = name => {
+      const match = /^v\(([^(),]+),([^(),]+)\)$/i.exec(name);
+      if (!match) return resolve(name);
+      const node = (name: string) => /^(?:0|gnd)$/i.test(name) ? scale.re.map(() => 0) : resolve(`v(${name})`)?.re;
+      const positive = node(match[1]);
+      const negative = node(match[2]);
+      return positive && negative ? realVector(name, positive.map((value, i) => value - negative[i]), scale) : undefined;
+    };
+  }
   const values = new Map<string, number>();
   return analysis.measurements.map((measurement, i) => {
     guard.checkpoint('solve:measurement');

@@ -13,6 +13,7 @@ export interface PowerMetricsArgs {
   includeCurrentRippleFactor?: boolean;
   includeCurrentExtrema?: boolean;
   includeVoltageRipple?: boolean;
+  includeVoltageRippleFactor?: boolean;
   includeCurrentCrestFactor?: boolean;
   includeVoltageCrestFactor?: boolean;
   includePowerFactor?: boolean;
@@ -26,7 +27,7 @@ interface ElementProbe { name: string; positive: string; negative: string; branc
 export interface PowerPlan { netlist: string; probes: ElementProbe[]; args: PowerMetricsArgs }
 export interface PowerReport {
   window: [number, number];
-  elements: { name: string; averagePowerW: number; energyJ: number; energySamples?: { timeS: number; energyJ: number }[]; absorbedEnergyJ?: number; returnedEnergyJ?: number; chargeC?: number; positiveChargeC?: number; negativeChargeC?: number; averageCurrentA?: number; minimumCurrentA?: number; minimumCurrentTimeS?: number; maximumCurrentA?: number; maximumCurrentTimeS?: number; rmsCurrentA: number; rmsPowerW?: number; rmsAcCurrentA?: number; currentRippleFactor?: number | null; currentRippleFactorReason?: 'zero_mean_current'; rmsAcVoltageV?: number; peakPowerW: number; peakTimeS: number; peakReturnedPowerW?: number; peakReturnedPowerTimeS?: number | null; peakAbsCurrentA?: number; currentCrestFactor?: number | null; voltageCrestFactor?: number | null; rmsVoltageV?: number; apparentPowerVA?: number; powerFactor?: number | null; powerFactorReason?: 'zero_apparent_power' }[];
+  elements: { name: string; averagePowerW: number; energyJ: number; energySamples?: { timeS: number; energyJ: number }[]; absorbedEnergyJ?: number; returnedEnergyJ?: number; chargeC?: number; positiveChargeC?: number; negativeChargeC?: number; averageCurrentA?: number; minimumCurrentA?: number; minimumCurrentTimeS?: number; maximumCurrentA?: number; maximumCurrentTimeS?: number; rmsCurrentA: number; rmsPowerW?: number; rmsAcCurrentA?: number; currentRippleFactor?: number | null; currentRippleFactorReason?: 'zero_mean_current'; rmsAcVoltageV?: number; averageVoltageV?: number; voltageRippleFactor?: number | null; voltageRippleFactorReason?: 'zero_mean_voltage'; peakPowerW: number; peakTimeS: number; peakReturnedPowerW?: number; peakReturnedPowerTimeS?: number | null; peakAbsCurrentA?: number; currentCrestFactor?: number | null; voltageCrestFactor?: number | null; rmsVoltageV?: number; apparentPowerVA?: number; powerFactor?: number | null; powerFactorReason?: 'zero_apparent_power' }[];
   efficiency: number | null;
   windowResults?: PowerReport[];
 }
@@ -42,6 +43,7 @@ export const powerMetricsProperties = {
   includeCurrentRippleFactor: { type: 'boolean' },
   includeCurrentExtrema: { type: 'boolean' },
   includeVoltageRipple: { type: 'boolean' },
+  includeVoltageRippleFactor: { type: 'boolean' },
   includeCurrentCrestFactor: { type: 'boolean' },
   includeVoltageCrestFactor: { type: 'boolean' },
   includePowerFactor: { type: 'boolean' },
@@ -58,7 +60,7 @@ const singlePowerReportSchema = {
     efficiency: { type: ['number', 'null'] },
     elements: { type: 'array', items: {
       type: 'object', required: ['name', 'averagePowerW', 'energyJ', 'rmsCurrentA', 'peakPowerW', 'peakTimeS'], additionalProperties: false,
-      properties: { energySamples: { type: 'array', minItems: 1, maxItems: 128, items: { type: 'object', required: ['timeS', 'energyJ'], additionalProperties: false, properties: { timeS: { type: 'number' }, energyJ: { type: 'number' } } } }, name: { type: 'string' }, ...Object.fromEntries(['averagePowerW', 'energyJ', 'absorbedEnergyJ', 'returnedEnergyJ', 'chargeC', 'positiveChargeC', 'negativeChargeC', 'averageCurrentA', 'minimumCurrentA', 'minimumCurrentTimeS', 'maximumCurrentA', 'maximumCurrentTimeS', 'rmsCurrentA', 'rmsPowerW', 'rmsAcCurrentA', 'rmsAcVoltageV', 'peakPowerW', 'peakTimeS', 'peakReturnedPowerW', 'peakAbsCurrentA', 'rmsVoltageV', 'apparentPowerVA'].map(k => [k, { type: 'number' }])), peakReturnedPowerTimeS: { type: ['number', 'null'] }, currentCrestFactor: { type: ['number', 'null'] }, currentRippleFactor: { type: ['number', 'null'] }, currentRippleFactorReason: { enum: ['zero_mean_current'] }, voltageCrestFactor: { type: ['number', 'null'] }, powerFactor: { type: ['number', 'null'] }, powerFactorReason: { enum: ['zero_apparent_power'] } },
+      properties: { energySamples: { type: 'array', minItems: 1, maxItems: 128, items: { type: 'object', required: ['timeS', 'energyJ'], additionalProperties: false, properties: { timeS: { type: 'number' }, energyJ: { type: 'number' } } } }, name: { type: 'string' }, ...Object.fromEntries(['averagePowerW', 'energyJ', 'absorbedEnergyJ', 'returnedEnergyJ', 'chargeC', 'positiveChargeC', 'negativeChargeC', 'averageCurrentA', 'minimumCurrentA', 'minimumCurrentTimeS', 'maximumCurrentA', 'maximumCurrentTimeS', 'rmsCurrentA', 'rmsPowerW', 'rmsAcCurrentA', 'rmsAcVoltageV', 'averageVoltageV', 'peakPowerW', 'peakTimeS', 'peakReturnedPowerW', 'peakAbsCurrentA', 'rmsVoltageV', 'apparentPowerVA'].map(k => [k, { type: 'number' }])), peakReturnedPowerTimeS: { type: ['number', 'null'] }, currentCrestFactor: { type: ['number', 'null'] }, currentRippleFactor: { type: ['number', 'null'] }, currentRippleFactorReason: { enum: ['zero_mean_current'] }, voltageRippleFactor: { type: ['number', 'null'] }, voltageRippleFactorReason: { enum: ['zero_mean_voltage'] }, voltageCrestFactor: { type: ['number', 'null'] }, powerFactor: { type: ['number', 'null'] }, powerFactorReason: { enum: ['zero_apparent_power'] } },
     } },
   },
 };
@@ -89,6 +91,7 @@ export function powerMetricsArgs(raw: unknown): PowerMetricsArgs {
   }
   if ((a.input === undefined) !== (a.output === undefined)) invalid('Provide both input and output designations');
   if (a.includeVoltageRipple !== undefined && typeof a.includeVoltageRipple !== 'boolean') invalid('Expected includeVoltageRipple to be a boolean');
+  if (a.includeVoltageRippleFactor !== undefined && typeof a.includeVoltageRippleFactor !== 'boolean') invalid('Expected includeVoltageRippleFactor to be a boolean');
   if (a.includeCurrentRipple !== undefined && typeof a.includeCurrentRipple !== 'boolean') invalid('Expected includeCurrentRipple to be a boolean');
   if (a.includeCurrentRippleFactor !== undefined && typeof a.includeCurrentRippleFactor !== 'boolean') invalid('Expected includeCurrentRippleFactor to be a boolean');
   if (a.includeCurrentExtrema !== undefined && typeof a.includeCurrentExtrema !== 'boolean') invalid('Expected includeCurrentExtrema to be a boolean');
@@ -182,8 +185,9 @@ export function powerMetrics(result: SimulationResultV1, plan: PowerPlan): Power
       const reference = values.every(value => Number.isFinite(value - candidate)) ? candidate : min / 2 + max / 2;
       return values.map(value => value - reference);
     };
-    const rippleVp = plan.args.includeVoltageRipple ? centered(vp) : vp;
-    const rippleVn = plan.args.includeVoltageRipple ? centered(vn) : vn;
+    const rippleVp = plan.args.includeVoltageRipple || plan.args.includeVoltageRippleFactor ? centered(vp) : vp;
+    const rippleVn = plan.args.includeVoltageRipple || plan.args.includeVoltageRippleFactor ? centered(vn) : vn;
+    let averageVoltageV = 0;
     let energy = 0; let absorbedEnergyJ = 0; let returnedEnergyJ = 0; let rmsScale = 0; let rmsNormalized = 0; let voltageScale = 0; let voltageNormalized = 0; let peakPowerW = -Infinity; let peakTimeS = start;
     const energySamples = plan.args.energyTimesS?.map(timeS => ({ timeS, energyJ: 0 }));
     let powerScale = 0; let powerNormalized = 0;
@@ -213,7 +217,8 @@ export function powerMetrics(result: SimulationResultV1, plan: PowerPlan): Power
       }
       const dv = vr - vl; const di = ir - il; const duration = right - left;
       if (plan.args.includeCurrentRipple || plan.args.includeCurrentRippleFactor) rippleSegments.push([il, ir, duration]);
-      if (plan.args.includeVoltageRipple) voltageRippleSegments.push([at(rippleVp, left) - at(rippleVn, left), at(rippleVp, right) - at(rippleVn, right), duration]);
+      if (plan.args.includeVoltageRipple || plan.args.includeVoltageRippleFactor) voltageRippleSegments.push([at(rippleVp, left) - at(rippleVn, left), at(rippleVp, right) - at(rippleVn, right), duration]);
+      if (plan.args.includeVoltageRippleFactor) averageVoltageV += (vl / 2 + vr / 2) * (duration / (stop - start));
       if (plan.args.includeCharge) chargeC += duration * (il / 2 + ir / 2);
       if (plan.args.includeChargeFlow) {
         if ((il < 0 && ir > 0) || (il > 0 && ir < 0)) {
@@ -347,6 +352,8 @@ export function powerMetrics(result: SimulationResultV1, plan: PowerPlan): Power
       ...(plan.args.includeCurrentRippleFactor ? { currentRippleFactor: meanCurrentNormalized === 0 ? null : (rippleRms(rippleSegments) / rmsScale) / Math.abs(meanCurrentNormalized),
         ...(meanCurrentNormalized === 0 ? { currentRippleFactorReason: 'zero_mean_current' as const } : {}) } : {}),
       ...(plan.args.includeVoltageRipple ? { rmsAcVoltageV: rippleRms(voltageRippleSegments) } : {}),
+      ...(plan.args.includeVoltageRippleFactor ? { averageVoltageV, voltageRippleFactor: averageVoltageV === 0 ? null : rippleRms(voltageRippleSegments) / Math.abs(averageVoltageV),
+        ...(averageVoltageV === 0 ? { voltageRippleFactorReason: 'zero_mean_voltage' as const } : {}) } : {}),
       ...(plan.args.includeEnergyFlow ? { absorbedEnergyJ, returnedEnergyJ } : {}),
       ...(plan.args.includeCharge ? { chargeC, averageCurrentA: chargeC / (stop - start) } : {}),
       ...(plan.args.includeChargeFlow ? { positiveChargeC, negativeChargeC } : {}),
