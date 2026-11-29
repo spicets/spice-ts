@@ -51,7 +51,7 @@ export function validateNativeMeasurements(request: SimulationRequestV1): void {
       if (typeof o.name !== 'string' || !name.test(o.name) || names.has(o.name.toLowerCase())) invalid(`${at}/name`);
       names.add(o.name.toLowerCase());
       if (o.kind === 'trig') {
-        if (analysis.type !== 'tran' && analysis.type !== 'dc') invalid(`${at}/kind`);
+
         fields(o, ['name', 'kind', 'trig', 'targ'], at); crossing(o.trig, `${at}/trig`); crossing(o.targ, `${at}/targ`);
       } else if (o.kind === 'find') {
         fields(o, ['name', 'kind', 'vector', 'at', 'when'], at);
