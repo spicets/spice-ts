@@ -838,8 +838,8 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
       unsupported('device-parameters', 'Only numeric passive values and DC sources are supported');
     }
     if (nativeAnalysis.type === 'tran' && (type === 'I' || type === 'V')) {
-      if (hasCoupling && component.params.waveform !== undefined && !['dc', 'pulse', 'sin', 'exp'].includes(String(component.params.waveform))) {
-        unsupported('device-parameters', 'Coupled transients support DC, PULSE, SIN and EXP sources only');
+      if (hasCoupling && component.params.waveform !== undefined && !['dc', 'pulse', 'sin', 'pwl', 'exp'].includes(String(component.params.waveform))) {
+        unsupported('device-parameters', 'Coupled transients support DC, PULSE, SIN, PWL and EXP sources only');
       }
       const pulseFields = ['v1', 'v2', 'delay', 'rise', 'fall', 'width', 'period'];
       const sinFields = ['offset', 'amplitude', 'frequency', 'delay', 'damping', 'phase'];
