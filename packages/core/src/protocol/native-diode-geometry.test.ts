@@ -92,7 +92,7 @@ describe('native diode geometry', () => {
       expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST', phase: 'validation', details: { path: `/input/document/circuit/components/1/params/${field}` } } });
     }
   });
-  it.each(['PJ', 'TEMP', 'DTEMP', 'THERMAL', 'unknown', 'x/y~z'])('rejects unsupported %s instead of dropping it', async field => {
+  it.each(['PJ', 'TEMP', 'DTEMP', 'THERMAL', 'unknown', 'x/y~z', 'spice-ts'])('rejects unsupported %s instead of dropping it', async field => {
     const doc = document();
     doc.circuit.components[1]!.params[field] = 1;
     const result = await executeProtocolV1(native(doc));
@@ -103,6 +103,12 @@ describe('native diode geometry', () => {
     doc.subcircuits.push({ name: 'cell', ports: ['a', 'b'], components: [{ type: 'D', id: 'Dsub', name: 'Dsub', ports: [{ name: 'anode', net: 'a' }, { name: 'cathode', net: 'b' }], model: 'DM', params: { AREA: 0 } }] });
     const result = await executeProtocolV1(native(doc));
     expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST', phase: 'validation', details: { path: '/input/document/subcircuits/0/components/0/params/AREA' } } });
+  });
+  it('preserves unsupported parameter pointers inside subcircuits', async () => {
+    const doc = document();
+    doc.subcircuits.push({ name: 'cell', ports: ['a', 'b'], components: [{ type: 'D', id: 'Dsub', name: 'Dsub', ports: [{ name: 'anode', net: 'a' }, { name: 'cathode', net: 'b' }], model: 'DM', params: { 'spice-ts': 1 } }] });
+    const result = await executeProtocolV1(native(doc));
+    expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST', phase: 'validation', message: 'Invalid native field at /input/document/subcircuits/0/components/0/params/spice-ts', details: { path: '/input/document/subcircuits/0/components/0/params/spice-ts' } } });
   });
   it('rejects a third thermal port', async () => {
     const doc = document();

@@ -1301,7 +1301,9 @@ function apiError(code: SpiceApiErrorV1['code'], error: Error, phase: SpiceApiEr
 function wireApiError(error: SpiceApiErrorV1): SpiceApiErrorV1 {
   return {
     code: error.code,
-    message: wireMessage(error.message),
+    message: typeof error.details.path === 'string' && error.details.path !== ''
+      ? error.message.split(error.details.path).map(wireMessage).join(error.details.path)
+      : wireMessage(error.message),
     retryable: error.retryable,
     phase: error.phase,
     details: wireObject(error.details),
@@ -1351,7 +1353,9 @@ function wireMessage(message: string): string {
 function wireObject(value: JsonObject): JsonObject {
   return Object.fromEntries(Object.entries(value)
     .filter(([key]) => key.toLowerCase() !== 'stack')
-    .map(([key, entry]) => [key, wireValue(entry)]));
+    .map(([key, entry]) => [key, key === 'path' && typeof entry === 'string' ? entry
+      : key === 'sourcePaths' && Array.isArray(entry) ? entry.map(item => typeof item === 'string' ? item : wireValue(item))
+        : wireValue(entry)]));
 }
 
 function wireValue(value: JsonValue): JsonValue {
