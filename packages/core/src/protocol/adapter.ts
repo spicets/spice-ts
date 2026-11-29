@@ -1091,7 +1091,7 @@ function validateDiodeGeometry(component: CircuitComponentV1, path: string): voi
   if (!Array.isArray(component.ports) || component.ports.length !== 2) invalidNativeField(`${path}/ports`);
   for (const [field, value] of Object.entries(component.params)) {
     if (field === 'modelName') {
-      if (typeof value !== 'string' || !/^\S+$/.test(value)) invalidNativeField(`${path}/params/modelName`);
+      if (typeof value !== 'string') invalidNativeField(`${path}/params/modelName`);
     } else if (!['AREA', 'M'].includes(field) || typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
       invalidNativeField(`${path}/params/${jsonPointerSegment(field)}`);
     }

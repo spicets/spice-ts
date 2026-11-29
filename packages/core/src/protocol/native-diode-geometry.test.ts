@@ -77,6 +77,13 @@ describe('native diode geometry', () => {
     if (a?.type !== 'op' || b?.type !== 'op') throw new Error('expected op');
     compare(a.currentsA.V1!, b.currentsA.V1!);
   });
+  it('preserves an empty modelName as the default model', async () => {
+    const doc = document({ modelName: '' });
+    delete doc.circuit.components[1]!.model;
+    doc.models = [];
+    const result = await executeProtocolV1(native(doc));
+    expect(result.ok).toBe(true);
+  });
   it.each(['AREA', 'M'])('rejects invalid %s with its exact path', async field => {
     for (const value of [0, -1, NaN, Infinity, -Infinity, '2']) {
       const doc = document();
