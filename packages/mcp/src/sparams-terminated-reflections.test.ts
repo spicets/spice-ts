@@ -68,6 +68,12 @@ describe('terminated reflection calculation', () => {
       expect(value.input).toEqual({ real: null, imaginary: null, reason: expect.stringContaining('nonrepresentable') });
     }
   });
+  it('reports division underflow independently instead of an exact zero reflection', () => {
+    const raw = matrix([c(0), c(1e-200), c(1), c(1e200)]);
+    const value = sparamsReport([raw], { netlist: 'x', terminatedReflections: { source: c(0), load: c(0.5) } }).points[0].terminatedReflections!;
+    expect(value.input).toEqual({ real: null, imaginary: null, reason: expect.stringContaining('nonrepresentable') });
+    expect(value.output).toEqual({ ...c(1e200), reason: null });
+  });
   it('agrees with an independently loaded resistor network via the public tool', async () => {
     const netlist = '* series and shunt resistor network\nV1 in 0 dc 0 ac 1 portnum 1 z0 50\nV2 out 0 dc 0 ac 0 portnum 2 z0 50\nR1 in out 25\nR2 out 0 100\n.sp lin 3 100 1000 0\n.end';
     // Gamma_L = 0.2 corresponds to 75 ohms. Zin = 25 + (100 || 75).

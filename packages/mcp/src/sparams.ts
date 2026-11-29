@@ -307,9 +307,15 @@ function sampledTerminatedReflections(result: SParameterResult, index: number, {
     if (!Number.isFinite(magnitude) || magnitude <= 32 * Number.EPSILON * Math.max(1, Math.hypot(product.real, product.imaginary))) return unavailable();
     const numerator = mul(mul(s12, gamma), s21);
     // Divide by a normalized denominator to avoid squaring a large magnitude.
-    const dr = denominator.real / magnitude, di = denominator.imaginary / magnitude;
-    const real = direct.real + (numerator.real / magnitude * dr + numerator.imaginary / magnitude * di);
-    const imaginary = direct.imaginary + (numerator.imaginary / magnitude * dr - numerator.real / magnitude * di);
+    const divide = (value: number) => {
+      const quotient = value / magnitude;
+      if (value !== 0 && Math.abs(quotient) < 2 ** -1022) unsafe = true;
+      return quotient;
+    };
+    const dr = divide(denominator.real), di = divide(denominator.imaginary);
+    const nr = divide(numerator.real), ni = divide(numerator.imaginary);
+    const real = direct.real + (times(nr, dr) + times(ni, di));
+    const imaginary = direct.imaginary + (times(ni, dr) - times(nr, di));
     return !unsafe && Number.isFinite(real) && Number.isFinite(imaginary) ? { real, imaginary, reason: null } : unavailable();
   };
   return { input: calculate(s11, s22, load), output: calculate(s22, s11, source) };
