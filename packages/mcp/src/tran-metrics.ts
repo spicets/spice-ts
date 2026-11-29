@@ -10,6 +10,7 @@ export interface TranMetricsArgs {
   settlingBandPercent?: number;
   riseTimePercent?: [number, number];
   timeRangeS?: [number, number];
+  statisticsOnly?: boolean;
   includeSignalStatistics?: boolean;
   includeStandardDeviation?: boolean;
 }
@@ -30,6 +31,7 @@ export const tranMetricsProperties = {
   referenceSignal: { type: 'string', minLength: 1, maxLength: 256 },
   analysis: { type: 'integer', minimum: 0 },
   step: { type: 'integer', minimum: 0 },
+  statisticsOnly: { type: 'boolean', default: false, description: 'Return only signal statistics; requires includeSignalStatistics and excludes transition options.' },
   includeSignalStatistics: { type: 'boolean', default: false },
   includeStandardDeviation: { type: 'boolean', default: false, description: 'Include time-weighted population standard deviation; requires includeSignalStatistics.' },
   timeRangeS: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: 'Increasing simulation-time bounds in seconds, within the selected trace.' },
@@ -37,7 +39,12 @@ export const tranMetricsProperties = {
   settlingBandPercent: { type: 'number', exclusiveMinimum: 0, exclusiveMaximum: 100, default: 2 },
   riseTimePercent: { type: 'array', items: { type: 'number', exclusiveMinimum: 0, exclusiveMaximum: 100 }, minItems: 2, maxItems: 2, default: [10, 90], description: 'Low and high transition-normalized percentages, in increasing order, for rise/fall time.' },
 };
+const statisticsSchema = {
+  type: 'object', required: ['mean', 'rms', 'peakToPeak', 'unit'], additionalProperties: false,
+  properties: { mean: { type: 'number' }, rms: { type: 'number' }, peakToPeak: { type: 'number' }, unit: { enum: ['V', 'A'] }, standardDeviation: { type: 'number', minimum: 0 } },
+};
 export const tranMetricsOutputSchemas = [
+  { type: 'object', required: ['signalStatistics'], additionalProperties: false, properties: { signalStatistics: statisticsSchema } },
   {
     type: 'object', required: [...metricNames, 'unit', 'slewUnit'], additionalProperties: false,
     properties: {
@@ -48,10 +55,7 @@ export const tranMetricsOutputSchemas = [
         type: 'object', required: ['referenceSignal', 'covariance', 'covarianceUnit', 'coefficient'], additionalProperties: false,
         properties: { referenceSignal: { type: 'string' }, covariance: { type: 'number' }, covarianceUnit: { enum: ['V*V', 'V*A', 'A*V', 'A*A'] }, coefficient: { type: ['number', 'null'], minimum: -1, maximum: 1 } },
       },
-      signalStatistics: {
-        type: 'object', required: ['mean', 'rms', 'peakToPeak', 'unit'], additionalProperties: false,
-        properties: { mean: { type: 'number' }, rms: { type: 'number' }, peakToPeak: { type: 'number' }, unit: { enum: ['V', 'A'] }, standardDeviation: { type: 'number', minimum: 0 } },
-      },
+      signalStatistics: statisticsSchema,
     },
   },
   {
@@ -71,6 +75,8 @@ export function tranMetricsArgs(raw: unknown): TranMetricsArgs {
     || (a.referenceSignal !== undefined && (typeof a.referenceSignal !== 'string' || !a.referenceSignal.length || a.referenceSignal.length > 256))
     || (a.analysis !== undefined && (!Number.isInteger(a.analysis) || (a.analysis as number) < 0))
     || (a.step !== undefined && (!Number.isInteger(a.step) || (a.step as number) < 0))
+    || (a.statisticsOnly !== undefined && typeof a.statisticsOnly !== 'boolean')
+    || (a.statisticsOnly === true && (a.includeSignalStatistics !== true || ['referenceSignal', 'initialValue', 'finalValue', 'settlingBandPercent', 'riseTimePercent'].some(key => key in a)))
     || (a.includeSignalStatistics !== undefined && typeof a.includeSignalStatistics !== 'boolean')
     || (a.includeStandardDeviation !== undefined && typeof a.includeStandardDeviation !== 'boolean')
     || (a.includeStandardDeviation === true && a.includeSignalStatistics !== true)
@@ -89,8 +95,51 @@ export function tranMetricsArgs(raw: unknown): TranMetricsArgs {
 
 const error = (code: MetricsError['error']['code'], message: string): MetricsError => ({ error: { code, message } });
 
+function signalStatistics(x: number[], y: number[], unit: 'V' | 'A', includeStandardDeviation?: boolean): { signalStatistics: NonNullable<TranMetrics['signalStatistics']> } | MetricsError {
+  const duration = x[x.length - 1] - x[0];
+  let scale = 0; let min = y[0]; let max = y[0];
+  for (const value of y) { scale = Math.max(scale, Math.abs(value)); min = Math.min(min, value); max = Math.max(max, value); }
+  let mean = 0; let rms = 0;
+  if (scale !== 0) {
+    for (let i = 1; i < x.length; i++) {
+      const rootWeight = Math.sqrt(x[i] - x[i - 1]) / Math.sqrt(duration);
+      const left = y[i - 1] / scale; const right = y[i] / scale;
+      const midpoint = y[i - 1] + (y[i] - y[i - 1]) / 2;
+      mean += (midpoint * rootWeight) * rootWeight;
+      // (a² + ab + b²)/3 = ((a+b)/2)² + ((a-b)/sqrt(12))².
+      rms = Math.hypot(rms, rootWeight * ((left + right) / 2), (rootWeight / Math.sqrt(12)) * (left - right));
+    }
+    rms *= scale;
+  }
+  const peakToPeak = max - min;
+  if (![mean, rms, peakToPeak].every(Number.isFinite)) return error('INVALID_DATA', 'Signal statistics arithmetic is not finite');
+  const signalStatistics: NonNullable<TranMetrics['signalStatistics']> = { mean, rms, peakToPeak, unit };
+  if (includeStandardDeviation) {
+    // Anchor near the time-weighted mean, not a potentially brief extreme.
+    // Subtract before scaling to preserve small ripple on a large DC offset.
+    let anchor = y[0];
+    for (const value of y) if (Math.abs(value - mean) < Math.abs(anchor - mean)) anchor = value;
+    const centered = peakToPeak === 0 ? y.map(() => 0) : y.map(value => (value - anchor) / peakToPeak);
+    let center = 0;
+    for (let i = 1; i < x.length; i++) {
+      const weight = (x[i] - x[i - 1]) / duration;
+      center += weight * (centered[i - 1] / 2 + centered[i] / 2);
+    }
+    let deviation = 0;
+    for (let i = 1; i < x.length; i++) {
+      const rootWeight = Math.sqrt(x[i] - x[i - 1]) / Math.sqrt(duration);
+      const left = centered[i - 1] - center; const right = centered[i] - center;
+      deviation = Math.hypot(deviation, rootWeight * (left / 2 + right / 2), rootWeight * ((left - right) / Math.sqrt(12)));
+    }
+    const standardDeviation = deviation * peakToPeak;
+    if (!Number.isFinite(standardDeviation)) return error('INVALID_DATA', 'Standard deviation arithmetic is not finite');
+    signalStatistics.standardDeviation = standardDeviation;
+  }
+  return { signalStatistics };
+}
+
 /** Endpoint levels default to first/last samples; no extrapolation. */
-export function tranMetrics(result: SimulationResultV1, args: TranMetricsArgs): TranMetrics | MetricsError {
+export function tranMetrics(result: SimulationResultV1, args: TranMetricsArgs): TranMetrics | { signalStatistics: NonNullable<TranMetrics['signalStatistics']> } | MetricsError {
   const selected = result.analyses.filter(a => args.analysis === undefined ? a.type === 'tran' : a.analysisIndex === args.analysis);
   if (!selected.length || selected.some(a => a.type !== 'tran') || new Set(selected.map(a => a.analysisIndex)).size !== 1) return error('NOT_TRANSIENT', 'Select exactly one transient analysis');
   const traces = args.step === undefined ? selected : selected.filter(a => (a.step?.index ?? 0) === args.step);
@@ -173,6 +222,7 @@ export function tranMetrics(result: SimulationResultV1, args: TranMetricsArgs): 
     if (clippedReference) { clippedReference.push(sampleReference(end)); reference = clippedReference; }
     x = clippedX; y = clippedY;
   }
+  if (args.statisticsOnly) return signalStatistics(x, y, match![1].toLowerCase() === 'v' ? 'V' : 'A', args.includeStandardDeviation);
   const initialValue = args.initialValue ?? y[0]; const finalValue = args.finalValue ?? y[y.length - 1];
   const delta = finalValue - initialValue;
   if (Math.abs(delta) <= Number.EPSILON * 16 * Math.max(Math.abs(initialValue), Math.abs(finalValue))) return error('NO_TRANSITION', 'Initial and final levels do not define a transition');
@@ -217,45 +267,9 @@ export function tranMetrics(result: SimulationResultV1, args: TranMetricsArgs): 
   };
   if (Object.values(metrics).some(v => typeof v === 'number' && !Number.isFinite(v))) return error('INVALID_DATA', 'Metric arithmetic is not finite');
   if (args.includeSignalStatistics) {
-    const duration = x[x.length - 1] - x[0];
-    let scale = 0; let min = y[0]; let max = y[0];
-    for (const value of y) { scale = Math.max(scale, Math.abs(value)); min = Math.min(min, value); max = Math.max(max, value); }
-    let mean = 0; let rms = 0;
-    if (scale !== 0) {
-      for (let i = 1; i < x.length; i++) {
-        const rootWeight = Math.sqrt(x[i] - x[i - 1]) / Math.sqrt(duration);
-        const left = y[i - 1] / scale; const right = y[i] / scale;
-        const midpoint = y[i - 1] + (y[i] - y[i - 1]) / 2;
-        mean += (midpoint * rootWeight) * rootWeight;
-        // (a² + ab + b²)/3 = ((a+b)/2)² + ((a-b)/sqrt(12))².
-        rms = Math.hypot(rms, rootWeight * ((left + right) / 2), (rootWeight / Math.sqrt(12)) * (left - right));
-      }
-      rms *= scale;
-    }
-    const peakToPeak = max - min;
-    if (![mean, rms, peakToPeak].every(Number.isFinite)) return error('INVALID_DATA', 'Signal statistics arithmetic is not finite');
-    metrics.signalStatistics = { mean, rms, peakToPeak, unit: metrics.unit };
-    if (args.includeStandardDeviation) {
-      // Anchor near the time-weighted mean, not a potentially brief extreme.
-      // Subtract before scaling to preserve small ripple on a large DC offset.
-      let anchor = y[0];
-      for (const value of y) if (Math.abs(value - mean) < Math.abs(anchor - mean)) anchor = value;
-      const centered = peakToPeak === 0 ? y.map(() => 0) : y.map(value => (value - anchor) / peakToPeak);
-      let center = 0;
-      for (let i = 1; i < x.length; i++) {
-        const weight = (x[i] - x[i - 1]) / duration;
-        center += weight * (centered[i - 1] / 2 + centered[i] / 2);
-      }
-      let deviation = 0;
-      for (let i = 1; i < x.length; i++) {
-        const rootWeight = Math.sqrt(x[i] - x[i - 1]) / Math.sqrt(duration);
-        const left = centered[i - 1] - center; const right = centered[i] - center;
-        deviation = Math.hypot(deviation, rootWeight * (left / 2 + right / 2), rootWeight * ((left - right) / Math.sqrt(12)));
-      }
-      const standardDeviation = deviation * peakToPeak;
-      if (!Number.isFinite(standardDeviation)) return error('INVALID_DATA', 'Standard deviation arithmetic is not finite');
-      metrics.signalStatistics.standardDeviation = standardDeviation;
-    }
+    const statistics = signalStatistics(x, y, metrics.unit, args.includeStandardDeviation);
+    if ('error' in statistics) return statistics;
+    metrics.signalStatistics = statistics.signalStatistics;
   }
   if (reference) {
     const duration = x[x.length - 1] - x[0];
