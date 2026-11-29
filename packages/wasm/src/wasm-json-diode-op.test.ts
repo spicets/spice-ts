@@ -97,7 +97,6 @@ describe('native diode WASM operating point', () => {
     ['instance geometry', (r: SimulationRequestV1) => { doc(r).circuit.components[2]!.params.AREA = 2; }],
     ['instance temperature', (r: SimulationRequestV1) => { doc(r).circuit.components[2]!.params.TEMP = 30; }],
     ['other model', (r: SimulationRequestV1) => { doc(r).models[0]!.type = 'NPN'; }],
-    ['AC', (r: SimulationRequestV1) => { doc(r).analyses = [{ type: 'ac', variation: 'lin', points: 2, startFreq: 1, stopFreq: 10 }]; }],
     ['transient', (r: SimulationRequestV1) => { doc(r).analyses = [{ type: 'tran', timestep: 0.1, stopTime: 1 }]; }],
     ['DC', (r: SimulationRequestV1) => { doc(r).analyses = [{ type: 'dc', source: 'V1', start: 0, stop: 1, step: 0.1 }]; }],
   ])('rejects %s with structured errors', async (_name, edit) => {
@@ -110,6 +109,17 @@ describe('native diode WASM operating point', () => {
         if (response.ok) throw new Error('Expected error');
         expect(['INVALID_CIRCUIT', 'INVALID_REQUEST', 'UNSUPPORTED_FEATURE']).toContain(response.error.code);
       }
+    } finally { await wasm.close(); }
+  });
+
+  it('accepts a native diode AC analysis', async () => {
+    const input = structuredClone(request);
+    doc(input).analyses = [{ type: 'ac', variation: 'lin', points: 2, startFreq: 1, stopFreq: 10 }];
+    const wasm = await createSpiceEngine({ backend: 'spice-ts-wasm' });
+    try {
+      expect(await wasm.validate(input, { requestId: 'ac' })).toMatchObject({ ok: true });
+      const result = await wasm.simulate(input, { requestId: 'ac' });
+      expect(result).toMatchObject({ ok: true, data: { analyses: [{ type: 'ac' }] } });
     } finally { await wasm.close(); }
   });
 

@@ -782,8 +782,14 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
   }
   const hasDiode = components.some(component => component.type.toUpperCase() === 'D');
   if (document.models.length || hasDiode) {
-    if (nativeAnalysis.type !== 'op' || components.some(component => !['R', 'I', 'V', 'D'].includes(component.type.toUpperCase())) || Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) || Object.keys(nativeAnalysis).some(key => key !== 'type')) {
-      unsupported('native-diode-analysis', 'Native diode models require a flat R/I/V/D operating point');
+    if (!['op', 'ac'].includes(nativeAnalysis.type) || components.some(component => !['R', 'I', 'V', 'D'].includes(component.type.toUpperCase())) || Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) || Object.keys(nativeAnalysis).some(key => !(nativeAnalysis.type === 'ac' ? ['type', 'variation', 'points', 'startFreq', 'stopFreq', 'measurements'] : ['type']).includes(key))) {
+      unsupported('native-diode-analysis', 'Native diode models require a flat R/I/V/D operating point or AC analysis');
+    }
+    if (nativeAnalysis.type === 'ac' && (!['lin', 'dec', 'oct'].includes(nativeAnalysis.variation) ||
+      !Number.isInteger(nativeAnalysis.points) || nativeAnalysis.points <= 0 ||
+      !Number.isFinite(nativeAnalysis.startFreq) || nativeAnalysis.startFreq <= 0 ||
+      !Number.isFinite(nativeAnalysis.stopFreq) || nativeAnalysis.stopFreq < nativeAnalysis.startFreq)) {
+      throw numericError('INVALID_REQUEST', 'Invalid native AC frequency range', 'validation');
     }
     const names = new Set<string>();
     for (const model of document.models) {
@@ -1000,7 +1006,11 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
   const pointCount = frequencyPointCount(compiledAnalysis, reltol, 'ac');
   const pointLimit = Math.min(NUMERIC_WASM_LIMITS.maxAcPoints, request.options?.limits?.maxResultPoints ?? Infinity);
   if (pointCount > pointLimit) throw resourceLimit('maxResultPoints', pointLimit, pointCount);
-  return { analysis: 'ac', compiled, order, frequenciesHz: frequencyGrid(compiledAnalysis, reltol, 'ac'), selection: selectNativeOpOutputs(request.outputs, compiled) };
+  const frequenciesHz = frequencyGrid(compiledAnalysis, reltol, 'ac');
+  if (frequenciesHz.length === 0 || frequenciesHz.some(frequency => !Number.isFinite(frequency))) {
+    throw numericError('INVALID_REQUEST', 'AC frequency grid is not representable', 'validation');
+  }
+  return { analysis: 'ac', compiled, order, frequenciesHz, selection: selectNativeOpOutputs(request.outputs, compiled) };
 }
 
 function selectNativeOpOutputs(outputs: SimulationRequestV1['outputs'], compiled: CompiledCircuit): PreparedLinearOp['selection'] {
