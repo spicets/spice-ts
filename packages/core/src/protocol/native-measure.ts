@@ -49,7 +49,10 @@ export function validateNativeMeasurements(request: SimulationRequestV1): void {
       const at = `${path}/${j}`; const o = object(entry, at);
       if (typeof o.name !== 'string' || !name.test(o.name) || names.has(o.name.toLowerCase())) invalid(`${at}/name`);
       names.add(o.name.toLowerCase());
-      if (o.kind === 'trig') {
+      if (o.kind === 'when') {
+        if (analysis.type !== 'tran') invalid(`${at}/kind`);
+        fields(o, ['name', 'kind', 'crossing'], at); crossing(o.crossing, `${at}/crossing`);
+      } else if (o.kind === 'trig') {
         if (analysis.type === 'dc') invalid(`${at}/kind`);
         fields(o, ['name', 'kind', 'trig', 'targ'], at); crossing(o.trig, `${at}/trig`); crossing(o.targ, `${at}/targ`);
       } else if (o.kind === 'find') {
@@ -73,6 +76,7 @@ function clause(c: import('./types.js').MeasurementCrossingV1, when = false): st
 }
 function card(m: TransientMeasurementV1 | AcMeasurementV1, analysis: 'tran' | 'dc' | 'ac'): string {
   const prefix = `.meas ${analysis} ${m.name} `;
+  if (m.kind === 'when') return `${prefix}when ${clause(m.crossing, true)}`;
   if (m.kind === 'trig') return `${prefix}trig ${clause(m.trig)} targ ${clause(m.targ)}`;
   if (m.kind === 'find') return `${prefix}find ${m.vector} ${'at' in m && m.at !== undefined ? `at=${m.at}` : `when ${clause(m.when!, true)}`}`;
   return `${prefix}${m.kind} ${m.vector}${m.from === undefined ? '' : ` from=${m.from}`}${m.to === undefined ? '' : ` to=${m.to}`}`;

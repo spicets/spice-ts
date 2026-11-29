@@ -11,6 +11,7 @@ export interface FourierResultV1 {
 }
 export interface MeasurementCrossingV1 { vector: string; value: number; rise?: number | 'last'; fall?: number | 'last'; cross?: number | 'last'; td?: number }
 export type TransientMeasurementV1 =
+  | { name: string; kind: 'when'; crossing: MeasurementCrossingV1 }
   | { name: string; kind: 'trig'; trig: MeasurementCrossingV1; targ: MeasurementCrossingV1 }
   | ({ name: string; kind: 'find'; vector: string } & ({ at: number; when?: never } | { when: MeasurementCrossingV1; at?: never }))
   | { name: string; kind: 'avg' | 'min' | 'max' | 'pp' | 'rms' | 'integ'; vector: string; from?: number; to?: number };
@@ -18,7 +19,7 @@ export type AcMeasurementV1 =
   | { name: string; kind: 'trig'; trig: MeasurementCrossingV1; targ: MeasurementCrossingV1 }
   | ({ name: string; kind: 'find'; vector: string } & ({ at: number; when?: never } | { when: MeasurementCrossingV1; at?: never }))
   | { name: string; kind: 'avg' | 'min' | 'max' | 'pp' | 'rms' | 'integ'; vector: string; from?: number; to?: number };
-export type DcMeasurementV1 = Exclude<TransientMeasurementV1, { kind: 'trig' }>;
+export type DcMeasurementV1 = Exclude<TransientMeasurementV1, { kind: 'trig' | 'when' }>;
 export type DcMeasurementResultV1 = TransientMeasurementResultV1;
 export type TransientMeasurementResultV1 = { name: string; value: number; unit?: string } | { name: string; diagnostic: { code: 'MEASUREMENT_FAILED'; message: string } };
 export interface TransientAnalysisV1 { type: 'tran'; timestep: number; stopTime: number; startTime?: number; maxTimestep?: number; uic?: true; fourier?: FourierAnalysisV1; measurements?: TransientMeasurementV1[] }
