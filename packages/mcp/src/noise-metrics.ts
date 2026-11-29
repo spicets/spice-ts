@@ -1,8 +1,9 @@
 import type { NoiseResult } from '@spice-ts/core';
 
-export interface NoiseMetricsArgs { includeOutputNoiseFlatness?: boolean; includeInputNoiseCrest?: boolean; includeOutputNoiseCrest?: boolean; includeInputNoiseSpread?: boolean; includeOutputNoiseSpread?: boolean; includeInputNoiseCentroid?: boolean; includeOutputNoiseCentroid?: boolean; includeInputNoisePeak?: boolean; includeOutputNoisePeak?: boolean; includeOutputNoiseBandFractions?: boolean; includeInputNoiseBandFractions?: boolean; bandHz?: [number, number]; bandsHz?: [number, number][]; spotFrequenciesHz?: number[]; signalRms?: number; outputSignalRms?: number; outputNoisePercentiles?: number[]; inputNoisePercentiles?: number[]; outputNoiseBandwidthAtHz?: number; inputNoiseBandwidthAtHz?: number }
+export interface NoiseMetricsArgs { includeInputNoiseFlatness?: boolean; includeOutputNoiseFlatness?: boolean; includeInputNoiseCrest?: boolean; includeOutputNoiseCrest?: boolean; includeInputNoiseSpread?: boolean; includeOutputNoiseSpread?: boolean; includeInputNoiseCentroid?: boolean; includeOutputNoiseCentroid?: boolean; includeInputNoisePeak?: boolean; includeOutputNoisePeak?: boolean; includeOutputNoiseBandFractions?: boolean; includeInputNoiseBandFractions?: boolean; bandHz?: [number, number]; bandsHz?: [number, number][]; spotFrequenciesHz?: number[]; signalRms?: number; outputSignalRms?: number; outputNoisePercentiles?: number[]; inputNoisePercentiles?: number[]; outputNoiseBandwidthAtHz?: number; inputNoiseBandwidthAtHz?: number }
 const positive = { type: 'number', exclusiveMinimum: 0 };
 export const noiseMetricsProperties = {
+  includeInputNoiseFlatness: { type: 'boolean', description: 'Include dimensionless geometric-to-arithmetic mean input-referred PSD over each sampled band, using piecewise-linear PSD in linear Hz. Not a physical analog whiteness guarantee.' },
   includeOutputNoiseFlatness: { type: 'boolean', description: 'Include dimensionless geometric-to-arithmetic mean output PSD over each sampled band, using piecewise-linear PSD in linear Hz. Not a physical analog whiteness guarantee.' },
   includeInputNoiseCrest: { type: 'boolean', description: 'Include peak input-referred PSD divided by mean input PSD for each band; a dimensionless spectral concentration, not waveform crest factor.' },
   includeOutputNoiseCrest: { type: 'boolean', description: 'Include peak output PSD divided by mean output PSD for each band; a dimensionless spectral concentration, not waveform crest factor.' },
@@ -33,6 +34,8 @@ const bandwidthProperties = {
   outputEquivalentNoiseBandwidthReason: { enum: ['zero reference density', 'nonrepresentable bandwidth'] },
 };
 const flatnessProperties = {
+  inputNoiseFlatness: { type: ['number', 'null'], minimum: 0, maximum: 1, description: 'Geometric-to-arithmetic mean input-referred PSD over the sampled, piecewise-linear band; null for zero power.' },
+  inputNoiseFlatnessReason: { const: 'zero integrated input noise' },
   outputNoiseFlatness: { type: ['number', 'null'], minimum: 0, maximum: 1, description: 'Geometric-to-arithmetic mean output PSD over the sampled, piecewise-linear band; null for zero power.' },
   outputNoiseFlatnessReason: { const: 'zero integrated output noise' },
 };
@@ -113,7 +116,8 @@ export function noiseMetricsArgs(raw: unknown): NoiseMetricsArgs {
   const a = raw as Record<string, unknown>;
   const hz = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v > 0;
   if (('request' in a) === ('netlist' in a) || ('netlist' in a && typeof a.netlist !== 'string')) invalid('Expected exactly one netlist or protocol-v1 request');
-  if (Object.keys(a).some(k => !['request', 'netlist', 'params', 'bandHz', 'bandsHz', 'spotFrequenciesHz', 'signalRms', 'outputSignalRms', 'outputNoisePercentiles', 'inputNoisePercentiles', 'outputNoiseBandwidthAtHz', 'inputNoiseBandwidthAtHz', 'includeOutputNoisePeak', 'includeInputNoisePeak', 'includeOutputNoiseBandFractions', 'includeInputNoiseBandFractions', 'includeOutputNoiseCentroid', 'includeInputNoiseCentroid', 'includeOutputNoiseSpread', 'includeInputNoiseSpread', 'includeOutputNoiseCrest', 'includeInputNoiseCrest', 'includeOutputNoiseFlatness'].includes(k))
+  if (Object.keys(a).some(k => !['request', 'netlist', 'params', 'bandHz', 'bandsHz', 'spotFrequenciesHz', 'signalRms', 'outputSignalRms', 'outputNoisePercentiles', 'inputNoisePercentiles', 'outputNoiseBandwidthAtHz', 'inputNoiseBandwidthAtHz', 'includeOutputNoisePeak', 'includeInputNoisePeak', 'includeOutputNoiseBandFractions', 'includeInputNoiseBandFractions', 'includeOutputNoiseCentroid', 'includeInputNoiseCentroid', 'includeOutputNoiseSpread', 'includeInputNoiseSpread', 'includeOutputNoiseCrest', 'includeInputNoiseCrest', 'includeOutputNoiseFlatness', 'includeInputNoiseFlatness'].includes(k))
+    || ('includeInputNoiseFlatness' in a && typeof a.includeInputNoiseFlatness !== 'boolean')
     || ('includeOutputNoiseFlatness' in a && typeof a.includeOutputNoiseFlatness !== 'boolean')
     || ('includeInputNoiseCrest' in a && typeof a.includeInputNoiseCrest !== 'boolean')
     || ('includeOutputNoiseCrest' in a && typeof a.includeOutputNoiseCrest !== 'boolean')
@@ -386,12 +390,11 @@ export function noiseMetrics(spectrum: NoiseResult, args: NoiseMetricsArgs) {
   };
   // NoiseResult holds amplitudes. Integrate their piecewise-linear squared PSD,
   // using log-sum-exp to avoid overflow and scale dependence at extreme levels.
-  const flatness = (selectedBand: number[], rms: number): { outputNoiseFlatness?: number | null; outputNoiseFlatnessReason?: 'zero integrated output noise' } => {
-    if (!args.includeOutputNoiseFlatness) return {};
+  const flatnessValue = (selectedBand: number[], rms: number, densities: number[]): number | null => {
     const width = selectedBand[1] - selectedBand[0];
     if (!(width > 0) || !Number.isFinite(width)) invalid('Invalid flatness band');
-    if (rms === 0) return { outputNoiseFlatness: null, outputNoiseFlatnessReason: 'zero integrated output noise' };
-    const scale = out.reduce((max, value) => Math.max(max, value), 0);
+    if (rms === 0) return null;
+    const scale = densities.reduce((max, value) => Math.max(max, value), 0);
     const logDensity = (value: number) => {
       if (value === 0) return -Infinity;
       const ratio = value / scale;
@@ -412,7 +415,7 @@ export function noiseMetrics(spectrum: NoiseResult, args: NoiseMetricsArgs) {
       const left = Math.max(selectedBand[0], f[i - 1]); const right = Math.min(selectedBand[1], f[i]);
       if (right <= left) continue;
       const span = f[i] - f[i - 1];
-      const a = logDensity(out[i - 1]); const b = logDensity(out[i]);
+      const a = logDensity(densities[i - 1]); const b = logDensity(densities[i]);
       const l = mix(a, b, left - f[i - 1], f[i] - left, span);
       const r = mix(a, b, right - f[i - 1], f[i] - right, span);
       const weight = (right - left) / width;
@@ -426,10 +429,20 @@ export function noiseMetrics(spectrum: NoiseResult, args: NoiseMetricsArgs) {
       geometricLog += weight * (high + correction);
       arithmeticLog = add(arithmeticLog, Math.log(weight) + add(l, r) - Math.LN2);
     }
-    if (zeroInterval) return { outputNoiseFlatness: 0 };
+    if (zeroInterval) return 0;
     const value = Math.exp(geometricLog - arithmeticLog);
     if (!(value > 0) || !Number.isFinite(value) || value > 1 + 16 * Number.EPSILON) invalid('Flatness is unrepresentable');
-    return { outputNoiseFlatness: Math.min(1, value) };
+    return Math.min(1, value);
+  };
+  const flatness = (selectedBand: number[], rms: number): { outputNoiseFlatness?: number | null; outputNoiseFlatnessReason?: 'zero integrated output noise' } => {
+    if (!args.includeOutputNoiseFlatness) return {};
+    const value = flatnessValue(selectedBand, rms, out);
+    return value === null ? { outputNoiseFlatness: null, outputNoiseFlatnessReason: 'zero integrated output noise' as const } : { outputNoiseFlatness: value };
+  };
+  const inputFlatness = (selectedBand: number[], rms: number): { inputNoiseFlatness?: number | null; inputNoiseFlatnessReason?: 'zero integrated input noise' } => {
+    if (!args.includeInputNoiseFlatness) return {};
+    const value = flatnessValue(selectedBand, rms, input);
+    return value === null ? { inputNoiseFlatness: null, inputNoiseFlatnessReason: 'zero integrated input noise' as const } : { inputNoiseFlatness: value };
   };
   const crestValue = (selectedBand: number[], rms: number, densities: number[]) => {
     const peak = peakDensity(densities, selectedBand).density;
@@ -441,7 +454,7 @@ export function noiseMetrics(spectrum: NoiseResult, args: NoiseMetricsArgs) {
     const value = ratio * ratio;
     return value;
   };
-  const crest = (selectedBand: number[], rms: number) => {
+  const crest = (selectedBand: number[], rms: number): { outputNoiseSpectralCrest?: number | null; outputNoiseSpectralCrestReason?: string } => {
     if (!args.includeOutputNoiseCrest) return {};
     if (rms === 0) return { outputNoiseSpectralCrest: null, outputNoiseSpectralCrestReason: 'zero integrated output noise' };
     const value = crestValue(selectedBand, rms, out);
@@ -449,7 +462,7 @@ export function noiseMetrics(spectrum: NoiseResult, args: NoiseMetricsArgs) {
       ? { outputNoiseSpectralCrest: Math.max(1, value) }
       : { outputNoiseSpectralCrest: null, outputNoiseSpectralCrestReason: 'nonrepresentable crest' };
   };
-  const inputCrest = (selectedBand: number[], rms: number) => {
+  const inputCrest = (selectedBand: number[], rms: number): { inputNoiseSpectralCrest?: number | null; inputNoiseSpectralCrestReason?: string } => {
     if (!args.includeInputNoiseCrest) return {};
     if (rms === 0) return { inputNoiseSpectralCrest: null, inputNoiseSpectralCrestReason: 'zero integrated input noise' };
     // A flat PSD has exactly unit crest, independent of rounding in RMS integration.
@@ -471,7 +484,7 @@ export function noiseMetrics(spectrum: NoiseResult, args: NoiseMetricsArgs) {
       : integratedPrimaryInputNoiseRms === 0 ? { inputNoisePowerFraction: null, inputNoisePowerFractionReason: 'zero integrated input noise' }
         : { inputNoisePowerFraction: (integratedInputNoiseRms / integratedPrimaryInputNoiseRms) ** 2 };
     return { bandHz, integratedOutputNoiseVrms, integratedInputNoiseRms, inputUnit, ...bandwidth(integratedOutputNoiseVrms, bandHz), ...inputBandwidth(integratedInputNoiseRms, bandHz),
-      ...fraction, ...inputFraction, ...flatness(bandHz, integratedOutputNoiseVrms), ...centroid(bandHz), ...spread(bandHz), ...crest(bandHz, integratedOutputNoiseVrms), ...inputCrest(bandHz, integratedInputNoiseRms) };
+      ...fraction, ...inputFraction, ...flatness(bandHz, integratedOutputNoiseVrms), ...inputFlatness(bandHz, integratedInputNoiseRms), ...centroid(bandHz), ...spread(bandHz), ...crest(bandHz, integratedOutputNoiseVrms), ...inputCrest(bandHz, integratedInputNoiseRms) };
   });
   const calculatePercentiles = (densities: number[], rms: number, requested: number[] | undefined, reason: string) => {
     const percentileScale = densities.every((density, i) => density <= 2 ** -512 ||
@@ -541,7 +554,7 @@ export function noiseMetrics(spectrum: NoiseResult, args: NoiseMetricsArgs) {
   };
   const percentiles = calculatePercentiles(out, integratedOutputNoiseVrms, args.outputNoisePercentiles, 'zero integrated output noise');
   const inputPercentiles = calculatePercentiles(input, integratedInputNoiseRms, args.inputNoisePercentiles, 'zero integrated input noise');
-  return { bandHz: band, integratedOutputNoiseVrms, integratedInputNoiseRms, inputUnit, spots, method, ...flatness(band, integratedOutputNoiseVrms), ...centroid(band), ...spread(band), ...crest(band, integratedOutputNoiseVrms), ...inputCrest(band, integratedInputNoiseRms), ...bandwidth(integratedOutputNoiseVrms, band), ...inputBandwidth(integratedInputNoiseRms, band),
+  return { bandHz: band, integratedOutputNoiseVrms, integratedInputNoiseRms, inputUnit, spots, method, ...flatness(band, integratedOutputNoiseVrms), ...inputFlatness(band, integratedInputNoiseRms), ...centroid(band), ...spread(band), ...crest(band, integratedOutputNoiseVrms), ...inputCrest(band, integratedInputNoiseRms), ...bandwidth(integratedOutputNoiseVrms, band), ...inputBandwidth(integratedInputNoiseRms, band),
     ...(outputPeak === undefined ? {} : { outputNoisePeak: { frequencyHz: outputPeak.frequencyHz, outputNoiseVPerSqrtHz: outputPeak.density } }),
     ...(inputPeak === undefined ? {} : { inputNoisePeak: { frequencyHz: inputPeak.frequencyHz, inputNoisePerSqrtHz: inputPeak.density } }),
     ...(bandResults === undefined ? {} : { bandResults }),
