@@ -56,6 +56,27 @@ describe('time-weighted percentile', () => {
     }
   });
 
+  it('keeps wide-range percentiles accurate across short durations', () => {
+    for (const duration of [1e-16, 1e-15, 1]) {
+      const trace = { ...ramp, analyses: [{ ...ramp.analyses[0], timeS: [0, duration], voltagesV: { out: [-1e308, 1e308] } }] };
+      const results = measureResult(trace, [0, 25, 50, 75, 100].map(percentile => ({ ...item, percentile }))).measurements;
+      for (const [i, expected] of [-1, -0.5, 0, 0.5, 1].entries()) {
+        expect(results[i]).toMatchObject({ unit: 'V' });
+        const result = results[i];
+        expect('value' in result && result.value / 1e308).toBeCloseTo(expected, 14);
+      }
+    }
+  });
+
+  it('keeps large finite-range percentiles accurate over short durations', () => {
+    for (const duration of [1e-16, 1e-15]) {
+      const trace = { ...ramp, analyses: [{ ...ramp.analyses[0], timeS: [0, duration], voltagesV: { out: [-8e307, 8e307] } }] };
+      const result = measureResult(trace, [{ ...item, percentile: 50 }]).measurements[0];
+      expect(result).toMatchObject({ unit: 'V' });
+      expect('value' in result && result.value / 8e307).toBeCloseTo(0, 14);
+    }
+  });
+
   it('returns finite extrema even when their difference overflows', () => {
     const trace = { ...ramp, analyses: [{ ...ramp.analyses[0], timeS: [0, 1], voltagesV: { out: [-1e308, 1e308] } }] };
     expect(measureResult(trace, [0, 100].map(percentile => ({ ...item, percentile }))).measurements).toEqual([-1e308, 1e308].map(value => ({ value, unit: 'V' })));

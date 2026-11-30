@@ -220,7 +220,7 @@ function divideExpansion(a: Expansion, b: Expansion): Expansion {
 // endpoint events per segment, then sweep the piecewise-linear CDF and invert
 // its first interval or jump reaching the target. The normal sweep is
 // O(n log n); near-target CDF re-evaluations can take O(n²) in the worst case.
-function timePercentile(points: number[], samples: number[], percentile: number): number {
+function timePercentile(points: number[], samples: number[], percentile: number, normalized = false): number {
   if (percentile === 0 || percentile === 100) {
     let extreme = samples[0];
     for (let i = 1; i < samples.length; i++) {
@@ -230,9 +230,15 @@ function timePercentile(points: number[], samples: number[], percentile: number)
   }
   let min = samples[0]; let max = samples[0];
   for (const sample of samples) { min = Math.min(min, sample); max = Math.max(max, sample); }
-  // Halving finite levels keeps their full span representable during density,
-  // CDF and inversion arithmetic; restore the original units at the end.
-  if (!Number.isFinite(max - min)) return 2 * timePercentile(points, samples.map(sample => sample / 2), percentile);
+  // Normalize both axes if the overall density is subnormal or the value span
+  // overflows, to avoid losing precision when inverting the CDF.
+  const span = max - min;
+  const duration = points[points.length - 1] - points[0];
+  if (!normalized && (!Number.isFinite(span) || (span > 0 && duration / span < 2 ** -1022))) {
+    const scale = Math.max(Math.abs(min), Math.abs(max));
+    if (!Number.isFinite(duration) || duration <= 0) return NaN;
+    return scale * timePercentile(points.map(point => (point - points[0]) / duration), samples.map(sample => sample / scale), percentile, true);
+  }
   const events: { level: number; slope: number; mass: number; segment: number }[] = [];
   for (let i = 1; i < points.length; i++) {
     const duration = points[i] - points[i - 1];
