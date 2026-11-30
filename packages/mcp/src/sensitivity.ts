@@ -1,7 +1,8 @@
 import type { SensitivityResult } from '@spice-ts/core';
 
 interface SensitivitySweep { type: 'dec' | 'oct' | 'lin'; points: number; fstart: number; fstop: number }
-export interface SensitivityArgs { netlist: string; output: string; analysis: 'dc' | 'ac'; top?: number; sweep?: SensitivitySweep }
+interface ParameterSelector { device: string; parameter: string }
+export interface SensitivityArgs { netlist: string; output: string; analysis: 'dc' | 'ac'; top?: number; sweep?: SensitivitySweep; parameterSelectors?: ParameterSelector[] }
 const entryProperties = {
   device: { type: 'string' }, parameter: { type: 'string' }, value: { type: 'number' },
   absolute: { type: 'number' }, normalised: { type: 'number' },
@@ -19,6 +20,10 @@ export const sensitivityInputSchema = {
   properties: {
     netlist: { type: 'string', minLength: 1 }, output: { type: 'string', minLength: 1 },
     analysis: { enum: ['dc', 'ac'] }, top: { type: 'integer', minimum: 1, maximum: 10000 }, sweep: sweepSchema,
+    parameterSelectors: { type: 'array', minItems: 1, maxItems: 1000, items: {
+      type: 'object', additionalProperties: false, required: ['device', 'parameter'],
+      properties: { device: { type: 'string', minLength: 1 }, parameter: { type: 'string', minLength: 1 } },
+    } },
   },
   oneOf: [
     { required: ['analysis', 'sweep'], properties: { analysis: { const: 'ac' } } },
@@ -61,7 +66,7 @@ function invalid(message: string): never {
 export function sensitivityArgs(args: unknown): SensitivityArgs {
   if (!args || typeof args !== 'object' || Array.isArray(args)) invalid('Expected sensitivity arguments');
   const a = args as Record<string, unknown>;
-  if (Object.keys(a).some(k => !['netlist', 'output', 'analysis', 'top', 'sweep'].includes(k))
+  if (Object.keys(a).some(k => !['netlist', 'output', 'analysis', 'top', 'sweep', 'parameterSelectors'].includes(k))
     || typeof a.netlist !== 'string' || !a.netlist.trim()
     || typeof a.output !== 'string'
     || !/^(?:v\([^\s(),]+(?:\s*,\s*[^\s(),]+)?\)|i\(v[^\s(),]*\))$/i.test(a.output)
@@ -83,14 +88,40 @@ export function sensitivityArgs(args: unknown): SensitivityArgs {
     }
     sweep = { type: s.type as SensitivitySweep['type'], points: s.points as number, fstart: s.fstart as number, fstop: s.fstop as number };
   } else if ('sweep' in a) invalid('Sweep is only valid for AC sensitivity');
-  return { netlist: a.netlist as string, output: a.output as string, analysis, top: a.top as number | undefined, sweep };
+  let parameterSelectors: ParameterSelector[] | undefined;
+  if (a.parameterSelectors !== undefined) {
+    if (!Array.isArray(a.parameterSelectors) || a.parameterSelectors.length < 1 || a.parameterSelectors.length > 1000)
+      invalid('Expected parameterSelectors list of 1–1000 device/parameter pairs');
+    const seen = new Set<string>();
+    parameterSelectors = a.parameterSelectors.map((item: unknown) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) invalid('Invalid parameter selector');
+      const selector = item as Record<string, unknown>;
+      if (Object.keys(selector).some(k => !['device', 'parameter'].includes(k))
+        || typeof selector.device !== 'string' || !selector.device.trim()
+        || typeof selector.parameter !== 'string' || !selector.parameter.trim()) invalid('Invalid parameter selector');
+      const pair = { device: selector.device as string, parameter: selector.parameter as string };
+      const key = selectorKey(pair);
+      if (seen.has(key)) invalid('Duplicate parameter selector');
+      seen.add(key);
+      return pair;
+    });
+  }
+  return { netlist: a.netlist as string, output: a.output as string, analysis, top: a.top as number | undefined, sweep, parameterSelectors };
 }
 
+function selectorKey(pair: ParameterSelector): string { return JSON.stringify([pair.device.toLowerCase(), pair.parameter]); }
 function lexical(a: { device: string; parameter: string }, b: { device: string; parameter: string }) {
   return a.device < b.device ? -1 : a.device > b.device ? 1 : a.parameter < b.parameter ? -1 : a.parameter > b.parameter ? 1 : 0;
 }
 export function sensitivityReport(result: SensitivityResult, args: SensitivityArgs) {
   const outputUnit = result.outputType === 'current' ? 'A' : 'V';
+  let selectedEntries = result.entries;
+  if (args.parameterSelectors) {
+    const selected = new Set(args.parameterSelectors.map(selectorKey));
+    const available = new Set(result.entries.map(selectorKey));
+    if ([...selected].some(key => !available.has(key))) invalid('Unknown sensitivity parameter selector');
+    selectedEntries = result.entries.filter(entry => selected.has(selectorKey(entry)));
+  }
   const metadata = (entry: SensitivityResult['entries'][number]) => {
     const parameterUnit = entry.parameter === 'resistance' ? 'ohm'
       : entry.parameter === 'capacitance' ? 'F'
@@ -103,7 +134,7 @@ export function sensitivityReport(result: SensitivityResult, args: SensitivityAr
   if (args.analysis === 'ac') {
     const points = (result.frequencies ?? []).map((frequency, i) => {
       if (!Number.isFinite(frequency)) invalid('Non-finite sensitivity result');
-      const entries = result.entries.map(entry => {
+      const entries = selectedEntries.map(entry => {
         const absolute = entry.ac?.[i];
         if (!absolute) invalid('Missing AC sensitivity result');
         const normalised = { real: entry.value * absolute.real, imaginary: entry.value * absolute.imaginary };
@@ -114,7 +145,7 @@ export function sensitivityReport(result: SensitivityResult, args: SensitivityAr
     });
     return { schemaVersion: '1', output: args.output, analysis: 'ac', outputUnit, points };
   }
-  const entries = result.entries.map(entry => {
+  const entries = selectedEntries.map(entry => {
     const absolute = entry.dc!;
     const normalised = entry.value * absolute;
     if (![entry.value, absolute, normalised].every(Number.isFinite)) invalid('Non-finite sensitivity result');
