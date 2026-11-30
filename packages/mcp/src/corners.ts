@@ -2,15 +2,50 @@ import { mapProtocolErrorV1 } from '@spice-ts/core';
 import type { SimulationRequestV1, SpiceApiErrorV1 } from '@spice-ts/core/protocol';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { measurementListSchema } from './measure.js';
+import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv';
 import { overrideParameters, ParameterOverrideError, paramsSchema } from './params.js';
 import { overrideComponent } from './sweep.js';
 
 export const MAX_CORNERS = 64;
-type Corner = { name: string; params?: Record<string, number>; temp?: number; components?: Record<string, number>; sources?: Record<string, number> };
+type AcSourceOverride = { magnitude: number; phaseDegrees: number };
+type PulseSourceOverride = { v1: number; v2: number };
+type SinSourceOverride = { offset: number; amplitude: number; frequency: number };
+type Corner = { name: string; params?: Record<string, number>; temp?: number; components?: Record<string, number>; sources?: Record<string, number>; acSources?: Record<string, AcSourceOverride>; pulseSources?: Record<string, PulseSourceOverride>; sinSources?: Record<string, SinSourceOverride> };
 type CornerResult = { name: string; status: 'complete'; value: number; unit: string }
   | { name: string; status: 'failed'; error: unknown };
 type CornerSummary = { min: { name: string; value: number }; max: { name: string; value: number }; spread: number; unit: string };
+type Limits = { min?: number; max?: number };
+type NamedMeasurement = { id: string; measurement: unknown; limits?: Limits };
+type NamedMeasurementResult = { id: string } & ({ value: number; unit: string; withinLimits?: boolean } | { error: unknown });
+type MultiCornerResult = { name: string; status: 'complete'; measurements: NamedMeasurementResult[] } | { name: string; status: 'failed'; error: unknown };
 export type CornersResult = { corners: CornerResult[]; summary: CornerSummary | null };
+export type MultiCornersResult = { corners: MultiCornerResult[]; summaries: { id: string; summary: CornerSummary | null }[] };
+
+const pointSchema = { type: 'object', required: ['name', 'value'], additionalProperties: false, properties: { name: { type: 'string' }, value: { type: 'number' } } };
+const summarySchema = { anyOf: [{ type: 'null' }, { type: 'object', required: ['min', 'max', 'spread', 'unit'], additionalProperties: false, properties: { min: pointSchema, max: pointSchema, spread: { type: 'number' }, unit: { type: 'string' } } }] };
+const cornerErrorSchema = { anyOf: [{ $ref: '#/$defs/apiError' }, { type: 'object', required: ['code', 'message'], additionalProperties: false, properties: { code: { type: 'string' }, message: { type: 'string' } } }] };
+const failedCornerSchema = { type: 'object', required: ['name', 'status', 'error'], additionalProperties: false, properties: { name: { type: 'string' }, status: { const: 'failed' }, error: cornerErrorSchema } };
+const namedResultSchema = { oneOf: [
+  { type: 'object', required: ['id', 'value', 'unit'], additionalProperties: false, properties: { id: { type: 'string' }, value: { type: 'number' }, unit: { type: 'string' }, withinLimits: { type: 'boolean', description: 'Inclusive comparison against requested bounds, in the returned unit.' } } },
+  { type: 'object', required: ['id', 'error'], additionalProperties: false, properties: { id: { type: 'string' }, error: cornerErrorSchema } },
+] };
+export const cornersOutputSchemas = [
+  { type: 'object', required: ['corners', 'summary'], additionalProperties: false, properties: {
+    corners: { type: 'array', items: { oneOf: [failedCornerSchema, { type: 'object', required: ['name', 'status', 'value', 'unit'], additionalProperties: false, properties: { name: { type: 'string' }, status: { const: 'complete' }, value: { type: 'number' }, unit: { type: 'string' } } }] } }, summary: summarySchema,
+  } },
+  { type: 'object', required: ['corners', 'summaries'], additionalProperties: false, properties: {
+    corners: { type: 'array', items: { oneOf: [failedCornerSchema, { type: 'object', required: ['name', 'status', 'measurements'], additionalProperties: false, properties: { name: { type: 'string' }, status: { const: 'complete' }, measurements: { type: 'array', items: namedResultSchema } } }] } },
+    summaries: { type: 'array', items: { type: 'object', required: ['id', 'summary'], additionalProperties: false, properties: { id: { type: 'string' }, summary: summarySchema } } },
+  } },
+];
+
+const namedMeasurementsSchema = { type: 'array', minItems: 1, maxItems: 16, items: {
+  type: 'object', required: ['id', 'measurement'], additionalProperties: false, properties: {
+    id: { type: 'string', minLength: 1, maxLength: 128, pattern: '.*\\S.*' }, measurement: measurementListSchema.items,
+    limits: { type: 'object', minProperties: 1, additionalProperties: false, description: 'Inclusive finite bounds in the returned measurement unit; min must not exceed max.', properties: { min: { type: 'number' }, max: { type: 'number' } } },
+  },
+} };
+const validateNamedMeasurements = new AjvJsonSchemaValidator().getValidator(namedMeasurementsSchema);
 
 export const cornersProperties = {
   corners: { type: 'array', minItems: 1, maxItems: MAX_CORNERS, items: {
@@ -18,10 +53,14 @@ export const cornersProperties = {
       name: { type: 'string', minLength: 1, maxLength: 128 }, params: paramsSchema,
       components: { type: 'object', description: 'Case-insensitive top-level R/C/L component value overrides. Names must match ^[A-Za-z_][\\w.:-]*$; values must be finite and positive. Invalid names fail their corner.', additionalProperties: { type: 'number', exclusiveMinimum: 0 } },
       sources: { type: 'object', description: 'Case-insensitive top-level native spice-ts DC voltage or current source overrides. Values must be finite; invalid targets fail their corner.', additionalProperties: { type: 'number' } },
+      acSources: { type: 'object', description: 'Case-insensitive top-level native V/I AC excitation overrides; targets must use an AC or DC waveform. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['magnitude', 'phaseDegrees'], additionalProperties: false, properties: { magnitude: { type: 'number', minimum: 0 }, phaseDegrees: { type: 'number' } } } },
+      pulseSources: { type: 'object', description: 'Case-insensitive top-level native V/I pulse level overrides. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['v1', 'v2'], additionalProperties: false, properties: { v1: { type: 'number' }, v2: { type: 'number' } } } },
+      sinSources: { type: 'object', description: 'Case-insensitive top-level native V/I sinusoidal excitation overrides. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['offset', 'amplitude', 'frequency'], additionalProperties: false, properties: { offset: { type: 'number' }, amplitude: { type: 'number', minimum: 0 }, frequency: { type: 'number', exclusiveMinimum: 0 } } } },
       temp: { type: 'number', exclusiveMinimum: -273.15, description: 'Circuit temperature in degrees Celsius. Overrides SPICE temperature cards or native request options.temperature.' },
     },
   } },
   measurement: measurementListSchema.items,
+  measurements: namedMeasurementsSchema,
 };
 
 const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -33,10 +72,20 @@ function invalid(message: string): never {
 export async function runCorners(
   args: unknown, request: SimulationRequestV1, originalFormat: SimulationRequestV1['input']['format'],
   execute: (request: SimulationRequestV1, measurements: unknown[]) => Promise<CallToolResult>,
-  check: (result: CornersResult) => void,
-): Promise<CornersResult> {
-  if (!record(args) || Object.keys(args).some(k => !['request', 'corners', 'measurement'].includes(k))
-    || !record(args.measurement)) invalid('Expected request, corners and one measurement');
+  check: (result: CornersResult | MultiCornersResult) => void,
+): Promise<CornersResult | MultiCornersResult> {
+  if (!record(args) || Object.keys(args).some(k => !['request', 'corners', 'measurement', 'measurements'].includes(k))) invalid('Invalid corners fields');
+  const multi = Object.hasOwn(args, 'measurements');
+  if (multi === Object.hasOwn(args, 'measurement')) invalid('Expected exactly one of measurement or measurements');
+  if (!multi && !record(args.measurement)) invalid('Expected one measurement');
+  if (multi && !validateNamedMeasurements(args.measurements).valid) invalid('Invalid named measurements');
+  const named = multi ? args.measurements as NamedMeasurement[] : [];
+  if (named.some(({ limits }) => limits && (
+    (limits.min !== undefined && !Number.isFinite(limits.min)) ||
+    (limits.max !== undefined && !Number.isFinite(limits.max)) ||
+    (limits.min !== undefined && limits.max !== undefined && limits.min > limits.max)
+  ))) invalid('Invalid measurement limits');
+  if (new Set(named.map(m => m.id)).size !== named.length) invalid('Duplicate measurement id');
   if (!Array.isArray(args.corners) || !args.corners.length) invalid('corners must be a nonempty list');
   if (args.corners.length > MAX_CORNERS) throw {
     code: 'RESOURCE_LIMIT', message: 'Corner count cap exceeded', phase: 'validation', retryable: false,
@@ -45,14 +94,16 @@ export async function runCorners(
   const names = new Set<string>();
   for (const c of args.corners) {
     if (!record(c) || typeof c.name !== 'string' || !c.name.trim() || c.name.length > 128 || names.has(c.name)
-      || Object.keys(c).some(k => !['name', 'params', 'temp', 'components', 'sources'].includes(k))
+      || Object.keys(c).some(k => !['name', 'params', 'temp', 'components', 'sources', 'acSources', 'pulseSources', 'sinSources'].includes(k))
       || (c.temp !== undefined && (typeof c.temp !== 'number' || !Number.isFinite(c.temp) || c.temp <= -273.15))) invalid('Invalid or duplicate corner name or temperature');
     names.add(c.name);
   }
   if (request.input.format === 'spice' && typeof request.input.source !== 'string') invalid('Corners require SPICE text input');
   const result: CornersResult = { corners: [], summary: null };
+  const multiResult: MultiCornersResult = { corners: [], summaries: named.map(({ id }) => ({ id, summary: null })) };
+  const currentResult = () => multi ? multiResult : result;
   for (const corner of args.corners as Corner[]) {
-    check(result);
+    check(currentResult());
     let entry: CornerResult;
     let checkingLimits = false;
     try {
@@ -68,7 +119,7 @@ export async function runCorners(
           if (index % 8 === 0) {
             await new Promise<void>(resolve => setImmediate(resolve));
             checkingLimits = true;
-            check(result);
+            check(currentResult());
             checkingLimits = false;
           }
           const input = changed.input;
@@ -86,6 +137,96 @@ export async function runCorners(
           } } } };
         }
       }
+      if (corner.acSources !== undefined) {
+        if (originalFormat !== 'spice-ts' || changed.input.format !== 'spice-ts') invalid('AC source overrides require native spice-ts JSON input');
+        if (!record(corner.acSources)) invalid('acSources must be a record of AC excitations');
+        const entries = Object.entries(corner.acSources);
+        const keys = entries.map(([name]) => name.toLowerCase());
+        if (new Set(keys).size !== keys.length || entries.some(([name, value]) =>
+          !/^[A-Za-z_][\w.:-]*$/.test(name) || !record(value) || Object.keys(value).some(k => !['magnitude', 'phaseDegrees'].includes(k)) ||
+          typeof value.magnitude !== 'number' || !Number.isFinite(value.magnitude) || value.magnitude < 0 ||
+          typeof value.phaseDegrees !== 'number' || !Number.isFinite(value.phaseDegrees))) invalid('Invalid or duplicate AC source override');
+        for (const [index, [name, value]] of entries.entries()) {
+          if (index % 8 === 0) {
+            await new Promise<void>(resolve => setImmediate(resolve));
+            checkingLimits = true;
+            check(currentResult());
+            checkingLimits = false;
+          }
+          const input = changed.input;
+          if (input.format !== 'spice-ts') invalid('AC source overrides require native spice-ts JSON input');
+          const components = input.document?.circuit?.components;
+          if (!Array.isArray(components)) invalid('Expected native circuit components');
+          const matches = components.filter(c => typeof c.name === 'string' && c.name.toLowerCase() === name.toLowerCase());
+          const target = matches[0];
+          if (matches.length !== 1 || typeof target.type !== 'string' || !['V', 'I'].includes(target.type.toUpperCase()) || !record(target.params) ||
+            (target.params.waveform !== undefined && !['dc', 'ac'].includes(target.params.waveform as string))) invalid('Expected exactly one top-level AC or DC voltage or current source');
+          const excitation = value as AcSourceOverride;
+          changed = { ...changed, input: { ...input, document: { ...input.document, circuit: { ...input.document.circuit,
+            components: components.map(c => c === target ? { ...c, params: { ...c.params, waveform: 'ac', magnitude: excitation.magnitude, phase: excitation.phaseDegrees } } : c),
+          } } } };
+        }
+      }
+      if (corner.pulseSources !== undefined) {
+        if (originalFormat !== 'spice-ts' || changed.input.format !== 'spice-ts') invalid('Pulse source overrides require native spice-ts JSON input');
+        if (!record(corner.pulseSources)) invalid('pulseSources must be a record of pulse levels');
+        const entries = Object.entries(corner.pulseSources);
+        const keys = entries.map(([name]) => name.toLowerCase());
+        if (new Set(keys).size !== keys.length || entries.some(([name, value]) =>
+          !/^[A-Za-z_][\w.:-]*$/.test(name) || !record(value) || Object.keys(value).some(k => !['v1', 'v2'].includes(k)) ||
+          typeof value.v1 !== 'number' || !Number.isFinite(value.v1) || typeof value.v2 !== 'number' || !Number.isFinite(value.v2))) invalid('Invalid or duplicate pulse source override');
+        for (const [index, [name, value]] of entries.entries()) {
+          if (index % 8 === 0) {
+            await new Promise<void>(resolve => setImmediate(resolve));
+            checkingLimits = true;
+            check(currentResult());
+            checkingLimits = false;
+          }
+          const input = changed.input;
+          if (input.format !== 'spice-ts') invalid('Pulse source overrides require native spice-ts JSON input');
+          const components = input.document?.circuit?.components;
+          if (!Array.isArray(components)) invalid('Expected native circuit components');
+          const matches = components.filter(c => typeof c.name === 'string' && c.name.toLowerCase() === name.toLowerCase());
+          const target = matches[0];
+          if (matches.length !== 1 || typeof target.type !== 'string' || !['V', 'I'].includes(target.type.toUpperCase()) ||
+            !record(target.params) || target.params.waveform !== 'pulse') invalid('Expected exactly one top-level pulse voltage or current source');
+          const levels = value as PulseSourceOverride;
+          changed = { ...changed, input: { ...input, document: { ...input.document, circuit: { ...input.document.circuit,
+            components: components.map(c => c === target ? { ...c, params: { ...c.params, v1: levels.v1, v2: levels.v2 } } : c),
+          } } } };
+        }
+      }
+      if (corner.sinSources !== undefined) {
+        if (originalFormat !== 'spice-ts' || changed.input.format !== 'spice-ts') invalid('Sin source overrides require native spice-ts JSON input');
+        if (!record(corner.sinSources)) invalid('sinSources must be a record of sinusoidal excitations');
+        const entries = Object.entries(corner.sinSources);
+        const keys = entries.map(([name]) => name.toLowerCase());
+        if (new Set(keys).size !== keys.length || entries.some(([name, value]) =>
+          !/^[A-Za-z_][\w.:-]*$/.test(name) || !record(value) || Object.keys(value).some(k => !['offset', 'amplitude', 'frequency'].includes(k)) ||
+          typeof value.offset !== 'number' || !Number.isFinite(value.offset) ||
+          typeof value.amplitude !== 'number' || !Number.isFinite(value.amplitude) || value.amplitude < 0 ||
+          typeof value.frequency !== 'number' || !Number.isFinite(value.frequency) || value.frequency <= 0)) invalid('Invalid or duplicate sin source override');
+        for (const [index, [name, value]] of entries.entries()) {
+          if (index % 8 === 0) {
+            await new Promise<void>(resolve => setImmediate(resolve));
+            checkingLimits = true;
+            check(currentResult());
+            checkingLimits = false;
+          }
+          const input = changed.input;
+          if (input.format !== 'spice-ts') invalid('Sin source overrides require native spice-ts JSON input');
+          const components = input.document?.circuit?.components;
+          if (!Array.isArray(components)) invalid('Expected native circuit components');
+          const matches = components.filter(c => typeof c.name === 'string' && c.name.toLowerCase() === name.toLowerCase());
+          const target = matches[0];
+          if (matches.length !== 1 || typeof target.type !== 'string' || !['V', 'I'].includes(target.type.toUpperCase()) ||
+            !record(target.params) || target.params.waveform !== 'sin') invalid('Expected exactly one top-level sin voltage or current source');
+          const excitation = value as SinSourceOverride;
+          changed = { ...changed, input: { ...input, document: { ...input.document, circuit: { ...input.document.circuit,
+            components: components.map(c => c === target ? { ...c, params: { ...c.params, ...excitation } } : c),
+          } } } };
+        }
+      }
       if (corner.components !== undefined) {
         if (originalFormat === 'circuit-json') invalid('Component overrides require SPICE text or native spice-ts JSON input');
         if (!record(corner.components)) invalid('components must be a record of positive finite numbers');
@@ -100,7 +241,7 @@ export async function runCorners(
             // Allow abort timers and other requests to run between bounded batches.
             await new Promise<void>(resolve => setImmediate(resolve));
             checkingLimits = true;
-            check(result);
+            check(currentResult());
             checkingLimits = false;
           }
           changed = overrideComponent(changed, name, value as number);
@@ -115,15 +256,46 @@ export async function runCorners(
         const index = /^\s*\.end\s*(?:[;$].*)?$/im.exec(source)?.index ?? source.length;
         changed = { ...changed, input: { ...changed.input, source: source.slice(0, index) + `\n.temp ${corner.temp}\n` + source.slice(index) } };
       }
-      const response = await execute(changed, [args.measurement]);
+      const response = await execute(changed, multi ? named.map(m => m.measurement) : [args.measurement]);
       const content = response.structuredContent!;
       const measured = (content.measurements as ({ value: number; unit: string } | { error: unknown })[] | undefined)?.[0];
+      if (multi && !response.isError) {
+        const values = content.measurements;
+        if (!Array.isArray(values) || values.length !== named.length) throw new Error('Missing measurement results');
+        const results: NamedMeasurementResult[] = values.map((value, i) => {
+          const id = named[i].id;
+          if (!record(value) || 'error' in value || typeof value.value !== 'number' || !Number.isFinite(value.value) || typeof value.unit !== 'string') {
+            return { id, error: record(value) && 'error' in value ? value.error : mapProtocolErrorV1(new Error('Invalid measurement result')) };
+          }
+          const summary = multiResult.summaries[i].summary;
+          if (summary && summary.unit !== value.unit) return { id, error: mapProtocolErrorV1(new Error('Measurement unit changed between corners')) };
+          const point = { name: corner.name, value: value.value };
+          if (!summary) multiResult.summaries[i].summary = { min: point, max: point, spread: 0, unit: value.unit };
+          else {
+            if (value.value < summary.min.value) summary.min = point;
+            if (value.value > summary.max.value) summary.max = point;
+            summary.spread = summary.max.value - summary.min.value;
+          }
+          const limits = named[i].limits;
+          return { id, value: value.value, unit: value.unit, ...(limits ? { withinLimits: (limits.min === undefined || value.value >= limits.min) && (limits.max === undefined || value.value <= limits.max) } : {}) };
+        });
+        multiResult.corners.push({ name: corner.name, status: 'complete', measurements: results });
+        checkingLimits = true;
+        check(currentResult());
+        checkingLimits = false;
+        continue;
+      }
       if (response.isError) entry = { name: corner.name, status: 'failed', error: content.error };
       else if (!measured || 'error' in measured) entry = { name: corner.name, status: 'failed', error: measured && 'error' in measured ? measured.error : mapProtocolErrorV1(new Error('Missing measurement result')) };
       else entry = { name: corner.name, status: 'complete', ...measured };
     } catch (error) {
       if (checkingLimits) throw error;
       entry = { name: corner.name, status: 'failed', error: error instanceof ParameterOverrideError ? error.apiError : mapProtocolErrorV1(error) };
+    }
+    if (multi) {
+      multiResult.corners.push(entry as MultiCornerResult);
+      check(currentResult());
+      continue;
     }
     result.corners.push(entry);
     if (entry.status === 'complete') {
@@ -135,7 +307,7 @@ export async function runCorners(
         result.summary.spread = result.summary.max.value - result.summary.min.value;
       }
     }
-    check(result);
+    check(currentResult());
   }
-  return result;
+  return currentResult();
 }

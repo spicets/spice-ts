@@ -15,9 +15,10 @@ export type TransientMeasurementV1 =
   | ({ name: string; kind: 'find'; vector: string } & ({ at: number; when?: never } | { when: MeasurementCrossingV1; at?: never }))
   | { name: string; kind: 'avg' | 'min' | 'max' | 'pp' | 'rms' | 'integ'; vector: string; from?: number; to?: number };
 export type AcMeasurementV1 =
+  | { name: string; kind: 'trig'; trig: MeasurementCrossingV1; targ: MeasurementCrossingV1 }
   | ({ name: string; kind: 'find'; vector: string } & ({ at: number; when?: never } | { when: MeasurementCrossingV1; at?: never }))
   | { name: string; kind: 'avg' | 'min' | 'max' | 'pp' | 'rms' | 'integ'; vector: string; from?: number; to?: number };
-export type DcMeasurementV1 = Exclude<TransientMeasurementV1, { kind: 'trig' }>;
+export type DcMeasurementV1 = TransientMeasurementV1;
 export type DcMeasurementResultV1 = TransientMeasurementResultV1;
 export type TransientMeasurementResultV1 = { name: string; value: number; unit?: string } | { name: string; diagnostic: { code: 'MEASUREMENT_FAILED'; message: string } };
 export interface TransientAnalysisV1 { type: 'tran'; timestep: number; stopTime: number; startTime?: number; maxTimestep?: number; uic?: true; fourier?: FourierAnalysisV1; measurements?: TransientMeasurementV1[] }
@@ -58,10 +59,11 @@ export interface SpiceTsCircuitDocumentV1 {
   format: 'spice-ts';
   schemaVersion: '1.0';
   globalNodes?: string[];
-  /** One OP-only temperature list in degrees Celsius. */
+  /** Celsius list for OP analyses or exactly one AC analysis. */
   temperatureSweep?: { values: number[] };
   /** One OP-only component value list. */
   componentSweep?: { component: string; values: number[] };
+  sourceSweep?: { source: string; values: number[] };
   initialConditions?: Record<string, number>;
   nodesets?: Record<string, number>;
   circuit: { components: CircuitComponentV1[]; nets: string[] };
@@ -92,6 +94,8 @@ export interface SimulationOptionsV1 {
   /** Circuit and model nominal temperatures in degrees Celsius. */
   temperature?: number;
   nominalTemperature?: number;
+  /** Node-to-ground resistance in ohms, above 1e-30 (JS backend only). */
+  rshunt?: number;
   backend?: 'spice-ts-js' | 'spice-ts-wasm' | 'ngspice-wasm';
   determinism?: 'strict' | 'relaxed';
   limits?: ResourceLimitsV1;
@@ -136,7 +140,7 @@ export interface AcResultV1 {
   voltagePhasors: Record<string, ComplexPolarV1[]>;
   currentPhasors: Record<string, ComplexPolarV1[]>;
 }
-export type AnalysisResultV1 = OperatingPointResultV1 | DcResultV1 | TransientResultV1 | AcResultV1 | import('./wire/types.js').TfResultV1;
+export type AnalysisResultV1 = OperatingPointResultV1 | DcResultV1 | TransientResultV1 | AcResultV1 | import('./wire/types.js').TfResultV1 | import('./wire/types.js').NoiseResultV1;
 export interface SimulationResultV1 { status: 'complete'; analyses: AnalysisResultV1[] }
 
 export type ProtocolCompletionV1 = 'complete' | 'failed' | 'limited' | 'cancelled';
