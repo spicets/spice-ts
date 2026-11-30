@@ -1,7 +1,7 @@
 import type { SimulationResultV1, SpiceApiErrorV1 } from '@spice-ts/core/protocol';
 
 type CrossingDirection = 'either' | 'rising' | 'falling';
-type DcMetricsInput = { sweptSource: string; output: string; input?: string; analysis?: number; step?: number; sweepPoints?: number[]; currentSignal?: string; includeCurrentExtrema?: boolean; includePowerExtrema?: boolean; currentLevelsA?: number[]; includeSpotGain?: boolean; includeSpotPower?: boolean; includeSpotResistance?: boolean; outputLevelsV?: number[]; crossingDirection?: CrossingDirection; crossingOccurrence?: number };
+type DcMetricsInput = { sweptSource: string; output: string; input?: string; inputRangeV?: [number, number]; analysis?: number; step?: number; sweepPoints?: number[]; currentSignal?: string; includeCurrentExtrema?: boolean; includePowerExtrema?: boolean; currentLevelsA?: number[]; includeSpotGain?: boolean; includeSpotPower?: boolean; includeSpotResistance?: boolean; outputLevelsV?: number[]; crossingDirection?: CrossingDirection; crossingOccurrence?: number };
 type DcSpot = { sweepPoint: number; inputValue: number | null; outputValue: number | null; outOfRange: boolean; gain?: number | null; gainReason?: string };
 type CurrentSpot = { sweepPoint: number; currentA: number | null; conductanceS: number | null; outOfRange: boolean; conductanceReason?: string };
 type CurrentExtrema = { min: { currentA: number; sweepPoint: number }; max: { currentA: number; sweepPoint: number } };
@@ -11,7 +11,7 @@ type LevelCrossing = { outputLevelV: number; sweepPoint: number | null };
 type Metric = { value: number | null; unit: string; reason?: string };
 type GainMetric = Metric & { input?: number; sweepPoint?: number };
 type DcMetrics = Record<'switchingThreshold' | 'voh' | 'vol' | 'vil' | 'vih' | 'nmL' | 'nmH', Metric> & {
-  gainMax: GainMetric; monotonic: boolean; spots?: DcSpot[]; currentSpots?: CurrentSpot[]; powerSpots?: { sweepPoint: number; power: Metric }[]; powerExtrema?: PowerExtrema; currentExtrema?: CurrentExtrema; currentLevelCrossings?: CurrentLevelCrossing[]; levelCrossings?: LevelCrossing[];
+  gainMax: GainMetric; monotonic: boolean; transferArea?: { signedIntegralV2: number; meanOutputV: number }; spots?: DcSpot[]; currentSpots?: CurrentSpot[]; powerSpots?: { sweepPoint: number; power: Metric }[]; powerExtrema?: PowerExtrema; currentExtrema?: CurrentExtrema; currentLevelCrossings?: CurrentLevelCrossing[]; levelCrossings?: LevelCrossing[];
 };
 
 type ResistanceSpot = { sweepPoint: number; outputValue: number | null; outOfRange: boolean; resistance: Metric };
@@ -23,6 +23,7 @@ export const dcMetricsProperties = {
   sweptSource: { type: 'string', minLength: 1, maxLength: 256 },
   analysis: { type: 'integer', minimum: 0 },
   step: { type: 'integer', minimum: 0 },
+  inputRangeV: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'number' }, description: 'Increasing bounds in swept independent voltage-source volts. Integrates piecewise-linear output voltage over this source axis without extrapolation, not over input node voltage.' },
   sweepPoints: { type: 'array', minItems: 1, maxItems: 128, items: { type: 'number' }, description: 'Swept-source coordinates in request order; linearly interpolated without extrapolation.' },
   includeCurrentExtrema: { type: 'boolean', description: 'Return signed sampled minimum and maximum branch currents and sweep coordinates; ties use the first traversal sample. Requires currentSignal and a voltage-source sweep.' },
   includePowerExtrema: { type: 'boolean', description: 'Return signed minimum and maximum power in watts along piecewise-linear voltage and current segments, including interior extrema. Ties use the first sweep traversal coordinate. Requires currentSignal and a voltage-source sweep. Positive power is absorbed when current enters the positive voltage terminal; callers must match physical orientations.' },
@@ -45,6 +46,7 @@ export const dcMetricsOutputSchema = {
   type: 'object', additionalProperties: false,
   anyOf: [{ required: ['gainMax', 'switchingThreshold', 'voh', 'vol', 'vil', 'vih', 'nmL', 'nmH', 'monotonic'] }, { required: ['resistanceSpots'] }],
   properties: {
+    transferArea: { type: 'object', additionalProperties: false, required: ['signedIntegralV2', 'meanOutputV'], properties: { signedIntegralV2: { type: 'number' }, meanOutputV: { type: 'number' } } },
     ...Object.fromEntries(['switchingThreshold', 'voh', 'vol', 'vil', 'vih', 'nmL', 'nmH'].map(key => [key, metricSchema])),
     gainMax: { ...metricSchema, properties: { ...metricSchema.properties, input: { type: 'number' }, sweepPoint: { type: 'number' } } },
     currentExtrema: { type: 'object', additionalProperties: false, required: ['min', 'max'], properties: Object.fromEntries(['min', 'max'].map(key => [key, { type: 'object', additionalProperties: false, required: ['currentA', 'sweepPoint'], properties: { currentA: { type: 'number' }, sweepPoint: { type: 'number' } } }])) },
@@ -65,6 +67,7 @@ export function dcMetricsInput<T>(args: T): unknown extends T ? DcMetricsInput :
 export function dcMetricsInput(args: unknown): DcMetricsInput {
   if (!args || typeof args !== 'object' || Array.isArray(args)) invalid('Expected DC metric arguments');
   const fields = args as Record<string, unknown>;
+  if (fields.inputRangeV !== undefined && (!Array.isArray(fields.inputRangeV) || fields.inputRangeV.length !== 2 || !Array.from(fields.inputRangeV).every(v => typeof v === 'number' && Number.isFinite(v)) || fields.inputRangeV[0] >= fields.inputRangeV[1] || fields.includeSpotResistance === true)) invalid('Invalid inputRangeV');
   if (Object.keys(fields).some(key => !['request', ...Object.keys(dcMetricsProperties)].includes(key))) invalid('Unknown DC metric argument');
   if (fields.sweepPoints !== undefined && (!Array.isArray(fields.sweepPoints) || fields.sweepPoints.length < 1 || fields.sweepPoints.length > 128 || Array.from(fields.sweepPoints).some(v => typeof v !== 'number' || !Number.isFinite(v)))) invalid('Invalid sweepPoints');
   if (fields.currentSignal !== undefined && (typeof fields.currentSignal !== 'string' || fields.currentSignal.length > 256 || !/^[iI]\([^\s(),]+\)$/.test(fields.currentSignal) || (fields.sweepPoints === undefined && fields.currentLevelsA === undefined && fields.includeCurrentExtrema !== true && fields.includePowerExtrema !== true) || fields.includeSpotResistance === true)) invalid('currentSignal requires i(branch), sweepPoints or currentLevelsA, and a voltage sweep');
@@ -86,7 +89,7 @@ export function dcMetricsInput(args: unknown): DcMetricsInput {
   for (const signal of [fields.output, fields.input].filter(v => v !== undefined)) {
     if (!new RegExp(voltagePattern).test(signal as string)) invalid('DC transfer expressions must be v(node) or v(positive,negative)');
   }
-  return { sweptSource: fields.sweptSource as string, output: fields.output as string, input: fields.input as string | undefined, analysis: fields.analysis as number | undefined, step: fields.step as number | undefined, sweepPoints: fields.sweepPoints as number[] | undefined, currentSignal: fields.currentSignal as string | undefined, includeCurrentExtrema: fields.includeCurrentExtrema as boolean | undefined, includePowerExtrema: fields.includePowerExtrema as boolean | undefined, currentLevelsA: fields.currentLevelsA as number[] | undefined, includeSpotGain: fields.includeSpotGain as boolean | undefined, includeSpotPower: fields.includeSpotPower as boolean | undefined, includeSpotResistance: fields.includeSpotResistance as boolean | undefined, outputLevelsV: fields.outputLevelsV as number[] | undefined, crossingDirection: fields.crossingDirection as CrossingDirection | undefined, crossingOccurrence: fields.crossingOccurrence as number | undefined };
+  return { sweptSource: fields.sweptSource as string, output: fields.output as string, input: fields.input as string | undefined, inputRangeV: fields.inputRangeV as [number, number] | undefined, analysis: fields.analysis as number | undefined, step: fields.step as number | undefined, sweepPoints: fields.sweepPoints as number[] | undefined, currentSignal: fields.currentSignal as string | undefined, includeCurrentExtrema: fields.includeCurrentExtrema as boolean | undefined, includePowerExtrema: fields.includePowerExtrema as boolean | undefined, currentLevelsA: fields.currentLevelsA as number[] | undefined, includeSpotGain: fields.includeSpotGain as boolean | undefined, includeSpotPower: fields.includeSpotPower as boolean | undefined, includeSpotResistance: fields.includeSpotResistance as boolean | undefined, outputLevelsV: fields.outputLevelsV as number[] | undefined, crossingDirection: fields.crossingDirection as CrossingDirection | undefined, crossingOccurrence: fields.crossingOccurrence as number | undefined };
 }
 const metric = (value: number | null, reason?: string, unit = 'V'): Metric => {
   if (value !== null && !Number.isFinite(value)) return { value: null, unit, reason: 'Non-finite metric' };
@@ -190,6 +193,38 @@ export function dcMetricsResult(result: SimulationResultV1, input: DcMetricsInpu
   let y = voltage(input.output);
   if (!input.input && a.axis.unit !== 'V') invalid('A current sweep requires an explicit voltage input expression');
   if (x.length < 2 || y.length !== x.length || sweep.length !== x.length || ![...x, ...y, ...sweep].every(Number.isFinite)) invalid('DC metrics require at least two finite aligned samples');
+  let transferArea: DcMetrics['transferArea'];
+  if (input.inputRangeV !== undefined) {
+    if (a.axis.unit !== 'V' || !/^v/i.test(input.sweptSource)) invalid('Transfer area requires an independent voltage-source sweep');
+    const direction = Math.sign(sweep[1] - sweep[0]);
+    if (!direction || sweep.some((v, i) => i > 0 && Math.sign(v - sweep[i - 1]) !== direction)) invalid('Sweep coordinates must be strictly monotonic');
+    const axis = direction < 0 ? [...sweep].reverse() : sweep;
+    const output = direction < 0 ? [...y].reverse() : y;
+    const [low, high] = input.inputRangeV;
+    if (low < axis[0] || high > axis[axis.length - 1]) invalid('inputRangeV outside sweep range');
+    const width = high - low;
+    if (!Number.isFinite(width) || width <= 0) invalid('Nonrepresentable transfer area');
+    let sum = 0;
+    for (let i = 1; i < axis.length; i++) {
+      const left = Math.max(low, axis[i - 1]); const right = Math.min(high, axis[i]);
+      if (right <= left) continue;
+      const dx = axis[i] - axis[i - 1];
+      if (!Number.isFinite(dx)) invalid('Nonrepresentable transfer area');
+      const interpolate = (v: number) => {
+        const t = (v - axis[i - 1]) / dx;
+        return output[i - 1] * (1 - t) + output[i] * t;
+      };
+      const yl = interpolate(left); const yr = interpolate(right);
+      const average = yl / 2 + yr / 2;
+      const area = average * (right - left);
+      if (![yl, yr, average, area].every(Number.isFinite) || (average !== 0 && area === 0) || (average === 0 && yl === yr && yl !== 0)) invalid('Nonrepresentable transfer area');
+      sum += area;
+      if (!Number.isFinite(sum)) invalid('Nonrepresentable transfer area');
+    }
+    const mean = sum / width;
+    if (!Number.isFinite(mean) || (sum !== 0 && mean === 0)) invalid('Nonrepresentable transfer area');
+    transferArea = { signedIntegralV2: sum === 0 ? 0 : sum, meanOutputV: mean === 0 ? 0 : mean };
+  }
   let powerExtrema: PowerExtrema | undefined;
   if (input.includePowerExtrema) {
     const current = currentValues!;
@@ -318,6 +353,7 @@ export function dcMetricsResult(result: SimulationResultV1, input: DcMetricsInpu
     nmL: metric(vil === null ? null : vil - y[y.length - 1], reason),
     nmH: metric(vih === null ? null : y[0] - vih, reason),
     monotonic: !(rising && falling),
+    ...(transferArea === undefined ? {} : { transferArea }),
     ...(spots === undefined ? {} : { spots }),
     ...(currentSpots === undefined ? {} : { currentSpots }),
     ...(input.includeSpotPower ? { powerSpots: spots!.map((spot, i) => {
@@ -332,6 +368,6 @@ export function dcMetricsResult(result: SimulationResultV1, input: DcMetricsInpu
   };
   // Do not expose non-finite legacy transfer intermediates with the new option.
   const finite = (value: unknown): boolean => typeof value === 'number' ? Number.isFinite(value) : value === null || typeof value !== 'object' || Object.values(value).every(finite);
-  if (input.currentSignal !== undefined && !finite(metrics)) invalid('Non-finite DC transfer result');
+  if ((input.currentSignal !== undefined || input.inputRangeV !== undefined) && !finite(metrics)) invalid('Non-finite DC transfer result');
   return metrics;
 }
