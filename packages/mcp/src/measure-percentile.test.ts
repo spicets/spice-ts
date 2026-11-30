@@ -32,6 +32,14 @@ describe('time-weighted percentile', () => {
     expect('value' in result && result.value).toBeCloseTo(49, 12);
   });
 
+  it('retains a genuine near-target low-density interval', () => {
+    const trace = { ...ramp, analyses: [{ ...ramp.analyses[0], timeS: [0, 1, 2, 2.0000000000000004, 4], voltagesV: { out: [0, 78, 0, 147, 147] } }] };
+    const result = measureResult(trace, [{ ...item, percentile: 50.00000000000001 }]).measurements[0];
+    expect(result).toMatchObject({ unit: 'V' });
+    // Exact rational arithmetic on the binary inputs yields 94.08 V.
+    expect('value' in result && result.value).toBeCloseTo(94.08, 10);
+  });
+
   it('preserves a small active density when larger ramp densities end', () => {
     const trace = { ...ramp, analyses: [{ ...ramp.analyses[0], timeS: [0, 1, 2, 3], voltagesV: { out: [0, 1e-16, 0, 1] } }] };
     const result = measureResult(trace, [{ ...item, percentile: 90 }]).measurements[0];

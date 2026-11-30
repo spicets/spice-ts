@@ -183,6 +183,38 @@ function series(a: AnalysisResultV1, signal: string): { x: number[]; y: number[]
   };
 }
 
+// A two-component expansion keeps the small difference between the target and
+// CDF when ordinary double precision would round both to the same number.
+// This is only used near a crossing, not in the normal event sweep.
+type Expansion = [number, number];
+function addExpansion([a, b]: Expansion, [c, d]: Expansion): Expansion {
+  const s = a + c;
+  const v = s - a;
+  const e = (a - (s - v)) + (c - v) + b + d;
+  const hi = s + e;
+  return [hi, e - (hi - s)];
+}
+function negateExpansion([a, b]: Expansion): Expansion { return [-a, -b]; }
+function multiplyExpansion([a, b]: Expansion, [c, d]: Expansion): Expansion {
+  const product = a * c;
+  // Split the mantissa without multiplying the original value by the splitter,
+  // which could overflow for otherwise finite values.
+  const split = (x: number): Expansion => {
+    const scaled = x * 2 ** -28;
+    const t = (2 ** 27 + 1) * scaled;
+    const hi = (t - (t - scaled)) * 2 ** 28;
+    return [hi, x - hi];
+  };
+  const [ah, al] = split(a); const [ch, cl] = split(c);
+  const error = ((ah * ch - product) + ah * cl + al * ch) + al * cl + a * d + b * c;
+  return addExpansion([product, 0], [error, 0]);
+}
+function divideExpansion(a: Expansion, b: Expansion): Expansion {
+  const q = a[0] / b[0];
+  const remainder = addExpansion(a, negateExpansion(multiplyExpansion(b, [q, 0])));
+  return addExpansion([q, 0], [(remainder[0] + remainder[1]) / b[0], 0]);
+}
+
 // Each nonconstant linear segment contributes uniform time density over its
 // value interval; a constant segment contributes a point mass. Sort the two
 // endpoint events per segment, then sweep the piecewise-linear CDF and invert
@@ -223,24 +255,35 @@ function timePercentile(points: number[], samples: number[], percentile: number)
     // Near the target, integrated slope rounding can be amplified enormously by
     // the next interval's tiny density. Re-evaluate the CDF from segment times
     // rather than treating an uncertain residual as a real crossing distance.
-    if (event.level !== previous && Math.abs(next - target) <= Number.EPSILON * points.length * (points[points.length - 1] - points[0])) {
-      let sum = 0; let correction = 0;
-      for (let i = 1; i < points.length; i++) {
-        const low = Math.min(samples[i - 1], samples[i]);
-        const high = Math.max(samples[i - 1], samples[i]);
-        const fraction = low === high ? (low < event.level ? 1 : 0)
-          : event.level <= low ? 0 : event.level >= high ? 1 : (event.level - low) / (high - low);
-        const value = (points[i] - points[i - 1]) * fraction - correction;
-        const updated = sum + value;
-        correction = (updated - sum) - value;
-        sum = updated;
+    if (Math.abs(next - target) <= Number.EPSILON * points.length * (points[points.length - 1] - points[0])) {
+      const difference = (a: number, b: number) => addExpansion([a, 0], [-b, 0]);
+      const total = difference(points[points.length - 1], points[0]);
+      const preciseTarget = multiplyExpansion(total, divideExpansion([percentile, 0], [100, 0]));
+      const residual = (level: number, includeMass: boolean): number => {
+        let remaining = preciseTarget;
+        for (let i = 1; i < points.length; i++) {
+          const low = Math.min(samples[i - 1], samples[i]);
+          const high = Math.max(samples[i - 1], samples[i]);
+          let fraction: Expansion;
+          if (low === high) fraction = [low < level || (includeMass && low === level) ? 1 : 0, 0];
+          else if (level <= low) fraction = [0, 0];
+          else if (level >= high) fraction = [1, 0];
+          else fraction = divideExpansion(difference(level, low), difference(high, low));
+          remaining = addExpansion(remaining, negateExpansion(multiplyExpansion(difference(points[i], points[i - 1]), fraction)));
+        }
+        return remaining[0] + remaining[1];
+      };
+      const before = residual(event.level, false);
+      if (slope > 0 && before <= 0) {
+        const start = residual(previous, true);
+        return Math.min(event.level, Math.max(previous, previous + start / slope));
       }
-      next = sum;
+      if (residual(event.level, true) <= 0) return event.level;
+    } else {
+      if (slope > 0 && next >= target) return previous + (target - cumulative) / slope;
+      if (next + event.mass >= target) return event.level;
     }
-    if (slope > 0 && next === target) return event.level;
-    if (slope > 0 && next > target) return previous + (target - cumulative) / slope;
     cumulative = next + event.mass;
-    if (cumulative >= target) return event.level;
     if (event.mass === 0) {
       let index = size + event.segment;
       densities[index] = event.slope;
