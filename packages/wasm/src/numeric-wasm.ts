@@ -101,7 +101,7 @@ export async function simulateLinearOpWasmV1(
       const waveform = (device as unknown as Partial<SweepableSource>).waveform;
       // Switches reuse core's Newton state-memory and timestep/breakpoint driver.
       return (prepared.nativeCircuit !== undefined && device instanceof VCVS)
-        || ['D', 'Q', 'M', 'J', 'K', 'S', 'W'].includes(deviceType(device.name) ?? '')
+        || device.isNonlinear || deviceType(device.name) === 'K'
         || (['C', 'L'].includes(deviceType(device.name) ?? '')
           && (device as { ic?: number }).ic !== undefined)
         || waveform?.type === 'sin' || waveform?.type === 'pwl'

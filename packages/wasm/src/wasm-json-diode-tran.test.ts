@@ -73,6 +73,26 @@ it.each(['clipper', 'rectifier'])('compares all %s signals at matched times', as
   } finally { await engine.close(); }
 });
 
+it('solves a renamed native diode transient like text WASM and native core', async () => {
+  const input = fixture('clipper');
+  Object.assign(doc(input).circuit.components[2]!, { name: 'clamp', id: 'clamp' });
+  const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
+  try {
+    const native = await engine.simulate(input, { requestId: 'renamed-diode' });
+    const text = await engine.simulate({ apiVersion: '1', input: { format: 'spice', source: clipper } }, { requestId: 'text-diode' });
+    const core = await simulateProtocolV1(input);
+    if (!native.ok || !text.ok || native.data.analyses[0]?.type !== 'tran' || text.data.analyses[0]?.type !== 'tran' || core.analyses[0]?.type !== 'tran') throw new Error('Expected transient results');
+    const a = native.data.analyses[0], b = text.data.analyses[0], c = core.analyses[0];
+    expect(a.voltagesV.out![0]).toBeCloseTo(c.voltagesV.out![0]!, 12);
+    expect(a.timeS).toEqual(b.timeS);
+    expect(a.timeS).toEqual(c.timeS);
+    for (let i = 0; i < a.timeS.length; i++) {
+      expect(a.voltagesV.out![i]).toBeCloseTo(b.voltagesV.out![i]!, 12);
+      expect(a.voltagesV.out![i]).toBeCloseTo(c.voltagesV.out![i]!, 12);
+    }
+  } finally { await engine.close(); }
+});
+
 it('distinguishes diode orientation with an independent load check', async () => {
   const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
   try {
@@ -104,6 +124,14 @@ it.each(['V', 'I'])('supports DC, pulse and sine %s sources with matched text re
       if (!a.ok || !b.ok || a.data.analyses[0]?.type !== 'tran' || b.data.analyses[0]?.type !== 'tran') throw new Error(JSON.stringify({ a, b }));
       const x = a.data.analyses[0], y = b.data.analyses[0];
       expect(x.timeS).toEqual(y.timeS);
+      // Independent waveform oracle: the current-source case uses KCL at in.
+      x.timeS.forEach((time, i) => {
+        const phase = time % 0.0006;
+        const pulse = phase < 1e-6 ? phase / 1e-6 : phase < 0.000301 ? 1 : phase < 0.000302 ? (0.000302 - phase) / 1e-6 : 0;
+        const expected = magnitude * (waveform === 'dc' ? 1 : waveform === 'pulse' ? pulse : Math.sin(2 * Math.PI * 1000 * time));
+        const observed = type === 'V' ? x.voltagesV.in![i]! : (2 * x.voltagesV.in![i]! - x.voltagesV.out![i]!) / 1000;
+        expect(Math.abs(observed - expected), `${type} ${waveform} at ${time}`).toBeLessThan(1e-12);
+      });
       for (const field of ['voltagesV', 'currentsA'] as const) for (const [name, values] of Object.entries(x[field])) values.forEach((value, i) => {
         expect(Number.isFinite(value)).toBe(true);
         expect(Math.abs(value - y[field][name]![i]!)).toBeLessThanOrEqual(1e-12);
