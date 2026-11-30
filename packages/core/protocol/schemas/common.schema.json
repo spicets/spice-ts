@@ -136,6 +136,205 @@
                     "required": [
                       "name",
                       "kind",
+                      "trig",
+                      "targ"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                      },
+                      "kind": {
+                        "const": "trig"
+                      },
+                      "trig": {
+                        "type": "object",
+                        "required": [
+                          "vector",
+                          "value"
+                        ],
+                        "properties": {
+                          "vector": {
+                            "type": "string",
+                            "pattern": "^(?:[vV]\\([^\\s(),]+(?:,[^\\s(),]+)?\\)|[iI]\\([^\\s(),]+\\))$"
+                          },
+                          "value": {
+                            "type": "number"
+                          },
+                          "rise": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "const": "last"
+                              }
+                            ]
+                          },
+                          "fall": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "const": "last"
+                              }
+                            ]
+                          },
+                          "cross": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "const": "last"
+                              }
+                            ]
+                          },
+                          "td": {
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false,
+                        "not": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "rise": {},
+                                "fall": {}
+                              },
+                              "required": [
+                                "rise",
+                                "fall"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "rise": {},
+                                "cross": {}
+                              },
+                              "required": [
+                                "rise",
+                                "cross"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fall": {},
+                                "cross": {}
+                              },
+                              "required": [
+                                "fall",
+                                "cross"
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      "targ": {
+                        "type": "object",
+                        "required": [
+                          "vector",
+                          "value"
+                        ],
+                        "properties": {
+                          "vector": {
+                            "type": "string",
+                            "pattern": "^(?:[vV]\\([^\\s(),]+(?:,[^\\s(),]+)?\\)|[iI]\\([^\\s(),]+\\))$"
+                          },
+                          "value": {
+                            "type": "number"
+                          },
+                          "rise": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "const": "last"
+                              }
+                            ]
+                          },
+                          "fall": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "const": "last"
+                              }
+                            ]
+                          },
+                          "cross": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "const": "last"
+                              }
+                            ]
+                          },
+                          "td": {
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false,
+                        "not": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "rise": {},
+                                "fall": {}
+                              },
+                              "required": [
+                                "rise",
+                                "fall"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "rise": {},
+                                "cross": {}
+                              },
+                              "required": [
+                                "rise",
+                                "cross"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fall": {},
+                                "cross": {}
+                              },
+                              "required": [
+                                "fall",
+                                "cross"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "kind",
                       "vector",
                       "at"
                     ],
@@ -653,6 +852,205 @@
               "maxItems": 100,
               "items": {
                 "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "kind",
+                      "trig",
+                      "targ"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                      },
+                      "kind": {
+                        "const": "trig"
+                      },
+                      "trig": {
+                        "type": "object",
+                        "required": [
+                          "vector",
+                          "value"
+                        ],
+                        "properties": {
+                          "vector": {
+                            "type": "string",
+                            "pattern": "^[vV](?:[mM]|[dD][bB]|[pP])\\([^\\s(),]+\\)$"
+                          },
+                          "value": {
+                            "type": "number"
+                          },
+                          "rise": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "const": "last"
+                              }
+                            ]
+                          },
+                          "fall": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "const": "last"
+                              }
+                            ]
+                          },
+                          "cross": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "const": "last"
+                              }
+                            ]
+                          },
+                          "td": {
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false,
+                        "not": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "rise": {},
+                                "fall": {}
+                              },
+                              "required": [
+                                "rise",
+                                "fall"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "rise": {},
+                                "cross": {}
+                              },
+                              "required": [
+                                "rise",
+                                "cross"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fall": {},
+                                "cross": {}
+                              },
+                              "required": [
+                                "fall",
+                                "cross"
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      "targ": {
+                        "type": "object",
+                        "required": [
+                          "vector",
+                          "value"
+                        ],
+                        "properties": {
+                          "vector": {
+                            "type": "string",
+                            "pattern": "^[vV](?:[mM]|[dD][bB]|[pP])\\([^\\s(),]+\\)$"
+                          },
+                          "value": {
+                            "type": "number"
+                          },
+                          "rise": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "const": "last"
+                              }
+                            ]
+                          },
+                          "fall": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "const": "last"
+                              }
+                            ]
+                          },
+                          "cross": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "const": "last"
+                              }
+                            ]
+                          },
+                          "td": {
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false,
+                        "not": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "rise": {},
+                                "fall": {}
+                              },
+                              "required": [
+                                "rise",
+                                "fall"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "rise": {},
+                                "cross": {}
+                              },
+                              "required": [
+                                "rise",
+                                "cross"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fall": {},
+                                "cross": {}
+                              },
+                              "required": [
+                                "fall",
+                                "cross"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  },
                   {
                     "type": "object",
                     "required": [
@@ -1520,19 +1918,42 @@
           "then": {
             "properties": {
               "analyses": {
-                "type": "array",
-                "minItems": 1,
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "const": "op"
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "op"
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
                     }
                   },
-                  "required": [
-                    "type"
-                  ]
-                }
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 1,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "ac",
+                            "dc"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  }
+                ]
               },
               "poleZeroAnalyses": {
                 "type": "array",
@@ -1788,6 +2209,10 @@
         "nominalTemperature": {
           "type": "number",
           "exclusiveMinimum": -273.15
+        },
+        "rshunt": {
+          "type": "number",
+          "exclusiveMinimum": 1e-30
         },
         "backend": {
           "enum": [
@@ -2447,6 +2872,86 @@
       },
       "additionalProperties": false
     },
+    "noiseResult": {
+      "type": "object",
+      "required": [
+        "type",
+        "analysisIndex",
+        "frequencyHz",
+        "outputNoiseDensity",
+        "inputNoiseDensity",
+        "outputNoiseDensityUnit",
+        "inputNoiseDensityUnit",
+        "integratedOutputNoiseUnit",
+        "integratedInputNoiseUnit"
+      ],
+      "properties": {
+        "type": {
+          "const": "noise"
+        },
+        "analysisIndex": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "step": {
+          "$ref": "#/$defs/step"
+        },
+        "frequencyHz": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "outputNoiseDensity": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "inputNoiseDensity": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "outputNoiseDensityUnit": {
+          "enum": [
+            "V/sqrt(Hz)",
+            "V^2/Hz"
+          ]
+        },
+        "inputNoiseDensityUnit": {
+          "enum": [
+            "V/sqrt(Hz)",
+            "A/sqrt(Hz)",
+            "V^2/Hz",
+            "A^2/Hz"
+          ]
+        },
+        "integratedOutputNoise": {
+          "type": "number"
+        },
+        "integratedInputNoise": {
+          "type": "number"
+        },
+        "integratedOutputNoiseUnit": {
+          "enum": [
+            "V",
+            "V^2"
+          ]
+        },
+        "integratedInputNoiseUnit": {
+          "enum": [
+            "V",
+            "A",
+            "V^2",
+            "A^2"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
     "tfAnalysis": {
       "type": "object",
       "required": [
@@ -2485,6 +2990,9 @@
         },
         {
           "$ref": "#/$defs/tfResult"
+        },
+        {
+          "$ref": "#/$defs/noiseResult"
         }
       ]
     },

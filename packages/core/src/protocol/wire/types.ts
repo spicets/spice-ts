@@ -21,9 +21,10 @@ export type TransientMeasurementV1 =
   | ({ name: string; kind: 'find'; vector: string } & ({ at: number; when?: never } | { when: MeasurementCrossingV1; at?: never }))
   | { name: string; kind: 'avg' | 'min' | 'max' | 'pp' | 'rms' | 'integ'; vector: string; from?: number; to?: number };
 export type AcMeasurementV1 =
+  | { name: string; kind: 'trig'; trig: MeasurementCrossingV1; targ: MeasurementCrossingV1 }
   | ({ name: string; kind: 'find'; vector: string } & ({ at: number; when?: never } | { when: MeasurementCrossingV1; at?: never }))
   | { name: string; kind: 'avg' | 'min' | 'max' | 'pp' | 'rms' | 'integ'; vector: string; from?: number; to?: number };
-export type DcMeasurementV1 = Exclude<TransientMeasurementV1, { kind: 'trig' }>;
+export type DcMeasurementV1 = TransientMeasurementV1;
 export type DcMeasurementResultV1 = TransientMeasurementResultV1;
 export type TransientMeasurementResultV1 = { name: string; value: number; unit?: string } | { name: string; diagnostic: { code: 'MEASUREMENT_FAILED'; message: string } };
 export interface TransientAnalysisV1 { type: 'tran'; timestep: number; stopTime: number; startTime?: number; maxTimestep?: number; uic?: true; fourier?: FourierAnalysisV1; measurements?: TransientMeasurementV1[] }
@@ -40,7 +41,7 @@ export interface PoleZeroAnalysisV1 {
   mode: 'pol' | 'zer' | 'pz';
 }
 
-/** Scalar noise request, separate from the v1 result/stream union. */
+/** Noise request, separate from the v1 stream union. */
 export interface NoiseAnalysisV1 {
   type: 'noise';
   outputNode: string;
@@ -84,7 +85,7 @@ export interface SpiceTsCircuitDocumentV1 {
   format: 'spice-ts';
   schemaVersion: '1.0';
   globalNodes?: string[];
-  /** One OP-only temperature list in degrees Celsius. */
+  /** Celsius list for OP analyses or exactly one AC analysis. */
   temperatureSweep?: { values: number[] };
   /** One OP-only component value list. */
   componentSweep?: { component: string; values: number[] };
@@ -119,6 +120,8 @@ export interface SimulationOptionsV1 {
   /** Circuit and model nominal temperatures in degrees Celsius. */
   temperature?: number;
   nominalTemperature?: number;
+  /** Node-to-ground resistance in ohms, above 1e-30 (JS backend only). */
+  rshunt?: number;
   backend?: BackendV1;
   determinism?: DeterminismV1;
   limits?: ResourceLimitsV1;
@@ -165,7 +168,17 @@ export interface TfResultV1 {
   type: 'tf'; analysisIndex: number; step?: StepCoordinateV1;
   transferFunction: number; inputResistanceOhm: number; outputResistanceOhm: number;
 }
-export type AnalysisResultV1 = OperatingPointResultV1 | DcResultV1 | TransientResultV1 | AcResultV1 | TfResultV1;
+export interface NoiseResultV1 {
+  type: 'noise'; analysisIndex: number; step?: StepCoordinateV1;
+  frequencyHz: number[];
+  outputNoiseDensity: number[]; inputNoiseDensity: number[];
+  outputNoiseDensityUnit: 'V/sqrt(Hz)' | 'V^2/Hz';
+  inputNoiseDensityUnit: 'V/sqrt(Hz)' | 'A/sqrt(Hz)' | 'V^2/Hz' | 'A^2/Hz';
+  integratedOutputNoise?: number; integratedInputNoise?: number;
+  integratedOutputNoiseUnit: 'V' | 'V^2';
+  integratedInputNoiseUnit: 'V' | 'A' | 'V^2' | 'A^2';
+}
+export type AnalysisResultV1 = OperatingPointResultV1 | DcResultV1 | TransientResultV1 | AcResultV1 | TfResultV1 | NoiseResultV1;
 export interface SimulationResultV1 { status: 'complete'; analyses: AnalysisResultV1[] }
 
 export interface DiagnosticSourceV1 { file: string; line: number; column?: number; excerpt?: string }
