@@ -827,8 +827,13 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
   }
   const hasDiode = components.some(component => component.type.toUpperCase() === 'D');
   if (document.models.length || hasDiode) {
-    if (!['op', 'ac'].includes(nativeAnalysis.type) || components.some(component => !['R', 'I', 'V', 'D'].includes(component.type.toUpperCase())) || Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) || Object.keys(nativeAnalysis).some(key => !(nativeAnalysis.type === 'ac' ? ['type', 'variation', 'points', 'startFreq', 'stopFreq', 'measurements'] : ['type']).includes(key))) {
-      unsupported('native-diode-analysis', 'Native diode models require a flat R/I/V/D operating point or AC analysis');
+    const diodeDevices = nativeAnalysis.type === 'tran' ? ['R', 'C', 'I', 'V', 'D'] : ['R', 'I', 'V', 'D'];
+    const analysisFields = nativeAnalysis.type === 'ac' ? ['type', 'variation', 'points', 'startFreq', 'stopFreq', 'measurements'] : nativeAnalysis.type === 'tran' ? ['type', 'timestep', 'stopTime', 'startTime', 'maxTimestep'] : ['type'];
+    if (!['op', 'ac', 'tran'].includes(nativeAnalysis.type) || components.some(component => !diodeDevices.includes(component.type.toUpperCase())) || Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) || Object.keys(nativeAnalysis).some(key => !analysisFields.includes(key))) {
+      unsupported('native-diode-analysis', 'Native diode models require a flat R/C/I/V/D operating point, AC or transient analysis');
+    }
+    if (nativeAnalysis.type === 'tran' && components.some(component => ['I', 'V'].includes(component.type.toUpperCase()) && component.params.waveform !== undefined && !['dc', 'pulse', 'sin'].includes(String(component.params.waveform)))) {
+      unsupported('device-parameters', 'Native diode transients support DC, PULSE and SIN sources only');
     }
     if (nativeAnalysis.type === 'ac' && (!['lin', 'dec', 'oct'].includes(nativeAnalysis.variation) ||
       !Number.isInteger(nativeAnalysis.points) || nativeAnalysis.points <= 0 ||
@@ -856,7 +861,7 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
   if (nativeAnalysis.type === 'tran') {
     if (Object.keys(nativeAnalysis).some(key => !['type', 'timestep', 'stopTime', 'startTime', 'maxTimestep'].includes(key)) ||
       Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) ||
-      components.some(component => Object.keys(component).some(key => !['type', 'name', 'id', 'ports', 'params'].includes(key)))) {
+      components.some(component => Object.keys(component).some(key => !['type', 'name', 'id', 'ports', 'params', ...(component.type.toUpperCase() === 'D' ? ['model'] : [])].includes(key)))) {
       unsupported('native-transient-feature', 'Native transient directives are not supported');
     }
     const { timestep, stopTime, startTime = 0, maxTimestep } = nativeAnalysis;
