@@ -186,7 +186,8 @@ function series(a: AnalysisResultV1, signal: string): { x: number[]; y: number[]
 // Each nonconstant linear segment contributes uniform time density over its
 // value interval; a constant segment contributes a point mass. Sort the two
 // endpoint events per segment, then sweep the piecewise-linear CDF and invert
-// its first interval or jump reaching the target. O(n log n) time, O(n) space.
+// its first interval or jump reaching the target. The normal sweep is
+// O(n log n); near-target CDF re-evaluations can take O(n²) in the worst case.
 function timePercentile(points: number[], samples: number[], percentile: number): number {
   if (percentile === 0 || percentile === 100) {
     let extreme = samples[0];
@@ -217,9 +218,27 @@ function timePercentile(points: number[], samples: number[], percentile: number)
   const densities = new Float64Array(2 * size);
   let cumulative = 0; let slope = 0; let previous = events[0].level;
   for (const event of events) {
-    const next = cumulative + (event.level === previous ? 0 : slope * (event.level - previous));
+    let next = cumulative + (event.level === previous ? 0 : slope * (event.level - previous));
     if (!Number.isFinite(next)) return NaN;
-    if (slope > 0 && next >= target) return previous + (target - cumulative) / slope;
+    // Near the target, integrated slope rounding can be amplified enormously by
+    // the next interval's tiny density. Re-evaluate the CDF from segment times
+    // rather than treating an uncertain residual as a real crossing distance.
+    if (event.level !== previous && Math.abs(next - target) <= Number.EPSILON * points.length * (points[points.length - 1] - points[0])) {
+      let sum = 0; let correction = 0;
+      for (let i = 1; i < points.length; i++) {
+        const low = Math.min(samples[i - 1], samples[i]);
+        const high = Math.max(samples[i - 1], samples[i]);
+        const fraction = low === high ? (low < event.level ? 1 : 0)
+          : event.level <= low ? 0 : event.level >= high ? 1 : (event.level - low) / (high - low);
+        const value = (points[i] - points[i - 1]) * fraction - correction;
+        const updated = sum + value;
+        correction = (updated - sum) - value;
+        sum = updated;
+      }
+      next = sum;
+    }
+    if (slope > 0 && next === target) return event.level;
+    if (slope > 0 && next > target) return previous + (target - cumulative) / slope;
     cumulative = next + event.mass;
     if (cumulative >= target) return event.level;
     if (event.mass === 0) {

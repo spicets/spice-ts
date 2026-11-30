@@ -25,6 +25,13 @@ describe('time-weighted percentile', () => {
     expect(measureResult(flat, [0, 50, 100].map(percentile => ({ ...item, percentile }))).measurements).toEqual(Array(3).fill({ value: -3, unit: 'V' }));
   });
 
+  it('does not amplify CDF rounding residual at a ramp endpoint', () => {
+    const trace = { ...ramp, analyses: [{ ...ramp.analyses[0], timeS: [0, 1, 2, 2.0000000000000004, 4], voltagesV: { out: [0, 49, 0, 512, 512] } }] };
+    const result = measureResult(trace, [{ ...item, percentile: 50 }]).measurements[0];
+    expect(result).toMatchObject({ unit: 'V' });
+    expect('value' in result && result.value).toBeCloseTo(49, 12);
+  });
+
   it('preserves a small active density when larger ramp densities end', () => {
     const trace = { ...ramp, analyses: [{ ...ramp.analyses[0], timeS: [0, 1, 2, 3], voltagesV: { out: [0, 1e-16, 0, 1] } }] };
     const result = measureResult(trace, [{ ...item, percentile: 90 }]).measurements[0];
