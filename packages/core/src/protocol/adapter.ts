@@ -743,10 +743,13 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
       && document.models.some(model => model.params.LEVEL === 2 && ['NJF', 'PJF'].includes(model.type.toUpperCase())
         && model.name.toUpperCase() === String(component.model ?? component.params?.modelName ?? '').toUpperCase()));
   for (const model of document.models) circuit.addModel(coreModel(model));
-  const hasSubcircuitJFET = document.subcircuits.some(subcircuit => subcircuit.components.some(component => component.type.toUpperCase() === 'J'));
   for (const [index, subcircuit] of document.subcircuits.entries()) {
     for (const [componentIndex, component] of subcircuit.components.entries()) {
-      if (hasSubcircuitJFET && component.type.toUpperCase() === 'X') invalidNativeField(`/input/document/subcircuits/${index}/components/${componentIndex}/type`);
+      if (component.type.toUpperCase() === 'X') {
+        const targetName = component.subcircuit ?? component.params?.subcircuit;
+        const target = typeof targetName === 'string' ? document.subcircuits.find(item => item.name.toUpperCase() === targetName.toUpperCase()) : undefined;
+        if (subcircuit.components.some(item => item.type.toUpperCase() === 'J') || target?.components.some(item => item.type.toUpperCase() === 'J')) invalidNativeField(`/input/document/subcircuits/${index}/components/${componentIndex}/type`);
+      }
       validateNativeResistor(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       validateNativeGeometry(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       if (jfet2Transient) validateTransientSource(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
@@ -1099,7 +1102,7 @@ function validateNativeJFET(component: CircuitComponentV1, document: SpiceTsCirc
     } else if (field === 'OFF') {
       if (typeof value !== 'boolean') invalidNativeField(`${path}/params/${field}`);
     } else if (!['AREA', 'M', 'ICVDS', 'ICVGS'].includes(field) || typeof value !== 'number'
-      || !Number.isFinite(value) || (['AREA', 'M'].includes(field) && value <= 0)) invalidNativeField(`${path}/params/${field}`);
+      || !Number.isFinite(value) || (['AREA', 'M'].includes(field) && value <= 0)) invalidNativeField(`${path}/params/${jsonPointerSegment(field)}`);
   }
 }
 

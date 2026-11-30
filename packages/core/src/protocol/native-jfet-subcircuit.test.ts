@@ -86,6 +86,35 @@ describe('native JFET subcircuit', () => {
     const d = doc(); mutate(d);
     expect(await executeProtocolV1(native(d))).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST', phase: 'validation', details: { path: `/input/document/subcircuits/0/components/0/${field}` } } });
   });
+  it('preserves unrelated nested subcircuits alongside a JFET cell', async () => {
+    const d = doc();
+    d.subcircuits.push(
+      { name: 'INNER', ports: ['p', 'n'], components: [{ type: 'R', id: 'R1', name: 'R1', ports: [{ name: 'p', net: 'p' }, { name: 'n', net: 'n' }], params: { resistance: 1000 } }] },
+      { name: 'OUTER', ports: ['p', 'n'], components: [{ type: 'X', id: 'Xinner', name: 'Xinner', subcircuit: 'INNER', ports: [{ name: '1', net: 'p' }, { name: '2', net: 'n' }], params: {} }] },
+    );
+    d.circuit.components.push({ type: 'X', id: 'Xouter', name: 'Xouter', subcircuit: 'OUTER', ports: [{ name: '1', net: 'd' }, { name: '2', net: '0' }], params: {} });
+    const result = await simulateProtocolV1(native(d));
+    const op = result.analyses[0];
+    if (op?.type !== 'op') throw new Error('expected OP');
+    expect(op.currentsA.Vd).toBeCloseTo(-0.004000000004, 10);
+  });
+  it('rejects nesting a JFET cell inside another definition', async () => {
+    const d = doc();
+    d.subcircuits.push({ name: 'OUTER', ports: ['d', 'g', 's'], components: [{ type: 'X', id: 'Xinner', name: 'Xinner', subcircuit: 'CELL', ports: [{ name: '1', net: 'd' }, { name: '2', net: 'g' }, { name: '3', net: 's' }], params: {} }] });
+    expect(await executeProtocolV1(native(d))).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST', details: { path: '/input/document/subcircuits/1/components/0/type' } } });
+  });
+  it.each(['nested', 'flat'] as const)('escapes invalid %s JFET parameter names in JSON pointers', async location => {
+    const d = doc();
+    const j = d.subcircuits[0]!.components[0]!;
+    if (location === 'flat') {
+      d.circuit.components[2] = { ...j, ports: [{ name: 'drain', net: 'd' }, { name: 'gate', net: 'g' }, { name: 'source', net: '0' }] };
+      d.subcircuits = [];
+    }
+    const component = location === 'flat' ? d.circuit.components[2]! : j;
+    component.params['bad/~key'] = 1;
+    const prefix = location === 'flat' ? '/input/document/circuit/components/2' : '/input/document/subcircuits/0/components/0';
+    expect(await executeProtocolV1(native(d))).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST', phase: 'validation', details: { path: `${prefix}/params/bad~1~0key` } } });
+  });
   it('rejects local model shadowing explicitly', async () => {
     const d = doc();
     d.subcircuits[0]!.models = [{ name: 'JM', type: 'PJF', params: {} }];
