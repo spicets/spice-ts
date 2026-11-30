@@ -238,11 +238,18 @@ function timePercentile(points: number[], samples: number[], percentile: number,
     const scale = Math.max(Math.abs(min), Math.abs(max));
     if (!Number.isFinite(duration) || duration <= 0) return NaN;
     const times = points.map(point => (point - points[0]) / duration);
-    const level = timePercentile(times, samples.map(sample => sample / scale), percentile, true);
+    // Keep extremely small normalized intervals out of the density sweep: their
+    // reciprocal may overflow, or lose precision even before it does. They are
+    // inverted below using the original endpoints instead.
+    const scaledLevel = (sample: number) => {
+      const level = sample / scale;
+      return Math.abs(level) < 2 ** -512 ? 0 : level;
+    };
+    const level = timePercentile(times, samples.map(scaledLevel), percentile, true);
     // Recover all original endpoints represented by the same normalized level.
     // Integrate within that local interval before rescaling, so both jumps and
     // nonconstant ramps retain their original resolution.
-    const candidates = [...new Set(samples.filter(sample => sample / scale === level))].sort((a, b) => a - b);
+    const candidates = [...new Set(samples.filter(sample => scaledLevel(sample) === level))].sort((a, b) => a - b);
     for (let j = 0; j < candidates.length; j++) {
       const candidate = candidates[j];
       const next = candidates[j + 1];
