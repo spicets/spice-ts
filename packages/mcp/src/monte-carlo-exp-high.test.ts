@@ -70,7 +70,12 @@ describe('native EXP high Monte Carlo', () => {
     const actual = await executeTool('spice_monte_carlo', args);
     expect(actual.isError, JSON.stringify(actual.structuredContent)).not.toBe(true);
     expect(await executeTool('spice_monte_carlo', args)).toEqual(actual);
-    expect(actual.structuredContent).not.toEqual((await executeTool('spice_monte_carlo', options(type))).structuredContent);
+    const nominal = await executeTool('spice_monte_carlo', { ...options(type), runs: args.runs });
+    expect(nominal.isError, JSON.stringify(nominal.structuredContent)).not.toBe(true);
+    const nominalStats = (nominal.structuredContent as { statistics: Stats[] }).statistics[0];
+    const variedStats = (actual.structuredContent as { statistics: Stats[] }).statistics[0];
+    expect(variedStats.std).toBeGreaterThan(0);
+    expect(variedStats.std).toBeGreaterThan(nominalStats.std + 1e-6);
     const measured: number[] = []; const levels: number[] = [];
     const replay = await runMonteCarlo(args, args.request as Parameters<typeof runMonteCarlo>[1], async (changed, list) => {
       if (changed.input.format !== 'spice-ts') throw new Error('unexpected format');
@@ -86,7 +91,11 @@ describe('native EXP high Monte Carlo', () => {
     expect(replay).toEqual(actual.structuredContent);
     expect(levels).toEqual(draws(args.seed, distribution, args.runs));
     expect(new Set(levels).size).toBeGreaterThan(1);
-    const expected = stats(measured); const summary = replay.statistics[0]; let maxError = 0;
+    const analytic = levels.map(v2 => (0.1 + (v2 - 0.1) * (1 - Math.exp(-1))) * (type === 'V' ? 1 : 1000));
+    for (let i = 0; i < measured.length; i++) {
+      expect(Math.abs(measured[i] - analytic[i])).toBeLessThanOrEqual(1e-6 * Math.abs(analytic[i]));
+    }
+    const expected = stats(analytic); const summary = replay.statistics[0]; let maxError = 0;
     expect(summary).toMatchObject({ count: expected.count, unit: expected.unit });
     for (const key of ['mean', 'std', 'min', 'max', 'p5', 'p95'] as const) {
       const error = Math.abs(summary[key] - expected[key]); maxError = Math.max(error, maxError);
