@@ -239,14 +239,14 @@ function timePercentile(points: number[], samples: number[], percentile: number,
     if (!Number.isFinite(duration) || duration <= 0) return NaN;
     const times = points.map(point => (point - points[0]) / duration);
     const level = timePercentile(times, samples.map(sample => sample / scale), percentile, true);
-    // Scaling can collapse distinct tiny levels to the same floating-point value.
-    // Resolve any plateau at that level against the original, unscaled samples.
-    const candidates = new Set<number>();
-    for (let i = 1; i < samples.length; i++) {
-      if (samples[i] === samples[i - 1] && samples[i] / scale === level) candidates.add(samples[i]);
-    }
-    for (const candidate of [...candidates].sort((a, b) => a - b)) {
-      let before: Expansion = [0, 0]; let mass: Expansion = [0, 0];
+    // Recover all original endpoints represented by the same normalized level.
+    // Integrate within that local interval before rescaling, so both jumps and
+    // nonconstant ramps retain their original resolution.
+    const candidates = [...new Set(samples.filter(sample => sample / scale === level))].sort((a, b) => a - b);
+    for (let j = 0; j < candidates.length; j++) {
+      const candidate = candidates[j];
+      const next = candidates[j + 1];
+      let before: Expansion = [0, 0]; let mass: Expansion = [0, 0]; let between: Expansion = [0, 0];
       for (let i = 1; i < samples.length; i++) {
         const low = Math.min(samples[i - 1], samples[i]);
         const high = Math.max(samples[i - 1], samples[i]);
@@ -254,18 +254,28 @@ function timePercentile(points: number[], samples: number[], percentile: number,
         if (low === high) {
           if (low < candidate) before = addExpansion(before, dt);
           else if (low === candidate) mass = addExpansion(mass, dt);
-        } else if (candidate >= high) before = addExpansion(before, dt);
-        else if (candidate > low) {
+        } else {
           const range = high - low;
-          const fraction = Number.isFinite(range) ? (candidate - low) / range
-            : (candidate / 2 - low / 2) / (high / 2 - low / 2);
-          before = addExpansion(before, multiplyExpansion(dt, [fraction, 0]));
+          const ratio = (a: number, b: number) => Number.isFinite(range) ? (b - a) / range
+            : (b / 2 - a / 2) / (high / 2 - low / 2);
+          if (candidate >= high) before = addExpansion(before, dt);
+          else if (candidate > low) before = addExpansion(before, multiplyExpansion(dt, [ratio(low, candidate), 0]));
+          if (next !== undefined && low <= candidate && high >= next) {
+            between = addExpansion(between, multiplyExpansion(dt, [ratio(candidate, next), 0]));
+          }
         }
       }
       const target = divideExpansion([percentile, 0], [100, 0]);
-      const remaining = addExpansion(target, negateExpansion(before));
-      const after = addExpansion(remaining, negateExpansion(mass));
-      if (remaining[0] + remaining[1] > 0 && after[0] + after[1] <= 0) return candidate;
+      const remaining = addExpansion(target, negateExpansion(addExpansion(before, mass)));
+      if (remaining[0] + remaining[1] <= 0) {
+        const toCandidate = addExpansion(target, negateExpansion(before));
+        if (toCandidate[0] + toCandidate[1] >= 0) return candidate;
+        break;
+      }
+      if (next !== undefined && between[0] + between[1] > 0) {
+        const fraction = (remaining[0] + remaining[1]) / (between[0] + between[1]);
+        if (fraction <= 1) return candidate * (1 - fraction) + next * fraction;
+      }
     }
     return scale * level;
   }

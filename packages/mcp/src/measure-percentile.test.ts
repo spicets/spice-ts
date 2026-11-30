@@ -87,6 +87,13 @@ describe('time-weighted percentile', () => {
     expect(measureResult(trace, [25, 55].map(percentile => ({ ...item, percentile }))).measurements).toEqual([-1e-16, 1e-16].map(value => ({ value, unit: 'V' })));
   });
 
+  it('inverts tiny ramps that collapse during wide-range normalization', () => {
+    const trace = { ...ramp, analyses: [{ ...ramp.analyses[0], timeS: [0, 1, 2, 10], voltagesV: { out: [-1e308, 1e308, 1e-16, 2e-16] } }] };
+    const result = measureResult(trace, [{ ...item, percentile: 50 }]).measurements[0];
+    expect(result).toMatchObject({ unit: 'V' });
+    expect('value' in result && result.value / 1e-16).toBeCloseTo(1.5625, 14);
+  });
+
   it('returns finite extrema even when their difference overflows', () => {
     const trace = { ...ramp, analyses: [{ ...ramp.analyses[0], timeS: [0, 1], voltagesV: { out: [-1e308, 1e308] } }] };
     expect(measureResult(trace, [0, 100].map(percentile => ({ ...item, percentile }))).measurements).toEqual([-1e308, 1e308].map(value => ({ value, unit: 'V' })));
