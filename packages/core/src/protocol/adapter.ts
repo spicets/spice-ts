@@ -19,6 +19,7 @@ import type {
 } from './types.js';
 import { Circuit, type CompiledCircuit } from '../circuit.js';
 import type { JFETInstanceParams } from '../parser/jfet-parser.js';
+import { NJF_LEVEL1_PARAMETERS, type JFETParams } from '../devices/jfet.js';
 import { VoltageSource } from '../devices/voltage-source.js';
 import { CurrentSource } from '../devices/current-source.js';
 import { Resistor } from '../devices/resistor.js';
@@ -744,10 +745,55 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
   for (const model of document.models) circuit.addModel(coreModel(model));
   for (const [index, subcircuit] of document.subcircuits.entries()) {
     for (const [componentIndex, component] of subcircuit.components.entries()) {
+      if (component.type.toUpperCase() === 'X') {
+        const targetName = component.subcircuit ?? component.params?.subcircuit;
+        const target = typeof targetName === 'string' ? document.subcircuits.find(item => item.name.toUpperCase() === targetName.toUpperCase()) : undefined;
+        if (subcircuit.components.some(item => item.type.toUpperCase() === 'J') || target?.components.some(item => item.type.toUpperCase() === 'J')) invalidNativeField(`/input/document/subcircuits/${index}/components/${componentIndex}/type`);
+      }
       validateNativeResistor(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       validateNativeGeometry(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       if (jfet2Transient) validateTransientSource(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
-      if (['J', 'K'].includes(component.type.toUpperCase())) invalidNativeField(`/input/document/subcircuits/${index}/components/${componentIndex}/type`);
+      const path = `/input/document/subcircuits/${index}/components/${componentIndex}`;
+      if (component.type.toUpperCase() === 'K') invalidNativeField(`${path}/type`);
+      if (component.type.toUpperCase() === 'J') {
+        // This bounded slice supports one-level definitions with global models only.
+        for (const key of Object.keys(subcircuit)) {
+          if (!['name', 'ports', 'components', 'models'].includes(key)) invalidNativeField(`/input/document/subcircuits/${index}/${jsonPointerSegment(key)}`);
+        }
+        for (const field of ['temperatureSweep', 'componentSweep', 'sourceSweep'] as const) {
+          if (document[field] !== undefined) invalidNativeField(`/input/document/${field}`);
+        }
+        if (!isSafeSubcircuitToken(subcircuit.name)) invalidNativeField(`/input/document/subcircuits/${index}/name`);
+        if (document.subcircuits.filter(item => item.name.toUpperCase() === subcircuit.name.toUpperCase()).length !== 1) invalidNativeField(`/input/document/subcircuits/${index}/name`);
+        if (!Array.isArray(subcircuit.ports) || subcircuit.ports.length === 0 || subcircuit.ports.some(port => !isSafeSubcircuitToken(port)) || new Set(subcircuit.ports.map(port => port.toUpperCase())).size !== subcircuit.ports.length) invalidNativeField(`/input/document/subcircuits/${index}/ports`);
+        if (subcircuit.models !== undefined && (!Array.isArray(subcircuit.models) || subcircuit.models.length > 0)) invalidNativeField(`/input/document/subcircuits/${index}/models`);
+        for (const [bodyIndex, body] of subcircuit.components.entries()) {
+          const bodyPath = `/input/document/subcircuits/${index}/components/${bodyIndex}`;
+          if (!isSafeSubcircuitToken(body.name) || body.name[0]!.toUpperCase() !== body.type.toUpperCase()) invalidNativeField(`${bodyPath}/name`);
+          if (!Array.isArray(body.ports) || body.ports.some(port => !port || !isSafeSubcircuitToken(port.net))) invalidNativeField(`${bodyPath}/ports`);
+          const bodyModel = body.model ?? body.params?.modelName;
+          if (bodyModel !== undefined && !isSafeSubcircuitToken(bodyModel)) invalidNativeField(`${bodyPath}/model`);
+        }
+        validateNativeJFET(component, document, path);
+        const modelName = (component.model ?? component.params.modelName) as string;
+        const modelIndex = document.models.findIndex(candidate => candidate.name.toUpperCase() === modelName.toUpperCase());
+        if (document.models.filter(candidate => candidate.name.toUpperCase() === modelName.toUpperCase()).length !== 1) invalidNativeField(`${path}/model`);
+        const model = document.models[modelIndex]!;
+        if (model.params.LEVEL !== undefined && model.params.LEVEL !== 1) invalidNativeField(`${path}/model`);
+        for (const [key, value] of Object.entries(model.params)) {
+          if (!NJF_LEVEL1_PARAMETERS.has(key as keyof JFETParams) || typeof value !== 'number' || !Number.isFinite(value)) invalidNativeField(`/input/document/models/${modelIndex}/params/${jsonPointerSegment(key)}`);
+        }
+        for (const field of ['id', 'name'] as const) {
+          if (typeof component[field] !== 'string' || !/^\S+$/.test(component[field])) invalidNativeField(`${path}/${field}`);
+        }
+        if (!/^j/i.test(component.name)) invalidNativeField(`${path}/name`);
+        for (const [analysisIndex, analysis] of document.analyses.entries()) {
+          if (!['op', 'dc'].includes(analysis.type)) invalidNativeField(`/input/document/analyses/${analysisIndex}/type`);
+        }
+        if (document.noiseAnalyses?.length) invalidNativeField('/input/document/noiseAnalyses');
+        if (document.poleZeroAnalyses?.length) invalidNativeField('/input/document/poleZeroAnalyses');
+        if (component.params.ICVGS !== undefined && component.params.ICVDS === undefined) invalidNativeField(`${path}/params/ICVGS`);
+      }
     }
     circuit.addSubcircuit(coreSubcircuit(subcircuit));
   }
@@ -756,6 +802,20 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
     validateNativeResistor(component, componentPath);
     validateNativeGeometry(component, componentPath);
     if (jfet2Transient) validateTransientSource(component, componentPath);
+    if (component.type.toUpperCase() === 'X') {
+      const name = component.subcircuit ?? component.params?.subcircuit;
+      const def = typeof name === 'string' ? document.subcircuits.find(item => item.name.toUpperCase() === name.toUpperCase()) : undefined;
+      if (def?.components.some(item => item.type.toUpperCase() === 'J')) {
+        for (const key of Object.keys(component)) {
+          if (!['type', 'id', 'name', 'ports', 'params', 'subcircuit'].includes(key)) invalidNativeField(`${componentPath}/${jsonPointerSegment(key)}`);
+        }
+        if (!Array.isArray(component.ports) || component.ports.length !== def.ports.length || component.ports.some(port => !port || typeof port.net !== 'string' || !/^\S+$/.test(port.net))) invalidNativeField(`${componentPath}/ports`);
+        if (!component.params || typeof component.params !== 'object' || Array.isArray(component.params)) invalidNativeField(`${componentPath}/params`);
+        for (const key of Object.keys(component.params)) {
+          if (key !== 'subcircuit' || component.subcircuit !== undefined) invalidNativeField(`${componentPath}/params/${jsonPointerSegment(key)}`);
+        }
+      }
+    }
     if (['V', 'I'].includes(component.type.toUpperCase()) && component.params.waveform === 'ac') {
       for (const field of ['dc', 'magnitude', 'phase']) {
         const value = component.params[field];
@@ -796,65 +856,7 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
       if (document.poleZeroAnalyses?.length) invalidNativeField('/input/document/poleZeroAnalyses');
       continue;
     }
-    if (component.type.toUpperCase() === 'J') {
-      const path = `/input/document/circuit/components/${index}`;
-      for (const key of Object.keys(component)) {
-        if (!['type', 'id', 'name', 'ports', 'params', 'model'].includes(key)) invalidNativeField(`${path}/${key}`);
-      }
-      if (!component.params || typeof component.params !== 'object' || Array.isArray(component.params)) invalidNativeField(`${path}/params`);
-      const modelName = component.model ?? component.params?.modelName;
-      if (typeof modelName !== 'string' || !/^\S+$/.test(modelName)) invalidNativeField(`${path}/model`);
-      const model = document.models.find(candidate => candidate.name.toUpperCase() === modelName.toUpperCase());
-      if (!model || !['NJF', 'PJF'].includes(model.type.toUpperCase()) || (model.params.LEVEL !== undefined && ![1, 2].includes(model.params.LEVEL as number))) invalidNativeField(`${path}/model`);
-      if (model.params.LEVEL === 2) {
-        for (const [analysisIndex, analysis] of document.analyses.entries()) {
-          const analysisPath = `/input/document/analyses/${analysisIndex}`;
-          if (!['op', 'dc', 'ac', 'tran'].includes(analysis.type)) invalidNativeField(`${analysisPath}/type`);
-          if (analysis.type === 'tran') {
-            for (const field of ['timestep', 'stopTime', 'maxTimestep'] as const) {
-              const value = analysis[field];
-              if ((field !== 'maxTimestep' || value !== undefined)
-                && (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)) invalidNativeField(`${analysisPath}/${field}`);
-            }
-            if (analysis.startTime !== undefined && (typeof analysis.startTime !== 'number' || !Number.isFinite(analysis.startTime)
-              || analysis.startTime < 0 || analysis.startTime >= analysis.stopTime)) invalidNativeField(`${analysisPath}/startTime`);
-          }
-          if (analysis.type === 'ac') {
-            if (!['lin', 'dec', 'oct'].includes(analysis.variation)) invalidNativeField(`${analysisPath}/variation`);
-            for (const field of ['points', 'startFreq', 'stopFreq'] as const) {
-              const value = analysis[field];
-              if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0
-                || field === 'points' && !Number.isInteger(value)) invalidNativeField(`${analysisPath}/${field}`);
-            }
-            if (analysis.stopFreq < analysis.startFreq) invalidNativeField(`${analysisPath}/stopFreq`);
-          }
-          if (analysis.type === 'dc') {
-            const sources: [unknown, string][] = [[analysis.source, `${analysisPath}/source`]];
-            if (analysis.secondary) sources.push([analysis.secondary.source, `${analysisPath}/secondary/source`]);
-            for (const [source, sourcePath] of sources) {
-              if (typeof source !== 'string' || !document.circuit.components.some(item => ['V', 'I'].includes(item.type.toUpperCase()) && item.name.toUpperCase() === source.toUpperCase())) invalidNativeField(sourcePath);
-            }
-          }
-        }
-        if (document.noiseAnalyses?.length) invalidNativeField('/input/document/noiseAnalyses');
-        if (document.poleZeroAnalyses?.length) invalidNativeField('/input/document/poleZeroAnalyses');
-      }
-      if (!Array.isArray(component.ports) || component.ports.length !== 3) invalidNativeField(`${path}/ports`);
-      const names = component.ports.map(port => port?.name);
-      const namedPorts = ['drain', 'gate', 'source'];
-      if (!(namedPorts.every(name => names.filter(value => value === name).length === 1)
-        || ['0', '1', '2'].every(name => names.filter(value => value === name).length === 1))
-        || component.ports.some(port => typeof port.net !== 'string' || !/^\S+$/.test(port.net)
-          || Object.keys(port).some(key => key !== 'name' && key !== 'net'))) invalidNativeField(`${path}/ports`);
-      for (const [field, value] of Object.entries(component.params)) {
-        if (field === 'modelName') {
-          if (typeof value !== 'string' || !/^\S+$/.test(value) || (component.model !== undefined && component.model.toUpperCase() !== value.toUpperCase())) invalidNativeField(`${path}/params/${field}`);
-        } else if (field === 'OFF') {
-          if (typeof value !== 'boolean') invalidNativeField(`${path}/params/${field}`);
-        } else if (!['AREA', 'M', 'ICVDS', 'ICVGS'].includes(field) || typeof value !== 'number'
-          || !Number.isFinite(value) || (['AREA', 'M'].includes(field) && value <= 0)) invalidNativeField(`${path}/params/${field}`);
-      }
-    }
+    if (component.type.toUpperCase() === 'J') validateNativeJFET(component, document, componentPath);
     if (component.type.toUpperCase() === 'V') {
       for (const field of ['portnum', 'z0']) {
         const value = component.params[field];
@@ -1043,6 +1045,70 @@ function validateNativeTfOutputs(request: SimulationRequestV1, compiled: Compile
 
 function coreModel(model: CircuitModelV1): { name: string; type: string; params: Record<string, number> } {
   return { name: model.name, type: model.type, params: numberParams(model.params) };
+}
+
+function validateNativeJFET(component: CircuitComponentV1, document: SpiceTsCircuitDocumentV1, path: string): void {
+  for (const key of Object.keys(component)) {
+    if (!['type', 'id', 'name', 'ports', 'params', 'model'].includes(key)) invalidNativeField(`${path}/${jsonPointerSegment(key)}`);
+  }
+  if (!component.params || typeof component.params !== 'object' || Array.isArray(component.params)) invalidNativeField(`${path}/params`);
+  const modelName = component.model ?? component.params?.modelName;
+  if (typeof modelName !== 'string' || !/^\S+$/.test(modelName)) invalidNativeField(`${path}/model`);
+  const model = document.models.find(candidate => candidate.name.toUpperCase() === modelName.toUpperCase());
+  if (!model || !['NJF', 'PJF'].includes(model.type.toUpperCase()) || (model.params.LEVEL !== undefined && ![1, 2].includes(model.params.LEVEL as number))) invalidNativeField(`${path}/model`);
+  if (model.params.LEVEL === 2) {
+    for (const [analysisIndex, analysis] of document.analyses.entries()) {
+      const analysisPath = `/input/document/analyses/${analysisIndex}`;
+      if (!['op', 'dc', 'ac', 'tran'].includes(analysis.type)) invalidNativeField(`${analysisPath}/type`);
+      if (analysis.type === 'tran') {
+        for (const field of ['timestep', 'stopTime', 'maxTimestep'] as const) {
+          const value = analysis[field];
+          if ((field !== 'maxTimestep' || value !== undefined)
+            && (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)) invalidNativeField(`${analysisPath}/${field}`);
+        }
+        if (analysis.startTime !== undefined && (typeof analysis.startTime !== 'number' || !Number.isFinite(analysis.startTime)
+          || analysis.startTime < 0 || analysis.startTime >= analysis.stopTime)) invalidNativeField(`${analysisPath}/startTime`);
+      }
+      if (analysis.type === 'ac') {
+        if (!['lin', 'dec', 'oct'].includes(analysis.variation)) invalidNativeField(`${analysisPath}/variation`);
+        for (const field of ['points', 'startFreq', 'stopFreq'] as const) {
+          const value = analysis[field];
+          if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0
+            || field === 'points' && !Number.isInteger(value)) invalidNativeField(`${analysisPath}/${field}`);
+        }
+        if (analysis.stopFreq < analysis.startFreq) invalidNativeField(`${analysisPath}/stopFreq`);
+      }
+      if (analysis.type === 'dc') {
+        const sources: [unknown, string][] = [[analysis.source, `${analysisPath}/source`]];
+        if (analysis.secondary) sources.push([analysis.secondary.source, `${analysisPath}/secondary/source`]);
+        for (const [source, sourcePath] of sources) {
+          if (typeof source !== 'string' || !document.circuit.components.some(item => ['V', 'I'].includes(item.type.toUpperCase()) && item.name.toUpperCase() === source.toUpperCase())) invalidNativeField(sourcePath);
+        }
+      }
+    }
+    if (document.noiseAnalyses?.length) invalidNativeField('/input/document/noiseAnalyses');
+    if (document.poleZeroAnalyses?.length) invalidNativeField('/input/document/poleZeroAnalyses');
+  }
+  if (!Array.isArray(component.ports) || component.ports.length !== 3) invalidNativeField(`${path}/ports`);
+  const names = component.ports.map(port => port?.name);
+  const namedPorts = ['drain', 'gate', 'source'];
+  if (!(namedPorts.every(name => names.filter(value => value === name).length === 1)
+    || ['0', '1', '2'].every(name => names.filter(value => value === name).length === 1))
+    || component.ports.some(port => typeof port.net !== 'string' || !/^\S+$/.test(port.net)
+      || Object.keys(port).some(key => key !== 'name' && key !== 'net'))) invalidNativeField(`${path}/ports`);
+  for (const [field, value] of Object.entries(component.params)) {
+    if (field === 'modelName') {
+      if (typeof value !== 'string' || !/^\S+$/.test(value) || (component.model !== undefined && component.model.toUpperCase() !== value.toUpperCase())) invalidNativeField(`${path}/params/${field}`);
+    } else if (field === 'OFF') {
+      if (typeof value !== 'boolean') invalidNativeField(`${path}/params/${field}`);
+    } else if (!['AREA', 'M', 'ICVDS', 'ICVGS'].includes(field) || typeof value !== 'number'
+      || !Number.isFinite(value) || (['AREA', 'M'].includes(field) && value <= 0)) invalidNativeField(`${path}/params/${jsonPointerSegment(field)}`);
+  }
+}
+
+// Serialized body identifiers must survive SPICE tokenization and comments unchanged.
+function isSafeSubcircuitToken(value: unknown): value is string {
+  return typeof value === 'string' && /^[^\s,()=;${}]+$/.test(value) && !value.includes('//');
 }
 
 function coreSubcircuit(subcircuit: SubcircuitV1): { name: string; ports: string[]; params: Record<string, number>; body: string[] } {
