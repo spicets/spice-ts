@@ -486,8 +486,8 @@ export const MCP_TOOLS = Object.freeze([
     inputSchema: {
       ...requestInputSchema,
       required: ['request', 'sweptSource', 'output'],
-      dependencies: { currentSignal: { anyOf: [{ required: ['sweepPoints'] }, { required: ['currentLevelsA'] }, { required: ['includeCurrentExtrema'], properties: { includeCurrentExtrema: { const: true } } }] }, currentLevelsA: ['currentSignal'] },
-      allOf: [{ if: { required: ['includeCurrentExtrema'], properties: { includeCurrentExtrema: { const: true } } }, then: { required: ['currentSignal'] } }],
+      dependencies: { currentSignal: { anyOf: [{ required: ['sweepPoints'] }, { required: ['currentLevelsA'] }, { required: ['includeCurrentExtrema'], properties: { includeCurrentExtrema: { const: true } } }, { required: ['includePowerExtrema'], properties: { includePowerExtrema: { const: true } } }] }, currentLevelsA: ['currentSignal'] },
+      allOf: [{ if: { required: ['includeCurrentExtrema'], properties: { includeCurrentExtrema: { const: true } } }, then: { required: ['currentSignal'] } }, { if: { required: ['includePowerExtrema'], properties: { includePowerExtrema: { const: true } } }, then: { required: ['currentSignal'], not: { required: ['includeSpotResistance'], properties: { includeSpotResistance: { const: true } } } } }],
       properties: { ...requestInputSchema.properties, ...dcMetricsProperties },
     },
     outputSchema: { type: 'object', oneOf: [dcMetricsOutputSchema, toolFailureOutputSchema], $defs: commonSchemaV1.$defs },
