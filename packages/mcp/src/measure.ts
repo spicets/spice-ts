@@ -228,6 +228,11 @@ function timePercentile(points: number[], samples: number[], percentile: number)
     }
     return extreme;
   }
+  let min = samples[0]; let max = samples[0];
+  for (const sample of samples) { min = Math.min(min, sample); max = Math.max(max, sample); }
+  // Halving finite levels keeps their full span representable during density,
+  // CDF and inversion arithmetic; restore the original units at the end.
+  if (!Number.isFinite(max - min)) return 2 * timePercentile(points, samples.map(sample => sample / 2), percentile);
   const events: { level: number; slope: number; mass: number; segment: number }[] = [];
   for (let i = 1; i < points.length; i++) {
     const duration = points[i] - points[i - 1];

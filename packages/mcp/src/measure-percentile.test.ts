@@ -47,6 +47,15 @@ describe('time-weighted percentile', () => {
     expect('value' in result && result.value).toBeCloseTo(0.7, 14);
   });
 
+  it('returns finite interior percentiles when the value range overflows', () => {
+    const trace = { ...ramp, analyses: [{ ...ramp.analyses[0], timeS: [0, 1], voltagesV: { out: [-1e308, 1e308] } }] };
+    const results = measureResult(trace, [25, 50, 75].map(percentile => ({ ...item, percentile }))).measurements;
+    for (const [result, expected] of results.map((result, i) => [result, [-5e307, 0, 5e307][i]] as const)) {
+      expect(result).toMatchObject({ unit: 'V' });
+      expect('value' in result && Math.abs(result.value - expected) / 1e308).toBeLessThan(1e-15);
+    }
+  });
+
   it('returns finite extrema even when their difference overflows', () => {
     const trace = { ...ramp, analyses: [{ ...ramp.analyses[0], timeS: [0, 1], voltagesV: { out: [-1e308, 1e308] } }] };
     expect(measureResult(trace, [0, 100].map(percentile => ({ ...item, percentile }))).measurements).toEqual([-1e308, 1e308].map(value => ({ value, unit: 'V' })));
