@@ -742,6 +742,9 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
     && document.circuit.components.some(component => component.type.toUpperCase() === 'J'
       && document.models.some(model => model.params.LEVEL === 2 && ['NJF', 'PJF'].includes(model.type.toUpperCase())
         && model.name.toUpperCase() === String(component.model ?? component.params?.modelName ?? '').toUpperCase()));
+  for (const [index, component] of document.circuit.components.entries()) {
+    if (component.type.toUpperCase() === 'W') validateNativeCurrentSwitch(component, document, `/input/document/circuit/components/${index}`);
+  }
   for (const model of document.models) circuit.addModel(coreModel(model));
   for (const [index, subcircuit] of document.subcircuits.entries()) {
     for (const [componentIndex, component] of subcircuit.components.entries()) {
@@ -754,7 +757,7 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
       validateNativeGeometry(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       if (jfet2Transient) validateTransientSource(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       const path = `/input/document/subcircuits/${index}/components/${componentIndex}`;
-      if (component.type.toUpperCase() === 'K') invalidNativeField(`${path}/type`);
+      if (['K', 'W'].includes(component.type.toUpperCase())) invalidNativeField(`${path}/type`);
       if (component.type.toUpperCase() === 'J') {
         // This bounded slice supports one-level definitions with global models only.
         for (const key of Object.keys(subcircuit)) {
@@ -1047,6 +1050,44 @@ function coreModel(model: CircuitModelV1): { name: string; type: string; params:
   return { name: model.name, type: model.type, params: numberParams(model.params) };
 }
 
+function validateNativeCurrentSwitch(component: CircuitComponentV1, document: SpiceTsCircuitDocumentV1, path: string): void {
+  for (const key of Object.keys(component)) if (!['type', 'id', 'name', 'ports', 'params', 'model'].includes(key)) invalidNativeField(`${path}/${jsonPointerSegment(key)}`);
+  for (const field of ['id', 'name'] as const) {
+    if (typeof component[field] !== 'string' || !/^\S+$/.test(component[field])) invalidNativeField(`${path}/${field}`);
+    if (document.circuit.components.filter(item => typeof item[field] === 'string' && item[field].toUpperCase() === component[field].toUpperCase()).length !== 1) invalidNativeField(`${path}/${field}`);
+  }
+  if (!/^w/i.test(component.name)) invalidNativeField(`${path}/name`);
+  if (!Array.isArray(component.ports) || component.ports.length !== 2
+    || !['p', 'n'].every(name => component.ports.filter(port => port?.name === name).length === 1)
+    || component.ports.some(port => !port || typeof port.net !== 'string' || !/^\S+$/.test(port.net) || Object.keys(port).some(key => !['name', 'net'].includes(key)))) invalidNativeField(`${path}/ports`);
+  if (!component.params || typeof component.params !== 'object' || Array.isArray(component.params)) invalidNativeField(`${path}/params`);
+  for (const key of Object.keys(component.params)) if (!['controlSource', 'initiallyOn'].includes(key)) invalidNativeField(`${path}/params/${jsonPointerSegment(key)}`);
+  const control = component.params.controlSource;
+  if (typeof control !== 'string' || !/^\S+$/.test(control)) invalidNativeField(`${path}/params/controlSource`);
+  const sources = document.circuit.components.filter(item => typeof item.name === 'string' && item.name.toUpperCase() === control.toUpperCase());
+  if (sources.length !== 1 || sources[0]!.type.toUpperCase() !== 'V') invalidNativeField(`${path}/params/controlSource`);
+  if (component.params.initiallyOn !== undefined && typeof component.params.initiallyOn !== 'boolean') invalidNativeField(`${path}/params/initiallyOn`);
+  if (typeof component.model !== 'string' || !/^\S+$/.test(component.model)) invalidNativeField(`${path}/model`);
+  const models = document.models.filter(model => typeof model.name === 'string' && model.name.toUpperCase() === component.model!.toUpperCase());
+  if (models.length !== 1 || typeof models[0]!.type !== 'string' || models[0]!.type.toUpperCase() !== 'CSW') invalidNativeField(`${path}/model`);
+  const model = models[0]!; const modelPath = `/input/document/models/${document.models.indexOf(model)}/params`;
+  if (!model.params || typeof model.params !== 'object' || Array.isArray(model.params)) invalidNativeField(modelPath);
+  for (const [key, value] of Object.entries(model.params)) {
+    if (!['RON', 'ROFF', 'IT', 'IH'].includes(key) || typeof value !== 'number' || !Number.isFinite(value) || (['RON', 'ROFF'].includes(key) && value <= 0)) invalidNativeField(`${modelPath}/${jsonPointerSegment(key)}`);
+  }
+  if (!Array.isArray(document.analyses) || document.analyses.length !== 1) invalidNativeField('/input/document/analyses');
+  const analysis = document.analyses[0]!;
+  if (!['op', 'dc'].includes(analysis.type)) invalidNativeField('/input/document/analyses/0/type');
+  if (analysis.type === 'dc') {
+    if (analysis.secondary !== undefined) invalidNativeField('/input/document/analyses/0/secondary');
+    if (typeof analysis.source !== 'string' || !document.circuit.components.some(item => item.type.toUpperCase() === 'V' && item.name.toUpperCase() === analysis.source.toUpperCase())) invalidNativeField('/input/document/analyses/0/source');
+  }
+  for (const field of ['sourceSweep', 'componentSweep', 'temperatureSweep', 'noiseAnalyses', 'poleZeroAnalyses'] as const) {
+    const value = document[field];
+    if (value !== undefined && (!Array.isArray(value) || value.length > 0)) invalidNativeField(`/input/document/${field}`);
+  }
+}
+
 function validateNativeJFET(component: CircuitComponentV1, document: SpiceTsCircuitDocumentV1, path: string): void {
   for (const key of Object.keys(component)) {
     if (!['type', 'id', 'name', 'ports', 'params', 'model'].includes(key)) invalidNativeField(`${path}/${jsonPointerSegment(key)}`);
@@ -1229,6 +1270,7 @@ function addComponent(circuit: Circuit, component: CircuitComponentV1): void {
     case 'G': circuit.addVCCS(component.name, named('outP', 2), named('outN', 3), named('ctrlP', 0), named('ctrlN', 1), numberParam(p, 'gm')); break;
     case 'H': circuit.addCCVS(component.name, named('outP', 0), named('outN', 1), required(stringParam(p, 'controlSource'), 'controlSource'), numberParam(p, 'gain')); break;
     case 'F': circuit.addCCCS(component.name, named('outP', 0), named('outN', 1), required(stringParam(p, 'controlSource'), 'controlSource'), numberParam(p, 'gain')); break;
+    case 'W': circuit.addCurrentSwitch(component.name, named('p', 0), named('n', 1), p.controlSource as string, required(model, 'model'), (p.initiallyOn as boolean | undefined) ?? false); break;
     case 'X': circuit.addSubcircuitInstance(component.name, nodes, required(component.subcircuit ?? stringParam(p, 'subcircuit'), 'subcircuit'), numberParamsExcept(p, ['subcircuit'])); break;
     default: throw new InvalidCircuitError(`Unsupported native component type '${component.type}'`);
   }
