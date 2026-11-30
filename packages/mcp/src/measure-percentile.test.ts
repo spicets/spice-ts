@@ -77,6 +77,16 @@ describe('time-weighted percentile', () => {
     }
   });
 
+  it('preserves a tiny point mass when a wide range is normalized', () => {
+    const trace = { ...ramp, analyses: [{ ...ramp.analyses[0], timeS: [0, 1e-17, 2e-17, 1e-16], voltagesV: { out: [-1e308, 1e308, 1e-16, 1e-16] } }] };
+    expect(measureResult(trace, [{ ...item, percentile: 50 }]).measurements[0]).toEqual({ value: 1e-16, unit: 'V' });
+  });
+
+  it('distinguishes point masses that collapse to the same scaled value', () => {
+    const trace = { ...ramp, analyses: [{ ...ramp.analyses[0], timeS: [0, 1, 2, 3, 4, 5, 6], voltagesV: { out: [-1e308, 1e308, -1e-16, -1e-16, 1e-16, 1e-16, 1e308] } }] };
+    expect(measureResult(trace, [25, 55].map(percentile => ({ ...item, percentile }))).measurements).toEqual([-1e-16, 1e-16].map(value => ({ value, unit: 'V' })));
+  });
+
   it('returns finite extrema even when their difference overflows', () => {
     const trace = { ...ramp, analyses: [{ ...ramp.analyses[0], timeS: [0, 1], voltagesV: { out: [-1e308, 1e308] } }] };
     expect(measureResult(trace, [0, 100].map(percentile => ({ ...item, percentile }))).measurements).toEqual([-1e308, 1e308].map(value => ({ value, unit: 'V' })));

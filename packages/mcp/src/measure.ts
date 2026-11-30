@@ -237,7 +237,37 @@ function timePercentile(points: number[], samples: number[], percentile: number,
   if (!normalized && (!Number.isFinite(span) || (span > 0 && duration / span < 2 ** -1022))) {
     const scale = Math.max(Math.abs(min), Math.abs(max));
     if (!Number.isFinite(duration) || duration <= 0) return NaN;
-    return scale * timePercentile(points.map(point => (point - points[0]) / duration), samples.map(sample => sample / scale), percentile, true);
+    const times = points.map(point => (point - points[0]) / duration);
+    const level = timePercentile(times, samples.map(sample => sample / scale), percentile, true);
+    // Scaling can collapse distinct tiny levels to the same floating-point value.
+    // Resolve any plateau at that level against the original, unscaled samples.
+    const candidates = new Set<number>();
+    for (let i = 1; i < samples.length; i++) {
+      if (samples[i] === samples[i - 1] && samples[i] / scale === level) candidates.add(samples[i]);
+    }
+    for (const candidate of [...candidates].sort((a, b) => a - b)) {
+      let before: Expansion = [0, 0]; let mass: Expansion = [0, 0];
+      for (let i = 1; i < samples.length; i++) {
+        const low = Math.min(samples[i - 1], samples[i]);
+        const high = Math.max(samples[i - 1], samples[i]);
+        const dt = addExpansion([times[i], 0], [-times[i - 1], 0]);
+        if (low === high) {
+          if (low < candidate) before = addExpansion(before, dt);
+          else if (low === candidate) mass = addExpansion(mass, dt);
+        } else if (candidate >= high) before = addExpansion(before, dt);
+        else if (candidate > low) {
+          const range = high - low;
+          const fraction = Number.isFinite(range) ? (candidate - low) / range
+            : (candidate / 2 - low / 2) / (high / 2 - low / 2);
+          before = addExpansion(before, multiplyExpansion(dt, [fraction, 0]));
+        }
+      }
+      const target = divideExpansion([percentile, 0], [100, 0]);
+      const remaining = addExpansion(target, negateExpansion(before));
+      const after = addExpansion(remaining, negateExpansion(mass));
+      if (remaining[0] + remaining[1] > 0 && after[0] + after[1] <= 0) return candidate;
+    }
+    return scale * level;
   }
   const events: { level: number; slope: number; mass: number; segment: number }[] = [];
   for (let i = 1; i < points.length; i++) {
