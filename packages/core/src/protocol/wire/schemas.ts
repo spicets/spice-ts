@@ -28,11 +28,16 @@ const measurement: Schema = { oneOf: [
   object(['name', 'kind', 'vector', 'when'], { name: measurementName, kind: { const: 'find' }, vector: measurementVector, when: crossing }),
   object(['name', 'kind', 'vector'], { name: measurementName, kind: { enum: ['avg', 'min', 'max', 'pp', 'rms', 'integ'] }, vector: measurementVector, from: number, to: number }),
 ] };
-const dcMeasurement: Schema = { oneOf: (measurement.oneOf as Schema[]).slice(1) };
+const dcCrossing: Schema = { ...crossing, not: { anyOf: [{ type: 'object', properties: { rise: {}, fall: {} }, required: ['rise', 'fall'] }, { type: 'object', properties: { rise: {}, cross: {} }, required: ['rise', 'cross'] }, { type: 'object', properties: { fall: {}, cross: {} }, required: ['fall', 'cross'] }] } };
+const dcMeasurement: Schema = { oneOf: [
+  object(['name', 'kind', 'trig', 'targ'], { name: measurementName, kind: { const: 'trig' }, trig: dcCrossing, targ: dcCrossing }),
+  ...(measurement.oneOf as Schema[]).slice(1),
+] };
 const acVector = { type: 'string', pattern: '^[vV](?:[mM]|[dD][bB]|[pP])\\([^\\s(),]+\\)$' };
 const frequency = { type: 'number', minimum: 0 };
 const acCrossing = { ...object(['vector', 'value'], { vector: acVector, value: number, rise: { oneOf: [integer(1), { const: 'last' }] }, fall: { oneOf: [integer(1), { const: 'last' }] }, cross: { oneOf: [integer(1), { const: 'last' }] }, td: number }), not: { anyOf: [{ type: 'object', properties: { rise: {}, fall: {} }, required: ['rise', 'fall'] }, { type: 'object', properties: { rise: {}, cross: {} }, required: ['rise', 'cross'] }, { type: 'object', properties: { fall: {}, cross: {} }, required: ['fall', 'cross'] }] } };
 const acMeasurement: Schema = { oneOf: [
+  object(['name', 'kind', 'trig', 'targ'], { name: measurementName, kind: { const: 'trig' }, trig: acCrossing, targ: acCrossing }),
   object(['name', 'kind', 'vector', 'at'], { name: measurementName, kind: { const: 'find' }, vector: acVector, at: frequency }),
   object(['name', 'kind', 'vector', 'when'], { name: measurementName, kind: { const: 'find' }, vector: acVector, when: acCrossing }),
   object(['name', 'kind', 'vector'], { name: measurementName, kind: { enum: ['avg', 'min', 'max', 'pp', 'rms', 'integ'] }, vector: acVector, from: frequency, to: frequency }),
@@ -132,7 +137,7 @@ const nativeDocument: Schema = { ...object(['format', 'schemaVersion', 'circuit'
   noiseAnalyses: array(ref('noiseAnalysis')),
   initialConditions: numberRecord, nodesets: numberRecord,
 }), allOf: [{ if: { properties: { temperatureSweep: {} }, required: ['temperatureSweep'] }, then: { properties: {
-  analyses: { type: 'array', minItems: 1, items: { type: 'object', properties: { type: { const: 'op' } }, required: ['type'] } },
+  analyses: { anyOf: [{ type: 'array', minItems: 1, items: { type: 'object', properties: { type: { const: 'op' } }, required: ['type'] } }, { type: 'array', minItems: 1, maxItems: 1, items: { type: 'object', properties: { type: { enum: ['ac', 'dc'] } }, required: ['type'] } }] },
   poleZeroAnalyses: { type: 'array', maxItems: 0 }, noiseAnalyses: { type: 'array', maxItems: 0 },
 } } }, { if: { properties: { componentSweep: {} }, required: ['componentSweep'] }, then: { not: { properties: { temperatureSweep: {} }, required: ['temperatureSweep'] }, properties: { analyses: { type: 'array', minItems: 1, maxItems: 1, items: { type: 'object', properties: { type: { enum: ['op', 'tran', 'ac', 'dc'] } }, required: ['type'] } }, poleZeroAnalyses: { type: 'array', maxItems: 0 }, noiseAnalyses: { type: 'array', maxItems: 0 } } } }, { if: { properties: { sourceSweep: {} }, required: ['sourceSweep'] }, then: { not: { anyOf: [{ required: ['temperatureSweep'] }, { required: ['componentSweep'] }] }, properties: { analyses: { type: 'array', minItems: 1, maxItems: 1, items: { type: 'object', properties: { type: { const: 'op' } }, required: ['type'] } }, poleZeroAnalyses: { type: 'array', maxItems: 0 }, noiseAnalyses: { type: 'array', maxItems: 0 } } } }] };
 const simulationInput: Schema = { oneOf: [
@@ -143,6 +148,7 @@ const simulationInput: Schema = { oneOf: [
 const limits = object([], Object.fromEntries(['maxSourceBytes', 'maxVirtualFiles', 'maxIncludeDepth', 'maxComponents', 'maxSubcircuitDepth', 'maxAnalyses', 'maxResultPoints', 'maxSerializedResultBytes', 'maxWallTimeMs'].map((key) => [key, integer()])));
 const options = object([], {
   temperature: { type: 'number', exclusiveMinimum: -273.15 }, nominalTemperature: { type: 'number', exclusiveMinimum: -273.15 },
+  rshunt: { type: 'number', exclusiveMinimum: 1e-30 },
   backend, determinism, limits: ref('limits'), abstol: { type: 'number', minimum: 0 }, vntol: { type: 'number', minimum: 0 }, reltol: { type: 'number', minimum: 0 },
   maxIterations: integer(1), maxTransientIterations: integer(1), maxTimestep: { type: 'number', exclusiveMinimum: 0 }, integrationMethod: { enum: ['euler', 'trapezoidal', 'gear2'] }, trtol: { type: 'number', exclusiveMinimum: 0 }, gmin: { type: 'number', minimum: 0 },
 });
@@ -163,6 +169,14 @@ const tranResult = object(['type', 'analysisIndex', 'timeS', 'voltagesV', 'curre
 const acResult = object(['type', 'analysisIndex', 'frequencyHz', 'voltagePhasors', 'currentPhasors'], { type: { const: 'ac' }, ...commonResult, frequencyHz: array({ type: 'number', minimum: 0 }), measurements: array(measurementResult), voltagePhasors: complexSeriesRecord, currentPhasors: complexSeriesRecord });
 const simulationResult = object(['status', 'analyses'], { status: { const: 'complete' }, analyses: array(ref('analysisResult')) });
 const tfResult = object(['type', 'analysisIndex', 'transferFunction', 'inputResistanceOhm', 'outputResistanceOhm'], { type: { const: 'tf' }, ...commonResult, transferFunction: number, inputResistanceOhm: number, outputResistanceOhm: number });
+const noiseResult = object(['type', 'analysisIndex', 'frequencyHz', 'outputNoiseDensity', 'inputNoiseDensity', 'outputNoiseDensityUnit', 'inputNoiseDensityUnit', 'integratedOutputNoiseUnit', 'integratedInputNoiseUnit'], {
+  type: { const: 'noise' }, ...commonResult, frequencyHz: array(frequency),
+  outputNoiseDensity: array(number), inputNoiseDensity: array(number),
+  outputNoiseDensityUnit: { enum: ['V/sqrt(Hz)', 'V^2/Hz'] },
+  inputNoiseDensityUnit: { enum: ['V/sqrt(Hz)', 'A/sqrt(Hz)', 'V^2/Hz', 'A^2/Hz'] },
+  integratedOutputNoise: number, integratedInputNoise: number,
+  integratedOutputNoiseUnit: { enum: ['V', 'V^2'] }, integratedInputNoiseUnit: { enum: ['V', 'A', 'V^2', 'A^2'] },
+});
 const diagnostic = object(['severity', 'code', 'message'], {
   severity: { enum: ['info', 'warning', 'error'] }, code: string, message: string, path: string,
   source: object(['file', 'line'], { file: string, line: integer(1), column: integer(1), excerpt: string }),
@@ -229,8 +243,8 @@ export const commonSchemaV1 = {
       input: { type: 'object', required: ['format', 'document'], properties: { format: { const: 'spice-ts' }, document: { type: 'object', required: ['temperatureSweep'], properties: { temperatureSweep: {} } } } },
       options: { type: 'object', required: ['temperature'], properties: { temperature: {} } },
     } } },
-    complex, opResult, dcResult, tranResult, acResult, tfResult, tfAnalysis,
-    analysisResult: { oneOf: [ref('opResult'), ref('dcResult'), ref('tranResult'), ref('acResult'), ref('tfResult')] }, simulationResult,
+    complex, opResult, dcResult, tranResult, acResult, tfResult, noiseResult, tfAnalysis,
+    analysisResult: { oneOf: [ref('opResult'), ref('dcResult'), ref('tranResult'), ref('acResult'), ref('tfResult'), ref('noiseResult')] }, simulationResult,
     diagnostic, apiError, resolvedOptions, runMetadata, partialRunMetadata, successEnvelope, failureEnvelope,
     streamPoint, simulationEvent, partialResult, failureTerminal,
     streamTerminal: { oneOf: [ref('successEnvelope'), ref('failureTerminal')] }, simulationReadData,

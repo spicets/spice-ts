@@ -17,20 +17,6 @@ const document: SpiceTsCircuitDocumentV1 = {
 const request: SimulationRequestV1 = { apiVersion: '1', input: { format: 'spice-ts', document } };
 
 describe('numeric WASM JSON operating point', () => {
-  it('explicitly rejects native output selections instead of ignoring them', async () => {
-    const wasm = await createSpiceEngine({ backend: 'spice-ts-wasm' });
-    try {
-      for (const outputs of [['V(out)'], ['V(nope)']]) {
-        const selected = { ...request, outputs };
-        for (const execute of [wasm.validate.bind(wasm), wasm.simulate.bind(wasm)]) {
-          expect(await execute(selected, { requestId: 'selection' })).toMatchObject({
-            ok: false, error: { code: 'UNSUPPORTED_FEATURE', details: { feature: 'output-selection' } },
-          });
-        }
-      }
-    } finally { await wasm.close(); }
-  });
-
   it('counts the complete native input wrapper against maxSourceBytes', async () => {
     const wasm = await createSpiceEngine({ backend: 'spice-ts-wasm' });
     try {
@@ -97,7 +83,7 @@ describe('numeric WASM JSON operating point', () => {
         { apiVersion: '1', input: { format: 'spice-ts', document: doc }, options }, { requestId: 'rejected' });
       const device = await run({ ...document, circuit: { ...document.circuit, components: [component('Z', 'Z1', ['in', '0'], {})] } });
       expect(device).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED_FEATURE', details: { feature: 'device' } } });
-      const analysis = await run({ ...document, analyses: [{ type: 'ac', variation: 'lin', points: 2, startFreq: 1, stopFreq: 2 }] });
+      const analysis = await run({ ...document, analyses: [{ type: 'tf', output: 'v(out)', source: 'V1' }] });
       expect(analysis).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED_FEATURE', details: { feature: 'analysis' } } });
       for (const [limit, value] of [['maxComponents', 2], ['maxSourceBytes', 10], ['maxSerializedResultBytes', 10]] as const) {
         const limited = await run(document, { limits: { [limit]: value } });

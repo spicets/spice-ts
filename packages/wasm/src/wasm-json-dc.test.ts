@@ -106,6 +106,14 @@ describe('bounded native JSON DC sweeps', () => {
     try { const result = await wasm.simulate(request(base, { limits }), { requestId: 'limit' }); expect(result).toMatchObject({ ok: false, error: { code: 'RESOURCE_LIMIT', details: { limit } } }); } finally { await wasm.close(); }
   });
 
+  it('rejects unsupported native DC output selection rather than silently ignoring it', async () => {
+    const wasm = await createSpiceEngine({ backend: 'spice-ts-wasm' });
+    try {
+      const result = await wasm.simulate({ ...request(base), outputs: ['v(out)'] }, { requestId: 'outputs' });
+      expect(result).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED_FEATURE' } });
+    } finally { await wasm.close(); }
+  });
+
   it.each([
     ['nested sweep', { ...base, analyses: [{ ...sweep, secondary: { source: 'V2', start: 0, stop: 1, step: 1 } }] }],
     ['measurements', { ...base, analyses: [{ ...sweep, measurements: [] }] }],

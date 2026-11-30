@@ -112,7 +112,7 @@ describe('native AC measurements', () => {
     [[{ name: 'x', kind: 'find', vector: 'vm(out)', when: { vector: 'vdb(out)', value: Infinity } }], '/0/when/value'],
     [[{ name: 'x', kind: 'find', vector: 'vm(out)', when: { vector: 'vp(out)', value: 0, rise: 1, fall: 1 } }], '/0/when'],
 
-    [[{ name: 'x', kind: 'trig' }], '/0/kind'],
+    [[{ name: 'x', kind: 'trig' }], '/0/trig'],
     [[{ name: 'x', kind: 'min', vector: 'vm(out)', extra: 1 }], '/0/extra'],
     [[{ name: 'x', kind: 'min', vector: 'vm(out)' }, { name: 'X', kind: 'max', vector: 'vm(out)' }], '/1/name'],
     [Array.from({ length: 101 }, (_, i) => ({ name: `x${i}`, kind: 'min', vector: 'vm(out)' })), ''],

@@ -28,7 +28,7 @@ import { overrideParameters, parameterOverrides, ParameterOverrideError, paramsS
 import type { ParameterOverrideApiError } from './params.js';
 import { runSweep, sweepProperties } from './sweep.js';
 import { runOptimize, optimizeProperties } from './optimize.js';
-import { runCorners, cornersProperties } from './corners.js';
+import { runCorners, cornersProperties, cornersOutputSchemas } from './corners.js';
 import { runMonteCarlo, monteCarloProperties } from './monte-carlo.js';
 import { acMetrics, acMetricsArgs, acMetricsOutputSchema, acMetricsProperties } from './ac-metrics.js';
 import { tranMetrics, tranMetricsArgs, tranMetricsOutputSchemas, tranMetricsProperties } from './tran-metrics.js';
@@ -276,7 +276,8 @@ export const MCP_TOOLS = Object.freeze([
   {
     name: 'spice_impedance',
     description: 'Measure differential port impedance versus frequency with a 1 A AC current injected from negative to positive. Suppress AC excitation of all other independent sources, preserve DC bias and dependent sources. Accept a protocol request (SPICE or circuit-json), port, optional sweep override and SPICE params. Return ohms, degrees, sampled extrema and interpolated phase-zero resonance estimates.',
-    inputSchema: { ...requestInputSchema, required: ['request', 'port'], properties: { ...requestInputSchema.properties, ...impedanceProperties } },
+    inputSchema: { ...requestInputSchema, required: ['request', 'port'], properties: { ...requestInputSchema.properties, ...impedanceProperties },
+      dependencies: { magnitudeCrossingOccurrence: ['magnitudeLevelsOhm'], phaseCrossingOccurrence: ['phaseLevelsDeg'] } },
     outputSchema: { type: 'object', oneOf: [impedanceOutputSchema, toolFailureOutputSchema, impedanceFailureSchema], $defs: commonSchemaV1.$defs },
   },
   {
@@ -284,7 +285,7 @@ export const MCP_TOOLS = Object.freeze([
     description: 'Run native small-signal .tf for v(node), differential v(positive,negative), or i(vsrc) and an independent voltage/current input source. Return gain and port resistances with units. Accept exactly one legacy netlist or protocol-v1 request (spice, spice-ts or circuit-json). Optional params overrides require SPICE input. Reject conflicting analyses, steps and control blocks.',
     inputSchema: { ...requestInputSchema, required: ['output', 'input_source'],
       properties: { ...requestInputSchema.properties, ...tfInputSchema.properties },
-      oneOf: [{ required: ['netlist'] }, { required: ['request'] }] },
+      oneOf: [{ required: ['netlist'] }, { required: ['request'] }], allOf: tfInputSchema.allOf },
     outputSchema: { type: 'object', oneOf: [tfOutputSchema, toolFailureOutputSchema], $defs: commonSchemaV1.$defs },
   },
   {
@@ -361,11 +362,13 @@ export const MCP_TOOLS = Object.freeze([
   },
   {
     name: 'spice_corners',
-    description: 'Run protocol-v1 spice, spice-ts JSON, or circuit-json input across up to 64 uniquely named deterministic corners. Top-level .param overrides require SPICE text. Temperature in Celsius supports SPICE text and spice-ts JSON, overriding request temperature for native JSON; circuit-json temperature and JSON parameter overrides return per-corner INVALID_REQUEST errors. Apply one spice_measure-style measurement. Returns ordered per-corner values or errors and successful min/max names and absolute spread (null summary if all fail). First corner wins ties. Shares one wall-time budget.',
+    description: 'Run protocol-v1 spice, spice-ts JSON, or circuit-json input across up to 64 uniquely named deterministic corners. Top-level .param overrides require SPICE text. Temperature in Celsius supports SPICE text and spice-ts JSON, overriding request temperature for native JSON; circuit-json temperature and JSON parameter overrides return per-corner INVALID_REQUEST errors. Apply one spice_measure-style measurement, or 1–16 uniquely identified {id, measurement, limits?} entries. Optional limits specify finite inclusive min and/or max in the returned unit; successful results include withinLimits, without rounding or tolerance. List mode returns ordered per-corner results and per-id summaries. Returns ordered per-corner values or errors and successful min/max names and absolute spread (null summary if all fail). First corner wins ties. Shares one wall-time budget.',
     inputSchema: {
-      ...requestInputSchema, required: ['request', 'corners', 'measurement'],
+      ...requestInputSchema, required: ['request', 'corners'],
       properties: { ...requestInputSchema.properties, ...cornersProperties },
+      oneOf: [{ required: ['measurement'], not: { required: ['measurements'] } }, { required: ['measurements'], not: { required: ['measurement'] } }],
     },
+    outputSchema: { type: 'object', oneOf: [...cornersOutputSchemas, toolFailureOutputSchema], $defs: commonSchemaV1.$defs },
   },
   {
     name: 'spice_ac_metrics',
@@ -374,6 +377,7 @@ export const MCP_TOOLS = Object.freeze([
       ...requestInputSchema,
       required: ['request', 'output'],
       properties: { ...requestInputSchema.properties, ...acMetricsProperties },
+      dependencies: { phaseCrossingOccurrence: ['phaseCrossingsDeg'], gainCrossingOccurrence: ['gainCrossingsDb'] },
     },
     outputSchema: {
       type: 'object', oneOf: [acMetricsOutputSchema, toolFailureOutputSchema],
@@ -419,8 +423,8 @@ export const MCP_TOOLS = Object.freeze([
   },
   {
     name: 'spice_disto_metrics',
-    description: 'Run exactly one unstepped .disto from SPICE text or native spice-ts JSON for output v(node) or differential v(node,node). Native independent sources accept params.distortionF1 and params.distortionF2 objects with magnitude and optional phase in degrees; never infer excitation from AC. circuit-json returns UNSUPPORTED_FEATURE naming missing DISTOF1/DISTOF2 source fields. Return HD2/HD3 or SIM2/DIM2/DIM3 complex voltages, absolute magnitude, dBV (not dBc) and phase in degrees at each swept F1 frequency. F2 is fixed at start-F1 times F2OVERF1. Zero magnitude has null dBV and phase. Core supports bounded diodes and ideal linear devices, not BJT distortion.',
-    inputSchema: { ...requestInputSchema, required: ['request', 'output'], properties: { ...requestInputSchema.properties, output: { type: 'string', pattern: '^[vV]\\([^\\s(),]+(?:,[^\\s(),]+)?\\)$' } },
+    description: 'Run exactly one unstepped .disto from SPICE text or native spice-ts JSON for output v(node), differential v(node,node), or branch current i(voltageSource). Native independent sources accept params.distortionF1 and params.distortionF2 objects with magnitude and optional phase in degrees; never infer excitation from AC. circuit-json returns UNSUPPORTED_FEATURE naming missing DISTOF1/DISTOF2 source fields. Return HD2/HD3 or SIM2/DIM2/DIM3 complex values, absolute magnitude, dB referenced to 1 V or 1 A (not dBc) and phase in degrees at each swept F1 frequency. Current orientation follows core. F2 is fixed at start-F1 times F2OVERF1. Zero magnitude has null dB and phase. Core supports bounded diodes and ideal linear devices, not BJT distortion.',
+    inputSchema: { ...requestInputSchema, required: ['request', 'output'], properties: { ...requestInputSchema.properties, output: { type: 'string', pattern: '^(?:[vV]\\([^\\s(),]+(?:,[^\\s(),]+)?\\)|[iI]\\([^\\s(),]+\\))$' }, spotFrequenciesHz: { type: 'array', minItems: 1, maxItems: 128, items: { type: 'number', exclusiveMinimum: 0 }, description: 'Input sweep frequencies in Hz. Per-product spots interpolate rectangular values in the sweep coordinate; outside the sweep value is null.' } },
       // circuit-json recognizes .disto only to return its actionable unsupported error.
       $defs: { ...commonSchemaV1.$defs,
         // Keep the native branch disjoint from the circuit-json-only analysis override.
@@ -432,8 +436,8 @@ export const MCP_TOOLS = Object.freeze([
   },
   {
     name: 'spice_pz_metrics',
-    description: 'Run exactly one unstepped pole-zero analysis (mode pol or pz) from SPICE text, spice-ts JSON or circuit-json. Return finite poles/zeros, conjugate-pair natural frequency, damping and signed Q, dominant pole and strict left-half-plane stability. Root frequencyHz is magnitude/(2*pi); Q is null at zero damping. Optionally include pole decay time constants (-1/Re) in seconds; null values include a reason. Other analyses are not executed.',
-    inputSchema: { ...requestInputSchema, properties: { ...requestInputSchema.properties, includeTimeConstants: { type: 'boolean', description: 'Include pole exponential-envelope decay time constants in seconds.' } } },
+    description: 'Run exactly one unstepped pole-zero analysis (mode pol or pz) from SPICE text, spice-ts JSON or circuit-json. Return finite poles/zeros, conjugate-pair natural frequency, damping and signed Q, dominant pole and strict left-half-plane stability. Root frequencyHz is magnitude/(2*pi); Q is null at zero damping. Optionally include pole decay time constants (-1/Re) in seconds; null values include a reason. Damped oscillation metrics describe pole pairs, not guaranteed response settling or ringing amplitude. Other analyses are not executed.',
+    inputSchema: { ...requestInputSchema, properties: { ...requestInputSchema.properties, includeTimeConstants: { type: 'boolean', description: 'Include pole exponential-envelope decay time constants in seconds.' }, includeDampedOscillation: { type: 'boolean', description: 'Include damped frequency and period for pole pairs, not guaranteed response settling or ringing amplitude.' } } },
     outputSchema: {
       type: 'object', oneOf: [pzMetricsOutputSchema, toolFailureOutputSchema],
       $defs: commonSchemaV1.$defs,
@@ -478,13 +482,15 @@ export const MCP_TOOLS = Object.freeze([
   },
   {
     name: 'spice_dc_metrics',
-    description: 'Simulate a DC voltage transfer sweep and return gain, switching threshold, unity-gain points and noise margins. Expressions are v(node); input defaults to the swept voltage source. Undefined metrics include null and a reason.',
+    description: 'Simulate a DC voltage transfer sweep and return gain, switching threshold, unity-gain points and noise margins. Expressions are v(node); input defaults to the swept voltage source. Optional currentSignal adds bounded branch-current and local secant conductance spots. Undefined metrics include null and a reason.',
     inputSchema: {
       ...requestInputSchema,
       required: ['request', 'sweptSource', 'output'],
+      dependencies: { currentSignal: { anyOf: [{ required: ['sweepPoints'] }, { required: ['currentLevelsA'] }, { required: ['includeCurrentExtrema'], properties: { includeCurrentExtrema: { const: true } } }, { required: ['includePowerExtrema'], properties: { includePowerExtrema: { const: true } } }] }, currentLevelsA: ['currentSignal'] },
+      allOf: [{ if: { required: ['includeCurrentExtrema'], properties: { includeCurrentExtrema: { const: true } } }, then: { required: ['currentSignal'] } }, { if: { required: ['includePowerExtrema'], properties: { includePowerExtrema: { const: true } } }, then: { required: ['currentSignal'], not: { required: ['includeSpotResistance'], properties: { includeSpotResistance: { const: true } } } } }],
       properties: { ...requestInputSchema.properties, ...dcMetricsProperties },
     },
-    outputSchema: dcMetricsOutputSchema,
+    outputSchema: { type: 'object', oneOf: [dcMetricsOutputSchema, toolFailureOutputSchema], $defs: commonSchemaV1.$defs },
   },
   {
     name: 'spice_op_report',
@@ -840,6 +846,9 @@ async function executeToolWithStore(
     if (name === 'spice_pz_metrics' && isRecord(args) && args.includeTimeConstants !== undefined && typeof args.includeTimeConstants !== 'boolean') {
       throw apiError('INVALID_REQUEST', 'includeTimeConstants must be a boolean', 'validation', {});
     }
+    if (name === 'spice_pz_metrics' && isRecord(args) && args.includeDampedOscillation !== undefined && typeof args.includeDampedOscillation !== 'boolean') {
+      throw apiError('INVALID_REQUEST', 'includeDampedOscillation must be a boolean', 'validation', {});
+    }
     if (name === 'spice_measure' && (!Array.isArray(measurements) || measurements.length < 1 || measurements.length > 128)) {
       throw apiError('INVALID_REQUEST', 'Expected 1 through 128 measurements', 'validation', {});
     }
@@ -890,13 +899,16 @@ async function executeToolWithStore(
     try {
       if (distoSelector) {
         const spectrum = await runInWorker<DistoSpectrum>('disto', bounded, effective.maxWallTimeMs, options);
-        const metrics = distoMetrics(spectrum, distoSelector);
+        const analysis = plan.analyses[0];
+        if (analysis.type !== 'disto') unsupportedDisto();
+        const spots = (args as { spotFrequenciesHz?: number[] }).spotFrequenciesHz;
+        const metrics = distoMetrics(spectrum, distoSelector, spots, analysis.variation);
         enforceMaximum('maxSerializedResultBytes', effective.maxSerializedResultBytes, Buffer.byteLength(JSON.stringify(metrics)), 'transport');
         return success(metrics, diagnostics);
       }
       if (name === 'spice_pz_metrics') {
         const result = await runInWorker<PoleZeroResult>('pz', bounded, effective.maxWallTimeMs, options);
-        const metrics = pzMetrics(result, isRecord(args) && args.includeTimeConstants === true);
+        const metrics = pzMetrics(result, isRecord(args) && args.includeTimeConstants === true, isRecord(args) && args.includeDampedOscillation === true);
         enforceMaximum('maxSerializedResultBytes', effective.maxSerializedResultBytes, Buffer.byteLength(JSON.stringify(metrics)), 'transport');
         return success(metrics, diagnostics);
       }
@@ -1182,6 +1194,9 @@ class StreamStore {
   ): Promise<void> {
     const solveOptions = { ...options, signal: job.controller.signal };
     try {
+      if (job.request.input.format === 'spice-ts' && job.request.input.document.noiseAnalyses?.length) {
+        throw apiError('UNSUPPORTED_FEATURE', 'Noise analysis streaming is not supported', 'validation', { feature: 'noise-streaming' });
+      }
       const result = options.simulate
         ? await boundedCall(() => options.simulate!(job.request), limits.maxWallTimeMs, job.controller.signal)
         : await runStreamingWorker(job.request, limits.maxWallTimeMs, solveOptions, events => {
@@ -1197,6 +1212,7 @@ class StreamStore {
           return new Promise<void>(resolve => { job.releaseBatch = resolve; });
         });
       enforceResultBounds(result, limits);
+      if (result.analyses.some(analysis => analysis.type === 'noise')) throw apiError('UNSUPPORTED_FEATURE', 'Noise analysis streaming is not supported', 'validation', { feature: 'noise-streaming' });
       if (!job.terminal) {
         if (!job.liveEventsProduced) {
           job.backlog = { source: resultEvents(result) };
@@ -1386,6 +1402,7 @@ function streamCursor(jobId: string, offset: number): string {
 /** Lazily derive the stream events of a finished result, so only the unread window is materialised. */
 function* resultEvents(result: SimulationResultV1): Generator<SimulationEventV1, void, undefined> {
   for (const analysis of result.analyses) {
+    if (analysis.type === 'noise') throw apiError('UNSUPPORTED_FEATURE', 'Noise analysis streaming is not supported', 'validation', { feature: 'noise-streaming' });
     const common = { analysisIndex: analysis.analysisIndex, ...(analysis.step ? { step: analysis.step } : {}) };
     yield { type: 'analysis-start', analysis: analysis.type, ...common };
     let pointCount = 0;
@@ -1399,7 +1416,7 @@ function* resultEvents(result: SimulationResultV1): Generator<SimulationEventV1,
   }
 }
 
-type PointAnalysisV1 = Exclude<AnalysisResultV1, { type: 'op' | 'tf' }>;
+type PointAnalysisV1 = Exclude<AnalysisResultV1, { type: 'op' | 'tf' | 'noise' }>;
 
 function analysisPointCount(analysis: PointAnalysisV1): number {
   switch (analysis.type) {
@@ -1658,7 +1675,8 @@ function enforceResultBounds(result: SimulationResultV1, limits: McpLimits): voi
       case 'tf': points += 1; break;
       case 'dc': points += analysis.axis.values.length; break;
       case 'tran': points += analysis.timeS.length; break;
-      case 'ac': points += analysis.frequencyHz.length; break;
+      case 'ac':
+      case 'noise': points += analysis.frequencyHz.length; break;
     }
   }
   enforceMaximum('maxResultPoints', limits.maxResultPoints, points, 'serialize');
