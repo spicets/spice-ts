@@ -97,7 +97,6 @@ describe('native diode WASM operating point', () => {
     ['instance geometry', (r: SimulationRequestV1) => { doc(r).circuit.components[2]!.params.AREA = 2; }],
     ['instance temperature', (r: SimulationRequestV1) => { doc(r).circuit.components[2]!.params.TEMP = 30; }],
     ['other model', (r: SimulationRequestV1) => { doc(r).models[0]!.type = 'NPN'; }],
-    ['DC', (r: SimulationRequestV1) => { doc(r).analyses = [{ type: 'dc', source: 'V1', start: 0, stop: 1, step: 0.1 }]; }],
   ])('rejects %s with structured errors', async (_name, edit) => {
     const input = structuredClone(request); edit(input);
     const wasm = await createSpiceEngine({ backend: 'spice-ts-wasm' });

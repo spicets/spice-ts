@@ -146,7 +146,7 @@ function simulateDc(
   const currentsA = Object.fromEntries(compiled.branchNames.map(name => [name, [] as number[]]));
   const originalWaveform = source.waveform;
   const originalSecondaryWaveform = secondarySource?.waveform;
-  const nonlinear = compiled.devices.some(device => ['D', 'Q', 'M', 'J', 'S', 'W'].includes(deviceType(device.name) ?? ''));
+  const nonlinear = compiled.devices.some(device => device.isNonlinear);
   let previous: Float64Array | undefined;
   let value = sweep.start;
   let outerValue = sweep.secondary?.start ?? 0;
@@ -785,7 +785,7 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
   if (document.analyses.length !== 1 || (nativeAnalysis?.type !== 'op' && nativeAnalysis?.type !== 'dc' && nativeAnalysis?.type !== 'ac' && nativeAnalysis?.type !== 'tran')) unsupported('analysis', 'Exactly one .op, .dc, .ac or .tran analysis is supported');
   if (nativeAnalysis.type === 'dc') {
     if (request.outputs !== undefined) unsupported('outputs', 'Native DC output selection is not supported');
-    if (components.some(component => !['R', 'C', 'L', 'I', 'V'].includes(component.type.toUpperCase()))) unsupported('device', 'Native DC sweeps support R, C, L, I and V devices only');
+    if (components.some(component => !['R', 'C', 'L', 'I', 'V', 'D'].includes(component.type.toUpperCase()))) unsupported('device', 'Native DC sweeps support R, C, L, I, V and D devices only');
     if (nativeAnalysis.secondary !== undefined) unsupported('dc-nested-sweep', 'Native nested DC sweeps are not supported');
     if (nativeAnalysis.measurements !== undefined) unsupported('measurement', 'Native DC measurements are not supported');
     if (Object.keys(nativeAnalysis).some(key => !['type', 'source', 'start', 'stop', 'step'].includes(key))) unsupported('dc-options', 'Additional native DC options are not supported');
@@ -828,9 +828,9 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
   const hasDiode = components.some(component => component.type.toUpperCase() === 'D');
   if (document.models.length || hasDiode) {
     const diodeDevices = nativeAnalysis.type === 'tran' ? ['R', 'C', 'I', 'V', 'D'] : ['R', 'I', 'V', 'D'];
-    const analysisFields = nativeAnalysis.type === 'ac' ? ['type', 'variation', 'points', 'startFreq', 'stopFreq', 'measurements'] : nativeAnalysis.type === 'tran' ? ['type', 'timestep', 'stopTime', 'startTime', 'maxTimestep'] : ['type'];
-    if (!['op', 'ac', 'tran'].includes(nativeAnalysis.type) || components.some(component => !diodeDevices.includes(component.type.toUpperCase())) || Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) || Object.keys(nativeAnalysis).some(key => !analysisFields.includes(key))) {
-      unsupported('native-diode-analysis', 'Native diode models require a flat R/C/I/V/D operating point, AC or transient analysis');
+    const analysisFields = nativeAnalysis.type === 'ac' ? ['type', 'variation', 'points', 'startFreq', 'stopFreq', 'measurements'] : nativeAnalysis.type === 'tran' ? ['type', 'timestep', 'stopTime', 'startTime', 'maxTimestep'] : nativeAnalysis.type === 'dc' ? ['type', 'source', 'start', 'stop', 'step'] : ['type'];
+    if (!['op', 'ac', 'tran', 'dc'].includes(nativeAnalysis.type) || (nativeAnalysis.type === 'dc' && !hasDiode) || components.some(component => !diodeDevices.includes(component.type.toUpperCase())) || Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) || Object.keys(nativeAnalysis).some(key => !analysisFields.includes(key))) {
+      unsupported('native-diode-analysis', 'Native diode models require a flat R/C/I/V/D operating point, DC, AC or transient analysis');
     }
     if (nativeAnalysis.type === 'tran' && components.some(component => ['I', 'V'].includes(component.type.toUpperCase()) && component.params.waveform !== undefined && !['dc', 'pulse', 'sin'].includes(String(component.params.waveform)))) {
       unsupported('device-parameters', 'Native diode transients support DC, PULSE and SIN sources only');
