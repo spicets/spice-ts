@@ -79,6 +79,20 @@ describe('native JFET WASM AC', () => {
     } finally { await engine.close(); }
   });
 
+  it.each([undefined, 1e-12])('rejects capacitor-only nodes before AC solve with gmin %s', async gmin => {
+    const input = fixture('NJF');
+    if (input.input.format !== 'spice-ts') throw new Error('expected document');
+    input.input.document.circuit.nets.push('float');
+    input.input.document.circuit.components.push({ type: 'C', id: 'CF', name: 'CF', ports: [{ name: 'p', net: 'float' }, { name: 'n', net: '0' }], params: { capacitance: 1e-9 } });
+    if (gmin !== undefined) input.options = { gmin };
+    const expected = { code: 'INVALID_CIRCUIT', details: { kind: 'NO_DC_REFERENCE' } };
+    await expect(simulateProtocolV1(input)).rejects.toMatchObject({ code: 'INVALID_CIRCUIT', kind: 'NO_DC_REFERENCE' });
+    const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
+    try {
+      expect(await engine.simulate(input, { requestId: 'floating-capacitor' })).toMatchObject({ ok: false, error: expected });
+    } finally { await engine.close(); }
+  });
+
   it('uses the WASM solver and native compilation without serialization', async () => {
     const input = fixture('NJF');
     const conversion = vi.spyOn(Circuit.prototype, 'toNetlist').mockImplementation(() => { throw new Error('unexpected serialization'); });
