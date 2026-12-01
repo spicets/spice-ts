@@ -780,6 +780,77 @@
                       }
                     },
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "kind",
+                      "crossing"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                      },
+                      "kind": {
+                        "const": "when"
+                      },
+                      "crossing": {
+                        "type": "object",
+                        "required": [
+                          "vector",
+                          "value"
+                        ],
+                        "properties": {
+                          "vector": {
+                            "type": "string",
+                            "pattern": "^(?:[vV]\\([^\\s(),]+(?:,[^\\s(),]+)?\\)|[iI]\\([^\\s(),]+\\))$"
+                          },
+                          "value": {
+                            "type": "number"
+                          },
+                          "rise": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "const": "last"
+                              }
+                            ]
+                          },
+                          "fall": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "const": "last"
+                              }
+                            ]
+                          },
+                          "cross": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "const": "last"
+                              }
+                            ]
+                          },
+                          "td": {
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 ]
               }

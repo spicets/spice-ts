@@ -33,6 +33,7 @@ const dcMeasurement: Schema = { oneOf: [
   object(['name', 'kind', 'trig', 'targ'], { name: measurementName, kind: { const: 'trig' }, trig: dcCrossing, targ: dcCrossing }),
   ...(measurement.oneOf as Schema[]).slice(1),
 ] };
+const tranMeasurement: Schema = { oneOf: [...measurement.oneOf as Schema[], object(['name', 'kind', 'crossing'], { name: measurementName, kind: { const: 'when' }, crossing })] };
 const acVector = { type: 'string', pattern: '^[vV](?:[mM]|[dD][bB]|[pP])\\([^\\s(),]+\\)$' };
 const frequency = { type: 'number', minimum: 0 };
 const acCrossing = { ...object(['vector', 'value'], { vector: acVector, value: number, rise: { oneOf: [integer(1), { const: 'last' }] }, fall: { oneOf: [integer(1), { const: 'last' }] }, cross: { oneOf: [integer(1), { const: 'last' }] }, td: number }), not: { anyOf: [{ type: 'object', properties: { rise: {}, fall: {} }, required: ['rise', 'fall'] }, { type: 'object', properties: { rise: {}, cross: {} }, required: ['rise', 'cross'] }, { type: 'object', properties: { fall: {}, cross: {} }, required: ['fall', 'cross'] }] } };
@@ -50,7 +51,7 @@ const measurementResult: Schema = { oneOf: [
 const analysis: Schema = { oneOf: [
   object(['type'], { type: { const: 'op' } }),
   { ...object(['type', 'source', 'start', 'stop', 'step'], { type: { const: 'dc' }, ...dcSweepProperties, secondary: object(['source', 'start', 'stop', 'step'], dcSweepProperties), measurements: { type: 'array', maxItems: 100, items: dcMeasurement } }), not: { type: 'object', properties: { secondary: {}, measurements: {} }, required: ['secondary', 'measurements'] } },
-  object(['type', 'timestep', 'stopTime'], { type: { const: 'tran' }, timestep: { type: 'number', exclusiveMinimum: 0 }, stopTime: { type: 'number', minimum: 0 }, startTime: { type: 'number', minimum: 0 }, maxTimestep: { type: 'number', exclusiveMinimum: 0 }, uic: { const: true }, measurements: { type: 'array', maxItems: 100, items: measurement }, fourier: object(['fundamentalHz', 'outputs'], {
+  object(['type', 'timestep', 'stopTime'], { type: { const: 'tran' }, timestep: { type: 'number', exclusiveMinimum: 0 }, stopTime: { type: 'number', minimum: 0 }, startTime: { type: 'number', minimum: 0 }, maxTimestep: { type: 'number', exclusiveMinimum: 0 }, uic: { const: true }, measurements: { type: 'array', maxItems: 100, items: tranMeasurement }, fourier: object(['fundamentalHz', 'outputs'], {
     fundamentalHz: { type: 'number', exclusiveMinimum: 0 }, harmonics: { type: 'integer', minimum: 1, maximum: 199 },
     outputs: { type: 'array', minItems: 1, maxItems: 16, items: { type: 'string', pattern: '^(?:[vV]\\(\\s*[^\\s(),]+\\s*(?:,\\s*[^\\s(),]+\\s*)?\\)|[iI]\\(\\s*[^\\s(),]+\\s*\\))$' } },
   }) }),
