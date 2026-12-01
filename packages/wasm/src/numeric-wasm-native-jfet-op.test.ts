@@ -111,6 +111,17 @@ describe('native JFET WASM operating point', () => {
     } finally { await engine.close(); }
   });
 
+  it('accepts a supported level-1 JFET AC analysis', async () => {
+    const doc = document();
+    doc.analyses = [{ type: 'ac', variation: 'lin', points: 2, startFreq: 1, stopFreq: 2 }];
+    const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
+    try {
+      expect(await engine.validate(request(doc), { requestId: 'ac' })).toMatchObject({ ok: true });
+      const result = await engine.simulate(request(doc), { requestId: 'ac' });
+      expect(result, JSON.stringify(result)).toMatchObject({ ok: true, data: { analyses: [{ type: 'ac' }] } });
+    } finally { await engine.close(); }
+  });
+
   it('rejects invalid and unsupported requests during validation and simulation', async () => {
     const cases: [string, (doc: SpiceTsCircuitDocumentV1) => void][] = [
       ['unknown model', d => { d.circuit.components.at(-1)!.model = 'missing'; }],
@@ -130,7 +141,6 @@ describe('native JFET WASM operating point', () => {
       ['unknown port net', d => { d.circuit.components.at(-1)!.ports[0]!.net = 'missing'; }],
       ['extra JFET', d => { d.circuit.components.push({ ...d.circuit.components.at(-1)!, name: 'J2', id: 'J2' }); }],
       ['tran', d => { d.analyses = [{ type: 'tran', timestep: 1e-6, stopTime: 1e-3 }]; }],
-      ['ac', d => { d.analyses = [{ type: 'ac', variation: 'lin', points: 2, startFreq: 1, stopFreq: 2 }]; }],
     ];
     const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
     try {
