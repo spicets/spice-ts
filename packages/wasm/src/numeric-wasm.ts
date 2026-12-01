@@ -826,7 +826,31 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
     unsupported('native-document', 'Only flat native circuits without additional directives are supported');
   }
   const hasDiode = components.some(component => component.type.toUpperCase() === 'D');
-  if (document.models.length || hasDiode) {
+  const hasBjt = components.some(component => component.type.toUpperCase() === 'Q');
+  if (hasBjt) {
+    if (nativeAnalysis.type !== 'op' || Object.keys(nativeAnalysis).some(key => key !== 'type') ||
+      Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) ||
+      components.some(component => !['R', 'I', 'V', 'Q'].includes(component.type.toUpperCase())) ||
+      components.filter(component => component.type.toUpperCase() === 'Q').length !== 1) {
+      unsupported('native-bjt-analysis', 'Native BJT supports one transistor in a flat R/I/V/Q operating point only');
+    }
+    const names = new Set<string>();
+    for (const model of document.models) {
+      if (!['NPN', 'PNP'].includes(model.type.toUpperCase())) unsupported('native-model', 'Only NPN and PNP models are supported');
+      if (Object.keys(model).some(key => !['name', 'type', 'params'].includes(key))) unsupported('native-model', 'Additional model fields are not supported');
+      if (!model.name || names.has(model.name.toUpperCase())) throw numericError('INVALID_CIRCUIT', 'BJT model names must be unique', 'validation');
+      names.add(model.name.toUpperCase());
+      const parameters = new Set<string>();
+      for (const [key, value] of Object.entries(model.params)) {
+        const name = key.toUpperCase();
+        if (parameters.has(name)) throw numericError('INVALID_CIRCUIT', `Duplicate BJT model parameter ${key}`, 'validation');
+        parameters.add(name);
+        if (!['IS', 'BF'].includes(name)) unsupported('bjt-model-parameter', `Unsupported BJT model parameter ${key}`);
+        if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) throw numericError('INVALID_CIRCUIT', `Invalid BJT model parameter ${key}`, 'validation');
+      }
+    }
+    if (document.models.length > 1) unsupported('native-model', 'Native BJT supports only one model');
+  } else if (document.models.length || hasDiode) {
     const diodeDevices = nativeAnalysis.type === 'tran' ? ['R', 'C', 'I', 'V', 'D'] : ['R', 'I', 'V', 'D'];
     const analysisFields = nativeAnalysis.type === 'ac' ? ['type', 'variation', 'points', 'startFreq', 'stopFreq', 'measurements'] : nativeAnalysis.type === 'tran' ? ['type', 'timestep', 'stopTime', 'startTime', 'maxTimestep'] : nativeAnalysis.type === 'dc' ? ['type', 'source', 'start', 'stop', 'step'] : ['type'];
     if (!['op', 'ac', 'tran', 'dc'].includes(nativeAnalysis.type) || (nativeAnalysis.type === 'dc' && !hasDiode) || components.some(component => !diodeDevices.includes(component.type.toUpperCase())) || Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) || Object.keys(nativeAnalysis).some(key => !analysisFields.includes(key))) {
@@ -876,8 +900,19 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
   for (const component of components) {
     const type = component.type.toUpperCase();
     if (type === 'K' && (nativeAnalysis.type === 'ac' || nativeAnalysis.type === 'tran') && component.model === undefined && component.subcircuit === undefined) continue;
-    if ((hasCoupling && !['R', 'C', 'L', 'I', 'V'].includes(type)) || !['R', 'C', 'L', 'I', 'V', 'E', 'G', 'F', 'H', 'D'].includes(type) || (type !== 'D' && component.model !== undefined) || component.subcircuit !== undefined) {
+    if ((hasCoupling && !['R', 'C', 'L', 'I', 'V'].includes(type)) || !['R', 'C', 'L', 'I', 'V', 'E', 'G', 'F', 'H', 'D', 'Q'].includes(type) || (!['D', 'Q'].includes(type) && component.model !== undefined) || component.subcircuit !== undefined) {
       unsupported('device', 'Only R, C, L, I, V, VCVS, VCCS, CCCS and CCVS devices are supported');
+    }
+    if (hasBjt) {
+      if (Object.keys(component).some(key => !['type', 'id', 'name', 'ports', 'params', ...(type === 'Q' ? ['model'] : [])].includes(key))) unsupported('device-form', 'Additional device fields are not supported');
+      const names = type === 'Q' ? ['collector', 'base', 'emitter'] : ['p', 'n'];
+      const ports = component.ports;
+      const named = ports.filter(port => names.includes(port.name)).length;
+      if (ports.length !== names.length || new Set(ports.map(port => port.name)).size !== names.length || (named !== 0 && named !== names.length) || ports.some(port => typeof port.net !== 'string' || !port.net || (!['0', 'gnd'].includes(port.net.toLowerCase()) && !nets.has(port.net.toLowerCase())))) {
+        throw numericError('INVALID_CIRCUIT', `${component.name} requires valid device ports`, 'validation');
+      }
+      if (type === 'Q' && (typeof component.model !== 'string' || !document.models.some(model => model.name.toUpperCase() === component.model!.toUpperCase()))) throw numericError('INVALID_CIRCUIT', `${component.name} requires a known BJT model`, 'validation');
+      if (type === 'R' && (typeof component.params.resistance !== 'number' || !Number.isFinite(component.params.resistance) || component.params.resistance <= 0)) throw numericError('INVALID_CIRCUIT', `${component.name} requires a positive finite resistance`, 'validation');
     }
     if (type === 'D') {
       if (Object.keys(component).some(key => !['type', 'id', 'name', 'ports', 'params', 'model'].includes(key))) unsupported('diode-form', 'Only default two-terminal diode instances are supported');
@@ -919,7 +954,7 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
         throw numericError('INVALID_CIRCUIT', `${component.name} references an unknown net`, 'validation');
       }
     }
-    const allowed = type === 'D' ? [] : type === 'R' ? ['resistance'] : type === 'C' ? ['capacitance'] : type === 'L' ? ['inductance'] : type === 'E' ? ['gain'] : type === 'F' || type === 'H' ? ['gain', 'controlSource'] : type === 'G' ? ['gm'] : nativeAnalysis.type === 'ac' ? ['dc', 'waveform', 'magnitude', 'phase'] : nativeAnalysis.type === 'tran' ? ['dc', 'waveform', 'v1', 'v2', 'delay', 'rise', 'fall', 'width', 'period', 'offset', 'amplitude', 'frequency', 'damping', 'phase', 'points', 'repeat', 'td1', 'tau1', 'td2', 'tau2', 'carrierFrequency', 'modulationIndex', 'signalFrequency', 'signalPhase', 'carrierPhase'] : ['dc', 'waveform'];
+    const allowed = type === 'D' || type === 'Q' ? [] : type === 'R' ? ['resistance'] : type === 'C' ? ['capacitance'] : type === 'L' ? ['inductance'] : type === 'E' ? ['gain'] : type === 'F' || type === 'H' ? ['gain', 'controlSource'] : type === 'G' ? ['gm'] : nativeAnalysis.type === 'ac' ? ['dc', 'waveform', 'magnitude', 'phase'] : nativeAnalysis.type === 'tran' ? ['dc', 'waveform', 'v1', 'v2', 'delay', 'rise', 'fall', 'width', 'period', 'offset', 'amplitude', 'frequency', 'damping', 'phase', 'points', 'repeat', 'td1', 'tau1', 'td2', 'tau2', 'carrierFrequency', 'modulationIndex', 'signalFrequency', 'signalPhase', 'carrierPhase'] : ['dc', 'waveform'];
     if (Object.keys(component.params).some(key => !allowed.includes(key)) ||
       (component.params.waveform !== undefined && component.params.waveform !== 'dc' && !(nativeAnalysis.type === 'ac' && component.params.waveform === 'ac') && !(nativeAnalysis.type === 'tran' && (component.params.waveform === 'pulse' || component.params.waveform === 'sin' || component.params.waveform === 'pwl' || component.params.waveform === 'exp' || component.params.waveform === 'sffm'))) ||
       (component.params.waveform !== 'ac' && component.params.magnitude !== undefined) ||
@@ -1028,10 +1063,10 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
   }
   // Reuse core's native schema/compiler semantics, but perform the solve in WASM.
   // Core's native adapter preserves model spelling; normalize it without mutating the request.
-  const compileDocument = hasDiode ? {
+  const compileDocument = hasDiode || hasBjt ? {
     ...document,
     models: document.models.map(model => ({ ...model, params: Object.fromEntries(Object.entries(model.params).map(([key, value]) => [key.toUpperCase(), value])) })),
-    circuit: { ...document.circuit, components: components.map(component => component.type.toUpperCase() === 'D'
+    circuit: { ...document.circuit, components: components.map(component => ['D', 'Q'].includes(component.type.toUpperCase())
       ? { ...component, model: document.models.find(model => model.name.toUpperCase() === component.model!.toUpperCase())!.name }
       : component) },
   } : document;
