@@ -785,7 +785,7 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
   if (document.analyses.length !== 1 || (nativeAnalysis?.type !== 'op' && nativeAnalysis?.type !== 'dc' && nativeAnalysis?.type !== 'ac' && nativeAnalysis?.type !== 'tran')) unsupported('analysis', 'Exactly one .op, .dc, .ac or .tran analysis is supported');
   if (nativeAnalysis.type === 'dc') {
     if (request.outputs !== undefined) unsupported('outputs', 'Native DC output selection is not supported');
-    if (components.some(component => !['R', 'C', 'L', 'I', 'V', 'D', 'Q'].includes(component.type.toUpperCase()))) unsupported('device', 'Native DC sweeps support R, C, L, I, V, D and Q devices only');
+    if (components.some(component => !['R', 'C', 'L', 'I', 'V', 'D', 'Q', 'J'].includes(component.type.toUpperCase()))) unsupported('device', 'Native DC sweeps support R, C, L, I, V, D, Q and J devices only');
     if (nativeAnalysis.secondary !== undefined) unsupported('dc-nested-sweep', 'Native nested DC sweeps are not supported');
     if (nativeAnalysis.measurements !== undefined) unsupported('measurement', 'Native DC measurements are not supported');
     if (Object.keys(nativeAnalysis).some(key => !['type', 'source', 'start', 'stop', 'step'].includes(key))) unsupported('dc-options', 'Additional native DC options are not supported');
@@ -832,11 +832,11 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
     if (request.options && Object.keys(request.options).some(key => !['limits', 'gmin', 'reltol', 'vntol', 'abstol', 'maxIterations'].includes(key))) {
       unsupported('native-jfet-options', 'Only operating point solver controls and resource limits are supported');
     }
-    if (nativeAnalysis.type !== 'op' || Object.keys(nativeAnalysis).some(key => key !== 'type') ||
+    if (!['op', 'dc'].includes(nativeAnalysis.type) || (nativeAnalysis.type === 'op' && Object.keys(nativeAnalysis).some(key => key !== 'type')) ||
       Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) ||
       components.some(component => !['R', 'I', 'V', 'J'].includes(component.type.toUpperCase())) ||
       components.filter(component => component.type.toUpperCase() === 'J').length !== 1) {
-      unsupported('native-jfet-analysis', 'Native JFET supports one transistor in a flat R/I/V/J operating point only');
+      unsupported('native-jfet-analysis', 'Native JFET supports one transistor in a flat R/I/V/J operating point or DC sweep only');
     }
     if (document.models.length > 1) unsupported('native-model', 'Native JFET supports only one model');
     for (const model of document.models) {

@@ -131,7 +131,6 @@ describe('native JFET WASM operating point', () => {
       ['extra JFET', d => { d.circuit.components.push({ ...d.circuit.components.at(-1)!, name: 'J2', id: 'J2' }); }],
       ['tran', d => { d.analyses = [{ type: 'tran', timestep: 1e-6, stopTime: 1e-3 }]; }],
       ['ac', d => { d.analyses = [{ type: 'ac', variation: 'lin', points: 2, startFreq: 1, stopFreq: 2 }]; }],
-      ['dc', d => { d.analyses = [{ type: 'dc', source: 'V1', start: 0, stop: 1, step: 1 }]; }],
     ];
     const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
     try {
