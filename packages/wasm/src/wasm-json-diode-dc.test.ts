@@ -23,8 +23,14 @@ const fixture = (kind: 'voltage' | 'current') => {
   return r;
 };
 
-it.each(['voltage', 'current'] as const)('compares %s diode DC points with text WASM and native core', async kind => {
-  const input = fixture(kind), snapshot = structuredClone(input), d = doc(input);
+it.each([
+  ['voltage', 'D1'], ['current', 'D1'], ['voltage', 'LED1'], ['current', 'LED1'],
+] as const)('compares %s diode DC points for %s with text WASM and native core', async (kind, diodeName) => {
+  const input = fixture(kind), d = doc(input);
+  const diode = d.circuit.components.find(c => c.type === 'D')!;
+  diode.name = diodeName;
+  diode.id = diodeName;
+  const snapshot = structuredClone(input);
   const analysis = d.analyses[0]!;
   if (analysis.type !== 'dc') throw new Error('Expected DC');
   const textSource = kind === 'voltage' ? 'V1 in 0 0\nR1 in out 1000\nD1 out 0 junction' : 'I1 0 in 0\nR1 in out 1000\nR2 in 0 1000\nD1 out 0 junction';

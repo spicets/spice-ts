@@ -146,7 +146,7 @@ function simulateDc(
   const currentsA = Object.fromEntries(compiled.branchNames.map(name => [name, [] as number[]]));
   const originalWaveform = source.waveform;
   const originalSecondaryWaveform = secondarySource?.waveform;
-  const nonlinear = compiled.devices.some(device => ['D', 'Q', 'M', 'J', 'S', 'W'].includes(deviceType(device.name) ?? ''));
+  const nonlinear = compiled.devices.some(device => device.isNonlinear);
   let previous: Float64Array | undefined;
   let value = sweep.start;
   let outerValue = sweep.secondary?.start ?? 0;
