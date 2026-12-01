@@ -36,6 +36,79 @@ const protocolInputs = [
 ];
 const dividerArgs = { corners: [{ name: 'nominal' }, { name: 'repeat' }], measurement: { kind: 'max', signal: 'v(out)', analysis: 0 } };
 
+describe('native pulse timing corners', () => {
+  it.each(['V', 'I'])('matches explicitly changed %s transient vectors and preserves input', async type => {
+    const pulse = { waveform: 'pulse', v1: 0, v2: type === 'V' ? 1 : 0.001, delay: 0.001, rise: 0.0001, fall: 0.0001, width: 0.001, period: 0.004 };
+    const part = (kind: string, name: string, p: string, n: string, params: Record<string, unknown>) => ({ type: kind, name, id: name, ports: [{ name: 'p', net: p }, { name: 'n', net: n }], params });
+    const native = { apiVersion: '1', input: { format: 'spice-ts', document: { format: 'spice-ts', schemaVersion: '1.0', models: [], subcircuits: [], circuit: { nets: ['in', 'out'], components: [
+      part(type, 'Drive', type === 'V' ? 'in' : '0', type === 'V' ? '0' : 'out', pulse),
+      ...(type === 'V' ? [part('R', 'R1', 'in', 'out', { resistance: 1000 })] : []),
+      part('R', 'R2', 'out', '0', { resistance: 1000 }), part('C', 'C1', 'out', '0', { capacitance: 1e-7 }),
+    ] }, analyses: [{ type: 'tran', timestep: 0.00002, stopTime: 0.008 }] } } } as SimulationRequestV1;
+    const variants = [
+      { v1: 0, v2: pulse.v2 },
+      { v1: 0, v2: pulse.v2, delay: 0.002, width: 0.002 },
+      { v1: 0, v2: pulse.v2 * 2, delay: 0.0005, rise: 0.0002, fall: 0.0003, width: 0.002, period: 0.005 },
+    ];
+    const args = { request: native, measurement: { kind: 'at', signal: 'v(out)', analysis: 0, at: 0.0015 }, corners: variants.map((v, i) => ({ name: `c${i}`, pulseSources: { drive: v } })) };
+    const before = structuredClone(args);
+    const schema = MCP_TOOLS.find(t => t.name === 'spice_corners')!.inputSchema;
+    const validate = new AjvJsonSchemaValidator().getValidator(schema);
+    expect(validate(args).valid).toBe(true);
+    const toolResult = await executeTool('spice_corners', args);
+    expect(toolResult.isError, JSON.stringify(toolResult)).not.toBe(true);
+    const seen: SimulationRequestV1[] = [];
+    const result = await runCorners(args, native, 'spice-ts', async (changed, measurements) => {
+      seen.push(changed);
+      return executeTool('spice_measure', { request: changed, measurements });
+    }, () => {});
+    expect(result.corners.map(c => c.status)).toEqual(['complete', 'complete', 'complete']);
+    expect(toolResult.structuredContent).toEqual(result);
+    expect(args).toEqual(before);
+    let maxError = 0;
+    const transitions: number[] = [];
+    for (const [i, variant] of variants.entries()) {
+      const explicit = structuredClone(native);
+      if (explicit.input.format !== 'spice-ts') throw new Error('native required');
+      explicit.input.document.circuit.components[0].params = { ...pulse, ...variant };
+      const a = (await simulateProtocolV1(seen[i])).analyses[0];
+      const b = (await simulateProtocolV1(explicit)).analyses[0];
+      if (a.type !== 'tran' || b.type !== 'tran') throw new Error('transient required');
+      const crossing = a.voltagesV.out.findIndex(v => v >= 0.2);
+      expect(crossing).toBeGreaterThan(0);
+      transitions.push(a.timeS[crossing]);
+      for (const [x, y] of [[a.timeS, b.timeS], ...Object.keys(b.voltagesV).map(k => [a.voltagesV[k], b.voltagesV[k]]), ...Object.keys(b.currentsA).map(k => [a.currentsA[k], b.currentsA[k]])]) {
+        expect(x.length).toBe(y.length);
+        x.forEach((v, j) => { const error = Math.abs(v - y[j]); maxError = Math.max(maxError, error); expect(error).toBeLessThanOrEqual(1e-8 + 1e-5 * Math.abs(y[j])); });
+      }
+      if (type === 'V' && i === 1) {
+        const text = await simulateProtocolV1({ apiVersion: '1', input: { format: 'spice', source: '* timing clock\nVDrive in 0 PULSE(0 1 0.002 0.0001 0.0001 0.002 0.004)\nR1 in out 1000\nR2 out 0 1000\nC1 out 0 1e-7\n.tran 0.00002 0.008\n.end' } });
+        const t = text.analyses[0];
+        if (t.type !== 'tran') throw new Error('transient required');
+        expect(a.timeS.length).toBe(t.timeS.length);
+        for (let j = 0; j < a.timeS.length; j++) {
+          for (const [actual, expected] of [[a.timeS[j], t.timeS[j]], [a.voltagesV.out[j], t.voltagesV.out[j]]]) {
+            const error = Math.abs(actual - expected);
+            maxError = Math.max(maxError, error);
+            expect(error).toBeLessThanOrEqual(1e-8 + 1e-5 * Math.abs(expected));
+          }
+        }
+      }
+    }
+    const values = result.corners.map(c => c.status === 'complete' && 'value' in c ? c.value : NaN);
+    expect(Math.abs(values[0] - values[1])).toBeGreaterThan(0.01);
+    expect(transitions[1] - transitions[0]).toBeGreaterThan(0.0009);
+    console.info(`timing ${type}: at 1.5ms ${values.join(', ')} transitions ${transitions.join(', ')} max vector error ${maxError}`);
+    const bad: Record<string, unknown>[] = ['delay', 'rise', 'fall', 'width', 'period'].flatMap(field => [-1, NaN, Infinity, 'bad'].map(value => ({ ...variants[0], [field]: value })));
+    bad.push({ ...variants[0], extra: 1 });
+    for (const value of bad.filter(v => Object.values(v).every(x => typeof x !== 'number' || Number.isFinite(x)))) expect(validate({ ...args, corners: [{ name: 'bad', pulseSources: { drive: value } }] }).valid).toBe(false);
+    const invalid = await executeTool('spice_corners', { ...args, corners: [...bad.map((value, i) => ({ name: `bad${i}`, pulseSources: { drive: value } })), args.corners[1]] });
+    const entries = (invalid.structuredContent as { corners: { status: string; error?: { code: string; message: string } }[] }).corners;
+    expect(entries.slice(0, bad.length).every(e => e.status === 'failed' && e.error?.code === 'INVALID_REQUEST' && !!e.error.message)).toBe(true);
+    expect(entries.at(-1)?.status).toBe('complete');
+  });
+});
+
 describe('spice_corners protocol-v1', () => {
   it('propagates a deadline reached while applying component overrides', async () => {
     const overrides = Object.fromEntries(Array.from({ length: 32 }, (_, i) => [`R${i}`, 2000]));
