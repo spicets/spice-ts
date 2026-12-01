@@ -12,7 +12,8 @@ type PulseSourceOverride = { v1: number; v2: number };
 type ExpSourceOverride = { v1: number; v2: number };
 type SinSourceOverride = { offset: number; amplitude: number; frequency: number };
 type SffmSourceOverride = { offset: number; amplitude: number };
-type Corner = { name: string; params?: Record<string, number>; temp?: number; components?: Record<string, number>; sources?: Record<string, number>; acSources?: Record<string, AcSourceOverride>; pulseSources?: Record<string, PulseSourceOverride>; sinSources?: Record<string, SinSourceOverride>; expSources?: Record<string, ExpSourceOverride>; sffmSources?: Record<string, SffmSourceOverride> };
+type AmSourceOverride = { offset: number; carrierAmplitude: number };
+type Corner = { name: string; params?: Record<string, number>; temp?: number; components?: Record<string, number>; sources?: Record<string, number>; acSources?: Record<string, AcSourceOverride>; pulseSources?: Record<string, PulseSourceOverride>; sinSources?: Record<string, SinSourceOverride>; expSources?: Record<string, ExpSourceOverride>; sffmSources?: Record<string, SffmSourceOverride>; amSources?: Record<string, AmSourceOverride> };
 type CornerResult = { name: string; status: 'complete'; value: number; unit: string }
   | { name: string; status: 'failed'; error: unknown };
 type CornerSummary = { min: { name: string; value: number }; max: { name: string; value: number }; spread: number; unit: string };
@@ -59,6 +60,7 @@ export const cornersProperties = {
       pulseSources: { type: 'object', description: 'Case-insensitive top-level native V/I pulse level overrides. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['v1', 'v2'], additionalProperties: false, properties: { v1: { type: 'number' }, v2: { type: 'number' } } } },
       expSources: { type: 'object', description: 'Case-insensitive top-level native V/I EXP level overrides. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['v1', 'v2'], additionalProperties: false, properties: { v1: { type: 'number' }, v2: { type: 'number' } } } },
       sffmSources: { type: 'object', description: 'Case-insensitive top-level native V/I SFFM offset and amplitude overrides. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['offset', 'amplitude'], additionalProperties: false, properties: { offset: { type: 'number' }, amplitude: { type: 'number', minimum: 0 } } } },
+      amSources: { type: 'object', description: 'Case-insensitive top-level native V/I AM offset and carrier amplitude overrides. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['offset', 'carrierAmplitude'], additionalProperties: false, properties: { offset: { type: 'number' }, carrierAmplitude: { type: 'number', minimum: 0 } } } },
       sinSources: { type: 'object', description: 'Case-insensitive top-level native V/I sinusoidal excitation overrides. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['offset', 'amplitude', 'frequency'], additionalProperties: false, properties: { offset: { type: 'number' }, amplitude: { type: 'number', minimum: 0 }, frequency: { type: 'number', exclusiveMinimum: 0 } } } },
       temp: { type: 'number', exclusiveMinimum: -273.15, description: 'Circuit temperature in degrees Celsius. Overrides SPICE temperature cards or native request options.temperature.' },
     },
@@ -98,7 +100,7 @@ export async function runCorners(
   const names = new Set<string>();
   for (const c of args.corners) {
     if (!record(c) || typeof c.name !== 'string' || !c.name.trim() || c.name.length > 128 || names.has(c.name)
-      || Object.keys(c).some(k => !['name', 'params', 'temp', 'components', 'sources', 'acSources', 'pulseSources', 'sinSources', 'expSources', 'sffmSources'].includes(k))
+      || Object.keys(c).some(k => !['name', 'params', 'temp', 'components', 'sources', 'acSources', 'pulseSources', 'sinSources', 'expSources', 'sffmSources', 'amSources'].includes(k))
       || (c.temp !== undefined && (typeof c.temp !== 'number' || !Number.isFinite(c.temp) || c.temp <= -273.15))) invalid('Invalid or duplicate corner name or temperature');
     names.add(c.name);
   }
@@ -226,6 +228,36 @@ export async function runCorners(
           const levels = value as ExpSourceOverride;
           changed = { ...changed, input: { ...input, document: { ...input.document, circuit: { ...input.document.circuit,
             components: components.map(c => c === target ? { ...c, params: { ...c.params, v1: levels.v1, v2: levels.v2 } } : c),
+          } } } };
+        }
+      }
+      if (corner.amSources !== undefined) {
+        if (originalFormat !== 'spice-ts' || changed.input.format !== 'spice-ts') invalid('AM source overrides require native spice-ts JSON input');
+        if (!record(corner.amSources)) invalid('amSources must be a record of AM excitations');
+        const entries = Object.entries(corner.amSources);
+        const keys = entries.map(([name]) => name.toLowerCase());
+        if (new Set(keys).size !== keys.length || entries.some(([name, value]) =>
+          !/^[A-Za-z_][\w.:-]*$/.test(name) || !record(value) || Object.keys(value).some(k => !['offset', 'carrierAmplitude'].includes(k)) ||
+          typeof value.offset !== 'number' || !Number.isFinite(value.offset) ||
+          typeof value.carrierAmplitude !== 'number' || !Number.isFinite(value.carrierAmplitude) || value.carrierAmplitude < 0)) invalid('Invalid or duplicate AM source override');
+        for (const [index, [name, value]] of entries.entries()) {
+          if (index % 8 === 0) {
+            await new Promise<void>(resolve => setImmediate(resolve));
+            checkingLimits = true;
+            check(currentResult());
+            checkingLimits = false;
+          }
+          const input = changed.input;
+          if (input.format !== 'spice-ts') invalid('AM source overrides require native spice-ts JSON input');
+          const components = input.document?.circuit?.components;
+          if (!Array.isArray(components)) invalid('Expected native circuit components');
+          const matches = components.filter(c => typeof c.name === 'string' && c.name.toLowerCase() === name.toLowerCase());
+          const target = matches[0];
+          if (matches.length !== 1 || typeof target.type !== 'string' || !['V', 'I'].includes(target.type.toUpperCase()) ||
+            !record(target.params) || target.params.waveform !== 'am') invalid('Expected exactly one top-level AM voltage or current source');
+          const excitation = value as AmSourceOverride;
+          changed = { ...changed, input: { ...input, document: { ...input.document, circuit: { ...input.document.circuit,
+            components: components.map(c => c === target ? { ...c, params: { ...c.params, offset: excitation.offset, carrierAmplitude: excitation.carrierAmplitude } } : c),
           } } } };
         }
       }
