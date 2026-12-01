@@ -1277,7 +1277,17 @@ function validateNativeSubcircuitSwitch(component: CircuitComponentV1, subcircui
   for (const [key, value] of Object.entries(matches[0]!.params)) if (!['RON', 'ROFF', 'VT', 'VH'].includes(key) || typeof value !== 'number' || !Number.isFinite(value)) invalidNativeField(`/input/document/models/${document.models.indexOf(matches[0]!)}/params/${jsonPointerSegment(key)}`);
   if (document.analyses.length !== 1) invalidNativeField('/input/document/analyses');
   const analysis = document.analyses[0]!;
-  if (!['op', 'dc'].includes(analysis.type)) invalidNativeField('/input/document/analyses/0/type');
+  if (!['op', 'dc', 'tran'].includes(analysis.type)) invalidNativeField('/input/document/analyses/0/type');
+  if (analysis.type === 'tran') {
+    const path = '/input/document/analyses/0';
+    for (const field of ['timestep', 'stopTime', 'maxTimestep'] as const) {
+      const value = analysis[field];
+      if ((field !== 'maxTimestep' || value !== undefined)
+        && (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)) invalidNativeField(`${path}/${field}`);
+    }
+    if (analysis.startTime !== undefined && (typeof analysis.startTime !== 'number' || !Number.isFinite(analysis.startTime)
+      || analysis.startTime < 0 || analysis.startTime >= analysis.stopTime)) invalidNativeField(`${path}/startTime`);
+  }
   if (analysis.type === 'dc') {
     if (analysis.secondary !== undefined) invalidNativeField('/input/document/analyses/0/secondary');
     if (typeof analysis.source !== 'string' || !document.circuit.components.some(item => item.type.toUpperCase() === 'V' && item.name.toUpperCase() === analysis.source.toUpperCase())) invalidNativeField('/input/document/analyses/0/source');

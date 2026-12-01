@@ -88,6 +88,11 @@ describe('native voltage-switch subcircuit', () => {
     for (const group of ['voltagesV', 'currentsA'] as const) for (const key of Object.keys(b[group])) expect(Math.abs(a[group][key]! - b[group][key]!)).toBeLessThanOrEqual(1e-8 + 1e-5 * Math.abs(b[group][key]!));
     expect(a.voltagesV.out2!).toBeCloseTo(on ? 10000 / 1100 : 10000 / 11000, 6);
   });
+  it('accepts a DC-driven transient request', async () => {
+    const d = doc();
+    d.analyses = [{ type: 'tran', timestep: 1e-6, stopTime: 1e-3 }];
+    expect(await executeProtocolV1(native(d))).toMatchObject({ ok: true });
+  });
   it.each([
     ['missing model', (d: SpiceTsCircuitDocumentV1) => { delete d.subcircuits[0]!.components[0]!.model; }, '/input/document/subcircuits/0/components/0/model'],
     ['wrong model type', (d: SpiceTsCircuitDocumentV1) => { d.models[0]!.type = 'D'; }, '/input/document/subcircuits/0/components/0/model'],
@@ -99,7 +104,6 @@ describe('native voltage-switch subcircuit', () => {
     ['unsafe instance net', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[5]!.ports[0]!.net = 'supply;bad'; }, '/input/document/circuit/components/5/ports'],
     ['W body', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components.push({ type: 'W', id: 'W1', name: 'W1', ports: [], params: {} }); }, '/input/document/subcircuits/0/components/1/type'],
     ['K body', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components.push({ type: 'K', id: 'K1', name: 'K1', ports: [], params: {} }); }, '/input/document/subcircuits/0/components/1/type'],
-    ['transient', (d: SpiceTsCircuitDocumentV1) => { d.analyses = [{ type: 'tran', timestep: 1e-6, stopTime: 1e-3 }]; }, '/input/document/analyses/0/type'],
     ['instance parameter', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[5]!.params.foo = 1; }, '/input/document/circuit/components/5/params/foo'],
     ['nested switch', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits.push({ name: 'OUTER', ports: ['p'], components: [{ type: 'X', id: 'X3', name: 'X3', subcircuit: 'CELL', ports: [], params: {} }] }); }, '/input/document/subcircuits/1/components/0/type'],
   ] as const)('rejects %s', async (_label, mutate, path) => {
