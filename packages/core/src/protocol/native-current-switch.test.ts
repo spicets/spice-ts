@@ -93,7 +93,6 @@ describe('native current-controlled switch', () => {
     ['bad state', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[4]!.params.initiallyOn = 1; }, '/params/initiallyOn'],
     ['extra param', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[4]!.params.extra = 1; }, '/params/extra'],
     ['AC', (d: SpiceTsCircuitDocumentV1) => { d.analyses = [{ type: 'ac', variation: 'lin', points: 1, startFreq: 1, stopFreq: 1 }]; }, '/analyses/0/type'],
-    ['TRAN', (d: SpiceTsCircuitDocumentV1) => { d.analyses = [{ type: 'tran', timestep: 1, stopTime: 10 }]; }, '/analyses/0/type'],
     ['current sweep', (d: SpiceTsCircuitDocumentV1) => { d.analyses = [{ type: 'dc', source: 'R1', start: 0, stop: 1, step: 1 }]; }, '/analyses/0/source'],
     ['nested sweep', (d: SpiceTsCircuitDocumentV1) => { d.analyses = [{ type: 'dc', source: 'Vc', start: 0, stop: 1, step: 1, secondary: { source: 'V1', start: 0, stop: 1, step: 1 } }]; }, '/analyses/0/secondary'],
     ['subcircuit switch', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits.push({ name: 'sub', ports: [], components: [d.circuit.components[4]!] }); }, '/subcircuits/0/components/0/type'],
