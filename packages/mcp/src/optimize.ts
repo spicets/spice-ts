@@ -5,12 +5,12 @@ import { overrideParameters } from './params.js';
 import { overrideComponent } from './sweep.js';
 
 export type Evaluation = { params: Record<string, number>; value: number; error: number };
-type Parameter = { name: string; min: number; max: number; kind?: 'param' | 'component' | 'source' };
+type Parameter = { name: string; min: number; max: number; kind?: 'param' | 'component' | 'source' | 'ac-source' };
 
 export const optimizeProperties = {
   parameters: { type: 'array', minItems: 1, maxItems: 3, items: {
     type: 'object', required: ['name', 'min', 'max'], additionalProperties: false,
-    properties: { name: { type: 'string', minLength: 1 }, kind: { type: 'string', enum: ['param', 'component', 'source'], default: 'param' }, min: { type: 'number' }, max: { type: 'number' } },
+    properties: { name: { type: 'string', minLength: 1 }, kind: { type: 'string', enum: ['param', 'component', 'source', 'ac-source'], default: 'param', description: 'source optimizes DC; ac-source optimizes params.magnitude of a native waveform: ac voltage or current source. Bounds must be finite and nonnegative; source names are case-insensitive.' }, min: { type: 'number' }, max: { type: 'number' } },
   } },
   objective: measurementListSchema.items,
   target: { type: 'number' },
@@ -24,7 +24,7 @@ function invalid(message: string): never {
   throw { code: 'INVALID_REQUEST', message, phase: 'validation', retryable: false, details: {} } satisfies SpiceApiErrorV1;
 }
 
-function overrideSource(request: SimulationRequestV1, name: string, value: number): SimulationRequestV1 {
+function overrideSource(request: SimulationRequestV1, name: string, value: number, ac = false): SimulationRequestV1 {
   const input = request.input;
   if (input.format !== 'spice-ts') invalid('Source optimization requires native spice-ts JSON input');
   const components = input.document?.circuit?.components;
@@ -32,11 +32,13 @@ function overrideSource(request: SimulationRequestV1, name: string, value: numbe
   const matches = components.filter(c => typeof c.name === 'string' && c.name.toLowerCase() === name.toLowerCase());
   const target = matches[0];
   if (matches.length !== 1 || typeof target.type !== 'string' || !['V', 'I'].includes(target.type.toUpperCase()) ||
-    !record(target.params) || !finite(target.params.dc) ||
-    (target.params.waveform !== undefined && target.params.waveform !== 'dc') ||
-    target.params.distortionF1 !== undefined || target.params.distortionF2 !== undefined) invalid('Expected exactly one top-level DC voltage or current source');
+    !record(target.params) || (ac
+      ? target.params.waveform !== 'ac' || !finite(target.params.magnitude) || target.params.magnitude < 0 ||
+        (target.params.dc !== undefined && !finite(target.params.dc)) || (target.params.phase !== undefined && !finite(target.params.phase))
+      : !finite(target.params.dc) || (target.params.waveform !== undefined && target.params.waveform !== 'dc')) ||
+    target.params.distortionF1 !== undefined || target.params.distortionF2 !== undefined) invalid(`Expected exactly one top-level ${ac ? 'AC' : 'DC'} voltage or current source`);
   return { ...request, input: { ...input, document: { ...input.document, circuit: { ...input.document.circuit,
-    components: components.map(c => c === target ? { ...c, params: { ...c.params, dc: value } } : c),
+    components: components.map(c => c === target ? { ...c, params: { ...c.params, [ac ? 'magnitude' : 'dc']: value } } : c),
   } } } };
 }
 
@@ -52,10 +54,10 @@ export async function runOptimize(
   for (const p of args.parameters) {
     if (!record(p) || Object.keys(p).some(key => !['name', 'kind', 'min', 'max'].includes(key))
       || typeof p.name !== 'string'
-      || !(p.kind === 'component' || p.kind === 'source' ? /^[A-Za-z_][\w.:-]*$/ : /^[A-Za-z_]\w*$/).test(p.name)
-      || (p.kind !== undefined && p.kind !== 'param' && p.kind !== 'component' && p.kind !== 'source')
+      || !(p.kind === 'component' || p.kind === 'source' || p.kind === 'ac-source' ? /^[A-Za-z_][\w.:-]*$/ : /^[A-Za-z_]\w*$/).test(p.name)
+      || (p.kind !== undefined && p.kind !== 'param' && p.kind !== 'component' && p.kind !== 'source' && p.kind !== 'ac-source')
       || !finite(p.min) || !finite(p.max) || p.min >= p.max || !Number.isFinite(p.max - p.min)
-      || (p.kind === 'component' && p.min <= 0)) invalid('Invalid optimize parameter');
+      || (p.kind === 'component' && p.min <= 0) || (p.kind === 'ac-source' && p.min < 0)) invalid('Invalid optimize parameter');
   }
   const parameters = args.parameters as Parameter[];
   if (new Set(parameters.map(p => p.name.toLowerCase())).size !== parameters.length) invalid('Parameter names must be unique (case-insensitive)');
@@ -74,7 +76,7 @@ export async function runOptimize(
     const paramValues = Object.fromEntries(parameters.filter(p => p.kind === undefined || p.kind === 'param').map(p => [p.name, values[p.name]]));
     let changed = Object.keys(paramValues).length ? overrideParameters(request, paramValues) : request;
     for (const p of parameters) if (p.kind === 'component') changed = overrideComponent(changed, p.name, values[p.name]);
-    for (const p of parameters) if (p.kind === 'source') changed = overrideSource(changed, p.name, values[p.name]);
+    for (const p of parameters) if (p.kind === 'source' || p.kind === 'ac-source') changed = overrideSource(changed, p.name, values[p.name], p.kind === 'ac-source');
     return changed;
   };
   apply(midpoint);
