@@ -849,6 +849,7 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
         if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) throw numericError('INVALID_CIRCUIT', `Invalid BJT model parameter ${key}`, 'validation');
       }
     }
+    if (document.models.length > 1) unsupported('native-model', 'Native BJT supports only one model');
   } else if (document.models.length || hasDiode) {
     const diodeDevices = nativeAnalysis.type === 'tran' ? ['R', 'C', 'I', 'V', 'D'] : ['R', 'I', 'V', 'D'];
     const analysisFields = nativeAnalysis.type === 'ac' ? ['type', 'variation', 'points', 'startFreq', 'stopFreq', 'measurements'] : nativeAnalysis.type === 'tran' ? ['type', 'timestep', 'stopTime', 'startTime', 'maxTimestep'] : ['type'];

@@ -69,6 +69,17 @@ describe('native BJT WASM operating point', () => {
     } finally { spy.mockRestore(); }
   });
 
+  it.each(['validate', 'simulate'] as const)('rejects an unused second model during %s', async method => {
+    const doc = document();
+    doc.models.push({ name: 'UNUSED', type: 'PNP', params: { IS: 1e-14, BF: 120 } });
+    const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
+    try {
+      expect(await engine[method](request(doc), { requestId: 'extra-model' })).toMatchObject({
+        ok: false, error: { code: 'UNSUPPORTED_FEATURE', phase: 'validation', details: { feature: 'native-model' } },
+      });
+    } finally { await engine.close(); }
+  });
+
   it('rejects invalid and unsupported native BJT requests with structured errors', async () => {
     const cases: [string, (doc: SpiceTsCircuitDocumentV1) => void, string][] = [
       ['missing model', d => { d.models = []; }, 'INVALID_CIRCUIT'],
