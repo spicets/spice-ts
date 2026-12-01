@@ -4,7 +4,7 @@ import { measurementListSchema } from './measure.js';
 import { overrideComponent } from './sweep.js';
 
 export const MAX_MONTE_CARLO_RUNS = 1000;
-type Tolerance = { element: string; sigma: number; distribution: 'gaussian' | 'uniform'; quantity?: 'value' | 'acMagnitude' | 'sinAmplitude' | 'pulseHigh' | 'expHigh' };
+type Tolerance = { element: string; sigma: number; distribution: 'gaussian' | 'uniform'; quantity?: 'value' | 'acMagnitude' | 'sinAmplitude' | 'pulseHigh' | 'expHigh' | 'sffmAmplitude' };
 type Scalar = { value: number; unit: string };
 type Statistics = { count: number; unit: string; mean: number; std: number; min: number; max: number; p5: number; p95: number };
 
@@ -14,7 +14,7 @@ export const monteCarloProperties = {
   tolerances: { type: 'array', minItems: 1, maxItems: 128, items: {
     type: 'object', additionalProperties: false, required: ['element', 'sigma', 'distribution'], properties: {
       element: { type: 'string', minLength: 1 }, sigma: { type: 'number', minimum: 0, exclusiveMaximum: 0.5 },
-      distribution: { enum: ['gaussian', 'uniform'] }, quantity: { enum: ['value', 'acMagnitude', 'sinAmplitude', 'pulseHigh', 'expHigh'] },
+      distribution: { enum: ['gaussian', 'uniform'] }, quantity: { enum: ['value', 'acMagnitude', 'sinAmplitude', 'pulseHigh', 'expHigh', 'sffmAmplitude'] },
     },
   } },
   measurements: measurementListSchema,
@@ -31,6 +31,7 @@ function nominal(request: SimulationRequestV1, element: string, quantity?: Toler
   if (quantity === 'sinAmplitude' && request.input.format !== 'spice-ts') invalid('SIN amplitude tolerances require native spice-ts JSON');
   if (quantity === 'pulseHigh' && request.input.format !== 'spice-ts') invalid('PULSE high tolerances require native spice-ts JSON');
   if (quantity === 'expHigh' && request.input.format !== 'spice-ts') invalid('EXP high tolerances require native spice-ts JSON');
+  if (quantity === 'sffmAmplitude' && request.input.format !== 'spice-ts') invalid('SFFM amplitude tolerances require native spice-ts JSON');
   if (request.input.format === 'spice-ts') {
     const components = request.input.document?.circuit?.components;
     if (!Array.isArray(components)) invalid('Expected native circuit components');
@@ -40,6 +41,12 @@ function nominal(request: SimulationRequestV1, element: string, quantity?: Toler
     const type = element[0].toLowerCase();
     if (typeof component.type !== 'string' || component.type.toLowerCase() !== type) invalid(`Tolerance target ${element} must have matching component type`);
     const source = type === 'v' || type === 'i';
+    if (quantity === 'sffmAmplitude') {
+      if (!source || !record(component.params) || component.params.waveform !== 'sffm') invalid('SFFM amplitude tolerances require an SFFM voltage or current source');
+      const amplitude = component.params.amplitude;
+      if (typeof amplitude !== 'number' || !Number.isFinite(amplitude) || amplitude <= 0) invalid('Nominal SFFM amplitude must be positive and finite');
+      return amplitude;
+    }
     if (quantity === 'expHigh') {
       if (!source || !record(component.params) || component.params.waveform !== 'exp') invalid('EXP high tolerances require an EXP voltage or current source');
       const high = component.params.v2;
@@ -131,7 +138,7 @@ export async function runMonteCarlo(
       || typeof raw.element !== 'string' || !/^[RCLVI][\w.:-]*$/i.test(raw.element)
       || typeof raw.sigma !== 'number' || !Number.isFinite(raw.sigma) || raw.sigma < 0 || raw.sigma >= 0.5
       || !['gaussian', 'uniform'].includes(raw.distribution as string)
-      || (raw.quantity !== undefined && raw.quantity !== 'value' && raw.quantity !== 'acMagnitude' && raw.quantity !== 'sinAmplitude' && raw.quantity !== 'pulseHigh' && raw.quantity !== 'expHigh')) invalid('Invalid tolerance fields');
+      || (raw.quantity !== undefined && raw.quantity !== 'value' && raw.quantity !== 'acMagnitude' && raw.quantity !== 'sinAmplitude' && raw.quantity !== 'pulseHigh' && raw.quantity !== 'expHigh' && raw.quantity !== 'sffmAmplitude')) invalid('Invalid tolerance fields');
     const tolerance = raw as Tolerance;
     const key = tolerance.element.toLowerCase();
     if (seen.has(key)) invalid('Duplicate tolerance target');
@@ -160,7 +167,7 @@ export async function runMonteCarlo(
         const input = changed.input;
         changed = { ...changed, input: { ...input, document: { ...input.document, circuit: { ...input.document.circuit,
           components: input.document.circuit.components.map(c => typeof c.name === 'string' && c.name.toLowerCase() === target.element.toLowerCase()
-            ? { ...c, params: { ...c.params, [target.quantity === 'acMagnitude' ? 'magnitude' : target.quantity === 'sinAmplitude' ? 'amplitude' : target.quantity === 'pulseHigh' || target.quantity === 'expHigh' ? 'v2' : 'dc']: value } } : c),
+            ? { ...c, params: { ...c.params, [target.quantity === 'acMagnitude' ? 'magnitude' : target.quantity === 'sinAmplitude' || target.quantity === 'sffmAmplitude' ? 'amplitude' : target.quantity === 'pulseHigh' || target.quantity === 'expHigh' ? 'v2' : 'dc']: value } } : c),
         } } } };
       } else changed = overrideComponent(changed, target.element, value);
     }
