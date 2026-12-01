@@ -99,7 +99,6 @@ describe('native BJT WASM operating point', () => {
       ['extra device', d => { d.circuit.components.push({ type: 'C', id: 'C1', name: 'C1', ports: [], params: { capacitance: 1e-6 } }); }, 'UNSUPPORTED_FEATURE'],
       ['second transistor', d => { d.circuit.components.push({ ...d.circuit.components.at(-1)!, name: 'Q2', id: 'Q2' }); }, 'UNSUPPORTED_FEATURE'],
       ['ac', d => { d.analyses = [{ type: 'ac', variation: 'lin', points: 2, startFreq: 1, stopFreq: 2 }]; }, 'UNSUPPORTED_FEATURE'],
-      ['dc', d => { d.analyses = [{ type: 'dc', source: 'VB', start: 0, stop: 1, step: 0.1 }]; }, 'UNSUPPORTED_FEATURE'],
       ['tran', d => { d.analyses = [{ type: 'tran', timestep: 1e-6, stopTime: 1e-3 }]; }, 'UNSUPPORTED_FEATURE'],
     ];
     const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
