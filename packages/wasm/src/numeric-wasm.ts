@@ -828,11 +828,18 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
   const hasDiode = components.some(component => component.type.toUpperCase() === 'D');
   const hasBjt = components.some(component => component.type.toUpperCase() === 'Q');
   if (hasBjt) {
-    if (!['op', 'dc'].includes(nativeAnalysis.type) || (nativeAnalysis.type === 'op' && Object.keys(nativeAnalysis).some(key => key !== 'type')) ||
+    if (!['op', 'dc', 'ac'].includes(nativeAnalysis.type) || (nativeAnalysis.type === 'op' && Object.keys(nativeAnalysis).some(key => key !== 'type')) ||
+      (nativeAnalysis.type === 'ac' && Object.keys(nativeAnalysis).some(key => !['type', 'variation', 'points', 'startFreq', 'stopFreq', 'measurements'].includes(key))) ||
       Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) ||
       components.some(component => !['R', 'I', 'V', 'Q'].includes(component.type.toUpperCase())) ||
       components.filter(component => component.type.toUpperCase() === 'Q').length !== 1) {
-      unsupported('native-bjt-analysis', 'Native BJT supports one transistor in a flat R/I/V/Q operating point or DC sweep only');
+      unsupported('native-bjt-analysis', 'Native BJT supports one transistor in a flat R/I/V/Q operating point, DC sweep or AC analysis only');
+    }
+    if (nativeAnalysis.type === 'ac' && (!['lin', 'dec', 'oct'].includes(nativeAnalysis.variation) ||
+      !Number.isInteger(nativeAnalysis.points) || nativeAnalysis.points <= 0 ||
+      !Number.isFinite(nativeAnalysis.startFreq) || nativeAnalysis.startFreq <= 0 ||
+      !Number.isFinite(nativeAnalysis.stopFreq) || nativeAnalysis.stopFreq < nativeAnalysis.startFreq)) {
+      throw numericError('INVALID_REQUEST', 'Invalid native AC frequency range', 'validation');
     }
     const names = new Set<string>();
     for (const model of document.models) {
