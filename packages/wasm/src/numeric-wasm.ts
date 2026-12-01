@@ -832,11 +832,18 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
     if (request.options && Object.keys(request.options).some(key => !['limits', 'gmin', 'reltol', 'vntol', 'abstol', 'maxIterations'].includes(key))) {
       unsupported('native-jfet-options', 'Only operating point solver controls and resource limits are supported');
     }
-    if (!['op', 'dc'].includes(nativeAnalysis.type) || (nativeAnalysis.type === 'op' && Object.keys(nativeAnalysis).some(key => key !== 'type')) ||
+    if (!['op', 'dc', 'ac'].includes(nativeAnalysis.type) || (nativeAnalysis.type === 'op' && Object.keys(nativeAnalysis).some(key => key !== 'type')) ||
+      (nativeAnalysis.type === 'ac' && Object.keys(nativeAnalysis).some(key => !['type', 'variation', 'points', 'startFreq', 'stopFreq', 'measurements'].includes(key))) ||
       Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) ||
-      components.some(component => !['R', 'I', 'V', 'J'].includes(component.type.toUpperCase())) ||
+      components.some(component => !(nativeAnalysis.type === 'ac' ? ['R', 'C', 'I', 'V', 'J'] : ['R', 'I', 'V', 'J']).includes(component.type.toUpperCase())) ||
       components.filter(component => component.type.toUpperCase() === 'J').length !== 1) {
-      unsupported('native-jfet-analysis', 'Native JFET supports one transistor in a flat R/I/V/J operating point or DC sweep only');
+      unsupported('native-jfet-analysis', 'Native JFET supports one transistor in a flat R/I/V/J operating point or DC sweep, or R/C/I/V/J AC analysis only');
+    }
+    if (nativeAnalysis.type === 'ac' && (!['lin', 'dec', 'oct'].includes(nativeAnalysis.variation) ||
+      !Number.isInteger(nativeAnalysis.points) || nativeAnalysis.points <= 0 ||
+      !Number.isFinite(nativeAnalysis.startFreq) || nativeAnalysis.startFreq <= 0 ||
+      !Number.isFinite(nativeAnalysis.stopFreq) || nativeAnalysis.stopFreq < nativeAnalysis.startFreq)) {
+      throw numericError('INVALID_REQUEST', 'Invalid native AC frequency range', 'validation');
     }
     if (document.models.length > 1) unsupported('native-model', 'Native JFET supports only one model');
     for (const model of document.models) {
