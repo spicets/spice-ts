@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Circuit } from '../circuit.js';
 import * as parser from '../parser/index.js';
 import { simulateProtocolV1, validateProtocolV1 } from './adapter.js';
 import { executeProtocolV1 } from './envelopes.js';
@@ -63,6 +64,12 @@ describe('native current switch subcircuits', () => {
       for (const key of Object.keys(a[group])) expect(Math.abs(a[group][key]! - b[group][key]!)).toBeLessThanOrEqual(group === 'voltagesV' ? 1e-9 : 1e-12);
     }
     expect(a.voltagesV.out2).toBeCloseTo(10000 / 11000, 7);
+  });
+  it.each([false, true])('forwards initiallyOn=%s into subcircuit serialization', async on => {
+    const d = doc(); d.subcircuits[0]!.components[2]!.params.initiallyOn = on;
+    const add = vi.spyOn(Circuit.prototype, 'addCurrentSwitch');
+    try { await simulateProtocolV1(native(d)); expect(add).toHaveBeenCalledWith('W1', 's', 'o', 'vsense', 'wm', on); }
+    finally { add.mockRestore(); }
   });
   it.each([
     ['missing controller', (d: SpiceTsCircuitDocumentV1) => { delete d.subcircuits[0]!.components[2]!.params.controlSource; }, '/subcircuits/0/components/2/params/controlSource'],
