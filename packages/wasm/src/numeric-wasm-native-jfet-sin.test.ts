@@ -53,6 +53,20 @@ it.each([['NJF', 'V', true], ['PJF', 'I', false], ['NJF', 'I', true], ['PJF', 'V
         });
       }
     }
+    // Independent SPICE SIN definition: before TD use the initial phase value;
+    // afterwards apply the delayed sinusoid and exponential damping (phase in degrees).
+    const offset = source === 'V' ? (polarity === 'NJF' ? -0.5 : 0.5) : 0;
+    const amplitude = source === 'V' ? 0.15 : 0.000015;
+    const delay = explicit ? 1e-6 : 0, damping = explicit ? 30000 : 0;
+    const phase = explicit ? 37 * Math.PI / 180 : 0;
+    for (const [i, time] of actual.timeS.entries()) {
+      const elapsed = Math.max(0, time - delay);
+      const reference = offset + amplitude * Math.sin(2 * Math.PI * 250000 * elapsed + phase) * Math.exp(-damping * elapsed);
+      // For the current source, KCL at input gives source current from the two resistors.
+      const measured = source === 'V' ? actual.voltagesV.input![i]!
+        : -(actual.voltagesV.input![i]! / 100000 + (actual.voltagesV.input![i]! - actual.voltagesV.gate![i]!) / 10000);
+      expect(Math.abs(measured - reference), `analytic SIN ${source} at ${time}s`).toBeLessThanOrEqual(source === 'V' ? 1e-9 : 1e-12);
+    }
     expect(Math.max(...actual.voltagesV.drain!) - Math.min(...actual.voltagesV.drain!)).toBeGreaterThan(0.001);
     process.stdout.write(`native JFET SIN parity ${JSON.stringify({ polarity, source, explicit, points: actual.timeS.length, maxTimeDelta, maxVoltageError, maxCurrentError })}\n`);
   } finally { await engine.close(); }
