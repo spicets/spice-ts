@@ -11,7 +11,7 @@ type AcSourceOverride = { magnitude: number; phaseDegrees: number };
 type PulseSourceOverride = { v1?: number; v2?: number; delay?: number; rise?: number; fall?: number; width?: number; period?: number };
 type ExpSourceOverride = { v1: number; v2: number; td1?: number; tau1?: number; td2?: number; tau2?: number };
 type SinSourceOverride = { offset: number; amplitude: number; frequency: number; delay?: number; damping?: number; phase?: number };
-type SffmSourceOverride = { offset: number; amplitude: number };
+type SffmSourceOverride = { offset: number; amplitude: number; carrierFrequency?: number; signalFrequency?: number; modulationIndex?: number };
 type AmSourceOverride = { offset: number; carrierAmplitude: number };
 type Corner = { name: string; params?: Record<string, number>; temp?: number; components?: Record<string, number>; sources?: Record<string, number>; acSources?: Record<string, AcSourceOverride>; pulseSources?: Record<string, PulseSourceOverride>; sinSources?: Record<string, SinSourceOverride>; expSources?: Record<string, ExpSourceOverride>; sffmSources?: Record<string, SffmSourceOverride>; amSources?: Record<string, AmSourceOverride> };
 type CornerResult = { name: string; status: 'complete'; value: number; unit: string }
@@ -59,7 +59,7 @@ export const cornersProperties = {
       acSources: { type: 'object', description: 'Case-insensitive top-level native V/I AC excitation overrides; targets must use an AC or DC waveform. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['magnitude', 'phaseDegrees'], additionalProperties: false, properties: { magnitude: { type: 'number', minimum: 0 }, phaseDegrees: { type: 'number' } } } },
       pulseSources: { type: 'object', description: 'Case-insensitive top-level native V/I pulse overrides. Supply at least one level or timing field; omitted fields are preserved. Invalid targets fail their corner.', additionalProperties: { type: 'object', minProperties: 1, additionalProperties: false, properties: { v1: { type: 'number' }, v2: { type: 'number' }, delay: { type: 'number', minimum: 0 }, rise: { type: 'number', minimum: 0 }, fall: { type: 'number', minimum: 0 }, width: { type: 'number', minimum: 0 }, period: { type: 'number', minimum: 0 } } } },
       expSources: { type: 'object', description: 'Case-insensitive top-level native V/I EXP level and optional timing overrides. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['v1', 'v2'], additionalProperties: false, properties: { v1: { type: 'number' }, v2: { type: 'number' }, td1: { type: 'number', minimum: 0 }, tau1: { type: 'number', minimum: 0 }, td2: { type: 'number', minimum: 0 }, tau2: { type: 'number', minimum: 0 } } } },
-      sffmSources: { type: 'object', description: 'Case-insensitive top-level native V/I SFFM offset and amplitude overrides. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['offset', 'amplitude'], additionalProperties: false, properties: { offset: { type: 'number' }, amplitude: { type: 'number', minimum: 0 } } } },
+      sffmSources: { type: 'object', description: 'Case-insensitive top-level native V/I SFFM level and optional modulation overrides. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['offset', 'amplitude'], additionalProperties: false, properties: { offset: { type: 'number' }, amplitude: { type: 'number', minimum: 0 }, carrierFrequency: { type: 'number', exclusiveMinimum: 0 }, signalFrequency: { type: 'number', exclusiveMinimum: 0 }, modulationIndex: { type: 'number', minimum: 0 } } } },
       amSources: { type: 'object', description: 'Case-insensitive top-level native V/I AM offset and carrier amplitude overrides. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['offset', 'carrierAmplitude'], additionalProperties: false, properties: { offset: { type: 'number' }, carrierAmplitude: { type: 'number', minimum: 0 } } } },
       sinSources: { type: 'object', description: 'Case-insensitive top-level native V/I sinusoidal excitation overrides. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['offset', 'amplitude', 'frequency'], additionalProperties: false, properties: { offset: { type: 'number' }, amplitude: { type: 'number', minimum: 0 }, frequency: { type: 'number', exclusiveMinimum: 0 }, delay: { type: 'number', minimum: 0 }, damping: { type: 'number', minimum: 0 }, phase: { type: 'number' } } } },
       temp: { type: 'number', exclusiveMinimum: -273.15, description: 'Circuit temperature in degrees Celsius. Overrides SPICE temperature cards or native request options.temperature.' },
@@ -269,9 +269,10 @@ export async function runCorners(
         const entries = Object.entries(corner.sffmSources);
         const keys = entries.map(([name]) => name.toLowerCase());
         if (new Set(keys).size !== keys.length || entries.some(([name, value]) =>
-          !/^[A-Za-z_][\w.:-]*$/.test(name) || !record(value) || Object.keys(value).some(k => !['offset', 'amplitude'].includes(k)) ||
+          !/^[A-Za-z_][\w.:-]*$/.test(name) || !record(value) || Object.keys(value).some(k => !['offset', 'amplitude', 'carrierFrequency', 'signalFrequency', 'modulationIndex'].includes(k)) ||
           typeof value.offset !== 'number' || !Number.isFinite(value.offset) ||
-          typeof value.amplitude !== 'number' || !Number.isFinite(value.amplitude) || value.amplitude < 0)) invalid('Invalid or duplicate SFFM source override');
+          typeof value.amplitude !== 'number' || !Number.isFinite(value.amplitude) || value.amplitude < 0 ||
+          (['carrierFrequency', 'signalFrequency', 'modulationIndex'] as const).some(k => k in value && (typeof value[k] !== 'number' || !Number.isFinite(value[k]) || (k === 'modulationIndex' ? value[k] < 0 : value[k] <= 0))))) invalid('Invalid or duplicate SFFM source override');
         for (const [index, [name, value]] of entries.entries()) {
           if (index % 8 === 0) {
             await new Promise<void>(resolve => setImmediate(resolve));
@@ -289,7 +290,7 @@ export async function runCorners(
             !record(target.params) || target.params.waveform !== 'sffm') invalid('Expected exactly one top-level SFFM voltage or current source');
           const excitation = value as SffmSourceOverride;
           changed = { ...changed, input: { ...input, document: { ...input.document, circuit: { ...input.document.circuit,
-            components: components.map(c => c === target ? { ...c, params: { ...c.params, offset: excitation.offset, amplitude: excitation.amplitude } } : c),
+            components: components.map(c => c === target ? { ...c, params: { ...c.params, ...excitation } } : c),
           } } } };
         }
       }
