@@ -23,6 +23,15 @@ async function synthetic(times: number[], v: number[], i: number[], levels: numb
 }
 
 describe('power threshold durations', () => {
+  it('counts a representable endpoint increase above a threshold without midpoint rounding', async () => {
+    const result = await synthetic([0, 1], [1, 1 + Number.EPSILON], [1, 1], [1]);
+    expect(result.powerLevelDurations[0].timeAboveS).toBe(1);
+  });
+  it('retains crossings when the unscaled threshold difference overflows', async () => {
+    const s = 2 ** 512; const t = 2 ** 511; const u = 2 ** 1023;
+    const result = await synthetic([0, 1], [s, 2 * s], [1.25 * t, -0.625 * t], [-u]);
+    close(result.powerLevelDurations[0].timeAboveS, (Math.sqrt(1105) - 5) / 30);
+  });
   it('integrates linear and quadratic products, tangent roots and clipped windows', async () => {
     const times = [0, 1];
     for (const [v, i, levels, expected, window] of [

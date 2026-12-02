@@ -249,10 +249,14 @@ export function powerMetrics(result: SimulationResultV1, plan: PowerPlan): Power
       const a = dv * di; const b = vl * di + il * dv; const c = vl * il;
       for (const entry of powerLevelDurations ?? []) {
         const constant = c - entry.powerLevelW;
-        const scale = Math.max(Math.abs(a), Math.abs(b), Math.abs(constant));
+        const scale = Number.isFinite(constant)
+          ? Math.max(Math.abs(a), Math.abs(b), Math.abs(constant))
+          : Math.max(Math.abs(a), Math.abs(b), Math.abs(c), Math.abs(entry.powerLevelW));
+        const aa = a / scale; const bb = b / scale;
+        // Preserve small finite differences, but scale the operands before an overflowing subtraction.
+        const cc = Number.isFinite(constant) ? constant / scale : c / scale - entry.powerLevelW / scale;
         const cuts = [0, 1];
         if (scale > 0 && Number.isFinite(scale)) {
-          const aa = a / scale; const bb = b / scale; const cc = constant / scale;
           const add = (root: number) => { if (root > 0 && root < 1) cuts.push(root); };
           if (aa === 0) { if (bb !== 0) add(-cc / bb); }
           else {
@@ -267,7 +271,7 @@ export function powerMetrics(result: SimulationResultV1, plan: PowerPlan): Power
         cuts.sort((x, y) => x - y);
         for (let j = 1; j < cuts.length; j++) {
           const middle = (cuts[j - 1] + cuts[j]) / 2;
-          if ((vl + dv * middle) * (il + di * middle) > entry.powerLevelW) entry.timeAboveS += duration * (cuts[j] - cuts[j - 1]);
+          if ((aa * middle + bb) * middle + cc > 0) entry.timeAboveS += duration * (cuts[j] - cuts[j - 1]);
         }
       }
       energy += duration * (c + b / 2 + a / 3);
