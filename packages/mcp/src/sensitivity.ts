@@ -2,7 +2,8 @@ import type { SensitivityResult } from '@spice-ts/core';
 
 interface SensitivitySweep { type: 'dec' | 'oct' | 'lin'; points: number; fstart: number; fstop: number }
 interface ParameterSelector { device: string; parameter: string }
-export interface SensitivityArgs { netlist: string; output: string; analysis: 'dc' | 'ac'; top?: number; sweep?: SensitivitySweep; parameterSelectors?: ParameterSelector[] }
+interface RelativeTolerance extends ParameterSelector { fraction: number }
+export interface SensitivityArgs { netlist: string; output: string; analysis: 'dc' | 'ac'; top?: number; sweep?: SensitivitySweep; parameterSelectors?: ParameterSelector[]; relativeTolerances?: RelativeTolerance[] }
 const entryProperties = {
   device: { type: 'string' }, parameter: { type: 'string' }, value: { type: 'number' },
   absolute: { type: 'number' }, normalised: { type: 'number' },
@@ -24,9 +25,13 @@ export const sensitivityInputSchema = {
       type: 'object', additionalProperties: false, required: ['device', 'parameter'],
       properties: { device: { type: 'string', minLength: 1 }, parameter: { type: 'string', minLength: 1 } },
     } },
+    relativeTolerances: { type: 'array', minItems: 1, maxItems: 1000, description: 'DC only. Relative parameter tolerances for a linearized first-order L1 estimate, not a nonlinear bound or confidence interval.', items: {
+      type: 'object', additionalProperties: false, required: ['device', 'parameter', 'fraction'],
+      properties: { device: { type: 'string', minLength: 1 }, parameter: { type: 'string', minLength: 1 }, fraction: { type: 'number', minimum: 0, maximum: 1 } },
+    } },
   },
   oneOf: [
-    { required: ['analysis', 'sweep'], properties: { analysis: { const: 'ac' } } },
+    { required: ['analysis', 'sweep'], properties: { analysis: { const: 'ac' } }, not: { required: ['relativeTolerances'] } },
     { properties: { analysis: { const: 'dc' } }, not: { required: ['sweep'] } },
   ],
 };
@@ -34,6 +39,13 @@ const dcOutputSchema = {
   type: 'object', additionalProperties: false, required: ['output', 'analysis', 'outputUnit', 'entries'],
   properties: {
     output: { type: 'string' }, analysis: { const: 'dc' }, outputUnit: { enum: ['V', 'A'] },
+    uncertainty: { type: 'object', description: 'Linearized first-order L1 estimate, not a guaranteed nonlinear bound or statistical confidence interval.', additionalProperties: false, required: ['method', 'outputUnit', 'radius', 'contributions'], properties: {
+      method: { const: 'firstOrderL1' }, outputUnit: { enum: ['V', 'A'] }, radius: { type: 'number' },
+      contributions: { type: 'array', items: { type: 'object', additionalProperties: false,
+        required: ['device', 'parameter', 'fraction', 'contribution'], properties: {
+          device: { type: 'string' }, parameter: { type: 'string' }, fraction: { type: 'number' }, contribution: { type: 'number' },
+        } } },
+    } },
     entries: { type: 'array', items: {
       type: 'object', additionalProperties: false, required: Object.keys(entryProperties), properties: entryProperties,
     } },
@@ -66,7 +78,7 @@ function invalid(message: string): never {
 export function sensitivityArgs(args: unknown): SensitivityArgs {
   if (!args || typeof args !== 'object' || Array.isArray(args)) invalid('Expected sensitivity arguments');
   const a = args as Record<string, unknown>;
-  if (Object.keys(a).some(k => !['netlist', 'output', 'analysis', 'top', 'sweep', 'parameterSelectors'].includes(k))
+  if (Object.keys(a).some(k => !['netlist', 'output', 'analysis', 'top', 'sweep', 'parameterSelectors', 'relativeTolerances'].includes(k))
     || typeof a.netlist !== 'string' || !a.netlist.trim()
     || typeof a.output !== 'string'
     || !/^(?:v\([^\s(),]+(?:\s*,\s*[^\s(),]+)?\)|i\(v[^\s(),]*\))$/i.test(a.output)
@@ -106,7 +118,23 @@ export function sensitivityArgs(args: unknown): SensitivityArgs {
       return pair;
     });
   }
-  return { netlist: a.netlist as string, output: a.output as string, analysis, top: a.top as number | undefined, sweep, parameterSelectors };
+  let relativeTolerances: RelativeTolerance[] | undefined;
+  if ('relativeTolerances' in a) {
+    if (analysis !== 'dc' || !Array.isArray(a.relativeTolerances) || a.relativeTolerances.length < 1 || a.relativeTolerances.length > 1000) invalid('Expected 1–1000 DC relative tolerances');
+    const seen = new Set<string>();
+    relativeTolerances = a.relativeTolerances.map((item: unknown) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) invalid('Invalid relative tolerance');
+      const t = item as Record<string, unknown>;
+      if (Object.keys(t).some(k => !['device', 'parameter', 'fraction'].includes(k)) || typeof t.device !== 'string' || !t.device.trim()
+        || typeof t.parameter !== 'string' || !t.parameter.trim() || typeof t.fraction !== 'number' || !Number.isFinite(t.fraction) || t.fraction < 0 || t.fraction > 1) invalid('Invalid relative tolerance');
+      const pair = { device: t.device as string, parameter: t.parameter as string, fraction: t.fraction as number };
+      const key = selectorKey(pair);
+      if (seen.has(key)) invalid('Duplicate relative tolerance');
+      seen.add(key);
+      return pair;
+    });
+  }
+  return { netlist: a.netlist as string, output: a.output as string, analysis, top: a.top as number | undefined, sweep, parameterSelectors, relativeTolerances };
 }
 
 function selectorKey(pair: ParameterSelector): string { return JSON.stringify([pair.device.toLowerCase(), pair.parameter]); }
@@ -151,5 +179,17 @@ export function sensitivityReport(result: SensitivityResult, args: SensitivityAr
     if (![entry.value, absolute, normalised].every(Number.isFinite)) invalid('Non-finite sensitivity result');
     return { ...metadata(entry), absolute, normalised };
   }).sort((a, b) => Math.abs(b.normalised) - Math.abs(a.normalised) || lexical(a, b));
-  return { output: args.output, analysis: args.analysis, outputUnit, entries: entries.slice(0, args.top) };
+  if (!args.relativeTolerances) return { output: args.output, analysis: args.analysis, outputUnit, entries: entries.slice(0, args.top) };
+  const byKey = new Map(entries.map(entry => [selectorKey(entry), entry]));
+  const contributions = args.relativeTolerances.map(t => {
+    const entry = byKey.get(selectorKey(t));
+    if (!entry) invalid('Unknown or unselected relative tolerance parameter');
+    const contribution = Math.abs(entry.normalised) * t.fraction;
+    if (!Number.isFinite(contribution)) invalid('Non-finite tolerance contribution');
+    return { device: entry.device, parameter: entry.parameter, fraction: t.fraction, contribution };
+  }).sort((a, b) => b.contribution - a.contribution || lexical(a, b));
+  const radius = contributions.reduce((sum, item) => sum + item.contribution, 0);
+  if (!Number.isFinite(radius)) invalid('Non-finite tolerance radius');
+  return { output: args.output, analysis: args.analysis, outputUnit, entries: entries.slice(0, args.top),
+    uncertainty: { method: 'firstOrderL1', outputUnit, radius, contributions } };
 }
