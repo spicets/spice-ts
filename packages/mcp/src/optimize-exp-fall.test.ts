@@ -28,7 +28,9 @@ async function replay(args: ReturnType<typeof options>, tau2: number): Promise<n
 describe('native EXP fall-time optimization', () => {
   it.each(['V', 'I'])('optimizes and replays %s after the fall begins', async type => {
     const args = options(type);
-    args.target = await replay(args, 0.0007);
+    // Analytic EXP at 2 ms: 1 V amplitude, or 1 mA through 1 kΩ for I.
+    // Both delays have passed: rise contribution minus fall contribution.
+    args.target = (1 - Math.exp(-(0.002 - 0.0001) / 0.0002)) - (1 - Math.exp(-(0.002 - 0.001) / 0.0007));
     const before = structuredClone(args);
     const response = await executeTool('spice_optimize', args);
     expect(response.isError, JSON.stringify(response.structuredContent)).not.toBe(true);
