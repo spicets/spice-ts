@@ -832,12 +832,15 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
     if (request.options && Object.keys(request.options).some(key => !['limits', 'gmin', 'reltol', 'vntol', 'abstol', 'maxIterations'].includes(key))) {
       unsupported('native-jfet-options', 'Only operating point solver controls and resource limits are supported');
     }
-    if (!['op', 'dc', 'ac'].includes(nativeAnalysis.type) || (nativeAnalysis.type === 'op' && Object.keys(nativeAnalysis).some(key => key !== 'type')) ||
+    if (!['op', 'dc', 'ac', 'tran'].includes(nativeAnalysis.type) || (nativeAnalysis.type === 'op' && Object.keys(nativeAnalysis).some(key => key !== 'type')) ||
       (nativeAnalysis.type === 'ac' && Object.keys(nativeAnalysis).some(key => !['type', 'variation', 'points', 'startFreq', 'stopFreq', 'measurements'].includes(key))) ||
       Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) ||
-      components.some(component => !(nativeAnalysis.type === 'ac' ? ['R', 'C', 'I', 'V', 'J'] : ['R', 'I', 'V', 'J']).includes(component.type.toUpperCase())) ||
+      components.some(component => !(['ac', 'tran'].includes(nativeAnalysis.type) ? ['R', 'C', 'I', 'V', 'J'] : ['R', 'I', 'V', 'J']).includes(component.type.toUpperCase())) ||
       components.filter(component => component.type.toUpperCase() === 'J').length !== 1) {
-      unsupported('native-jfet-analysis', 'Native JFET supports one transistor in a flat R/I/V/J operating point or DC sweep, or R/C/I/V/J AC analysis only');
+      unsupported('native-jfet-analysis', 'Native JFET supports one transistor in a flat R/I/V/J operating point or DC sweep, or R/C/I/V/J AC or transient analysis only');
+    }
+    if (nativeAnalysis.type === 'tran' && components.some(component => ['I', 'V'].includes(component.type.toUpperCase()) && component.params.waveform !== undefined && !['dc', 'pulse'].includes(String(component.params.waveform)))) {
+      unsupported('device-parameters', 'Native JFET transients support DC and PULSE sources only');
     }
     if (nativeAnalysis.type === 'ac' && (!['lin', 'dec', 'oct'].includes(nativeAnalysis.variation) ||
       !Number.isInteger(nativeAnalysis.points) || nativeAnalysis.points <= 0 ||
@@ -927,7 +930,7 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
   if (nativeAnalysis.type === 'tran') {
     if (Object.keys(nativeAnalysis).some(key => !['type', 'timestep', 'stopTime', 'startTime', 'maxTimestep'].includes(key)) ||
       Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) ||
-      components.some(component => Object.keys(component).some(key => !['type', 'name', 'id', 'ports', 'params', ...(component.type.toUpperCase() === 'D' ? ['model'] : [])].includes(key)))) {
+      components.some(component => Object.keys(component).some(key => !['type', 'name', 'id', 'ports', 'params', ...(['D', 'J'].includes(component.type.toUpperCase()) ? ['model'] : [])].includes(key)))) {
       unsupported('native-transient-feature', 'Native transient directives are not supported');
     }
     const { timestep, stopTime, startTime = 0, maxTimestep } = nativeAnalysis;
