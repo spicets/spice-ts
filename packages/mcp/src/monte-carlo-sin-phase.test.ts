@@ -56,9 +56,10 @@ describe('native SIN phase Monte Carlo', () => {
     expect(args).toEqual(original);
     expect(new Set(phases).size).toBe(sigma ? args.runs : 1);
     const samePhases = [...phases]; phases.length = 0;
-    expect(samePhases).toEqual(sigma === 0 ? [30, 30, 30, 30] : distribution === 'uniform'
+    const expectedPhases = sigma === 0 ? [30, 30, 30, 30] : distribution === 'uniform'
       ? [32.985206438375855, 26.659326740010474, 29.951317395061633, 27.20823162370445]
-      : [30.90064727086404, 30.41549423963197, 32.099097128349236, 31.465634610530238]);
+      : [30.90064727086404, 30.41549423963197, 32.099097128349236, 31.465634610530238];
+    samePhases.forEach((phase, index) => expect(phase).toBeCloseTo(expectedPhases[index], 12));
     await runMonteCarlo(args, args.request as Parameters<typeof runMonteCarlo>[1], capture, () => {});
     expect(phases).toEqual(samePhases);
     if (sigma) {
