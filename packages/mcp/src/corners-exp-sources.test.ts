@@ -47,7 +47,7 @@ describe('native EXP source corners', () => {
       const before = structuredClone(args);
       freeze(args);
       expect(validate(args).valid).toBe(true);
-      for (const value of [{ v1: 1 }, { v1: 1, v2: '2' }, { v1: 1, v2: 2, td1: 0 }]) {
+      for (const value of [{ v1: 1 }, { v1: 1, v2: '2' }, { v1: 1, v2: 2, td1: -1 }]) {
         expect(validate({ ...args, corners: [{ name: 'bad', expSources: { Drive: value } }] }).valid).toBe(false);
       }
       const result = await client.callTool({ name: 'spice_corners', arguments: args });
@@ -80,7 +80,7 @@ describe('native EXP source corners', () => {
     const good = { v1: 0, v2: 2 };
     const bad: unknown[] = [{ missing: good }, { Drive: good, DRIVE: good }, { RGround: good }, { 'bad name': good }, null, [],
       { Drive: null }, { Drive: [] }, { Drive: {} }, { Drive: { v1: 0 } }, { Drive: { v2: 1 } },
-      { Drive: { ...good, td1: 1 } }, ...[NaN, Infinity, -Infinity, '1'].flatMap(v => [{ Drive: { v1: v, v2: 1 } }, { Drive: { v1: 0, v2: v } }])];
+      { Drive: { ...good, td1: -1 } }, ...[NaN, Infinity, -Infinity, '1'].flatMap(v => [{ Drive: { v1: v, v2: 1 } }, { Drive: { v1: 0, v2: v } }])];
     const result = await executeTool('spice_corners', { request: request(), measurement, corners: [...bad.map((expSources, i) => ({ name: `bad${i}`, expSources })), { name: 'good', expSources: { drive: good } }] });
     const data = result.structuredContent as { corners: unknown[]; summary: unknown };
     bad.forEach((_, i) => expect(data.corners[i], `case ${i}`).toMatchObject({ status: 'failed', error: { code: 'INVALID_REQUEST' } }));
