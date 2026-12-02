@@ -63,7 +63,7 @@ it('enforces transient bounds and rejects unsupported JFET requests', async () =
     ['model parameter', d => { d.models[0]!.params.X = 1; }, 'UNSUPPORTED_FEATURE'],
     ['extra model', d => { d.models.push({ ...d.models[0]!, name: 'OTHER' }); }, 'UNSUPPORTED_FEATURE'],
     ['inductor', d => { d.circuit.components.push({ type: 'L', id: 'L1', name: 'L1', ports: [{ name: 'p', net: 'drain' }, { name: 'n', net: '0' }], params: { inductance: 1e-3 } }); }, 'UNSUPPORTED_FEATURE'],
-    ['SIN', d => { d.circuit.components[1]!.params = { waveform: 'sin', offset: 0, amplitude: 1, frequency: 1000 }; }, 'UNSUPPORTED_FEATURE'],
+    ['EXP', d => { d.circuit.components[1]!.params = { waveform: 'exp', v1: 0, v2: 1, td1: 1e-6, tau1: 1e-6, td2: 3e-6, tau2: 1e-6 }; }, 'UNSUPPORTED_FEATURE'],
     ['zero timestep', d => { Object.assign(d.analyses[0]!, { timestep: 0 }); }, 'INVALID_REQUEST'],
     ['zero stop', d => { Object.assign(d.analyses[0]!, { stopTime: 0 }); }, 'INVALID_CIRCUIT'],
     ['start after stop', d => { Object.assign(d.analyses[0]!, { startTime: 9e-6 }); }, 'INVALID_CIRCUIT'],

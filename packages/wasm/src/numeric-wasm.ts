@@ -839,8 +839,8 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
       components.filter(component => component.type.toUpperCase() === 'J').length !== 1) {
       unsupported('native-jfet-analysis', 'Native JFET supports one transistor in a flat R/I/V/J operating point or DC sweep, or R/C/I/V/J AC or transient analysis only');
     }
-    if (nativeAnalysis.type === 'tran' && components.some(component => ['I', 'V'].includes(component.type.toUpperCase()) && component.params.waveform !== undefined && !['dc', 'pulse'].includes(String(component.params.waveform)))) {
-      unsupported('device-parameters', 'Native JFET transients support DC and PULSE sources only');
+    if (nativeAnalysis.type === 'tran' && components.some(component => ['I', 'V'].includes(component.type.toUpperCase()) && component.params.waveform !== undefined && !['dc', 'pulse', 'sin'].includes(String(component.params.waveform)))) {
+      unsupported('device-parameters', 'Native JFET transients support DC, PULSE and SIN sources only');
     }
     if (nativeAnalysis.type === 'ac' && (!['lin', 'dec', 'oct'].includes(nativeAnalysis.variation) ||
       !Number.isInteger(nativeAnalysis.points) || nativeAnalysis.points <= 0 ||
@@ -1096,6 +1096,9 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
         if (sinFields.some((key, index) => (index < 3 || component.params[key] !== undefined) &&
           (typeof component.params[key] !== 'number' || !Number.isFinite(component.params[key])))) {
           throw numericError('INVALID_CIRCUIT', `${component.name} requires finite SIN parameters`, 'validation');
+        }
+        if (hasJfet && (Number(component.params.frequency) < 0 || (component.params.damping !== undefined && Number(component.params.damping) < 0))) {
+          throw numericError('INVALID_CIRCUIT', `${component.name} requires nonnegative SIN frequency and damping`, 'validation');
         }
       } else if (sinFields.filter(key => key !== 'delay').some(key => component.params[key] !== undefined)) {
         unsupported('device-parameters', 'SIN parameters require a SIN source');
