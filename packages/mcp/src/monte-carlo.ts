@@ -4,7 +4,7 @@ import { measurementListSchema } from './measure.js';
 import { overrideComponent } from './sweep.js';
 
 export const MAX_MONTE_CARLO_RUNS = 1000;
-type Tolerance = { element: string; sigma: number; distribution: 'gaussian' | 'uniform'; quantity?: 'value' | 'acMagnitude' | 'sinAmplitude' | 'sinFrequency' | 'sinDelay' | 'pulseHigh' | 'pulseWidth' | 'pulsePeriod' | 'expHigh' | 'sffmAmplitude' | 'amCarrierAmplitude' };
+type Tolerance = { element: string; sigma: number; distribution: 'gaussian' | 'uniform'; quantity?: 'value' | 'acMagnitude' | 'sinAmplitude' | 'sinFrequency' | 'sinDelay' | 'sinDamping' | 'pulseHigh' | 'pulseWidth' | 'pulsePeriod' | 'expHigh' | 'sffmAmplitude' | 'amCarrierAmplitude' };
 type Scalar = { value: number; unit: string };
 type Statistics = { count: number; unit: string; mean: number; std: number; min: number; max: number; p5: number; p95: number };
 
@@ -14,7 +14,7 @@ export const monteCarloProperties = {
   tolerances: { type: 'array', minItems: 1, maxItems: 128, items: {
     type: 'object', additionalProperties: false, required: ['element', 'sigma', 'distribution'], properties: {
       element: { type: 'string', minLength: 1 }, sigma: { type: 'number', minimum: 0, exclusiveMaximum: 0.5 },
-      distribution: { enum: ['gaussian', 'uniform'] }, quantity: { enum: ['value', 'acMagnitude', 'sinAmplitude', 'sinFrequency', 'sinDelay', 'pulseHigh', 'pulseWidth', 'pulsePeriod', 'expHigh', 'sffmAmplitude', 'amCarrierAmplitude'] },
+      distribution: { enum: ['gaussian', 'uniform'] }, quantity: { enum: ['value', 'acMagnitude', 'sinAmplitude', 'sinFrequency', 'sinDelay', 'sinDamping', 'pulseHigh', 'pulseWidth', 'pulsePeriod', 'expHigh', 'sffmAmplitude', 'amCarrierAmplitude'] },
     },
   } },
   measurements: measurementListSchema,
@@ -31,6 +31,7 @@ function nominal(request: SimulationRequestV1, element: string, quantity?: Toler
   if (quantity === 'sinAmplitude' && request.input.format !== 'spice-ts') invalid('SIN amplitude tolerances require native spice-ts JSON');
   if (quantity === 'sinFrequency' && request.input.format !== 'spice-ts') invalid('SIN frequency tolerances require native spice-ts JSON');
   if (quantity === 'sinDelay' && request.input.format !== 'spice-ts') invalid('SIN delay tolerances require native spice-ts JSON');
+  if (quantity === 'sinDamping' && request.input.format !== 'spice-ts') invalid('SIN damping tolerances require native spice-ts JSON');
   if (quantity === 'pulseHigh' && request.input.format !== 'spice-ts') invalid('PULSE high tolerances require native spice-ts JSON');
   if (quantity === 'pulseWidth' && request.input.format !== 'spice-ts') invalid('PULSE width tolerances require native spice-ts JSON');
   if (quantity === 'pulsePeriod' && request.input.format !== 'spice-ts') invalid('PULSE period tolerances require native spice-ts JSON');
@@ -85,6 +86,15 @@ function nominal(request: SimulationRequestV1, element: string, quantity?: Toler
       const high = component.params.v2;
       if (typeof high !== 'number' || !Number.isFinite(high) || high <= 0) invalid('Nominal PULSE high must be positive and finite');
       return high;
+    }
+    if (quantity === 'sinDamping') {
+      if (!source || !record(component.params) || component.params.waveform !== 'sin') invalid('SIN damping tolerances require a SIN voltage or current source');
+      const params = component.params;
+      if (['offset', 'amplitude', 'frequency'].some(key => typeof params[key] !== 'number' || !Number.isFinite(params[key]))
+        || ['delay', 'phase'].some(key => params[key] !== undefined && (typeof params[key] !== 'number' || !Number.isFinite(params[key])))) invalid('SIN parameters must be finite numbers');
+      const damping = params.damping;
+      if (typeof damping !== 'number' || !Number.isFinite(damping) || damping <= 0) invalid('Nominal SIN damping must be positive and finite');
+      return damping;
     }
     if (quantity === 'sinDelay') {
       if (!source || !record(component.params) || component.params.waveform !== 'sin') invalid('SIN delay tolerances require a SIN voltage or current source');
@@ -177,7 +187,7 @@ export async function runMonteCarlo(
       || typeof raw.element !== 'string' || !/^[RCLVI][\w.:-]*$/i.test(raw.element)
       || typeof raw.sigma !== 'number' || !Number.isFinite(raw.sigma) || raw.sigma < 0 || raw.sigma >= 0.5
       || !['gaussian', 'uniform'].includes(raw.distribution as string)
-      || (raw.quantity !== undefined && raw.quantity !== 'value' && raw.quantity !== 'acMagnitude' && raw.quantity !== 'sinAmplitude' && raw.quantity !== 'sinFrequency' && raw.quantity !== 'sinDelay' && raw.quantity !== 'pulseHigh' && raw.quantity !== 'pulseWidth' && raw.quantity !== 'pulsePeriod' && raw.quantity !== 'expHigh' && raw.quantity !== 'sffmAmplitude' && raw.quantity !== 'amCarrierAmplitude')) invalid('Invalid tolerance fields');
+      || (raw.quantity !== undefined && raw.quantity !== 'value' && raw.quantity !== 'acMagnitude' && raw.quantity !== 'sinAmplitude' && raw.quantity !== 'sinFrequency' && raw.quantity !== 'sinDelay' && raw.quantity !== 'sinDamping' && raw.quantity !== 'pulseHigh' && raw.quantity !== 'pulseWidth' && raw.quantity !== 'pulsePeriod' && raw.quantity !== 'expHigh' && raw.quantity !== 'sffmAmplitude' && raw.quantity !== 'amCarrierAmplitude')) invalid('Invalid tolerance fields');
     const tolerance = raw as Tolerance;
     const key = tolerance.element.toLowerCase();
     if (seen.has(key)) invalid('Duplicate tolerance target');
@@ -206,7 +216,7 @@ export async function runMonteCarlo(
         const input = changed.input;
         changed = { ...changed, input: { ...input, document: { ...input.document, circuit: { ...input.document.circuit,
           components: input.document.circuit.components.map(c => typeof c.name === 'string' && c.name.toLowerCase() === target.element.toLowerCase()
-            ? { ...c, params: { ...c.params, [target.quantity === 'amCarrierAmplitude' ? 'carrierAmplitude' : target.quantity === 'acMagnitude' ? 'magnitude' : target.quantity === 'sinDelay' ? 'delay' : target.quantity === 'sinFrequency' ? 'frequency' : target.quantity === 'sinAmplitude' || target.quantity === 'sffmAmplitude' ? 'amplitude' : target.quantity === 'pulseWidth' ? 'width' : target.quantity === 'pulsePeriod' ? 'period' : target.quantity === 'pulseHigh' || target.quantity === 'expHigh' ? 'v2' : 'dc']: value } } : c),
+            ? { ...c, params: { ...c.params, [target.quantity === 'amCarrierAmplitude' ? 'carrierAmplitude' : target.quantity === 'acMagnitude' ? 'magnitude' : target.quantity === 'sinDamping' ? 'damping' : target.quantity === 'sinDelay' ? 'delay' : target.quantity === 'sinFrequency' ? 'frequency' : target.quantity === 'sinAmplitude' || target.quantity === 'sffmAmplitude' ? 'amplitude' : target.quantity === 'pulseWidth' ? 'width' : target.quantity === 'pulsePeriod' ? 'period' : target.quantity === 'pulseHigh' || target.quantity === 'expHigh' ? 'v2' : 'dc']: value } } : c),
         } } } };
       } else changed = overrideComponent(changed, target.element, value);
     }
