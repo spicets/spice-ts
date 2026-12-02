@@ -44,7 +44,19 @@ describe('native current switch subcircuits', () => {
     expect(await simulateProtocolV1(native(d))).toEqual(first); expect(d).toEqual(before);
     const a = first.analyses[0]; const b = (await simulateProtocolV1({ apiVersion: '1', input: { format: 'spice', source: text(mode, true) } })).analyses[0];
     if (!a || !b || (a.type !== 'op' && a.type !== 'dc') || a.type !== b.type) throw new Error('unexpected analyses');
-    if (a.type === 'dc' && b.type === 'dc') { expect(a.axis.values).toEqual(b.axis.values); console.info(`${mode} axis points ${a.axis.values.length} max error 0`); }
+    if (a.type === 'dc' && b.type === 'dc') {
+      const axis = mode === 'ascending' ? [0, 0.5, 1, 1.5, 2] : [2, 1.5, 1, 0.5, 0];
+      expect(a.axis.values).toEqual(axis);
+      expect(a.axis.values).toEqual(b.axis.values);
+      // IH=0: avoid specifying a state exactly at IT; compare both sides analytically.
+      axis.forEach((control, i) => {
+        if (control === 1) return;
+        const resistance = control < 1 ? 10000 : 100;
+        expect(a.voltagesV.out1![i]).toBeCloseTo(10 * 1000 / (1000 + resistance), 7);
+        expect(a.voltagesV.out2![i]).toBeCloseTo(10 * 1000 / 1100, 7);
+        expect(a.currentsA.V1![i]).toBeCloseTo(-10 / (1000 + resistance) - 10 / 1100, 10);
+      });
+    }
     for (const group of ['voltagesV', 'currentsA'] as const) {
       expect(Object.keys(a[group]).sort()).toEqual(Object.keys(b[group]).sort()); let max = 0;
       for (const key of Object.keys(a[group])) {
