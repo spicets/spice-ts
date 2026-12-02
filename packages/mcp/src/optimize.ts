@@ -5,12 +5,12 @@ import { overrideParameters } from './params.js';
 import { overrideComponent } from './sweep.js';
 
 export type Evaluation = { params: Record<string, number>; value: number; error: number };
-type Parameter = { name: string; min: number; max: number; kind?: 'param' | 'component' | 'source' | 'ac-source' | 'sin-source' | 'sin-frequency' | 'sin-delay' | 'sin-damping' | 'sin-phase' };
+type Parameter = { name: string; min: number; max: number; kind?: 'param' | 'component' | 'source' | 'ac-source' | 'sin-source' | 'sin-frequency' | 'sin-delay' | 'sin-damping' | 'sin-phase' | 'pulse-width' };
 
 export const optimizeProperties = {
   parameters: { type: 'array', minItems: 1, maxItems: 3, items: {
     type: 'object', required: ['name', 'min', 'max'], additionalProperties: false,
-    properties: { name: { type: 'string', minLength: 1 }, kind: { type: 'string', enum: ['param', 'component', 'source', 'ac-source', 'sin-source', 'sin-frequency', 'sin-delay', 'sin-damping', 'sin-phase'], default: 'param', description: 'source optimizes DC; ac-source optimizes AC magnitude; sin-source optimizes SIN amplitude; sin-frequency optimizes SIN frequency; sin-delay optimizes SIN delay; sin-damping optimizes SIN damping; sin-phase optimizes SIN phase in degrees on a native voltage or current source. AC magnitude, SIN amplitude, delay and damping bounds must be finite and nonnegative; SIN frequency bounds must be finite and positive; SIN phase bounds may be signed and must be finite. Source names are case-insensitive.' }, min: { type: 'number' }, max: { type: 'number' } },
+    properties: { name: { type: 'string', minLength: 1 }, kind: { type: 'string', enum: ['param', 'component', 'source', 'ac-source', 'sin-source', 'sin-frequency', 'sin-delay', 'sin-damping', 'sin-phase', 'pulse-width'], default: 'param', description: 'source optimizes DC; ac-source optimizes AC magnitude; sin-source optimizes SIN amplitude; sin-frequency optimizes SIN frequency; sin-delay optimizes SIN delay; sin-damping optimizes SIN damping; sin-phase optimizes SIN phase in degrees; pulse-width optimizes PULSE width on a native voltage or current source. AC magnitude, SIN amplitude, delay and damping, and PULSE width bounds must be finite and nonnegative; SIN frequency bounds must be finite and positive; SIN phase bounds may be signed and must be finite. Source names are case-insensitive.' }, min: { type: 'number' }, max: { type: 'number' } },
   } },
   objective: measurementListSchema.items,
   target: { type: 'number' },
@@ -24,7 +24,7 @@ function invalid(message: string): never {
   throw { code: 'INVALID_REQUEST', message, phase: 'validation', retryable: false, details: {} } satisfies SpiceApiErrorV1;
 }
 
-function overrideSource(request: SimulationRequestV1, name: string, value: number, kind: 'source' | 'ac-source' | 'sin-source' | 'sin-frequency' | 'sin-delay' | 'sin-damping' | 'sin-phase'): SimulationRequestV1 {
+function overrideSource(request: SimulationRequestV1, name: string, value: number, kind: 'source' | 'ac-source' | 'sin-source' | 'sin-frequency' | 'sin-delay' | 'sin-damping' | 'sin-phase' | 'pulse-width'): SimulationRequestV1 {
   const input = request.input;
   if (input.format !== 'spice-ts') invalid('Source optimization requires native spice-ts JSON input');
   const components = input.document?.circuit?.components;
@@ -39,13 +39,17 @@ function overrideSource(request: SimulationRequestV1, name: string, value: numbe
         (target.params.damping !== undefined && (!finite(target.params.damping) || target.params.damping < 0)) ||
         (target.params.phase !== undefined && !finite(target.params.phase)) ||
         Object.keys(target.params).some(k => !['waveform', 'offset', 'amplitude', 'frequency', 'delay', 'damping', 'phase'].includes(k))
+      : kind === 'pulse-width'
+      ? target.params.waveform !== 'pulse' || !finite(target.params.v1) || !finite(target.params.v2) ||
+        ['delay', 'rise', 'fall', 'width', 'period'].some(k => target.params[k] !== undefined && (!finite(target.params[k]) || (target.params[k] as number) < 0)) ||
+        Object.keys(target.params).some(k => !['waveform', 'v1', 'v2', 'delay', 'rise', 'fall', 'width', 'period'].includes(k))
       : kind === 'ac-source'
       ? target.params.waveform !== 'ac' || !finite(target.params.magnitude) || target.params.magnitude < 0 ||
         (target.params.dc !== undefined && !finite(target.params.dc)) || (target.params.phase !== undefined && !finite(target.params.phase))
       : !finite(target.params.dc) || (target.params.waveform !== undefined && target.params.waveform !== 'dc')) ||
     target.params.distortionF1 !== undefined || target.params.distortionF2 !== undefined) invalid(`Expected exactly one valid top-level ${kind} voltage or current source`);
   return { ...request, input: { ...input, document: { ...input.document, circuit: { ...input.document.circuit,
-    components: components.map(c => c === target ? { ...c, params: { ...c.params, [kind === 'sin-phase' ? 'phase' : kind === 'sin-damping' ? 'damping' : kind === 'sin-delay' ? 'delay' : kind === 'sin-frequency' ? 'frequency' : kind === 'sin-source' ? 'amplitude' : kind === 'ac-source' ? 'magnitude' : 'dc']: value } } : c),
+    components: components.map(c => c === target ? { ...c, params: { ...c.params, [kind === 'pulse-width' ? 'width' : kind === 'sin-phase' ? 'phase' : kind === 'sin-damping' ? 'damping' : kind === 'sin-delay' ? 'delay' : kind === 'sin-frequency' ? 'frequency' : kind === 'sin-source' ? 'amplitude' : kind === 'ac-source' ? 'magnitude' : 'dc']: value } } : c),
   } } } };
 }
 
@@ -61,10 +65,10 @@ export async function runOptimize(
   for (const p of args.parameters) {
     if (!record(p) || Object.keys(p).some(key => !['name', 'kind', 'min', 'max'].includes(key))
       || typeof p.name !== 'string'
-      || !(p.kind === 'component' || p.kind === 'source' || p.kind === 'ac-source' || p.kind === 'sin-source' || p.kind === 'sin-frequency' || p.kind === 'sin-delay' || p.kind === 'sin-damping' || p.kind === 'sin-phase' ? /^[A-Za-z_][\w.:-]*$/ : /^[A-Za-z_]\w*$/).test(p.name)
-      || (p.kind !== undefined && p.kind !== 'param' && p.kind !== 'component' && p.kind !== 'source' && p.kind !== 'ac-source' && p.kind !== 'sin-source' && p.kind !== 'sin-frequency' && p.kind !== 'sin-delay' && p.kind !== 'sin-damping' && p.kind !== 'sin-phase')
+      || !(p.kind === 'component' || p.kind === 'source' || p.kind === 'ac-source' || p.kind === 'sin-source' || p.kind === 'sin-frequency' || p.kind === 'sin-delay' || p.kind === 'sin-damping' || p.kind === 'sin-phase' || p.kind === 'pulse-width' ? /^[A-Za-z_][\w.:-]*$/ : /^[A-Za-z_]\w*$/).test(p.name)
+      || (p.kind !== undefined && p.kind !== 'param' && p.kind !== 'component' && p.kind !== 'source' && p.kind !== 'ac-source' && p.kind !== 'sin-source' && p.kind !== 'sin-frequency' && p.kind !== 'sin-delay' && p.kind !== 'sin-damping' && p.kind !== 'sin-phase' && p.kind !== 'pulse-width')
       || !finite(p.min) || !finite(p.max) || p.min >= p.max || !Number.isFinite(p.max - p.min)
-      || ((p.kind === 'component' || p.kind === 'sin-frequency') && p.min <= 0) || ((p.kind === 'ac-source' || p.kind === 'sin-source' || p.kind === 'sin-delay' || p.kind === 'sin-damping') && p.min < 0)) invalid('Invalid optimize parameter');
+      || ((p.kind === 'component' || p.kind === 'sin-frequency') && p.min <= 0) || ((p.kind === 'ac-source' || p.kind === 'sin-source' || p.kind === 'sin-delay' || p.kind === 'sin-damping' || p.kind === 'pulse-width') && p.min < 0)) invalid('Invalid optimize parameter');
   }
   const parameters = args.parameters as Parameter[];
   if (new Set(parameters.map(p => p.name.toLowerCase())).size !== parameters.length) invalid('Parameter names must be unique (case-insensitive)');
@@ -83,7 +87,7 @@ export async function runOptimize(
     const paramValues = Object.fromEntries(parameters.filter(p => p.kind === undefined || p.kind === 'param').map(p => [p.name, values[p.name]]));
     let changed = Object.keys(paramValues).length ? overrideParameters(request, paramValues) : request;
     for (const p of parameters) if (p.kind === 'component') changed = overrideComponent(changed, p.name, values[p.name]);
-    for (const p of parameters) if (p.kind === 'source' || p.kind === 'ac-source' || p.kind === 'sin-source' || p.kind === 'sin-frequency' || p.kind === 'sin-delay' || p.kind === 'sin-damping' || p.kind === 'sin-phase') changed = overrideSource(changed, p.name, values[p.name], p.kind);
+    for (const p of parameters) if (p.kind === 'source' || p.kind === 'ac-source' || p.kind === 'sin-source' || p.kind === 'sin-frequency' || p.kind === 'sin-delay' || p.kind === 'sin-damping' || p.kind === 'sin-phase' || p.kind === 'pulse-width') changed = overrideSource(changed, p.name, values[p.name], p.kind);
     return changed;
   };
   apply(midpoint);
