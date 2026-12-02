@@ -7,6 +7,7 @@ export interface PowerMetricsArgs {
   window?: [number, number];
   windows?: [number, number][];
   energyTimesS?: number[];
+  powerLevelsW?: number[];
   input?: string[];
   output?: string[];
   includeCurrentRipple?: boolean;
@@ -28,7 +29,7 @@ interface ElementProbe { name: string; positive: string; negative: string; branc
 export interface PowerPlan { netlist: string; probes: ElementProbe[]; args: PowerMetricsArgs }
 export interface PowerReport {
   window: [number, number];
-  elements: { name: string; averagePowerW: number; energyJ: number; energySamples?: { timeS: number; energyJ: number }[]; absorbedEnergyJ?: number; returnedEnergyJ?: number; chargeC?: number; positiveChargeC?: number; negativeChargeC?: number; averageCurrentA?: number; minimumCurrentA?: number; minimumCurrentTimeS?: number; maximumCurrentA?: number; maximumCurrentTimeS?: number; minimumVoltageV?: number; minimumVoltageTimeS?: number; maximumVoltageV?: number; maximumVoltageTimeS?: number; rmsCurrentA: number; rmsPowerW?: number; rmsAcCurrentA?: number; currentRippleFactor?: number | null; currentRippleFactorReason?: 'zero_mean_current'; rmsAcVoltageV?: number; averageVoltageV?: number; voltageRippleFactor?: number | null; voltageRippleFactorReason?: 'zero_mean_voltage'; peakPowerW: number; peakTimeS: number; peakReturnedPowerW?: number; peakReturnedPowerTimeS?: number | null; peakAbsCurrentA?: number; currentCrestFactor?: number | null; voltageCrestFactor?: number | null; rmsVoltageV?: number; apparentPowerVA?: number; powerFactor?: number | null; powerFactorReason?: 'zero_apparent_power' }[];
+  elements: { name: string; averagePowerW: number; energyJ: number; powerLevelDurations?: { powerLevelW: number; timeAboveS: number }[]; energySamples?: { timeS: number; energyJ: number }[]; absorbedEnergyJ?: number; returnedEnergyJ?: number; chargeC?: number; positiveChargeC?: number; negativeChargeC?: number; averageCurrentA?: number; minimumCurrentA?: number; minimumCurrentTimeS?: number; maximumCurrentA?: number; maximumCurrentTimeS?: number; minimumVoltageV?: number; minimumVoltageTimeS?: number; maximumVoltageV?: number; maximumVoltageTimeS?: number; rmsCurrentA: number; rmsPowerW?: number; rmsAcCurrentA?: number; currentRippleFactor?: number | null; currentRippleFactorReason?: 'zero_mean_current'; rmsAcVoltageV?: number; averageVoltageV?: number; voltageRippleFactor?: number | null; voltageRippleFactorReason?: 'zero_mean_voltage'; peakPowerW: number; peakTimeS: number; peakReturnedPowerW?: number; peakReturnedPowerTimeS?: number | null; peakAbsCurrentA?: number; currentCrestFactor?: number | null; voltageCrestFactor?: number | null; rmsVoltageV?: number; apparentPowerVA?: number; powerFactor?: number | null; powerFactorReason?: 'zero_apparent_power' }[];
   efficiency: number | null;
   windowResults?: PowerReport[];
 }
@@ -40,6 +41,7 @@ export const powerMetricsProperties = {
   window: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'number', minimum: 0 } },
   windows: { type: 'array', minItems: 1, maxItems: 16, items: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'number', minimum: 0 } } },
   energyTimesS: { type: 'array', minItems: 1, maxItems: 128, items: { type: 'number' } },
+  powerLevelsW: { type: 'array', minItems: 1, maxItems: 16, items: { type: 'number', minimum: -Number.MAX_VALUE, maximum: Number.MAX_VALUE } },
   includeCurrentRipple: { type: 'boolean' },
   includeCurrentRippleFactor: { type: 'boolean' },
   includeCurrentExtrema: { type: 'boolean' },
@@ -62,7 +64,7 @@ const singlePowerReportSchema = {
     efficiency: { type: ['number', 'null'] },
     elements: { type: 'array', items: {
       type: 'object', required: ['name', 'averagePowerW', 'energyJ', 'rmsCurrentA', 'peakPowerW', 'peakTimeS'], additionalProperties: false,
-      properties: { energySamples: { type: 'array', minItems: 1, maxItems: 128, items: { type: 'object', required: ['timeS', 'energyJ'], additionalProperties: false, properties: { timeS: { type: 'number' }, energyJ: { type: 'number' } } } }, name: { type: 'string' }, ...Object.fromEntries(['averagePowerW', 'energyJ', 'absorbedEnergyJ', 'returnedEnergyJ', 'chargeC', 'positiveChargeC', 'negativeChargeC', 'averageCurrentA', 'minimumCurrentA', 'minimumCurrentTimeS', 'maximumCurrentA', 'maximumCurrentTimeS', 'minimumVoltageV', 'minimumVoltageTimeS', 'maximumVoltageV', 'maximumVoltageTimeS', 'rmsCurrentA', 'rmsPowerW', 'rmsAcCurrentA', 'rmsAcVoltageV', 'averageVoltageV', 'peakPowerW', 'peakTimeS', 'peakReturnedPowerW', 'peakAbsCurrentA', 'rmsVoltageV', 'apparentPowerVA'].map(k => [k, { type: 'number' }])), peakReturnedPowerTimeS: { type: ['number', 'null'] }, currentCrestFactor: { type: ['number', 'null'] }, currentRippleFactor: { type: ['number', 'null'] }, currentRippleFactorReason: { enum: ['zero_mean_current'] }, voltageRippleFactor: { type: ['number', 'null'] }, voltageRippleFactorReason: { enum: ['zero_mean_voltage'] }, voltageCrestFactor: { type: ['number', 'null'] }, powerFactor: { type: ['number', 'null'] }, powerFactorReason: { enum: ['zero_apparent_power'] } },
+      properties: { powerLevelDurations: { type: 'array', minItems: 1, maxItems: 16, items: { type: 'object', required: ['powerLevelW', 'timeAboveS'], additionalProperties: false, properties: { powerLevelW: { type: 'number' }, timeAboveS: { type: 'number', minimum: 0 } } } }, energySamples: { type: 'array', minItems: 1, maxItems: 128, items: { type: 'object', required: ['timeS', 'energyJ'], additionalProperties: false, properties: { timeS: { type: 'number' }, energyJ: { type: 'number' } } } }, name: { type: 'string' }, ...Object.fromEntries(['averagePowerW', 'energyJ', 'absorbedEnergyJ', 'returnedEnergyJ', 'chargeC', 'positiveChargeC', 'negativeChargeC', 'averageCurrentA', 'minimumCurrentA', 'minimumCurrentTimeS', 'maximumCurrentA', 'maximumCurrentTimeS', 'minimumVoltageV', 'minimumVoltageTimeS', 'maximumVoltageV', 'maximumVoltageTimeS', 'rmsCurrentA', 'rmsPowerW', 'rmsAcCurrentA', 'rmsAcVoltageV', 'averageVoltageV', 'peakPowerW', 'peakTimeS', 'peakReturnedPowerW', 'peakAbsCurrentA', 'rmsVoltageV', 'apparentPowerVA'].map(k => [k, { type: 'number' }])), peakReturnedPowerTimeS: { type: ['number', 'null'] }, currentCrestFactor: { type: ['number', 'null'] }, currentRippleFactor: { type: ['number', 'null'] }, currentRippleFactorReason: { enum: ['zero_mean_current'] }, voltageRippleFactor: { type: ['number', 'null'] }, voltageRippleFactorReason: { enum: ['zero_mean_voltage'] }, voltageCrestFactor: { type: ['number', 'null'] }, powerFactor: { type: ['number', 'null'] }, powerFactorReason: { enum: ['zero_apparent_power'] } },
     } },
   },
 };
@@ -114,6 +116,8 @@ export function powerMetricsArgs(raw: unknown): PowerMetricsArgs {
       || w.some(t => typeof t !== 'number' || !Number.isFinite(t) || t < 0) || w[0] >= w[1]))) invalid('Expected 1 to 16 windows [tStart,tStop] with 0 <= tStart < tStop');
   if (a.energyTimesS !== undefined && (!Array.isArray(a.energyTimesS) || a.energyTimesS.length < 1 || a.energyTimesS.length > 128
     || a.energyTimesS.some(t => typeof t !== 'number' || !Number.isFinite(t)))) invalid('Expected 1 to 128 finite energyTimesS');
+  if (a.powerLevelsW !== undefined && (!Array.isArray(a.powerLevelsW) || a.powerLevelsW.length < 1 || a.powerLevelsW.length > 16
+    || a.powerLevelsW.some(t => typeof t !== 'number' || !Number.isFinite(t)))) invalid('Expected 1 to 16 finite powerLevelsW');
   if (a.energyTimesS !== undefined && a.windows !== undefined) invalid('energyTimesS and windows are mutually exclusive');
   return a as unknown as PowerMetricsArgs;
 }
@@ -193,6 +197,7 @@ export function powerMetrics(result: SimulationResultV1, plan: PowerPlan): Power
     let averageVoltageV = 0;
     let energy = 0; let absorbedEnergyJ = 0; let returnedEnergyJ = 0; let rmsScale = 0; let rmsNormalized = 0; let voltageScale = 0; let voltageNormalized = 0; let peakPowerW = -Infinity; let peakTimeS = start;
     const energySamples = plan.args.energyTimesS?.map(timeS => ({ timeS, energyJ: 0 }));
+    const powerLevelDurations = plan.args.powerLevelsW?.map(powerLevelW => ({ powerLevelW, timeAboveS: 0 }));
     let powerScale = 0; let powerNormalized = 0;
     let minimumCurrentA = Infinity; let minimumCurrentTimeS = start; let maximumCurrentA = -Infinity; let maximumCurrentTimeS = start;
     let minimumVoltageV = Infinity; let minimumVoltageTimeS = start; let maximumVoltageV = -Infinity; let maximumVoltageTimeS = start;
@@ -242,6 +247,33 @@ export function powerMetrics(result: SimulationResultV1, plan: PowerPlan): Power
         else negativeChargeC += duration * (-il / 2 - ir / 2);
       }
       const a = dv * di; const b = vl * di + il * dv; const c = vl * il;
+      for (const entry of powerLevelDurations ?? []) {
+        const constant = c - entry.powerLevelW;
+        const scale = Number.isFinite(constant)
+          ? Math.max(Math.abs(a), Math.abs(b), Math.abs(constant))
+          : Math.max(Math.abs(a), Math.abs(b), Math.abs(c), Math.abs(entry.powerLevelW));
+        const aa = a / scale; const bb = b / scale;
+        // Preserve small finite differences, but scale the operands before an overflowing subtraction.
+        const cc = Number.isFinite(constant) ? constant / scale : c / scale - entry.powerLevelW / scale;
+        const cuts = [0, 1];
+        if (scale > 0 && Number.isFinite(scale)) {
+          const add = (root: number) => { if (root > 0 && root < 1) cuts.push(root); };
+          if (aa === 0) { if (bb !== 0) add(-cc / bb); }
+          else {
+            const discriminant = bb * bb - 4 * aa * cc;
+            if (discriminant >= 0) {
+              const q = -(bb + (bb < 0 ? -1 : 1) * Math.sqrt(discriminant)) / 2;
+              if (q === 0) add(-bb / (2 * aa));
+              else { add(q / aa); add(cc / q); }
+            }
+          }
+        }
+        cuts.sort((x, y) => x - y);
+        for (let j = 1; j < cuts.length; j++) {
+          const middle = (cuts[j - 1] + cuts[j]) / 2;
+          if ((aa * middle + bb) * middle + cc > 0) entry.timeAboveS += duration * (cuts[j] - cuts[j - 1]);
+        }
+      }
       energy += duration * (c + b / 2 + a / 3);
       for (const sample of energySamples ?? []) {
         if (sample.timeS <= left) continue;
@@ -355,6 +387,7 @@ export function powerMetrics(result: SimulationResultV1, plan: PowerPlan): Power
     const meanCurrentNormalized = plan.args.includeCurrentRippleFactor && rmsScale > 0
       ? rippleSegments.reduce((mean, [left, right, duration]) => mean + (left / rmsScale / 2 + right / rmsScale / 2) * (duration / (stop - start)), 0) : 0;
     return { name: probe.name, averagePowerW: energy / (stop - start), energyJ: energy, rmsCurrentA: rmsScale * normalized, peakPowerW, peakTimeS,
+      ...(powerLevelDurations ? { powerLevelDurations } : {}),
       ...(energySamples ? { energySamples } : {}),
       ...(plan.args.includeCurrentExtrema ? { minimumCurrentA, minimumCurrentTimeS, maximumCurrentA, maximumCurrentTimeS } : {}),
       ...(plan.args.includeVoltageExtrema ? { minimumVoltageV, minimumVoltageTimeS, maximumVoltageV, maximumVoltageTimeS } : {}),
