@@ -69,7 +69,7 @@ it.each(['V', 'I'])('matches explicit %s decks and preserves source fields and i
         close(m.value, reference[j].value);
         process.stdout.write(`sin ${type} corner=${i} measurement=${j} actual=${m.value} explicit=${reference[j].value} error=${Math.abs(m.value - reference[j].value)}\n`);
       });
-      close(entries[i].measurements[0].value, excitation.offset * (type === 'I' ? 1000 : 1));
+      close(entries[i].measurements[0].value, (excitation.offset + excitation.amplitude * Math.sin(Math.PI / 6)) * (type === 'I' ? 1000 : 1));
       if (type === 'I') close(entries[i].measurements[0].value, entries[i].measurements[1].value * 1000);
       if (type === 'V') {
         const expected = excitation.offset + excitation.amplitude * Math.sin(2 * Math.PI * excitation.frequency * 0.00025 + Math.PI / 6);

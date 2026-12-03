@@ -65,7 +65,7 @@ it.each(['V', 'I'])('matches independent native %s requests through MCP', async 
     }
     const timed = { ...base, delay: 0.0002, damping: 100, phase: 45 };
     const expected = timed.offset + timed.amplitude * Math.exp(-timed.damping * (times[1] - timed.delay)) * Math.sin(2 * Math.PI * timed.frequency * (times[1] - timed.delay) + timed.phase * Math.PI / 180);
-    close(corners[0].measurements[0].value, base.offset * (type === 'I' ? 1000 : 1));
+    close(corners[0].measurements[0].value, (base.offset + base.amplitude * Math.sin(timed.phase * Math.PI / 180)) * (type === 'I' ? 1000 : 1));
     const interpolationBound = timed.amplitude * (2 * Math.PI * timed.frequency + timed.damping) * 0.00001 * (type === 'I' ? 1000 : 1);
     expect(Math.abs(corners[0].measurements[1].value - expected * (type === 'I' ? 1000 : 1))).toBeLessThan(interpolationBound);
     process.stdout.write(`SIN ${type} formula expected=${expected * (type === 'I' ? 1000 : 1)} actual=${corners[0].measurements[1].value}\n`);

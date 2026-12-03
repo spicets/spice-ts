@@ -59,8 +59,8 @@ it.each([
         }
       }
       if (!rc) {
-        const dt = t - (explicit ? 0.0001 : 0);
-        const wave = dt < 0 ? 1 : 1 + 0.5 * Math.exp(-(explicit ? 30 : 0) * dt) * Math.sin(2 * Math.PI * 1000 * dt + (explicit ? 37 : 0) * Math.PI / 180);
+        const dt = Math.max(0, t - (explicit ? 0.0001 : 0));
+        const wave = 1 + 0.5 * Math.exp(-(explicit ? 30 : 0) * dt) * Math.sin(2 * Math.PI * 1000 * dt + (explicit ? 37 : 0) * Math.PI / 180);
         const voltage = kind === 'V' ? wave : 1000 * wave;
         analyticError = Math.max(analyticError, Math.abs(a.voltagesV.in![i]! - voltage));
         expect(Math.abs(a.voltagesV.in![i]! - voltage)).toBeLessThanOrEqual(Math.max(1e-12, 1e-9 * Math.abs(voltage)));

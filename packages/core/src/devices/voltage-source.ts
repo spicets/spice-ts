@@ -500,8 +500,7 @@ export function evaluateSin(s: SinSource, time: number): number {
   const delay = s.delay ?? 0;
   const damping = s.damping ?? 0;
   const phase = s.phase ?? 0;
-  if (time < delay) return s.offset;
-  const t = time - delay;
+  const t = Math.max(0, time - delay);
   return s.offset + s.amplitude * Math.exp(-damping * t) *
     Math.sin(2 * Math.PI * s.frequency * t + (phase * Math.PI) / 180);
 }
