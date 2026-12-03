@@ -74,7 +74,7 @@ it('rejects malformed or unsupported native BJT transient requests', async () =>
     ['model parameter', d => { d.models[0]!.params.VAF = 80; }, 'UNSUPPORTED_FEATURE'],
     ['second transistor', d => { d.circuit.components.push({ ...d.circuit.components.at(-1)!, name: 'Q2', id: 'Q2' }); }, 'UNSUPPORTED_FEATURE'],
     ['inductor', d => { d.circuit.components.push({ type: 'L', id: 'L1', name: 'L1', ports: [{ name: 'p', net: 'collector' }, { name: 'n', net: '0' }], params: { inductance: 1e-3 } }); }, 'UNSUPPORTED_FEATURE'],
-    ['exp', d => { d.circuit.components[1]!.params = { waveform: 'exp', v1: 0, v2: 1 }; }, 'UNSUPPORTED_FEATURE'],
+    ['sffm', d => { d.circuit.components[1]!.params = { waveform: 'sffm', vo: 0, va: 1, fc: 1000, mdi: 1, fs: 100 }; }, 'UNSUPPORTED_FEATURE'],
     ['second analysis', d => { d.analyses.push({ type: 'op' }); }, 'RESOURCE_LIMIT'],
   ];
   const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
