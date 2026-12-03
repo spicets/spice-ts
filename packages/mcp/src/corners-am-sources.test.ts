@@ -90,7 +90,7 @@ describe('native AM source corners', () => {
     const good = { offset: 0, carrierAmplitude: 2 };
     const bad: unknown[] = [{ missing: good }, { Drive: good, DRIVE: good }, { RGround: good }, { 'bad name': good }, null, [],
       { Drive: null }, { Drive: [] }, { Drive: {} }, { Drive: { offset: 0 } }, { Drive: { carrierAmplitude: 1 } },
-      { Drive: { ...good, carrierFrequency: 1 } }, { Drive: { offset: 0, carrierAmplitude: -1 } }, ...[NaN, Infinity, -Infinity, '1'].flatMap(v => [{ Drive: { offset: v, carrierAmplitude: 1 } }, { Drive: { offset: 0, carrierAmplitude: v } }])];
+      { Drive: { ...good, carrierFrequency: 0 } }, { Drive: { offset: 0, carrierAmplitude: -1 } }, ...[NaN, Infinity, -Infinity, '1'].flatMap(v => [{ Drive: { offset: v, carrierAmplitude: 1 } }, { Drive: { offset: 0, carrierAmplitude: v } }])];
     const result = await executeTool('spice_corners', { request: request(), measurement, corners: [...bad.map((amSources, i) => ({ name: `bad${i}`, amSources })), { name: 'good', amSources: { drive: good } }] });
     const data = result.structuredContent as { corners: unknown[]; summary: unknown };
     bad.forEach((_, i) => expect(data.corners[i], `case ${i}`).toMatchObject({ status: 'failed', error: { code: 'INVALID_REQUEST' } }));
