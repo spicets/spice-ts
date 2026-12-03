@@ -85,7 +85,7 @@ describe('native SFFM source corners', () => {
     const good = { offset: 0, amplitude: 2 };
     const bad: unknown[] = [{ missing: good }, { Drive: good, DRIVE: good }, { RGround: good }, { 'bad name': good }, null, [],
       { Drive: null }, { Drive: [] }, { Drive: {} }, { Drive: { offset: 0 } }, { Drive: { amplitude: 1 } },
-      { Drive: { ...good, carrierFrequency: 1 } }, { Drive: { offset: 0, amplitude: -1 } }, ...[NaN, Infinity, -Infinity, '1'].flatMap(v => [{ Drive: { offset: v, amplitude: 1 } }, { Drive: { offset: 0, amplitude: v } }])];
+      { Drive: { ...good, carrierFrequency: 0 } }, { Drive: { offset: 0, amplitude: -1 } }, ...[NaN, Infinity, -Infinity, '1'].flatMap(v => [{ Drive: { offset: v, amplitude: 1 } }, { Drive: { offset: 0, amplitude: v } }])];
     const result = await executeTool('spice_corners', { request: request(), measurement, corners: [...bad.map((sffmSources, i) => ({ name: `bad${i}`, sffmSources })), { name: 'good', sffmSources: { drive: good } }] });
     const data = result.structuredContent as { corners: unknown[]; summary: unknown };
     bad.forEach((_, i) => expect(data.corners[i], `case ${i}`).toMatchObject({ status: 'failed', error: { code: 'INVALID_REQUEST' } }));

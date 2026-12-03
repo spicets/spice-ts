@@ -51,7 +51,10 @@ describe('native pulse source corners', () => {
       const before = structuredClone(args);
       freeze(args);
       expect(validate(args).valid).toBe(true);
-      for (const value of [{ v1: 1 }, { v1: 1, v2: '2' }, { v1: 1, v2: 2, extra: 0 }]) {
+      for (const value of [{ v1: 1 }, { v2: 1 }]) {
+        expect(validate({ ...args, corners: [{ name: 'partial', pulseSources: { Drive: value } }] }).valid).toBe(true);
+      }
+      for (const value of [{}, { v1: 1, v2: '2' }, { v1: 1, v2: 2, extra: 0 }]) {
         expect(validate({ ...args, corners: [{ name: 'bad', pulseSources: { Drive: value } }] }).valid).toBe(false);
       }
       const result = await client.callTool({ name: 'spice_corners', arguments: args });
@@ -86,7 +89,7 @@ describe('native pulse source corners', () => {
   it('isolates malformed and invalid targets from a later valid corner and summary', async () => {
     const good = { v1: 0, v2: 2 };
     const bad: unknown[] = [{ missing: good }, { Drive: good, DRIVE: good }, { RLoad: good }, { 'bad name': good }, null, [],
-      { Drive: null }, { Drive: [] }, { Drive: {} }, { Drive: { v1: 0 } }, { Drive: { v2: 1 } },
+      { Drive: null }, { Drive: [] }, { Drive: {} },
       { Drive: { ...good, extra: 1 } }, ...[NaN, Infinity, -Infinity, '1'].flatMap(v => [{ Drive: { v1: v, v2: 1 } }, { Drive: { v1: 0, v2: v } }])];
     const args = { request: request(), measurement, corners: [...bad.map((pulseSources, i) => ({ name: `bad${i}`, pulseSources })), { name: 'good', pulseSources: { drive: good } }] };
     const response = await executeTool('spice_corners', args);

@@ -839,8 +839,10 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
       components.filter(component => component.type.toUpperCase() === 'J').length !== 1) {
       unsupported('native-jfet-analysis', 'Native JFET supports one transistor in a flat R/I/V/J operating point or DC sweep, or R/C/I/V/J AC or transient analysis only');
     }
-    if (nativeAnalysis.type === 'tran' && components.some(component => ['I', 'V'].includes(component.type.toUpperCase()) && component.params.waveform !== undefined && !['dc', 'pulse', 'sin'].includes(String(component.params.waveform)))) {
-      unsupported('device-parameters', 'Native JFET transients support DC, PULSE and SIN sources only');
+    if (nativeAnalysis.type === 'tran' && components.some(component => ['I', 'V'].includes(component.type.toUpperCase()) && component.params.waveform !== undefined && (!['dc', 'pulse', 'sin', 'exp'].includes(String(component.params.waveform)) ||
+      (component.params.waveform === 'exp' && (['td1', 'tau1', 'td2', 'tau2'].some(key => typeof component.params[key] === 'number' && component.params[key] < 0) ||
+        (typeof component.params.td2 === 'number' && component.params.td2 !== 0 && component.params.td2 < ((typeof component.params.td1 === 'number' && component.params.td1 !== 0) ? component.params.td1 : nativeAnalysis.timestep))))))) {
+      unsupported('device-parameters', 'Native JFET transients support DC, PULSE, SIN and EXP sources with nonnegative, ordered EXP timing only');
     }
     if (nativeAnalysis.type === 'ac' && (!['lin', 'dec', 'oct'].includes(nativeAnalysis.variation) ||
       !Number.isInteger(nativeAnalysis.points) || nativeAnalysis.points <= 0 ||

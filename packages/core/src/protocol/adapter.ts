@@ -751,14 +751,16 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
       if (component.type.toUpperCase() === 'X') {
         const targetName = component.subcircuit ?? component.params?.subcircuit;
         const target = typeof targetName === 'string' ? document.subcircuits.find(item => item.name.toUpperCase() === targetName.toUpperCase()) : undefined;
-        if (subcircuit.components.some(item => ['J', 'S'].includes(item.type.toUpperCase())) || target?.components.some(item => ['J', 'S'].includes(item.type.toUpperCase()))) invalidNativeField(`/input/document/subcircuits/${index}/components/${componentIndex}/type`);
+        if (subcircuit.components.some(item => ['J', 'S', 'W'].includes(item.type.toUpperCase())) || target?.components.some(item => ['J', 'S', 'W'].includes(item.type.toUpperCase()))) invalidNativeField(`/input/document/subcircuits/${index}/components/${componentIndex}/type`);
       }
       validateNativeResistor(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       validateNativeGeometry(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       if (jfet2Transient) validateTransientSource(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       const path = `/input/document/subcircuits/${index}/components/${componentIndex}`;
-      if (['K', 'W'].includes(component.type.toUpperCase())) invalidNativeField(`${path}/type`);
-      if (component.type.toUpperCase() === 'S') {
+      if (component.type.toUpperCase() === 'K') invalidNativeField(`${path}/type`);
+      // Preserve the legacy rejection for portless definitions containing W.
+      if (component.type.toUpperCase() === 'W' && Array.isArray(subcircuit.ports) && !subcircuit.ports.length) invalidNativeField(`${path}/type`);
+      if (['S', 'W'].includes(component.type.toUpperCase())) {
         validateNativeSubcircuitSwitch(component, subcircuit, document, index, path);
       }
       if (component.type.toUpperCase() === 'J') {
@@ -846,12 +848,12 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
     if (component.type.toUpperCase() === 'X') {
       const name = component.subcircuit ?? component.params?.subcircuit;
       const def = typeof name === 'string' ? document.subcircuits.find(item => item.name.toUpperCase() === name.toUpperCase()) : undefined;
-      if (def?.components.some(item => ['J', 'S'].includes(item.type.toUpperCase()))) {
+      if (def?.components.some(item => ['J', 'S', 'W'].includes(item.type.toUpperCase()))) {
         for (const key of Object.keys(component)) {
           if (!['type', 'id', 'name', 'ports', 'params', 'subcircuit'].includes(key)) invalidNativeField(`${componentPath}/${jsonPointerSegment(key)}`);
         }
         if (!Array.isArray(component.ports) || component.ports.length !== def.ports.length || component.ports.some(port => !port || typeof port.net !== 'string' || !/^\S+$/.test(port.net))) invalidNativeField(`${componentPath}/ports`);
-        if (def.components.some(item => item.type.toUpperCase() === 'S')) {
+        if (def.components.some(item => ['S', 'W'].includes(item.type.toUpperCase()))) {
           for (const field of ['id', 'name'] as const) if (!isSafeSubcircuitToken(component[field])) invalidNativeField(`${componentPath}/${field}`);
           if (!/^x/i.test(component.name)) invalidNativeField(`${componentPath}/name`);
           if (component.ports.some(port => !isSafeSubcircuitToken(port.net) || Object.keys(port).some(key => key !== 'name' && key !== 'net'))) invalidNativeField(`${componentPath}/ports`);
@@ -1093,11 +1095,11 @@ function coreModel(model: CircuitModelV1): { name: string; type: string; params:
   return { name: model.name, type: model.type, params: numberParams(model.params) };
 }
 
-function validateNativeCurrentSwitch(component: CircuitComponentV1, document: SpiceTsCircuitDocumentV1, path: string): void {
+function validateNativeCurrentSwitch(component: CircuitComponentV1, document: SpiceTsCircuitDocumentV1, path: string, scope = document.circuit.components): void {
   for (const key of Object.keys(component)) if (!['type', 'id', 'name', 'ports', 'params', 'model'].includes(key)) invalidNativeField(`${path}/${jsonPointerSegment(key)}`);
   for (const field of ['id', 'name'] as const) {
     if (typeof component[field] !== 'string' || !/^\S+$/.test(component[field])) invalidNativeField(`${path}/${field}`);
-    if (document.circuit.components.filter(item => typeof item[field] === 'string' && item[field].toUpperCase() === component[field].toUpperCase()).length !== 1) invalidNativeField(`${path}/${field}`);
+    if (scope.filter(item => typeof item[field] === 'string' && item[field].toUpperCase() === component[field].toUpperCase()).length !== 1) invalidNativeField(`${path}/${field}`);
   }
   if (!/^w/i.test(component.name)) invalidNativeField(`${path}/name`);
   if (!Array.isArray(component.ports) || component.ports.length !== 2
@@ -1107,7 +1109,7 @@ function validateNativeCurrentSwitch(component: CircuitComponentV1, document: Sp
   for (const key of Object.keys(component.params)) if (!['controlSource', 'initiallyOn'].includes(key)) invalidNativeField(`${path}/params/${jsonPointerSegment(key)}`);
   const control = component.params.controlSource;
   if (typeof control !== 'string' || !/^\S+$/.test(control)) invalidNativeField(`${path}/params/controlSource`);
-  const sources = document.circuit.components.filter(item => typeof item.name === 'string' && item.name.toUpperCase() === control.toUpperCase());
+  const sources = scope.filter(item => typeof item.name === 'string' && item.name.toUpperCase() === control.toUpperCase());
   if (sources.length !== 1 || sources[0]!.type.toUpperCase() !== 'V') invalidNativeField(`${path}/params/controlSource`);
   if (component.params.initiallyOn !== undefined && typeof component.params.initiallyOn !== 'boolean') invalidNativeField(`${path}/params/initiallyOn`);
   if (typeof component.model !== 'string' || !/^\S+$/.test(component.model)) invalidNativeField(`${path}/model`);
@@ -1240,19 +1242,24 @@ function validateTransientSource(component: CircuitComponentV1, path: string): v
 
 function validateNativeSubcircuitSwitch(component: CircuitComponentV1, subcircuit: SubcircuitV1, document: SpiceTsCircuitDocumentV1, index: number, path: string): void {
   const scope = `/input/document/subcircuits/${index}`;
+  const current = component.type.toUpperCase() === 'W';
   for (const key of Object.keys(subcircuit)) if (!['name', 'ports', 'components', 'models'].includes(key)) invalidNativeField(`${scope}/${jsonPointerSegment(key)}`);
   if (!isSafeSubcircuitToken(subcircuit.name)) invalidNativeField(`${scope}/name`);
   if (document.subcircuits.filter(item => item.name.toUpperCase() === subcircuit.name.toUpperCase()).length !== 1) invalidNativeField(`${scope}/name`);
   if (!Array.isArray(subcircuit.ports) || !subcircuit.ports.length || subcircuit.ports.some(port => !isSafeSubcircuitToken(port)) || new Set(subcircuit.ports.map(port => port.toUpperCase())).size !== subcircuit.ports.length) invalidNativeField(`${scope}/ports`);
   if (subcircuit.models !== undefined && (!Array.isArray(subcircuit.models) || subcircuit.models.length)) invalidNativeField(`${scope}/models`);
+  if (current && typeof component.params?.controlSource === 'string') {
+    const control = component.params.controlSource.toUpperCase();
+    if (subcircuit.components.filter(item => typeof item.name === 'string' && item.name.toUpperCase() === control).length > 1) invalidNativeField(`${path}/params/controlSource`);
+  }
   for (const [i, body] of subcircuit.components.entries()) {
     const p = `${scope}/components/${i}`;
-    if (!['R', 'I', 'V', 'S'].includes(body.type.toUpperCase())) invalidNativeField(`${p}/type`);
+    if (!['R', 'I', 'V', current ? 'W' : 'S'].includes(body.type.toUpperCase())) invalidNativeField(`${p}/type`);
     if (!isSafeSubcircuitToken(body.name) || body.name[0]!.toUpperCase() !== body.type.toUpperCase()) invalidNativeField(`${p}/name`);
     if (!isSafeSubcircuitToken(body.id)) invalidNativeField(`${p}/id`);
     if (!Array.isArray(body.ports) || body.ports.some(port => !port || !isSafeSubcircuitToken(port.net) || Object.keys(port).some(key => key !== 'name' && key !== 'net'))) invalidNativeField(`${p}/ports`);
     if (subcircuit.components.filter(other => other.name.toUpperCase() === body.name.toUpperCase()).length !== 1) invalidNativeField(`${p}/name`);
-    if (body.type.toUpperCase() !== 'S') {
+    if (!['S', 'W'].includes(body.type.toUpperCase())) {
       for (const key of Object.keys(body)) if (!['id', 'name', 'type', 'ports', 'params'].includes(key)) invalidNativeField(`${p}/${jsonPointerSegment(key)}`);
       if (body.ports.length !== 2 || !['p', 'n'].every(name => body.ports.filter(port => port.name === name).length === 1)) invalidNativeField(`${p}/ports`);
       if (!body.params || typeof body.params !== 'object' || Array.isArray(body.params)) invalidNativeField(`${p}/params`);
@@ -1261,6 +1268,18 @@ function validateNativeSubcircuitSwitch(component: CircuitComponentV1, subcircui
       const requiredField = body.type.toUpperCase() === 'R' ? 'resistance' : 'dc';
       if (typeof body.params[requiredField] !== 'number') invalidNativeField(`${p}/params/${requiredField}`);
     }
+  }
+  if (current) {
+    validateNativeCurrentSwitch(component, document, path, subcircuit.components);
+    if (!isSafeSubcircuitToken(component.params.controlSource)) invalidNativeField(`${path}/params/controlSource`);
+    if (!isSafeSubcircuitToken(component.model)) invalidNativeField(`${path}/model`);
+    if (document.analyses[0]?.type === 'tran') invalidNativeField('/input/document/analyses/0/type');
+    if (document.analyses[0]?.type === 'dc') {
+      const analysis = document.analyses[0];
+      for (const field of ['start', 'stop', 'step'] as const) if (typeof analysis[field] !== 'number' || !Number.isFinite(analysis[field])) invalidNativeField(`/input/document/analyses/0/${field}`);
+      if (analysis.step === 0 || (analysis.stop - analysis.start) * analysis.step < 0) invalidNativeField('/input/document/analyses/0/step');
+    }
+    return;
   }
   for (const key of Object.keys(component)) if (!['type', 'id', 'name', 'ports', 'params', 'model'].includes(key)) invalidNativeField(`${path}/${jsonPointerSegment(key)}`);
   if (!component.params || typeof component.params !== 'object' || Array.isArray(component.params)) invalidNativeField(`${path}/params`);
