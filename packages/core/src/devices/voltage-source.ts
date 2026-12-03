@@ -470,8 +470,10 @@ export function evaluateAm(a: AmSource, time: number, stopTime: number | undefin
   if (t <= 0) return 0;
   const modulationFrequency = a.modulationFrequency ?? 5 / stopTime!;
   const carrierFrequency = a.carrierFrequency ?? 500 / stopTime!;
-  const modulationPhase = (a.modulationPhase ?? 0) * Math.PI / 180;
-  const carrierPhase = (a.carrierPhase ?? 0) * Math.PI / 180;
+  // Reduce in degrees before converting: multiplying a finite phase by π can
+  // overflow, and enormous radian arguments lose the time-varying component.
+  const modulationPhase = ((a.modulationPhase ?? 0) % 360) * Math.PI / 180;
+  const carrierPhase = ((a.carrierPhase ?? 0) % 360) * Math.PI / 180;
   return a.offset
     + (a.carrierAmplitude + (a.modulationAmplitude ?? 1) * Math.sin(2 * Math.PI * modulationFrequency * t + modulationPhase))
     * Math.sin(2 * Math.PI * carrierFrequency * t + carrierPhase);

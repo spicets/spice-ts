@@ -81,6 +81,24 @@ it.each(['V', 'I'])('matches analytic %s samples, replay, and summaries', async 
   } finally { await client.close(); await server.close(); }
 }, 30000);
 
+it.each(['V', 'I'].flatMap(type => ['modulationPhase', 'carrierPhase'].map(field => ({ type, field }))))('handles extreme finite $type $field overrides like their equivalent angle', async ({ type, field }) => {
+  const scale = type === 'V' ? 1 : 0.001;
+  const request = deck(type);
+  request.input.document.circuit.components[0].params.modulationAmplitude = 0.4 * scale;
+  for (const phase of [1e308, -1e308, Number.MAX_VALUE, -Number.MAX_VALUE]) {
+    const base = { offset: 0, carrierAmplitude: scale };
+    const result = await executeTool('spice_corners', { request, measurement: measure(0.002), corners: [
+      { name: 'extreme', amSources: { Drive: { ...base, [field]: phase } } },
+      { name: 'reduced', amSources: { Drive: { ...base, [field]: phase % 360 } } },
+    ] });
+    const data = result.structuredContent as { corners: { status: string; value: number }[] };
+    expect(data.corners[0].status, JSON.stringify(result)).toBe('complete');
+    expect(data.corners[1].status, JSON.stringify(result)).toBe('complete');
+    expect(Number.isFinite(data.corners[0].value)).toBe(true);
+    expect(data.corners[0].value).toBeCloseTo(data.corners[1].value, 10);
+  }
+}, 30000);
+
 it('preserves untouched fields and omitted defaults through the runner', async () => {
   for (const defaults of [false, true]) {
     const request = deck();
