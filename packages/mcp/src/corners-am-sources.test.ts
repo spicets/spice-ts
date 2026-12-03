@@ -48,7 +48,7 @@ describe('native AM source corners', () => {
       const before = structuredClone(args);
       freeze(args);
       expect(validate(args).valid).toBe(true);
-      for (const value of [{ offset: 1 }, { offset: 1, carrierAmplitude: '2' }, { offset: 1, carrierAmplitude: 2, delay: 0 }, { offset: 0, carrierAmplitude: -1 }]) {
+      for (const value of [{ offset: 1 }, { offset: 1, carrierAmplitude: '2' }, { offset: 1, carrierAmplitude: 2, delay: -1 }, { offset: 0, carrierAmplitude: -1 }]) {
         expect(validate({ ...args, corners: [{ name: 'bad', amSources: { Drive: value } }] }).valid).toBe(false);
       }
       const result = await client.callTool({ name: 'spice_corners', arguments: args });
