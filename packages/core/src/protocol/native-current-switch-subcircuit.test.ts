@@ -96,7 +96,7 @@ describe('native current switch subcircuits', () => {
     ['nonfinite resistor', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components[1]!.params.resistance = Infinity; }, '/subcircuits/0/components/1/params/resistance'],
     ['local model', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.models = [d.models[0]!]; }, '/subcircuits/0/models'],
     ['nested', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components.push({ type: 'X', id: 'XX', name: 'XX', subcircuit: 'CELL', ports: [], params: {} }); }, '/subcircuits/0/components/3/type'],
-    ['transient', (d: SpiceTsCircuitDocumentV1) => { d.analyses = [{ type: 'tran', timestep: 1e-6, stopTime: 1e-3 }]; }, '/analyses/0/type'],
+    ['transfer function', (d: SpiceTsCircuitDocumentV1) => { d.analyses = [{ type: 'tf', output: 'v(out1)', source: 'VC' }]; }, '/analyses/0/type'],
     ['ac', (d: SpiceTsCircuitDocumentV1) => { d.analyses = [{ type: 'ac', variation: 'lin', points: 1, startFreq: 1, stopFreq: 1 }]; }, '/analyses/0/type'],
   ] as const)('rejects %s with a path', async (_label, mutate, suffix) => {
     const d = doc(); mutate(d); const result = await executeProtocolV1(native(d));
