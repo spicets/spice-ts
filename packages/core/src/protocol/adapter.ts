@@ -742,6 +742,8 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
     && document.circuit.components.some(component => component.type.toUpperCase() === 'J'
       && document.models.some(model => model.params.LEVEL === 2 && ['NJF', 'PJF'].includes(model.type.toUpperCase())
         && model.name.toUpperCase() === String(component.model ?? component.params?.modelName ?? '').toUpperCase()));
+  const currentSwitchSubcircuitTransient = document.analyses.some(analysis => analysis.type === 'tran')
+    && document.subcircuits.some(def => def.components.some(component => component.type.toUpperCase() === 'W'));
   for (const [index, component] of document.circuit.components.entries()) {
     if (component.type.toUpperCase() === 'W') validateNativeCurrentSwitch(component, document, `/input/document/circuit/components/${index}`);
   }
@@ -845,6 +847,17 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
       if (document.sourceSweep) invalidNativeField('/input/document/sourceSweep');
     }
     if (jfet2Transient) validateTransientSource(component, componentPath);
+    if (currentSwitchSubcircuitTransient && ['V', 'I'].includes(component.type.toUpperCase())) {
+      const params = component.params;
+      if (!params || typeof params !== 'object' || Array.isArray(params)) invalidNativeField(`${componentPath}/params`);
+      if (params.waveform !== undefined && params.waveform !== 'pulse') invalidNativeField(`${componentPath}/params/waveform`);
+      const fields = params.waveform === 'pulse' ? ['v1', 'v2', 'delay', 'rise', 'fall', 'width', 'period'] : ['dc'];
+      for (const key of Object.keys(params)) if (key !== 'waveform' && !fields.includes(key)) invalidNativeField(`${componentPath}/params/${jsonPointerSegment(key)}`);
+      for (const field of fields) {
+        const value = params[field];
+        if (typeof value !== 'number' || !Number.isFinite(value) || (['delay', 'rise', 'fall', 'width'].includes(field) && value < 0) || (field === 'period' && value <= 0)) invalidNativeField(`${componentPath}/params/${field}`);
+      }
+    }
     if (component.type.toUpperCase() === 'X') {
       const name = component.subcircuit ?? component.params?.subcircuit;
       const def = typeof name === 'string' ? document.subcircuits.find(item => item.name.toUpperCase() === name.toUpperCase()) : undefined;
@@ -1273,7 +1286,6 @@ function validateNativeSubcircuitSwitch(component: CircuitComponentV1, subcircui
     validateNativeCurrentSwitch(component, document, path, subcircuit.components);
     if (!isSafeSubcircuitToken(component.params.controlSource)) invalidNativeField(`${path}/params/controlSource`);
     if (!isSafeSubcircuitToken(component.model)) invalidNativeField(`${path}/model`);
-    if (document.analyses[0]?.type === 'tran') invalidNativeField('/input/document/analyses/0/type');
     if (document.analyses[0]?.type === 'dc') {
       const analysis = document.analyses[0];
       for (const field of ['start', 'stop', 'step'] as const) if (typeof analysis[field] !== 'number' || !Number.isFinite(analysis[field])) invalidNativeField(`/input/document/analyses/0/${field}`);
