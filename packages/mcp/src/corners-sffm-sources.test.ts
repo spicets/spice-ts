@@ -47,7 +47,7 @@ describe('native SFFM source corners', () => {
       const before = structuredClone(args);
       freeze(args);
       expect(validate(args).valid).toBe(true);
-      for (const value of [{ offset: 1 }, { offset: 1, amplitude: '2' }, { offset: 1, amplitude: 2, delay: 0 }, { offset: 0, amplitude: -1 }]) {
+      for (const value of [{ offset: 1 }, { offset: 1, amplitude: '2' }, { offset: 1, amplitude: 2, unknown: 0 }, { offset: 0, amplitude: -1 }]) {
         expect(validate({ ...args, corners: [{ name: 'bad', sffmSources: { Drive: value } }] }).valid).toBe(false);
       }
       const result = await client.callTool({ name: 'spice_corners', arguments: args });
