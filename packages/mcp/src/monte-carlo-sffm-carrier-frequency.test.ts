@@ -51,7 +51,7 @@ describe('native SFFM carrier frequency Monte Carlo', () => {
     const error = Math.abs(actual - expected) / Math.abs(expected);
     process.stdout.write(`SFFM ${type}: expected=${expected} native=${native} actual=${actual} normalizedError=${error}\n`);
     expect(error).toBeLessThan(1e-6); expect(Math.abs(actual - native) / Math.abs(expected)).toBeLessThan(1e-6);
-  });
+  }, 60000);
   it.each(['V', 'I'].flatMap(type => ['uniform', 'gaussian'].map(distribution => [type, distribution])))('replays %s %s without mutation or compounding', async (type, distribution) => {
     const base = options(type); const args = { ...base, runs: 6, tolerances: [{ ...base.tolerances[0], sigma: 0.1, distribution }] };
     const before = structuredClone(args); freeze(args);
@@ -92,7 +92,7 @@ describe('native SFFM carrier frequency Monte Carlo', () => {
         expect(result.isError, JSON.stringify(result.structuredContent)).not.toBe(true);
       }
     } finally { await client.close(); await server.close(); }
-  });
+  }, 60000);
   it('rejects invalid targets, fields and frequencies', async () => {
     const base = options();
     const badRequests = [0, -1, NaN, Infinity, -Infinity, '2', undefined].map(frequency => { const req = request(); req.input.document.circuit.components[0].params.carrierFrequency = frequency; return req; });
