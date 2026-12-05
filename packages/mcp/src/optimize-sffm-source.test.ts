@@ -11,7 +11,7 @@ const request = (type = 'V') => ({ apiVersion: '1', input: { format: 'spice-ts',
     component(type, 'Drive', type === 'I' ? '0' : 'drive', type === 'I' ? 'out' : '0', { ...waveform }),
     ...(type === 'V' ? [component('R', 'RLoad', 'drive', 'out', { resistance: 1000 })] : []),
     component('R', 'RGround', 'out', '0', { resistance: 1000 }),
-  ] }, analyses: [{ type: 'tran', timestep: 0.000001, stopTime: 0.002 }],
+  ] }, analyses: [{ type: 'tran', timestep: 0.000002, stopTime: 0.002 }],
 } } });
 const objective = { kind: 'at', signal: 'v(out)', analysis: 0, at: 0.002 };
 const options = (type = 'V') => {
@@ -23,6 +23,14 @@ const options = (type = 'V') => {
 type Result = { bestParams: Record<string, number>; achievedValue: number; evaluations: number };
 
 describe('native SFFM amplitude optimization', () => {
+  it.each(['V', 'I'])('bounds transient work for the %s optimization fixture', async type => {
+    const response = await executeTool('spice_simulate', { request: request(type) });
+    expect(response.isError, JSON.stringify(response.structuredContent)).not.toBe(true);
+    const analysis = (response.structuredContent as { analyses: { type: string; timeS: number[] }[] }).analyses[0];
+    expect(analysis.type).toBe('tran');
+    process.stdout.write(`amplitude ${type}: transientPoints=${analysis.timeS.length}\n`);
+    expect(analysis.timeS.length).toBeLessThanOrEqual(1500);
+  });
   it.each(['V', 'I'])('optimizes %s against the analytic waveform and replays', async type => {
     const args = options(type);
     const before = structuredClone(args);
