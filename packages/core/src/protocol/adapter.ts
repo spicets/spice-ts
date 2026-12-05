@@ -802,6 +802,16 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
         if (!/^j/i.test(component.name)) invalidNativeField(`${path}/name`);
         for (const [analysisIndex, analysis] of document.analyses.entries()) {
           if (!['op', 'dc', 'tran'].includes(analysis.type)) invalidNativeField(`/input/document/analyses/${analysisIndex}/type`);
+          if (analysis.type === 'tran') {
+            const analysisPath = `/input/document/analyses/${analysisIndex}`;
+            for (const field of ['timestep', 'stopTime', 'maxTimestep'] as const) {
+              const value = analysis[field];
+              if ((field !== 'maxTimestep' || value !== undefined)
+                && (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)) invalidNativeField(`${analysisPath}/${field}`);
+            }
+            if (analysis.startTime !== undefined && (typeof analysis.startTime !== 'number' || !Number.isFinite(analysis.startTime)
+              || analysis.startTime < 0 || analysis.startTime >= analysis.stopTime)) invalidNativeField(`${analysisPath}/startTime`);
+          }
         }
         if (document.noiseAnalyses?.length) invalidNativeField('/input/document/noiseAnalyses');
         if (document.poleZeroAnalyses?.length) invalidNativeField('/input/document/poleZeroAnalyses');
@@ -1240,6 +1250,7 @@ function validateBoundedTransientSource(component: CircuitComponentV1, path: str
 
 function validateTransientSource(component: CircuitComponentV1, path: string): void {
   if (['V', 'I'].includes(component.type.toUpperCase())) {
+    if (!component.params || typeof component.params !== 'object' || Array.isArray(component.params)) invalidNativeField(`${path}/params`);
     for (const [field, value] of Object.entries(component.params)) {
       if (typeof value === 'number' && !Number.isFinite(value)) invalidNativeField(`${path}/params/${jsonPointerSegment(field)}`);
     }
