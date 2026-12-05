@@ -744,6 +744,8 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
         && model.name.toUpperCase() === String(component.model ?? component.params?.modelName ?? '').toUpperCase()));
   const currentSwitchSubcircuitTransient = document.analyses.some(analysis => analysis.type === 'tran')
     && document.subcircuits.some(def => def.components.some(component => component.type.toUpperCase() === 'W'));
+  const jfetSubcircuitTransient = document.analyses.some(analysis => analysis.type === 'tran')
+    && document.subcircuits.some(def => def.components.some(component => component.type.toUpperCase() === 'J'));
   for (const [index, component] of document.circuit.components.entries()) {
     if (component.type.toUpperCase() === 'W') validateNativeCurrentSwitch(component, document, `/input/document/circuit/components/${index}`);
   }
@@ -757,7 +759,8 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
       }
       validateNativeResistor(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       validateNativeGeometry(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
-      if (jfet2Transient) validateTransientSource(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
+      if (jfet2Transient || jfetSubcircuitTransient) validateTransientSource(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
+      if (jfetSubcircuitTransient) validateBoundedTransientSource(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       const path = `/input/document/subcircuits/${index}/components/${componentIndex}`;
       if (component.type.toUpperCase() === 'K') invalidNativeField(`${path}/type`);
       // Preserve the legacy rejection for portless definitions containing W.
@@ -798,7 +801,7 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
         }
         if (!/^j/i.test(component.name)) invalidNativeField(`${path}/name`);
         for (const [analysisIndex, analysis] of document.analyses.entries()) {
-          if (!['op', 'dc'].includes(analysis.type)) invalidNativeField(`/input/document/analyses/${analysisIndex}/type`);
+          if (!['op', 'dc', 'tran'].includes(analysis.type)) invalidNativeField(`/input/document/analyses/${analysisIndex}/type`);
         }
         if (document.noiseAnalyses?.length) invalidNativeField('/input/document/noiseAnalyses');
         if (document.poleZeroAnalyses?.length) invalidNativeField('/input/document/poleZeroAnalyses');
@@ -846,18 +849,8 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
       if (document.componentSweep) invalidNativeField('/input/document/componentSweep');
       if (document.sourceSweep) invalidNativeField('/input/document/sourceSweep');
     }
-    if (jfet2Transient) validateTransientSource(component, componentPath);
-    if (currentSwitchSubcircuitTransient && ['V', 'I'].includes(component.type.toUpperCase())) {
-      const params = component.params;
-      if (!params || typeof params !== 'object' || Array.isArray(params)) invalidNativeField(`${componentPath}/params`);
-      if (params.waveform !== undefined && params.waveform !== 'pulse') invalidNativeField(`${componentPath}/params/waveform`);
-      const fields = params.waveform === 'pulse' ? ['v1', 'v2', 'delay', 'rise', 'fall', 'width', 'period'] : ['dc'];
-      for (const key of Object.keys(params)) if (key !== 'waveform' && !fields.includes(key)) invalidNativeField(`${componentPath}/params/${jsonPointerSegment(key)}`);
-      for (const field of fields) {
-        const value = params[field];
-        if (typeof value !== 'number' || !Number.isFinite(value) || (['delay', 'rise', 'fall', 'width'].includes(field) && value < 0) || (field === 'period' && value <= 0)) invalidNativeField(`${componentPath}/params/${field}`);
-      }
-    }
+    if (jfet2Transient || jfetSubcircuitTransient) validateTransientSource(component, componentPath);
+    if (currentSwitchSubcircuitTransient || jfetSubcircuitTransient) validateBoundedTransientSource(component, componentPath);
     if (component.type.toUpperCase() === 'X') {
       const name = component.subcircuit ?? component.params?.subcircuit;
       const def = typeof name === 'string' ? document.subcircuits.find(item => item.name.toUpperCase() === name.toUpperCase()) : undefined;
@@ -1230,6 +1223,19 @@ function coreSubcircuit(subcircuit: SubcircuitV1): { name: string; ports: string
       ...subcircuit.components.map(componentLine),
     ],
   };
+}
+
+function validateBoundedTransientSource(component: CircuitComponentV1, path: string): void {
+  if (!['V', 'I'].includes(component.type.toUpperCase())) return;
+  const params = component.params;
+  if (!params || typeof params !== 'object' || Array.isArray(params)) invalidNativeField(`${path}/params`);
+  if (params.waveform !== undefined && params.waveform !== 'pulse') invalidNativeField(`${path}/params/waveform`);
+  const fields = params.waveform === 'pulse' ? ['v1', 'v2', 'delay', 'rise', 'fall', 'width', 'period'] : ['dc'];
+  for (const key of Object.keys(params)) if (key !== 'waveform' && !fields.includes(key)) invalidNativeField(`${path}/params/${jsonPointerSegment(key)}`);
+  for (const field of fields) {
+    const value = params[field];
+    if (typeof value !== 'number' || !Number.isFinite(value) || (['delay', 'rise', 'fall', 'width'].includes(field) && value < 0) || (field === 'period' && value <= 0)) invalidNativeField(`${path}/params/${field}`);
+  }
 }
 
 function validateTransientSource(component: CircuitComponentV1, path: string): void {
