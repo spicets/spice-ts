@@ -23,6 +23,14 @@ const options = (type = 'V') => {
 type Result = { bestParams: Record<string, number>; achievedValue: number; evaluations: number };
 
 describe('native SFFM amplitude optimization', () => {
+  it.each(['V', 'I'])('bounds transient work for the %s optimization fixture', async type => {
+    const response = await executeTool('spice_simulate', { request: request(type) });
+    expect(response.isError, JSON.stringify(response.structuredContent)).not.toBe(true);
+    const analysis = (response.structuredContent as { analyses: { type: string; timeS: number[] }[] }).analyses[0];
+    expect(analysis.type).toBe('tran');
+    process.stdout.write(`amplitude ${type}: transientPoints=${analysis.timeS.length}\n`);
+    expect(analysis.timeS.length).toBeLessThanOrEqual(1500);
+  });
   it.each(['V', 'I'])('optimizes %s against the analytic waveform and replays', async type => {
     const args = options(type);
     const before = structuredClone(args);

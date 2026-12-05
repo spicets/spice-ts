@@ -26,6 +26,14 @@ const options = (type = 'V') => ({ request: request(type), parameters: [{ kind: 
 type Result = { bestParams: Record<string, number>; achievedValue: number; evaluations: number; converged: boolean };
 
 describe('native SFFM signal frequency optimization', () => {
+  it.each(['V', 'I'])('bounds transient work for the %s optimization fixture', async type => {
+    const response = await executeTool('spice_simulate', { request: request(type) });
+    expect(response.isError, JSON.stringify(response.structuredContent)).not.toBe(true);
+    const analysis = (response.structuredContent as { analyses: { type: string; timeS: number[] }[] }).analyses[0];
+    expect(analysis.type).toBe('tran');
+    process.stdout.write(`signal-frequency ${type}: transientPoints=${analysis.timeS.length}\n`);
+    expect(analysis.timeS.length).toBeLessThanOrEqual(5000);
+  });
   it.each(['V', 'I'])('recovers %s frequency and agrees with analytic samples', async type => {
     const args = options(type);
     const before = structuredClone(args);
