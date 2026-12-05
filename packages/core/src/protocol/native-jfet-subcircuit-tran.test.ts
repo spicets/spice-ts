@@ -58,6 +58,10 @@ describe('native JFET subcircuit transient', () => {
     console.info(`${polarity} samples=${a.timeS.length} timeMax=${timeMax}`);
   });
   it.each([
+    ['null source params', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[0]!.params = null as never; }, '/input/document/circuit/components/0/params'],
+    ['missing source params', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[0]!.params = undefined as never; }, '/input/document/circuit/components/0/params'],
+    ['null body source params', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components.push({ type: 'I', id: 'Ibad', name: 'Ibad', ports: ports('g', '0'), params: null as never }); }, '/input/document/subcircuits/0/components/1/params'],
+    ...(['timestep', 'stopTime', 'maxTimestep', 'startTime'] as const).map(field => [field, (d: SpiceTsCircuitDocumentV1) => { const a = d.analyses[0]!; if (a.type === 'tran') a[field] = -1; }, `/input/document/analyses/0/${field}`] as const),
     ['level 2', (d: SpiceTsCircuitDocumentV1) => { d.models[0]!.params.LEVEL = 2; }, '/input/document/subcircuits/0/components/0/model'],
     ['duplicate model', (d: SpiceTsCircuitDocumentV1) => { d.models.push(structuredClone(d.models[0]!)); }, '/input/document/subcircuits/0/components/0/model'],
     ['model value', (d: SpiceTsCircuitDocumentV1) => { d.models[0]!.params.BETA = 'bad'; }, '/input/document/models/0/params/BETA'],
