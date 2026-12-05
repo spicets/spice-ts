@@ -159,7 +159,7 @@ describe('native JFET subcircuit', () => {
     ['duplicate model', (d: SpiceTsCircuitDocumentV1) => { d.models.push({ ...structuredClone(d.models[0]!), type: 'PJF' }); }, '/input/document/subcircuits/0/components/0/model'],
     ['invalid model parameter', (d: SpiceTsCircuitDocumentV1) => { d.models[0]!.params.BETA = 'bad'; }, '/input/document/models/0/params/BETA'],
     ['unsupported model parameter', (d: SpiceTsCircuitDocumentV1) => { d.models[0]!.params.BOGUS = 1; }, '/input/document/models/0/params/BOGUS'],
-    ['unsupported analysis', (d: SpiceTsCircuitDocumentV1) => { d.analyses = [{ type: 'tran', timestep: 1e-6, stopTime: 1e-3 }]; }, '/input/document/analyses/0/type'],
+    ['unsupported analysis', (d: SpiceTsCircuitDocumentV1) => { d.analyses = [{ type: 'ac', variation: 'dec', points: 10, startFreq: 1, stopFreq: 1000 }]; }, '/input/document/analyses/0/type'],
     ['nested instance', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components.push({ type: 'X', id: 'X2', name: 'X2', subcircuit: 'CELL', ports: [], params: {} }); }, '/input/document/subcircuits/0/components/1/type'],
   ] as const)('rejects %s explicitly', async (_label, mutate, path) => {
     const d = doc(); mutate(d);
