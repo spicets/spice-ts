@@ -909,8 +909,9 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
     if (!['op', 'ac', 'tran', 'dc'].includes(nativeAnalysis.type) || (nativeAnalysis.type === 'dc' && !hasDiode) || components.some(component => !diodeDevices.includes(component.type.toUpperCase())) || Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) || Object.keys(nativeAnalysis).some(key => !analysisFields.includes(key))) {
       unsupported('native-diode-analysis', 'Native diode models require a flat R/C/I/V/D operating point, DC, AC or transient analysis');
     }
-    if (nativeAnalysis.type === 'tran' && components.some(component => ['I', 'V'].includes(component.type.toUpperCase()) && component.params.waveform !== undefined && !['dc', 'pulse', 'sin'].includes(String(component.params.waveform)))) {
-      unsupported('device-parameters', 'Native diode transients support DC, PULSE and SIN sources only');
+    if (nativeAnalysis.type === 'tran' && components.some(component => ['I', 'V'].includes(component.type.toUpperCase()) && component.params.waveform !== undefined && (!['dc', 'pulse', 'sin', 'pwl'].includes(String(component.params.waveform)) ||
+      (component.params.waveform === 'pwl' && (component.params.delay !== undefined || component.params.repeat !== undefined))))) {
+      unsupported('device-parameters', 'Native diode transients support DC, PULSE, SIN and PWL sources; PWL delay and repeat are unsupported');
     }
     if (nativeAnalysis.type === 'ac' && (!['lin', 'dec', 'oct'].includes(nativeAnalysis.variation) ||
       !Number.isInteger(nativeAnalysis.points) || nativeAnalysis.points <= 0 ||
