@@ -11,7 +11,7 @@ const request = (type = 'V') => ({ apiVersion: '1', input: { format: 'spice-ts',
     component(type, 'Drive', type === 'I' ? '0' : 'drive', type === 'I' ? 'out' : '0', { ...waveform, amplitude: type === 'V' ? 1 : 0.001 }),
     ...(type === 'V' ? [component('R', 'RLoad', 'drive', 'out', { resistance: 1000 })] : []),
     component('R', 'RGround', 'out', '0', { resistance: 1000 }),
-  ] }, analyses: [{ type: 'tran', timestep: 0.0000001, stopTime: 0.002 }],
+  ] }, analyses: [{ type: 'tran', timestep: 0.0000005, stopTime: 0.002 }],
 } } });
 const sample = (t: number, frequency: number, amplitude: number) => {
   const elapsed = Math.max(0, t - waveform.delay);

@@ -11,7 +11,7 @@ const request = (type = 'V') => ({ apiVersion: '1', input: { format: 'spice-ts',
     component(type, 'Drive', type === 'I' ? '0' : 'drive', type === 'I' ? 'out' : '0', { ...waveform }),
     ...(type === 'V' ? [component('R', 'RLoad', 'drive', 'out', { resistance: 1000 })] : []),
     component('R', 'RGround', 'out', '0', { resistance: 1000 }),
-  ] }, analyses: [{ type: 'tran', timestep: 0.000001, stopTime: 0.002 }],
+  ] }, analyses: [{ type: 'tran', timestep: 0.000002, stopTime: 0.002 }],
 } } });
 const objective = { kind: 'at', signal: 'v(out)', analysis: 0, at: 0.002 };
 const options = (type = 'V') => {
