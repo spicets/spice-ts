@@ -58,6 +58,11 @@ describe('native JFET subcircuit transient', () => {
     console.info(`${polarity} samples=${a.timeS.length} timeMax=${timeMax}`);
   });
   it.each([
+    ['null top-level source ports', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[1]!.ports = null as never; }, '/input/document/circuit/components/1/ports'],
+    ['null body source ports', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components.push({ type: 'I', id: 'Ibad', name: 'Ibad', ports: null as never, params: { dc: 1 } }); }, '/input/document/subcircuits/0/components/1/ports'],
+    ['short body source ports', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components.push({ type: 'I', id: 'Ibad', name: 'Ibad', ports: ports('g', '0').slice(0, 1), params: { dc: 1 } }); }, '/input/document/subcircuits/0/components/1/ports'],
+    ['short top-level source ports', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[0]!.ports.pop(); }, '/input/document/circuit/components/0/ports'],
+    ['invalid body source net', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components.push({ type: 'V', id: 'Vbad', name: 'Vbad', ports: ports('bad net', '0'), params: { dc: 1 } }); }, '/input/document/subcircuits/0/components/1/ports'],
     ['null source params', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[0]!.params = null as never; }, '/input/document/circuit/components/0/params'],
     ['missing source params', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[0]!.params = undefined as never; }, '/input/document/circuit/components/0/params'],
     ['null body source params', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components.push({ type: 'I', id: 'Ibad', name: 'Ibad', ports: ports('g', '0'), params: null as never }); }, '/input/document/subcircuits/0/components/1/params'],

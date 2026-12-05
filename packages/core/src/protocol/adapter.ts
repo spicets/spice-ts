@@ -759,6 +759,7 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
       }
       validateNativeResistor(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       validateNativeGeometry(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
+      if (jfetSubcircuitTransient) validateTransientSourcePorts(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       if (jfet2Transient || jfetSubcircuitTransient) validateTransientSource(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       if (jfetSubcircuitTransient) validateBoundedTransientSource(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       const path = `/input/document/subcircuits/${index}/components/${componentIndex}`;
@@ -859,6 +860,7 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
       if (document.componentSweep) invalidNativeField('/input/document/componentSweep');
       if (document.sourceSweep) invalidNativeField('/input/document/sourceSweep');
     }
+    if (jfetSubcircuitTransient) validateTransientSourcePorts(component, componentPath);
     if (jfet2Transient || jfetSubcircuitTransient) validateTransientSource(component, componentPath);
     if (currentSwitchSubcircuitTransient || jfetSubcircuitTransient) validateBoundedTransientSource(component, componentPath);
     if (component.type.toUpperCase() === 'X') {
@@ -1233,6 +1235,12 @@ function coreSubcircuit(subcircuit: SubcircuitV1): { name: string; ports: string
       ...subcircuit.components.map(componentLine),
     ],
   };
+}
+
+function validateTransientSourcePorts(component: CircuitComponentV1, path: string): void {
+  if (!['V', 'I'].includes(component.type.toUpperCase())) return;
+  if (!Array.isArray(component.ports) || component.ports.length !== 2
+    || component.ports.some(port => !port || !isSafeSubcircuitToken(port.net))) invalidNativeField(`${path}/ports`);
 }
 
 function validateBoundedTransientSource(component: CircuitComponentV1, path: string): void {
