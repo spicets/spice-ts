@@ -13,7 +13,8 @@ type ExpSourceOverride = { v1: number; v2: number; td1?: number; tau1?: number; 
 type SinSourceOverride = { offset: number; amplitude: number; frequency: number; delay?: number; damping?: number; phase?: number };
 type SffmSourceOverride = { offset: number; amplitude: number; carrierFrequency?: number; signalFrequency?: number; modulationIndex?: number; delay?: number; signalPhase?: number; carrierPhase?: number };
 type AmSourceOverride = { offset: number; carrierAmplitude: number; modulationAmplitude?: number; modulationFrequency?: number; carrierFrequency?: number; delay?: number; modulationPhase?: number; carrierPhase?: number };
-type Corner = { name: string; params?: Record<string, number>; temp?: number; components?: Record<string, number>; sources?: Record<string, number>; acSources?: Record<string, AcSourceOverride>; pulseSources?: Record<string, PulseSourceOverride>; sinSources?: Record<string, SinSourceOverride>; expSources?: Record<string, ExpSourceOverride>; sffmSources?: Record<string, SffmSourceOverride>; amSources?: Record<string, AmSourceOverride> };
+type PwlSourceOverride = { points: { time: number; value: number }[] };
+type Corner = { name: string; params?: Record<string, number>; temp?: number; components?: Record<string, number>; sources?: Record<string, number>; acSources?: Record<string, AcSourceOverride>; pulseSources?: Record<string, PulseSourceOverride>; sinSources?: Record<string, SinSourceOverride>; expSources?: Record<string, ExpSourceOverride>; sffmSources?: Record<string, SffmSourceOverride>; amSources?: Record<string, AmSourceOverride>; pwlSources?: Record<string, PwlSourceOverride> };
 type CornerResult = { name: string; status: 'complete'; value: number; unit: string }
   | { name: string; status: 'failed'; error: unknown };
 type CornerSummary = { min: { name: string; value: number }; max: { name: string; value: number }; spread: number; unit: string };
@@ -56,6 +57,7 @@ export const cornersProperties = {
       name: { type: 'string', minLength: 1, maxLength: 128 }, params: paramsSchema,
       components: { type: 'object', description: 'Case-insensitive top-level R/C/L component value overrides. Names must match ^[A-Za-z_][\\w.:-]*$; values must be finite and positive. Invalid names fail their corner.', additionalProperties: { type: 'number', exclusiveMinimum: 0 } },
       sources: { type: 'object', description: 'Case-insensitive top-level native spice-ts DC voltage or current source overrides. Values must be finite; invalid targets fail their corner.', additionalProperties: { type: 'number' } },
+      pwlSources: { type: 'object', description: 'Case-insensitive top-level native V/I PWL point-list replacements. Times must be finite, nonnegative, and nondecreasing. Existing delay and repeat are preserved.', additionalProperties: { type: 'object', required: ['points'], additionalProperties: false, properties: { points: { type: 'array', minItems: 1, maxItems: 1024, items: { type: 'object', required: ['time', 'value'], additionalProperties: false, properties: { time: { type: 'number', minimum: 0 }, value: { type: 'number' } } } } } } },
       acSources: { type: 'object', description: 'Case-insensitive top-level native V/I AC excitation overrides; targets must use an AC or DC waveform. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['magnitude', 'phaseDegrees'], additionalProperties: false, properties: { magnitude: { type: 'number', minimum: 0 }, phaseDegrees: { type: 'number' } } } },
       pulseSources: { type: 'object', description: 'Case-insensitive top-level native V/I pulse overrides. Supply at least one level or timing field; omitted fields are preserved. Invalid targets fail their corner.', additionalProperties: { type: 'object', minProperties: 1, additionalProperties: false, properties: { v1: { type: 'number' }, v2: { type: 'number' }, delay: { type: 'number', minimum: 0 }, rise: { type: 'number', minimum: 0 }, fall: { type: 'number', minimum: 0 }, width: { type: 'number', minimum: 0 }, period: { type: 'number', minimum: 0 } } } },
       expSources: { type: 'object', description: 'Case-insensitive top-level native V/I EXP level and optional timing overrides. Invalid targets fail their corner.', additionalProperties: { type: 'object', required: ['v1', 'v2'], additionalProperties: false, properties: { v1: { type: 'number' }, v2: { type: 'number' }, td1: { type: 'number', minimum: 0 }, tau1: { type: 'number', minimum: 0 }, td2: { type: 'number', minimum: 0 }, tau2: { type: 'number', minimum: 0 } } } },
@@ -100,7 +102,7 @@ export async function runCorners(
   const names = new Set<string>();
   for (const c of args.corners) {
     if (!record(c) || typeof c.name !== 'string' || !c.name.trim() || c.name.length > 128 || names.has(c.name)
-      || Object.keys(c).some(k => !['name', 'params', 'temp', 'components', 'sources', 'acSources', 'pulseSources', 'sinSources', 'expSources', 'sffmSources', 'amSources'].includes(k))
+      || Object.keys(c).some(k => !['name', 'params', 'temp', 'components', 'sources', 'acSources', 'pulseSources', 'sinSources', 'expSources', 'sffmSources', 'amSources', 'pwlSources'].includes(k))
       || (c.temp !== undefined && (typeof c.temp !== 'number' || !Number.isFinite(c.temp) || c.temp <= -273.15))) invalid('Invalid or duplicate corner name or temperature');
     names.add(c.name);
   }
@@ -114,6 +116,35 @@ export async function runCorners(
     let checkingLimits = false;
     try {
       let changed = overrideParameters(request, corner.params);
+      if (corner.pwlSources !== undefined) {
+        if (originalFormat !== 'spice-ts' || changed.input.format !== 'spice-ts') invalid('PWL source overrides require native spice-ts JSON input');
+        if (!record(corner.pwlSources)) invalid('pwlSources must be a record of point lists');
+        const entries = Object.entries(corner.pwlSources);
+        const keys = entries.map(([name]) => name.toLowerCase());
+        if (new Set(keys).size !== keys.length || entries.some(([name, value]) => {
+          if (!/^[A-Za-z_][\w.:-]*$/.test(name) || !record(value) || Object.keys(value).some(k => k !== 'points') || !Array.isArray(value.points) || value.points.length < 1 || value.points.length > 1024) return true;
+          return value.points.some((point: unknown, i: number, all: unknown[]) => !record(point) || Object.keys(point).some(k => !['time', 'value'].includes(k)) || typeof point.time !== 'number' || !Number.isFinite(point.time) || point.time < 0 || typeof point.value !== 'number' || !Number.isFinite(point.value) || (i > 0 && point.time < (all[i - 1] as { time: number }).time));
+        })) invalid('Invalid or duplicate PWL source override');
+        for (const [index, [name, value]] of entries.entries()) {
+          if (index % 8 === 0) {
+            await new Promise<void>(resolve => setImmediate(resolve));
+            checkingLimits = true;
+            check(currentResult());
+            checkingLimits = false;
+          }
+          const input = changed.input;
+          if (input.format !== 'spice-ts') invalid('PWL source overrides require native spice-ts JSON input');
+          const components = input.document?.circuit?.components;
+          if (!Array.isArray(components)) invalid('Expected native circuit components');
+          const matches = components.filter(c => typeof c.name === 'string' && c.name.toLowerCase() === name.toLowerCase());
+          const target = matches[0];
+          if (matches.length !== 1 || typeof target.type !== 'string' || !['V', 'I'].includes(target.type.toUpperCase()) || !record(target.params) || target.params.waveform !== 'pwl') invalid('Expected exactly one top-level PWL voltage or current source');
+          const replacement = value as PwlSourceOverride;
+          changed = { ...changed, input: { ...input, document: { ...input.document, circuit: { ...input.document.circuit,
+            components: components.map(c => c === target ? { ...c, params: { ...c.params, points: replacement.points.map(point => ({ ...point })) } } : c),
+          } } } };
+        }
+      }
       if (corner.sources !== undefined) {
         if (originalFormat !== 'spice-ts' || changed.input.format !== 'spice-ts') invalid('Source overrides require native spice-ts JSON input');
         if (!record(corner.sources)) invalid('sources must be a record of finite numbers');
