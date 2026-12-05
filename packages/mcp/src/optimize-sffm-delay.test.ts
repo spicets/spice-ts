@@ -14,14 +14,14 @@ const request = (type = 'V') => ({ apiVersion: '1', input: { format: 'spice-ts',
   format: 'spice-ts', schemaVersion: '1.0', models: [], subcircuits: [], circuit: { nets: ['out'], components: [
     component(type, 'Drive', type === 'V' ? 'out' : '0', type === 'V' ? '0' : 'out', { ...waveform, amplitude: type === 'V' ? 1 : 0.001 }),
     component('R', 'R1', 'out', '0', { resistance: 1000 }),
-  ] }, analyses: [{ type: 'tran', timestep: 0.00001, stopTime: 0.002 }],
+  ] }, analyses: [{ type: 'tran', timestep: 0.00001, stopTime: 0.001 }],
 } } });
 const analytic = (time: number, delay: number) => {
   const t = time - delay;
   if (t <= 0) return 0;
   return Math.sin(2 * Math.PI * 40 * t - 40 * Math.PI / 180 + 0.4 * Math.sin(2 * Math.PI * 30 * t - 25 * Math.PI / 180));
 };
-const objective = { kind: 'at', signal: 'v(out)', analysis: 0, at: 0.002 };
+const objective = { kind: 'at', signal: 'v(out)', analysis: 0, at: 0.001 };
 const options = (type = 'V') => ({ request: request(type), parameters: [{ kind: 'sffm-delay', name: 'dRiVe', min: 0, max: 0.0004 }], objective, target: analytic(objective.at, 0.0002), tolerance: 1e-5, maxEvaluations: 40 });
 type Result = { bestParams: Record<string, number>; achievedValue: number; evaluations: number; converged: boolean };
 
@@ -44,7 +44,7 @@ describe('native SFFM delay optimization', () => {
     if (analysis.type !== 'tran') throw new Error('Expected transient');
     const samples = analysis.timeS.length;
     expect(samples).toBeLessThanOrEqual(1000);
-    const times = [0.0001, ...Array.from({ length: 18 }, (_, i) => (i + 3) * 0.0001)];
+    const times = [0.0001, ...Array.from({ length: 18 }, (_, i) => (i + 8) * 0.00004)];
     const measured = await executeTool('spice_measure', { request: replay, measurements: times.map(at => ({ ...objective, at })) });
     expect(measured.isError, JSON.stringify(measured.structuredContent)).not.toBe(true);
     const values = (measured.structuredContent as { measurements: { value: number }[] }).measurements;
