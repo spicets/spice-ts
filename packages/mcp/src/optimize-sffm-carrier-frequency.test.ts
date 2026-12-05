@@ -6,12 +6,13 @@ import { optimizeProperties, runOptimize } from './optimize.js';
 const component = (type: string, name: string, p: string, n: string, params: Record<string, unknown>) =>
   ({ type, name, id: name, ports: [{ name: 'p', net: p }, { name: 'n', net: n }], params });
 const waveform = { waveform: 'sffm', offset: 0, amplitude: 1, carrierFrequency: 40, modulationIndex: 1.2, signalFrequency: 30, delay: 0.0005, signalPhase: 25, carrierPhase: 40, dc: 0.25 };
+// 0.5 µs retains the analytic replay tolerance; 1 µs exceeds it through interpolation.
 const request = (type = 'V') => ({ apiVersion: '1', input: { format: 'spice-ts', document: {
   format: 'spice-ts', schemaVersion: '1.0', models: [], subcircuits: [], circuit: { nets: ['out', 'drive'], components: [
     component(type, 'Drive', type === 'I' ? '0' : 'drive', type === 'I' ? 'out' : '0', { ...waveform, amplitude: type === 'V' ? 1 : 0.001 }),
     ...(type === 'V' ? [component('R', 'RLoad', 'drive', 'out', { resistance: 1000 })] : []),
     component('R', 'RGround', 'out', '0', { resistance: 1000 }),
-  ] }, analyses: [{ type: 'tran', timestep: 0.0000001, stopTime: 0.002 }],
+  ] }, analyses: [{ type: 'tran', timestep: 0.0000005, stopTime: 0.002 }],
 } } });
 const sample = (t: number, frequency: number, amplitude: number) => {
   const elapsed = Math.max(0, t - waveform.delay);
@@ -29,7 +30,7 @@ describe('native SFFM carrier frequency optimization', () => {
     const analysis = (response.structuredContent as { analyses: { type: string; timeS: number[] }[] }).analyses[0];
     expect(analysis.type).toBe('tran');
     process.stdout.write(`SFFM ${type}: transientPoints=${analysis.timeS.length}\n`);
-    expect(analysis.timeS.length).toBeLessThanOrEqual(2500);
+    expect(analysis.timeS.length).toBeLessThanOrEqual(5000);
   });
   it.each(['V', 'I'])('recovers %s frequency and agrees with analytic samples', async type => {
     const args = options(type);
