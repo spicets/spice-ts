@@ -759,7 +759,7 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
       }
       validateNativeResistor(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       validateNativeGeometry(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
-      if (jfetSubcircuitTransient) validateTransientSourcePorts(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
+      if (jfetSubcircuitTransient) validateTransientSourcePorts(component, `/input/document/subcircuits/${index}/components/${componentIndex}`, true);
       if (jfet2Transient || jfetSubcircuitTransient) validateTransientSource(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       if (jfetSubcircuitTransient) validateBoundedTransientSource(component, `/input/document/subcircuits/${index}/components/${componentIndex}`);
       const path = `/input/document/subcircuits/${index}/components/${componentIndex}`;
@@ -1237,10 +1237,10 @@ function coreSubcircuit(subcircuit: SubcircuitV1): { name: string; ports: string
   };
 }
 
-function validateTransientSourcePorts(component: CircuitComponentV1, path: string): void {
+function validateTransientSourcePorts(component: CircuitComponentV1, path: string, serializedBody = false): void {
   if (!['V', 'I'].includes(component.type.toUpperCase())) return;
   if (!Array.isArray(component.ports) || component.ports.length !== 2
-    || component.ports.some(port => !port || !isSafeSubcircuitToken(port.net))) invalidNativeField(`${path}/ports`);
+    || component.ports.some(port => !port || (serializedBody ? !isSafeSubcircuitToken(port.net) : typeof port.net !== 'string' || !/^\S+$/.test(port.net)))) invalidNativeField(`${path}/ports`);
 }
 
 function validateBoundedTransientSource(component: CircuitComponentV1, path: string): void {

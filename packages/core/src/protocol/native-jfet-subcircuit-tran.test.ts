@@ -57,7 +57,25 @@ describe('native JFET subcircuit transient', () => {
     expect(Math.abs(Math.min(...a.voltagesV.out1!.map(Math.abs)) - Math.min(...control.data.analyses[0].voltagesV.out1!.map(Math.abs)))).toBeGreaterThan(0.01);
     console.info(`${polarity} samples=${a.timeS.length} timeMax=${timeMax}`);
   });
+  it.each(['V', 'I'] as const)('accepts native top-level %s source nets containing $', async type => {
+    const d = doc('NJF');
+    if (type === 'V') {
+      d.circuit.nets = d.circuit.nets.map(net => net === 'supply' ? 'rail$1' : net);
+      for (const component of d.circuit.components) for (const port of component.ports) if (port.net === 'supply') port.net = 'rail$1';
+    } else {
+      d.circuit.nets.push('rail$1');
+      d.circuit.components.push({ type: 'I', id: 'I1', name: 'I1', ports: ports('rail$1', '0'), params: { dc: 0 } });
+      d.circuit.components.push({ type: 'R', id: 'R3', name: 'R3', ports: ports('rail$1', 'out1'), params: { resistance: 1000 } });
+    }
+    const result = await executeProtocolV1(native(d));
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
+    const analysis = result.data.analyses[0];
+    if (analysis?.type !== 'tran') throw new Error('transient required');
+    expect(analysis.voltagesV['rail$1']).toBeDefined();
+    expect(Math.max(...analysis.voltagesV.out1!.map(Math.abs))).toBeGreaterThan(0.01);
+  });
   it.each([
+    ['unsafe body source token', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components.push({ type: 'I', id: 'Ibad', name: 'Ibad', ports: ports('rail$1', '0'), params: { dc: 1 } }); }, '/input/document/subcircuits/0/components/1/ports'],
     ['null top-level source ports', (d: SpiceTsCircuitDocumentV1) => { d.circuit.components[1]!.ports = null as never; }, '/input/document/circuit/components/1/ports'],
     ['null body source ports', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components.push({ type: 'I', id: 'Ibad', name: 'Ibad', ports: null as never, params: { dc: 1 } }); }, '/input/document/subcircuits/0/components/1/ports'],
     ['short body source ports', (d: SpiceTsCircuitDocumentV1) => { d.subcircuits[0]!.components.push({ type: 'I', id: 'Ibad', name: 'Ibad', ports: ports('g', '0').slice(0, 1), params: { dc: 1 } }); }, '/input/document/subcircuits/0/components/1/ports'],
