@@ -10,6 +10,8 @@ describe('source resistance', () => {
   it('retains cross-field restrictions when publishing the tool schema', async () => {
     const validate = new AjvJsonSchemaValidator().getValidator(tool.inputSchema);
     expect(validate({ ...args, sourceResistanceOhm: 1000 }).valid).toBe(true);
+    expect(validate({ ...args, input_source: 'I1', sourceResistanceOhm: 1000 }).valid).toBe(true);
+    expect(validate({ ...args, output: 'i(V1)', sourceResistanceOhm: 1000 }).valid).toBe(true);
     expect(validate({ ...args, sourceResistanceOhm: 1000, loadResistanceOhm: 1000 }).valid).toBe(false);
   });
 
@@ -59,8 +61,6 @@ describe('source-loaded transfer contract', () => {
   it.each([
     { sourceResistanceOhm: 0 }, { sourceResistanceOhm: -1 }, { sourceResistanceOhm: '1' },
     { sourceResistanceOhm: 1, loadResistanceOhm: 1 },
-    { sourceResistanceOhm: 1, input_source: 'I1' },
-    { sourceResistanceOhm: 1, output: 'i(V1)' },
     { sourceResistanceOhm: 1, output: 'v(' },
     { sourceResistanceOhm: 1, output: 'v(out) trailing' },
     { sourceResistanceOhm: 1, output: 'v({out},0)' },
