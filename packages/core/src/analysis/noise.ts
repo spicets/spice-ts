@@ -112,11 +112,6 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
       }
     }
     if (device instanceof MOSFET) {
-      if (device.getTemperature() !== 27) {
-        throw new InvalidCircuitError(
-          `.noise does not support MOSFET noise at TEMP=${device.getTemperature()} C for '${device.name}' (noise sources are evaluated at 27 C)`,
-        );
-      }
       if (device.params.LEVEL !== 1) {
         throw new InvalidCircuitError(
           `.noise only supports MOSFET level 1 for '${device.name}'`,
@@ -163,8 +158,7 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
 }
 
 /**
- * Solve the bounded noise slice at the circuit/device temperature (MOS1 is
- * restricted to ngspice's default 27 C circuit temperature):
+ * Solve the bounded noise slice at the circuit/device temperature:
  * resistor and S/W switch thermal noise, diode junction shot/flicker noise, BJT level-1
  * collector/base shot, base-current KF/AF flicker noise, and RB/RC/RE
  * thermal noise, VBIC thermal/shot/KFN noise, MOS1/2/3/9 channel thermal/KF/AF flicker,
@@ -287,7 +281,7 @@ export function solveNoise(
       const sources = [{
         positive: operatingPoint.drainNode,
         negative: operatingPoint.sourceNode,
-        currentPowerDensity: (_frequency: number) => 4 * BOLTZMANN_CONSTANT * DEFAULT_TEMPERATURE_KELVIN
+        currentPowerDensity: (_frequency: number) => 4 * BOLTZMANN_CONSTANT * (mosfet.getTemperature() + CELSIUS_TO_KELVIN)
           * (2 / 3) * Math.abs(operatingPoint.transconductance),
       }];
       if (KF > 0) {

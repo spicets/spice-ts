@@ -1,5 +1,12 @@
 # Benchmark sources
 
+## MOS1 noise temperature (#2543)
+
+`reference/mos1-noise-temperature/` contains original project-authored MIT
+netlists and ngspice-47 oracle data, not third-party netlists. Source reference:
+[mos1noi.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/mos1/mos1noi.c)
+(ngspice BSD-3-Clause). See its README for hashes, commands and measured errors.
+
 ## Differential ideal-diode noise (#2212)
 
 The inline decks in `packages/core/src/analysis/noise-diode-differential.test.ts`
