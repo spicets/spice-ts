@@ -62,7 +62,7 @@ describe('loaded voltage transfer gain', () => {
   });
 
   const report = (transfer: number, outputResistance: number, load: number) => tfReport(
-    { transfer, outputResistance, inputResistance: 1, inputSource: 'V1' } as Parameters<typeof tfReport>[0],
+    { transfer, outputResistance, inputResistance: 1, inputSource: 'V1', inputSourceKind: 'voltage' } as Parameters<typeof tfReport>[0],
     tfArgs({ ...args, loadResistanceOhm: load }),
   ).loaded_transfer_function!;
 

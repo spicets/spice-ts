@@ -48,7 +48,7 @@ export function solveTransferFunction(
     const resistance = -1 / inputCurrent;
     inputResistance = Number.isFinite(resistance) ? resistance : 1e20;
     return resultWithOutputResistance(
-      analysis, assembler, output, outputValue(compiled, output, response), inputResistance,
+      analysis, assembler, output, outputValue(compiled, output, response), inputResistance, 'voltage',
     );
   }
 
@@ -59,7 +59,7 @@ export function solveTransferFunction(
   const response = solveLU(assembler.G, inputRhs);
   inputResistance = nodeVoltage(response, negative) - nodeVoltage(response, positive);
   return resultWithOutputResistance(
-    analysis, assembler, output, outputValue(compiled, output, response), inputResistance,
+    analysis, assembler, output, outputValue(compiled, output, response), inputResistance, 'current',
   );
 }
 
@@ -93,6 +93,7 @@ function resultWithOutputResistance(
   output: TransferOutput,
   transfer: number,
   inputResistance: number,
+  inputSourceKind: 'voltage' | 'current',
 ): TransferFunctionResult {
   if (output.kind === 'current') {
     const outputResistance = output.source.name.toLowerCase() === analysis.inputSource.toLowerCase()
@@ -105,6 +106,7 @@ function resultWithOutputResistance(
       inputResistance,
       outputResistance,
       output.source.name,
+      inputSourceKind,
     );
   }
   const outputRhs = new Float64Array(assembler.systemSize);
@@ -121,6 +123,8 @@ function resultWithOutputResistance(
     transfer,
     inputResistance,
     nodeVoltage(outputResponse, output.positive) - nodeVoltage(outputResponse, output.negative),
+    undefined,
+    inputSourceKind,
   );
 }
 
