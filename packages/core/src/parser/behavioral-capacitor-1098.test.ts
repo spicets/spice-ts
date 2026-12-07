@@ -120,8 +120,12 @@ describe('ngspice-47 behavioral C= (#1098)', () => {
     await expect(preprocess(`Cbad a 0 C={1u*(1+v(a))} ${parameter}`)).rejects.toThrow('unsupported parameter');
   });
 
-  it.each(['Q={1u}', 'C=1u*v(a)'])('rejects unsupported syntax %s', async value => {
+  it.each(['C=1u*v(a)'])('rejects unsupported syntax %s', async value => {
     await expect(preprocess(`Cbad a 0 ${value}`)).rejects.toBeInstanceOf(ParseError);
+  });
+
+  it('accepts constant charge', async () => {
+    await expect(preprocess('Cbad a 0 Q={1u}')).resolves.toBeDefined();
   });
 
   it('keeps derivative and expression nodes/branches local to each subcircuit', async () => {
