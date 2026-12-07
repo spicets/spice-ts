@@ -860,6 +860,9 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
   const hasJfet = components.some(component => component.type.toUpperCase() === 'J');
   const hasMos = components.some(component => component.type.toUpperCase() === 'M');
   if (hasMos) {
+    if (request.options && Object.keys(request.options).some(key => !['limits', 'gmin', 'reltol', 'vntol', 'abstol', 'maxIterations'].includes(key))) {
+      unsupported('native-mos-options', 'Only operating point solver controls and resource limits are supported');
+    }
     if (!['op', 'dc'].includes(nativeAnalysis.type) || (nativeAnalysis.type === 'op' && Object.keys(nativeAnalysis).some(key => key !== 'type')) ||
       Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) ||
       components.some(component => !['R', 'I', 'V', 'M'].includes(component.type.toUpperCase()))) {

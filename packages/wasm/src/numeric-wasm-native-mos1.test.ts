@@ -218,6 +218,20 @@ describe('native MOS1 WASM', () => {
     } finally { await engine.close(); }
   });
 
+  it.each(['op', 'dc'] as const)('rejects unsupported native MOS options for %s', async analysis => {
+    const doc = document();
+    if (analysis === 'dc') doc.analyses = [{ type: 'dc', source: 'VG', start: 0, stop: 2, step: 1 }];
+    const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
+    try {
+      for (const options of [{ temperature: 150 }, { nominalTemperature: 150 }, { integrationMethod: 'euler' as const }]) {
+        for (const method of ['validate', 'simulate'] as const) {
+          const result = await engine[method]({ ...request(doc), options }, { requestId: 'mos-options' });
+          expect(result, `${analysis} ${method} ${JSON.stringify(options)} ${JSON.stringify(result)}`).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED_FEATURE', phase: 'validation' } });
+        }
+      }
+    } finally { await engine.close(); }
+  });
+
   it('rejects invalid requests with structured validation errors', async () => {
     const cases: [string, (doc: SpiceTsCircuitDocumentV1) => void][] = [
       ['unknown model', d => { d.circuit.components[2]!.model = 'missing'; }],
