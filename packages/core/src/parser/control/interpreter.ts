@@ -125,7 +125,6 @@ const RESULT_AFFECTING_VARIABLES: Record<string, string> = {
   ngbehavior: 'compatibility modes change netlist interpretation',
   nobjthack: 'the BJT three-terminal hack is not implemented',
   notrnoise: 'transient noise switching is not implemented',
-  rndseed: 'random-number seeding is not implemented',
   xtrtol: 'XSPICE truncation tolerance is not implemented',
   nosubckt: 'disabling subcircuit expansion is not implemented',
   dpolydegree: 'polynomial interpolation settings are not implemented',
@@ -161,6 +160,7 @@ export function runControlScript(script: ControlScript, host: ControlHost): Cont
 
 class ControlInterpreter {
   private circuitRemoved = false;
+  private lastSeed: number | undefined;
   private preLoading = true;
   private readonly plots: Plot[] = [constantPlot()];
   private current: Plot = this.plots[0];
@@ -402,6 +402,8 @@ class ControlInterpreter {
         }
         if (!this.host.setSeed) throw new UnsupportedControlCommandError('setseed', 'no retained parameter RNG', line.lineNumber, line.text);
         this.host.setSeed(Number(rest));
+        this.lastSeed = Number(rest);
+        this.variables.set('rndseed', String(Number(rest)));
         return;
       }
       case 'reset':
@@ -658,6 +660,19 @@ class ControlInterpreter {
 
   private set(rest: string, line: ControlSourceLine, preSet = false): void {
     for (const { name, rawValue } of setArguments(rest, line)) {
+      if (name === 'rndseed') {
+        const value = rawValue === undefined ? '' : unquote(rawValue);
+        const seed = Number(value);
+        if (!/^\d+$/.test(value) || !Number.isSafeInteger(seed) || seed <= 0 || seed > 0x7fffffff) {
+          throw new ControlScriptError('rndseed requires one integer in [1, 2147483647]', line.lineNumber, line.text);
+        }
+        if (!this.host.setSeed) throw new UnsupportedControlCommandError('set', 'no retained parameter RNG', line.lineNumber, line.text);
+        // ngspice only reseeds when rndseed changes; setseed always reseeds.
+        if (seed !== this.lastSeed) this.host.setSeed(seed);
+        this.lastSeed = seed;
+        this.variables.set(name, String(seed));
+        continue;
+      }
       const reason = RESULT_AFFECTING_VARIABLES[name];
       if (reason !== undefined && !(preSet && name === 'strict_errorhandling')) {
         throw new UnsupportedControlCommandError('set', `variable '${name}': ${reason}`, line.lineNumber, line.text);
