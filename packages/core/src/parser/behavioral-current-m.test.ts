@@ -41,6 +41,23 @@ describe('behavioral current multiplicity', () => {
       expect(dc!.voltage('out')).toBeCloseTo(expected, 9);
     },
   );
+  it.each([['', 0.001], ['M=2', 0.002], ['M=0', 0], ['M=-2', -0.002]])(
+    'saves the multiplied behavioral current for %s', async (tail, expected) => {
+      const result = await simulate(`Saved behavioral current M
+R1 out 0 1k
+V1 in 0 1
+B1 0 out I=1m ${tail}
+.dc V1 1 2 1
+.control
+save @b1[i] all
+run
+let err = vecmax(abs(@b1[i] - (${expected})))
+echo err $&err
+.endc
+.end`);
+      expect(result.control!.output).toContain('err 0');
+    },
+  );
   it('substitutes parameters and preserves M through serialization', async () => {
     const deck = constant('m={factor}').replace('R1', '.param factor=2\nR1');
     const { dc } = await simulate(deck);

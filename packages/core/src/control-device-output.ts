@@ -122,7 +122,7 @@ export function deviceOutputVector(
   if (device instanceof CurrentSource && key === 'current') {
     return device.lastCurrent === undefined ? undefined : [device.lastCurrent];
   }
-  if (device instanceof BehavioralCurrentSource && key === 'i') return [device.lastValue];
+  if (device instanceof BehavioralCurrentSource && key === 'i') return [device.lastValue * (device.params.m ?? 1)];
   if ((device instanceof BehavioralVoltageSource || device instanceof VoltageSource) && key === 'i') {
     return [branch(device.branches[0])];
   }
