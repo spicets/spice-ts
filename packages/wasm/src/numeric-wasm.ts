@@ -909,9 +909,9 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
     if (!['op', 'ac', 'tran', 'dc'].includes(nativeAnalysis.type) || (nativeAnalysis.type === 'dc' && !hasDiode) || components.some(component => !diodeDevices.includes(component.type.toUpperCase())) || Object.keys(document.circuit).some(key => !['nets', 'components'].includes(key)) || Object.keys(nativeAnalysis).some(key => !analysisFields.includes(key))) {
       unsupported('native-diode-analysis', 'Native diode models require a flat R/C/I/V/D operating point, DC, AC or transient analysis');
     }
-    if (nativeAnalysis.type === 'tran' && components.some(component => ['I', 'V'].includes(component.type.toUpperCase()) && component.params.waveform !== undefined && (!['dc', 'pulse', 'sin', 'pwl'].includes(String(component.params.waveform)) ||
+    if (nativeAnalysis.type === 'tran' && components.some(component => ['I', 'V'].includes(component.type.toUpperCase()) && component.params.waveform !== undefined && (!['dc', 'pulse', 'sin', 'pwl', 'am'].includes(String(component.params.waveform)) ||
       (component.params.waveform === 'pwl' && (component.params.delay !== undefined || component.params.repeat !== undefined))))) {
-      unsupported('device-parameters', 'Native diode transients support DC, PULSE, SIN and PWL sources; PWL delay and repeat are unsupported');
+      unsupported('device-parameters', 'Native diode transients support DC, PULSE, SIN, PWL and AM sources; PWL delay and repeat are unsupported');
     }
     if (nativeAnalysis.type === 'ac' && (!['lin', 'dec', 'oct'].includes(nativeAnalysis.variation) ||
       !Number.isInteger(nativeAnalysis.points) || nativeAnalysis.points <= 0 ||
@@ -1010,9 +1010,9 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
         throw numericError('INVALID_CIRCUIT', `${component.name} references an unknown net`, 'validation');
       }
     }
-    const allowed = type === 'D' || type === 'Q' || type === 'J' ? [] : type === 'R' ? ['resistance'] : type === 'C' ? ['capacitance'] : type === 'L' ? ['inductance'] : type === 'E' ? ['gain'] : type === 'F' || type === 'H' ? ['gain', 'controlSource'] : type === 'G' ? ['gm'] : nativeAnalysis.type === 'ac' ? ['dc', 'waveform', 'magnitude', 'phase'] : nativeAnalysis.type === 'tran' ? ['dc', 'waveform', 'v1', 'v2', 'delay', 'rise', 'fall', 'width', 'period', 'offset', 'amplitude', 'frequency', 'damping', 'phase', 'points', 'repeat', 'td1', 'tau1', 'td2', 'tau2', 'carrierFrequency', 'modulationIndex', 'signalFrequency', 'signalPhase', 'carrierPhase', ...(hasJfet || hasBjt ? ['carrierAmplitude', 'modulationAmplitude', 'modulationFrequency', 'modulationPhase'] : [])] : ['dc', 'waveform'];
+    const allowed = type === 'D' || type === 'Q' || type === 'J' ? [] : type === 'R' ? ['resistance'] : type === 'C' ? ['capacitance'] : type === 'L' ? ['inductance'] : type === 'E' ? ['gain'] : type === 'F' || type === 'H' ? ['gain', 'controlSource'] : type === 'G' ? ['gm'] : nativeAnalysis.type === 'ac' ? ['dc', 'waveform', 'magnitude', 'phase'] : nativeAnalysis.type === 'tran' ? ['dc', 'waveform', 'v1', 'v2', 'delay', 'rise', 'fall', 'width', 'period', 'offset', 'amplitude', 'frequency', 'damping', 'phase', 'points', 'repeat', 'td1', 'tau1', 'td2', 'tau2', 'carrierFrequency', 'modulationIndex', 'signalFrequency', 'signalPhase', 'carrierPhase', ...(hasJfet || hasBjt || hasDiode ? ['carrierAmplitude', 'modulationAmplitude', 'modulationFrequency', 'modulationPhase'] : [])] : ['dc', 'waveform'];
     if (Object.keys(component.params).some(key => !allowed.includes(key)) ||
-      (component.params.waveform !== undefined && component.params.waveform !== 'dc' && !(nativeAnalysis.type === 'ac' && component.params.waveform === 'ac') && !(nativeAnalysis.type === 'tran' && (component.params.waveform === 'pulse' || component.params.waveform === 'sin' || component.params.waveform === 'pwl' || component.params.waveform === 'exp' || component.params.waveform === 'sffm' || ((hasJfet || hasBjt) && component.params.waveform === 'am')))) ||
+      (component.params.waveform !== undefined && component.params.waveform !== 'dc' && !(nativeAnalysis.type === 'ac' && component.params.waveform === 'ac') && !(nativeAnalysis.type === 'tran' && (component.params.waveform === 'pulse' || component.params.waveform === 'sin' || component.params.waveform === 'pwl' || component.params.waveform === 'exp' || component.params.waveform === 'sffm' || ((hasJfet || hasBjt || hasDiode) && component.params.waveform === 'am')))) ||
       (component.params.waveform !== 'ac' && component.params.magnitude !== undefined) ||
       (component.params.waveform !== 'ac' && !(nativeAnalysis.type === 'tran' && component.params.waveform === 'sin') && component.params.phase !== undefined)) {
       unsupported('device-parameters', 'Only numeric passive values and DC sources are supported');
@@ -1035,6 +1035,9 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
         if (amFields.some((key, index) => (index < 2 || component.params[key] !== undefined) &&
           (typeof component.params[key] !== 'number' || !Number.isFinite(component.params[key])))) {
           throw numericError('INVALID_CIRCUIT', `${component.name} requires finite AM parameters`, 'validation');
+        }
+        if (hasDiode && component.params.delay !== undefined && (component.params.delay as number) < 0) {
+          throw numericError('INVALID_CIRCUIT', `${component.name} requires nonnegative AM delay`, 'validation');
         }
         if (['carrierFrequency', 'modulationFrequency'].some(key => component.params[key] !== undefined && (component.params[key] as number) <= 0)) {
           throw numericError('INVALID_CIRCUIT', `${component.name} requires positive AM frequencies`, 'validation');
