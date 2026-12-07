@@ -19,6 +19,11 @@ describe('control rndseed', () => {
     expect(output[0]).not.toBe(output[2]);
   });
 
+  it('echoes rndseed as a normalized integer', async () => {
+    const result = await simulate(deck('set rndseed=007\necho $rndseed'));
+    expect(result.control!.output).toEqual(['7']);
+  });
+
   it('exposes setseed through the rndseed variable', async () => {
     const result = await simulate(deck('set rndseed=55\nsetseed 12\necho $rndseed'));
     expect(result.control!.output).toEqual(['12']);

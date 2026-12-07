@@ -670,7 +670,7 @@ class ControlInterpreter {
         // ngspice only reseeds when rndseed changes; setseed always reseeds.
         if (seed !== this.lastSeed) this.host.setSeed(seed);
         this.lastSeed = seed;
-        this.variables.set(name, value);
+        this.variables.set(name, String(seed));
         continue;
       }
       const reason = RESULT_AFFECTING_VARIABLES[name];
