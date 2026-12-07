@@ -202,7 +202,15 @@ function simulateDc(
     }],
   };
   const dcResult = result.analyses[0];
-  if (dcResult?.type === 'dc') addDcMeasurements(dcResult, measurements, sweep);
+  if (dcResult?.type === 'dc') {
+    addDcMeasurements(dcResult, measurements, sweep);
+    if (request.input.format === 'spice-ts' && request.input.document.analyses[0]?.type === 'dc' && request.input.document.analyses[0].measurements !== undefined) {
+      dcResult.measurements = (dcResult.measurements ?? []).map(measurement => {
+        const { unit: _unit, ...nativeMeasurement } = measurement as typeof measurement & { unit?: string };
+        return nativeMeasurement;
+      });
+    }
+  }
   enforceSerializedResultLimit(result, request);
   return result;
 }
@@ -783,12 +791,34 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
   if (document.analyses.length > analysisLimit) throw resourceLimit('maxAnalyses', analysisLimit, document.analyses.length);
   const nativeAnalysis = document.analyses[0];
   if (document.analyses.length !== 1 || (nativeAnalysis?.type !== 'op' && nativeAnalysis?.type !== 'dc' && nativeAnalysis?.type !== 'ac' && nativeAnalysis?.type !== 'tran')) unsupported('analysis', 'Exactly one .op, .dc, .ac or .tran analysis is supported');
+  const nativeDcMeasurements: WasmMeasurement[] = [];
   if (nativeAnalysis.type === 'dc') {
     if (request.outputs !== undefined) unsupported('outputs', 'Native DC output selection is not supported');
     if (components.some(component => !['R', 'C', 'L', 'I', 'V', 'D', 'Q', 'J'].includes(component.type.toUpperCase()))) unsupported('device', 'Native DC sweeps support R, C, L, I, V, D, Q and J devices only');
     if (nativeAnalysis.secondary !== undefined) unsupported('dc-nested-sweep', 'Native nested DC sweeps are not supported');
-    if (nativeAnalysis.measurements !== undefined) unsupported('measurement', 'Native DC measurements are not supported');
-    if (Object.keys(nativeAnalysis).some(key => !['type', 'source', 'start', 'stop', 'step'].includes(key))) unsupported('dc-options', 'Additional native DC options are not supported');
+    if (nativeAnalysis.measurements !== undefined) {
+      const entries = nativeAnalysis.measurements;
+      const root = '/input/document/analyses/0/measurements';
+      const invalid = (path: string): never => { throw numericError('INVALID_REQUEST', `Invalid native measurement at ${path}`, 'validation', { path }); };
+      if (!Array.isArray(entries) || entries.length > 100) invalid(root);
+      if (entries.length && components.some(component => !['R', 'I', 'V'].includes(component.type.toUpperCase()))) unsupported('measurement', 'Native DC measurements require a flat R/I/V circuit');
+      const names = new Set<string>();
+      for (const [index, entry] of entries.entries()) {
+        const path = `${root}/${index}`;
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) invalid(path);
+        const value = entry as unknown as Record<string, unknown>;
+        if (typeof value.name !== 'string' || !/^[a-z][a-z0-9_]*$/i.test(value.name) || names.has(value.name.toLowerCase())) invalid(`${path}/name`);
+        names.add((value.name as string).toLowerCase());
+        if (value.kind !== 'find') unsupported('measurement', 'Only native DC FIND AT measurements are supported');
+        for (const key of Object.keys(value)) if (!['name', 'kind', 'vector', 'at', 'when'].includes(key)) invalid(`${path}/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`);
+        if (typeof value.vector !== 'string' || !/^(?:v|i)\([^\s(),]+\)$/i.test(value.vector)) invalid(`${path}/vector`);
+        if ((value.at === undefined) === (value.when === undefined)) invalid(path);
+        if (value.when !== undefined) unsupported('measurement', 'Only native DC FIND AT measurements are supported');
+        if (typeof value.at !== 'number' || !Number.isFinite(value.at)) invalid(`${path}/at`);
+        nativeDcMeasurements.push({ card: measureCard(`.meas dc ${value.name} find ${value.vector} at=${value.at}`, index + 1, 0), unit: (value.vector as string)[0]!.toLowerCase() === 'v' ? 'V' : 'A' });
+      }
+    }
+    if (Object.keys(nativeAnalysis).some(key => !['type', 'source', 'start', 'stop', 'step', 'measurements'].includes(key))) unsupported('dc-options', 'Additional native DC options are not supported');
   }
   if (nativeAnalysis.type === 'ac' && nativeAnalysis.measurements !== undefined) {
     const entries = nativeAnalysis.measurements;
@@ -1160,7 +1190,7 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
     const paths = new Map(components.map((component, index) => [component.name.toUpperCase(), `/input/document/circuit/components/${index}`]));
     preflightTopology(compiled, name => paths.get(name.toUpperCase()) ?? `/compiled/devices/${name.replaceAll('~', '~0').replaceAll('/', '~1')}`);
   }
-  if (nativeAnalysis.type === 'dc') return prepareDc(compiled, order, request, []);
+  if (nativeAnalysis.type === 'dc') return prepareDc(compiled, order, request, nativeDcMeasurements);
   if (nativeAnalysis.type === 'op') return { analysis: 'op', compiled, order, selection: selectNativeOpOutputs(request.outputs, compiled) };
   const compiledAnalysis = compiled.analyses[0];
   if (nativeAnalysis.type === 'tran') {
