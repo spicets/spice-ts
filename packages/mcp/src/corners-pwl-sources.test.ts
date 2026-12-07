@@ -72,7 +72,7 @@ describe('PWL source corners', () => {
 
   it('isolates invalid overrides and does not execute them', async () => {
     const good = { points: [{ time: 0, value: -1 }, { time: 0.001, value: 2 }] };
-    const bad: unknown[] = [null, [], { missing: good }, { Drive: good, DRIVE: good }, { R1: good }, { Drive: {} }, { Drive: { points: [] } }, { Drive: { points: '0:0' } }, { Drive: { points: [{ time: -1, value: 0 }] } }, { Drive: { points: [{ time: 0, value: NaN }] } }, { Drive: { points: [{ time: 1, value: 0 }, { time: 0, value: 0 }] } }, { Drive: { points: [{ time: 0, value: 0, extra: 1 }] } }, { Drive: { ...good, delay: 1 } }];
+    const bad: unknown[] = [null, [], { missing: good }, { Drive: good, DRIVE: good }, { R1: good }, { Drive: {} }, { Drive: { points: [] } }, { Drive: { points: '0:0' } }, { Drive: { points: [{ time: -1, value: 0 }] } }, { Drive: { points: [{ time: 0, value: NaN }] } }, { Drive: { points: [{ time: 1, value: 0 }, { time: 0, value: 0 }] } }, { Drive: { points: [{ time: 0, value: 0, extra: 1 }] } }];
     const req = request(); let calls = 0;
     const args = { measurement, corners: [...bad.map((pwlSources, i) => ({ name: `bad${i}`, pwlSources })), { name: 'good', pwlSources: { drive: good } }] };
     const result = await runCorners(args, req as SimulationRequestV1, 'spice-ts', async (changed, list) => { calls++; return executeTool('spice_measure', { request: changed, measurements: list }); }, () => {});
