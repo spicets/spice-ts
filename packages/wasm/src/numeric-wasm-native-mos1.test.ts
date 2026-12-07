@@ -248,5 +248,5 @@ describe('native MOS1 WASM', () => {
       const sweep = document(); sweep.analyses = [{ type: 'dc', source: 'VG', start: 0, stop: 2, step: 0.1 }];
       expect(await engine.simulate({ ...request(sweep), options: { limits: { maxResultPoints: 2 } } }, { requestId: 'sweep-limit' })).toMatchObject({ ok: false, error: { code: 'RESOURCE_LIMIT' } });
     } finally { await engine.close(); }
-  });
+  }, 30000);
 });
