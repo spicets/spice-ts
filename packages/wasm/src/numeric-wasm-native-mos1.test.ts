@@ -18,15 +18,32 @@ function document(): SpiceTsCircuitDocumentV1 {
   };
 }
 const request = (doc: SpiceTsCircuitDocumentV1): SimulationRequestV1 => ({ apiVersion: '1', input: { format: 'spice-ts', document: doc } });
-const errors = { voltagesV: { count: 0, max: 0 }, currentsA: { count: 0, max: 0 } };
+const errors = { voltagesV: { count: 0, max: 0, sumSquares: 0 }, currentsA: { count: 0, max: 0, sumSquares: 0 } };
 function compare(field: 'voltagesV' | 'currentsA', actual: number, expected: number, label: string) {
   const error = Math.abs(actual - expected);
   errors[field].count++;
   errors[field].max = Math.max(errors[field].max, error);
+  errors[field].sumSquares += error * error;
   expect(Number.isFinite(actual), label).toBe(true);
   expect(error, label).toBeLessThanOrEqual((field === 'voltagesV' ? 1e-8 : 1e-10) + 1e-6 * Math.abs(expected));
 }
-afterAll(() => { process.stderr.write(`native MOS parity absolute errors ${JSON.stringify(errors)}\n`); });
+const oracleLosses: string[] = [];
+const oracleErrors: Record<string, { count: number; max: number; sumSquares: number; worst: string }> = {};
+function oracleCompare(field: 'voltagesV' | 'currentsA', actual: number, expected: number, scale: number, label: string, fraction = 1e-6) {
+  const error = Math.abs(actual - expected);
+  const stats = oracleErrors[field] ??= { count: 0, max: 0, sumSquares: 0, worst: '' };
+  stats.count++; stats.sumSquares += error * error;
+  if (error > stats.max) { stats.max = error; stats.worst = `${label}: expected ${expected}, actual ${actual}`; }
+  if (error > (field === 'voltagesV' ? 1e-8 : 1e-10)) oracleLosses.push(`${label}: expected ${expected}, actual ${actual}, absolute error ${error}`);
+  expect(Number.isFinite(actual), label).toBe(true);
+  // Existing OP corpus absolute floor and the existing 1%-of-peak DC corpus policy.
+  expect(error, label).toBeLessThanOrEqual(fraction === 0.01 ? Math.max(1e-9, fraction * scale) : 1e-9 + fraction * scale);
+}
+afterAll(() => {
+  process.stderr.write(`native MOS parity absolute errors ${JSON.stringify(Object.fromEntries(Object.entries(errors).map(([field, s]) => [field, { ...s, rms: Math.sqrt(s.sumSquares / s.count) }]))) }\n`);
+  process.stderr.write(`ngspice differences above 1e-8 V / 1e-10 A: ${JSON.stringify(oracleLosses)}\n`);
+  process.stderr.write(`ngspice-47 absolute errors ${JSON.stringify(Object.fromEntries(Object.entries(oracleErrors).map(([field, s]) => [field, { ...s, rms: Math.sqrt(s.sumSquares / s.count) }]))) }\n`);
+});
 
 describe('native MOS1 WASM', () => {
   it('simulates a native NMOS operating point', async () => {
@@ -62,6 +79,9 @@ describe('native MOS1 WASM', () => {
       if (!native.ok || !text.ok) throw new Error(JSON.stringify({ native, text }));
       const a = native.data.analyses[0], b = text.data.analyses[0], c = (await simulateProtocolV1(input)).analyses[0];
       if (a?.type !== 'op' || b?.type !== 'op' || c?.type !== 'op') throw new Error('expected OP');
+      // ngspice-47, identical authored source above. Voltages and all source currents.
+      const expected = { voltagesV: { drain: sign * 2, gate: sign * 2, bulk: -sign * 0.5 }, currentsA: { VD: -sign * 0.003963305142053575, VG: 0, VB: sign * 3.02e-12 } };
+      for (const field of ['voltagesV', 'currentsA'] as const) for (const [key, value] of Object.entries(expected[field])) oracleCompare(field, a[field][key]!, value, Math.abs(value), `${polarity} body ${key}`);
       for (const reference of [b, c]) for (const field of ['voltagesV', 'currentsA'] as const) {
         expect(Object.keys(a[field]).sort()).toEqual(Object.keys(reference[field]).sort());
         for (const [key, value] of Object.entries(reference[field])) {
@@ -78,6 +98,8 @@ describe('native MOS1 WASM', () => {
     doc.circuit.components[0]!.params.dc = drain;
     doc.circuit.components[1]!.params.dc = gate;
     const source = `VD drain 0 ${drain}\nVG gate 0 ${gate}\nM1 drain gate 0 0 NM W=1e-5 L=1e-6\n.model NM ${polarity}(LEVEL=1 VTO=${doc.models[0]!.params.VTO} KP=0.001)\n.op`;
+    const sign = polarity === 'NMOS' ? 1 : -1;
+    const current = gate === 0 ? -sign * 2.01e-12 : Math.abs(drain) < 1 ? -sign * 0.0018000000002100002 : -sign * 0.005000000002010002;
     const input = request(doc);
     const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
     try {
@@ -86,6 +108,8 @@ describe('native MOS1 WASM', () => {
       if (!native.ok || !text.ok) throw new Error(JSON.stringify({ native, text }));
       const a = native.data.analyses[0], b = text.data.analyses[0], c = (await simulateProtocolV1(input)).analyses[0];
       if (a?.type !== 'op' || b?.type !== 'op' || c?.type !== 'op') throw new Error('expected OP');
+      const expected = { voltagesV: { drain, gate }, currentsA: { VD: current, VG: 0 } };
+      for (const field of ['voltagesV', 'currentsA'] as const) for (const [key, value] of Object.entries(expected[field])) oracleCompare(field, a[field][key]!, value, Math.abs(value), `${polarity} ${gate} ${drain} ${key}`);
       for (const reference of [b, c]) for (const field of ['voltagesV', 'currentsA'] as const) {
         expect(Object.keys(a[field]).sort()).toEqual(Object.keys(reference[field]).sort());
         for (const [key, value] of Object.entries(reference[field])) compare(field, a[field][key]!, value, `${field}.${key}`);
@@ -105,6 +129,8 @@ describe('native MOS1 WASM', () => {
       if (!native.ok || !text.ok) throw new Error(JSON.stringify({ native, text }));
       const a = native.data.analyses[0], b = text.data.analyses[0], c = (await simulateProtocolV1(input)).analyses[0];
       if (a?.type !== 'op' || b?.type !== 'op' || c?.type !== 'op') throw new Error('expected OP');
+      const expected = { voltagesV: { drain: 2, gate: 2 }, currentsA: { VD: 'RD' in series ? -0.004196010847001786 : -0.0045548849916369205, VG: 0 } };
+      for (const field of ['voltagesV', 'currentsA'] as const) for (const [key, value] of Object.entries(expected[field])) oracleCompare(field, a[field][key]!, value, Math.abs(value), `series ${key}`);
       for (const reference of [b, c]) for (const field of ['voltagesV', 'currentsA'] as const) {
         expect(Object.keys(a[field]).sort()).toEqual(Object.keys(reference[field]).sort());
         for (const [key, value] of Object.entries(reference[field])) compare(field, a[field][key]!, value, `${field}.${key}`);
@@ -133,6 +159,15 @@ describe('native MOS1 WASM', () => {
       const a = native.data.analyses[0], b = text.data.analyses[0], c = (await simulateProtocolV1(input)).analyses[0];
       if (a?.type !== 'dc' || b?.type !== 'dc' || c?.type !== 'dc') throw new Error('expected DC');
       expect(a.axis.values).toHaveLength(11);
+      // ngspice-47, identical inverter source above, .control dc VG 0 5 0.5; wrdata.
+      const oracle = {
+        voltagesV: { vdd: Array(11).fill(5) as number[], gate: [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5], out: [4.99999999987475, 4.999999999859094, 4.999999999833001, 4.949489795718311, 4.73206628114557, 3.5039634144675507, 0.267944256174388, 0.05051020428168981, 1.6527117877821156e-10, 1.431428085661779e-10, 1.252499999944856e-10] },
+        currentsA: { VD: [-5.009959669361056e-12, -5.009954395803787e-12, -5.009976183881855e-12, -0.0012500000049594652, -0.005000000004742069, -0.011250000003513958, -0.0050000000047420575, -0.0012500000049594881, -5.009999999834732e-12, -5.0099999998568605e-12, -5.009999999874753e-12], VG: Array(11).fill(0) as number[] },
+      };
+      for (const field of ['voltagesV', 'currentsA'] as const) for (const [key, values] of Object.entries(oracle[field])) {
+        const peak = Math.max(...values.map(Math.abs));
+        values.forEach((value, i) => oracleCompare(field, a[field][key]![i]!, value, peak, `DC ${key}[${i}]`, 0.01));
+      }
       for (const reference of [b, c]) expect(a.axis.values).toEqual(reference.axis.values);
       for (const reference of [b, c]) for (const field of ['voltagesV', 'currentsA'] as const) {
         expect(Object.keys(a[field]).sort()).toEqual(Object.keys(reference[field]).sort());
@@ -160,13 +195,26 @@ describe('native MOS1 WASM', () => {
     } finally { compile.mockRestore(); conversion.mockRestore(); parse.mockRestore(); fallback.mockRestore(); protocol.mockRestore(); instantiate.mockRestore(); }
   });
 
-  it('rejects nonunit multiplicity rather than silently accepting it', async () => {
+  it.each([2, 0, -1])('rejects nonunit multiplicity %s rather than silently accepting it', async multiplicity => {
     const doc = document();
-    doc.circuit.components[2]!.params.M = 2;
+    doc.circuit.components[2]!.params.M = multiplicity;
     const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
     try {
       const result = await engine.simulate(request(doc), { requestId: 'nonunit' });
       expect(result).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED_FEATURE' } });
+    } finally { await engine.close(); }
+  });
+
+  it('resolves model names and model parameter names case-insensitively', async () => {
+    const doc = document();
+    doc.circuit.components[2]!.model = 'nm';
+    doc.models[0]!.params = { level: 1, vto: 1, kp: 0.001 };
+    const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
+    try {
+      const result = await engine.simulate(request(doc), { requestId: 'case' });
+      expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
+      if (!result.ok || result.data.analyses[0]?.type !== 'op') throw new Error('expected OP');
+      oracleCompare('currentsA', result.data.analyses[0].currentsA.VD!, -0.005000000002010002, 0.005, 'case VD');
     } finally { await engine.close(); }
   });
 
@@ -179,6 +227,10 @@ describe('native MOS1 WASM', () => {
       ['nonfinite model', d => { d.models[0]!.params.KP = Infinity; }],
       ['nonfinite instance', d => { d.circuit.components[2]!.params.W = NaN; }],
       ['zero width', d => { d.circuit.components[2]!.params.W = 0; }],
+      ['negative length', d => { d.circuit.components[2]!.params.L = -1; }],
+      ['unknown instance parameter', d => { d.circuit.components[2]!.params.BAD = 1; }],
+      ['invalid port name', d => { d.circuit.components[2]!.ports[0]!.name = 'bad'; }],
+      ['unknown port net', d => { d.circuit.components[2]!.ports[0]!.net = 'missing'; }],
       ['missing port', d => { d.circuit.components[2]!.ports.pop(); }],
       ['duplicate port', d => { d.circuit.components[2]!.ports[1]!.name = 'drain'; }],
       ['AC', d => { d.analyses = [{ type: 'ac', variation: 'lin', points: 2, startFreq: 1, stopFreq: 2 }]; }],
@@ -193,6 +245,8 @@ describe('native MOS1 WASM', () => {
         }
       }
       expect(await engine.simulate({ ...request(document()), options: { limits: { maxComponents: 1 } } }, { requestId: 'limit' })).toMatchObject({ ok: false, error: { code: 'RESOURCE_LIMIT' } });
+      const sweep = document(); sweep.analyses = [{ type: 'dc', source: 'VG', start: 0, stop: 2, step: 0.1 }];
+      expect(await engine.simulate({ ...request(sweep), options: { limits: { maxResultPoints: 2 } } }, { requestId: 'sweep-limit' })).toMatchObject({ ok: false, error: { code: 'RESOURCE_LIMIT' } });
     } finally { await engine.close(); }
   });
 });
