@@ -825,7 +825,7 @@ class ControlInterpreter {
     const params = new Map<string, number>();
     for (const word of words) {
       const [key, value] = word.split('=');
-      if (value === undefined || !['start', 'stop', 'step', 'lin', 'len'].includes(key.toLowerCase())) {
+      if (value === undefined || !['start', 'stop', 'step', 'lin', 'len', 'dec', 'oct'].includes(key.toLowerCase())) {
         throw new UnsupportedControlCommandError('compose', `compose parameter '${word}' is not supported`, line.lineNumber, line.text);
       }
       params.set(key.toLowerCase() === 'len' ? 'lin' : key.toLowerCase(), this.evaluate(value, line).re[0]);
@@ -835,7 +835,27 @@ class ControlInterpreter {
     const step = params.get('step');
     const count = params.get('lin');
     let values: number[];
-    if (start !== undefined && step !== undefined && count !== undefined && stop === undefined) {
+    if (params.has('dec') || params.has('oct')) {
+      const dec = params.get('dec');
+      const oct = params.get('oct');
+      const density = Math.trunc((dec ?? oct)!);
+      if ((dec !== undefined && oct !== undefined) || count !== undefined || step === 0 ||
+          start === undefined || stop === undefined || !Number.isFinite(start) || !Number.isFinite(stop) ||
+          start <= 0 || stop <= 0 || !Number.isFinite(density) || density <= 0) {
+        throw new ControlScriptError('compose logarithmic sweep needs positive bounds and one positive density', line.lineNumber, line.text);
+      }
+      // ngspice-47 com_compose rounds the number of intervals, then interpolates
+      // across the entire range, rather than stepping by a fixed log ratio.
+      const ratio = stop / start;
+      const points = Math.round(density * Math.log10(ratio) / (dec !== undefined ? 1 : Math.log10(2))) + 1;
+      // Safety distinction: reject non-finite, empty, enormous or NaN-producing sweeps.
+      if (!Number.isFinite(ratio) || ratio <= 0 || !Number.isFinite(points) || points < 1 || points > 1_000_000 ||
+          (points === 1 && start !== stop)) {
+        throw new ControlScriptError('compose logarithmic sweep has invalid or excessive length', line.lineNumber, line.text);
+      }
+      values = Array.from({ length: points }, (_, index) =>
+        points === 1 ? start : start * Math.pow(ratio, index / (points - 1)));
+    } else if (start !== undefined && step !== undefined && count !== undefined && stop === undefined) {
       values = Array.from({ length: Math.trunc(count) }, (_, index) => start + index * step);
     } else if (start !== undefined && stop !== undefined && count !== undefined && step === undefined) {
       const points = Math.trunc(count);
