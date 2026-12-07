@@ -85,7 +85,7 @@ describe('source-loaded transfer contract', () => {
   });
 
   const report = (transfer: number, inputResistance: number, sourceResistanceOhm: number) => tfReport(
-    { transfer, inputResistance, outputResistance: 1, inputSource: 'V1' } as Parameters<typeof tfReport>[0],
+    { transfer, inputResistance, outputResistance: 1, inputSource: 'V1', inputSourceKind: 'voltage' } as Parameters<typeof tfReport>[0],
     tfArgs({ ...args, sourceResistanceOhm }),
   );
   it('avoids overflow and underflow in intermediate calculations', () => {

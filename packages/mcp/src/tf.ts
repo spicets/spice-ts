@@ -103,9 +103,11 @@ export function tfReport(result: TransferFunctionResult, args: TfArgs) {
   if (![result.transfer, result.inputResistance, result.outputResistance].every(Number.isFinite)) {
     invalid('Non-finite transfer-function result');
   }
-  const unit = `${result.outputSource ? 'A' : 'V'}/${/^i/i.test(result.inputSource) ? 'A' : 'V'}`;
+  if (result.inputSourceKind !== 'voltage' && result.inputSourceKind !== 'current') invalid('Missing resolved input source kind');
+  const currentInput = result.inputSourceKind === 'current';
+  const unit = `${result.outputSource ? 'A' : 'V'}/${currentInput ? 'A' : 'V'}`;
   const loaded = args.loadResistanceOhm === undefined ? undefined : loadedGain(result.transfer, result.outputResistance, args.loadResistanceOhm);
-  const sourceLoaded = args.sourceResistanceOhm === undefined ? undefined : sourceLoadedGain(result.transfer, result.inputResistance, args.sourceResistanceOhm, /^i/i.test(result.inputSource));
+  const sourceLoaded = args.sourceResistanceOhm === undefined ? undefined : sourceLoadedGain(result.transfer, result.inputResistance, args.sourceResistanceOhm, currentInput);
   return {
     output: args.output, input_source: args.input_source,
     transfer_function: result.transfer, input_resistance: result.inputResistance, output_resistance: result.outputResistance,

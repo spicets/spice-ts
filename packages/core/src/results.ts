@@ -320,6 +320,8 @@ export class TransferFunctionResult {
     public readonly outputResistance: number,
     /** Output voltage source for current-output analysis; undefined for voltage output. */
     public readonly outputSource?: string,
+    /** Resolved independent input source type. */
+    public readonly inputSourceKind?: 'voltage' | 'current',
   ) {}
 }
 
