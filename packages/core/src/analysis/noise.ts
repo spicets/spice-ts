@@ -147,8 +147,8 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
       if (!(KF >= 0) || !Number.isFinite(KF) || !(AF > 0) || !Number.isFinite(AF)) {
         throw new InvalidCircuitError(`.noise requires finite MOSFET KF >= 0 and AF > 0 for '${device.name}'`);
       }
-      if (NLEV !== 2) {
-        throw new InvalidCircuitError(`.noise only supports MOSFET NLEV=2 for '${device.name}'`);
+      if (![0, 1, 2].includes(NLEV)) {
+        throw new InvalidCircuitError(`.noise only supports MOSFET NLEV=0, 1 or 2 for '${device.name}'`);
       }
       if (TOX !== undefined && (!(TOX > 0) || !Number.isFinite(TOX))) {
         throw new InvalidCircuitError(`.noise requires a positive finite MOSFET TOX for '${device.name}'`);
@@ -276,8 +276,12 @@ export function solveNoise(
     .filter((device): device is MOSFET => device instanceof MOSFET)
     .flatMap(mosfet => {
       const operatingPoint = mosfet.noiseOperatingPoint(dcSolution);
-      const { W, KF, AF, TOX, M } = mosfet.params;
-      // mos1noi.c (NLEV=2): KF * gm^2 / M over W * (L - 2*LD); gm already carries M.
+      // MOS1cd includes the bulk-drain current and is stored by the DC load.
+      const drainCurrent = mosfet.outputDrainCurrent();
+      const { W, KF, AF, NLEV, TOX, M } = mosfet.params;
+      // ngspice-47 mos1noi.c: NLEV 0/1 use per-instance Id^AF at 1/f,
+      // over L^2 or W*L; NLEV 2 uses gm^2/M at 1/f^AF over W*L.
+      // gm already carries M, and L is the effective length.
       const L = mosfet.effectiveLength;
       const oxideCapacitance = 3.9 * 8.854214871e-12 / (TOX ?? 1e-7);
       const sources = [{
@@ -290,9 +294,11 @@ export function solveNoise(
         sources.push({
           positive: operatingPoint.drainNode,
           negative: operatingPoint.sourceNode,
-          currentPowerDensity: (frequency: number) => KF
-            * operatingPoint.transconductance * operatingPoint.transconductance
-            / (M * Math.pow(frequency, AF) * W * L * oxideCapacitance),
+          currentPowerDensity: (frequency: number) => NLEV === 2
+            ? KF * operatingPoint.transconductance * operatingPoint.transconductance
+              / (M * Math.pow(frequency, AF) * W * L * oxideCapacitance)
+            : M * KF * Math.pow(Math.max(Math.abs(drainCurrent / M), 1e-38), AF)
+              / (frequency * (NLEV === 0 ? L * L : W * L) * oxideCapacitance),
         });
       }
       return sources;
