@@ -2,9 +2,10 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { SimulationRequestV1, SpiceApiErrorV1 } from '@spice-ts/core/protocol';
 import { measurementListSchema } from './measure.js';
 import { overrideComponent } from './sweep.js';
+import { numericPath, numericPathKey } from './numeric-path.js';
 
 export const MAX_MONTE_CARLO_RUNS = 1000;
-type Tolerance = { element: string; sigma: number; distribution: 'gaussian' | 'uniform'; quantity?: 'value' | 'acMagnitude' | 'sinAmplitude' | 'sinFrequency' | 'sinDelay' | 'sinDamping' | 'pulseHigh' | 'pulseWidth' | 'pulsePeriod' | 'expHigh' | 'sffmAmplitude' | 'sffmSignalFrequency' | 'sffmCarrierFrequency' | 'amCarrierAmplitude' | 'amModulationAmplitude' };
+type Tolerance = { element: string; sigma: number; distribution: 'gaussian' | 'uniform'; quantity?: 'path' | 'value' | 'acMagnitude' | 'sinAmplitude' | 'sinFrequency' | 'sinDelay' | 'sinDamping' | 'pulseHigh' | 'pulseWidth' | 'pulsePeriod' | 'expHigh' | 'sffmAmplitude' | 'sffmSignalFrequency' | 'sffmCarrierFrequency' | 'amCarrierAmplitude' | 'amModulationAmplitude' };
 type Scalar = { value: number; unit: string };
 type Statistics = { count: number; unit: string; mean: number; std: number; min: number; max: number; p5: number; p95: number };
 
@@ -13,8 +14,8 @@ export const monteCarloProperties = {
   seed: { type: 'integer', minimum: 0, maximum: 4294967295 },
   tolerances: { type: 'array', minItems: 1, maxItems: 128, items: {
     type: 'object', additionalProperties: false, required: ['element', 'sigma', 'distribution'], properties: {
-      element: { type: 'string', minLength: 1 }, sigma: { type: 'number', minimum: 0, exclusiveMaximum: 0.5 },
-      distribution: { enum: ['gaussian', 'uniform'] }, quantity: { enum: ['value', 'acMagnitude', 'sinAmplitude', 'sinFrequency', 'sinDelay', 'sinDamping', 'pulseHigh', 'pulseWidth', 'pulsePeriod', 'expHigh', 'sffmAmplitude', 'sffmSignalFrequency', 'sffmCarrierFrequency', 'amCarrierAmplitude', 'amModulationAmplitude'] },
+      element: { type: 'string', minLength: 1, description: 'For quantity path, ELEMENT/params/FIELD[/INDEX/FIELD] targets an existing native numeric parameter.' }, sigma: { type: 'number', minimum: 0, exclusiveMaximum: 0.5 },
+      distribution: { enum: ['gaussian', 'uniform'] }, quantity: { enum: ['path', 'value', 'acMagnitude', 'sinAmplitude', 'sinFrequency', 'sinDelay', 'sinDamping', 'pulseHigh', 'pulseWidth', 'pulsePeriod', 'expHigh', 'sffmAmplitude', 'sffmSignalFrequency', 'sffmCarrierFrequency', 'amCarrierAmplitude', 'amModulationAmplitude'] },
     },
   } },
   measurements: measurementListSchema,
@@ -209,15 +210,16 @@ export async function runMonteCarlo(
   const seen = new Set<string>();
   const targets = tolerances.map(raw => {
     if (!record(raw) || Object.keys(raw).some(k => !['element', 'sigma', 'distribution', 'quantity'].includes(k))
-      || typeof raw.element !== 'string' || !/^[RCLVI][\w.:-]*$/i.test(raw.element)
+      || typeof raw.element !== 'string' || (raw.quantity !== 'path' && !/^[RCLVI][\w.:-]*$/i.test(raw.element))
       || typeof raw.sigma !== 'number' || !Number.isFinite(raw.sigma) || raw.sigma < 0 || raw.sigma >= 0.5
       || !['gaussian', 'uniform'].includes(raw.distribution as string)
-      || (raw.quantity !== undefined && raw.quantity !== 'value' && raw.quantity !== 'acMagnitude' && raw.quantity !== 'sinAmplitude' && raw.quantity !== 'sinFrequency' && raw.quantity !== 'sinDelay' && raw.quantity !== 'sinDamping' && raw.quantity !== 'pulseHigh' && raw.quantity !== 'pulseWidth' && raw.quantity !== 'pulsePeriod' && raw.quantity !== 'expHigh' && raw.quantity !== 'sffmAmplitude' && raw.quantity !== 'sffmSignalFrequency' && raw.quantity !== 'sffmCarrierFrequency' && raw.quantity !== 'amCarrierAmplitude' && raw.quantity !== 'amModulationAmplitude')) invalid('Invalid tolerance fields');
+      || (raw.quantity !== undefined && raw.quantity !== 'path' && raw.quantity !== 'value' && raw.quantity !== 'acMagnitude' && raw.quantity !== 'sinAmplitude' && raw.quantity !== 'sinFrequency' && raw.quantity !== 'sinDelay' && raw.quantity !== 'sinDamping' && raw.quantity !== 'pulseHigh' && raw.quantity !== 'pulseWidth' && raw.quantity !== 'pulsePeriod' && raw.quantity !== 'expHigh' && raw.quantity !== 'sffmAmplitude' && raw.quantity !== 'sffmSignalFrequency' && raw.quantity !== 'sffmCarrierFrequency' && raw.quantity !== 'amCarrierAmplitude' && raw.quantity !== 'amModulationAmplitude')) invalid('Invalid tolerance fields');
     const tolerance = raw as Tolerance;
-    const key = tolerance.element.toLowerCase();
+    const key = tolerance.quantity === 'path' ? numericPathKey(tolerance.element) : tolerance.element.toLowerCase();
     if (seen.has(key)) invalid('Duplicate tolerance target');
     seen.add(key);
-    return { ...tolerance, nominal: nominal(request, tolerance.element, tolerance.quantity) };
+    const base = tolerance.quantity === 'path' ? numericPath(request, tolerance.element).nominal : nominal(request, tolerance.element, tolerance.quantity);
+    return { ...tolerance, nominal: base };
   });
   // Mulberry32; open interval prevents log(0) in the Box-Muller normal draw.
   let state = seed;
@@ -236,8 +238,9 @@ export async function runMonteCarlo(
         : Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
       // sigma is relative standard deviation: uniform draws span ±sqrt(3) sigma.
       const value = target.nominal * (1 + target.sigma * draw);
-      if (!Number.isFinite(value) || value === 0 || Math.sign(value) !== Math.sign(target.nominal)) invalid('Perturbed component value crosses zero or is non-finite; reduce sigma');
-      if (/^[vi]/i.test(target.element) && changed.input.format === 'spice-ts') {
+      if (!Number.isFinite(value) || (target.nominal !== 0 && (value === 0 || Math.sign(value) !== Math.sign(target.nominal)))) invalid('Perturbed component value crosses zero or is non-finite; reduce sigma');
+      if (target.quantity === 'path') changed = numericPath(changed, target.element, value).request;
+      else if (/^[vi]/i.test(target.element) && changed.input.format === 'spice-ts') {
         const input = changed.input;
         changed = { ...changed, input: { ...input, document: { ...input.document, circuit: { ...input.document.circuit,
           components: input.document.circuit.components.map(c => typeof c.name === 'string' && c.name.toLowerCase() === target.element.toLowerCase()
