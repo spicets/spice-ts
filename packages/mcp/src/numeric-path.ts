@@ -1,0 +1,38 @@
+import type { SimulationRequestV1, SpiceApiErrorV1 } from '@spice-ts/core/protocol';
+
+const invalid = (message: string): never => { throw { code: 'INVALID_REQUEST', message, phase: 'validation', retryable: false, details: {} } satisfies SpiceApiErrorV1; };
+const forbidden = new Set(['__proto__', 'prototype', 'constructor']);
+export const numericPathKey = (path: string): string => {
+  const [name, ...rest] = path.split('/');
+  return [name.toLowerCase(), ...rest].join('/');
+};
+
+/** A path is ELEMENT/params/FIELD[/INDEX/FIELD...]. Only own parameter data is traversed. */
+export function numericPath(request: SimulationRequestV1, path: string, value?: number): { nominal: number; request: SimulationRequestV1 } {
+  const parts = path.split('/');
+  if (parts.length < 3 || parts.length > 8 || !/^[A-Za-z_][\w.:-]*$/.test(parts[0]) || forbidden.has(parts[0]) || parts[1] !== 'params' ||
+      parts.slice(2).some(p => !/^(?:[A-Za-z_]\w*|0|[1-9]\d*)$/.test(p) || forbidden.has(p))) invalid(`Unsafe numeric parameter path: ${path}`);
+  if (request.input.format !== 'spice-ts') return invalid('Numeric paths require native spice-ts JSON input');
+  const components = request.input.document.circuit.components;
+  if (!Array.isArray(components)) return invalid('Expected native circuit components');
+  const matches = components.filter(c => typeof c.name === 'string' && c.name.toLowerCase() === parts[0].toLowerCase());
+  if (matches.length !== 1) return invalid(`Unknown or ambiguous element in numeric path: ${path}`);
+  let current: unknown = matches[0].params;
+  for (const key of parts.slice(2)) {
+    if (current === null || typeof current !== 'object' || (!Array.isArray(current) && Object.getPrototypeOf(current) !== Object.prototype && Object.getPrototypeOf(current) !== null) || !Object.hasOwn(current, key) ||
+        (Array.isArray(current) && !/^(0|[1-9]\d*)$/.test(key))) return invalid(`Missing numeric parameter field in path: ${path}`);
+    current = (current as Record<string, unknown>)[key];
+  }
+  if (typeof current !== 'number' || !Number.isFinite(current)) return invalid(`Path must reference an existing finite numeric parameter: ${path}`);
+  if (value === undefined) return { nominal: current, request };
+  if (!Number.isFinite(value)) return invalid(`Non-finite value for numeric path: ${path}`);
+  const input = request.input;
+  const clone = structuredClone(matches[0].params);
+  let parent: unknown = clone;
+  const keys = parts.slice(2);
+  for (const key of keys.slice(0, -1)) parent = (parent as Record<string, unknown>)[key];
+  (parent as Record<string, unknown>)[keys[keys.length - 1]] = value;
+  return { nominal: current, request: { ...request, input: { ...input, document: { ...input.document, circuit: { ...input.document.circuit,
+    components: components.map(c => c === matches[0] ? { ...c, params: clone } : c),
+  } } } } };
+}
