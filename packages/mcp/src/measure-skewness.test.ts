@@ -59,6 +59,16 @@ describe('transient skewness', () => {
     expect(Math.abs(result / -1.299038105676658e200 - 1)).toBeLessThan(1e-10);
   });
 
+  it('preserves skewness across the normal and subnormal moment boundary', () => {
+    // For a 0-to-1 ramp of duration p followed by a hold, the asymptotic
+    // skewness is -3√3/(4√p); corrections are negligible at these durations.
+    for (const p of [2 * Number.MIN_VALUE, 2 ** -1023, 2 ** -1022, 2 ** -1020, 2 ** -1018]) {
+      const oracle = -3 * Math.sqrt(3) / (4 * Math.sqrt(p));
+      const result = measure([0, p, 1], [0, 1, 1]);
+      expect(Math.abs(result / oracle - 1), `duration ${p}`).toBeLessThan(1e-10);
+    }
+  });
+
   it('selects steps without mutating input', () => {
     const base = trace([0, 1, 2], [0, 1, 1]);
     const analysis = base.analyses[0];

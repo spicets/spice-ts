@@ -409,16 +409,24 @@ export function measureResult(result: SimulationResultV1, measurements: unknown[
       };
       let mean = 0;
       for (let i = 1; i < points.length; i++) mean += weight(i) * ((normalized[i - 1] + normalized[i]) / 2);
-      let variance = 0; let third = 0; let weightUnderflow = false;
+      let variance = 0; let third = 0; let momentUnderflow = false;
+      const minNormal = 2 ** -1022;
       for (let i = 1; i < points.length; i++) {
         const a = normalized[i - 1] - mean; const b = normalized[i] - mean;
         const w = weight(i);
-        if (w === 0 && (a !== 0 || b !== 0)) weightUnderflow = true;
-        variance += w * (a * a + a * b + b * b) / 3;
-        third += w * (a + b) * (a * a + b * b) / 4;
+        const secondShape = a * a + a * b + b * b;
+        const thirdShape = a * a + b * b;
+        const second = w * secondShape / 3;
+        const thirdProduct = w * (a + b) * thirdShape / 4;
+        // Subnormal intermediates lose significant bits even when nonzero.
+        // A zero product is also suspect when its mathematical factors are nonzero.
+        if ((a !== 0 || b !== 0) && (w < minNormal || secondShape < minNormal || second < minNormal)) momentUnderflow = true;
+        if (a + b !== 0 && (a !== 0 || b !== 0) && Math.abs(thirdProduct) < minNormal) momentUnderflow = true;
+        variance += second;
+        third += thirdProduct;
       }
       let value = (third / variance) / Math.sqrt(variance);
-      if (weightUnderflow || !(variance > 0) || !Number.isFinite(value)) {
+      if (momentUnderflow || !(variance > 0) || !Number.isFinite(value)) {
         // Square-root weights retain intervals whose normalized duration would
         // underflow; normalize moments by the deviation before cubing.
         const rootWeight = (i: number) => {
