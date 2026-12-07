@@ -114,9 +114,18 @@ describe('bounded native JSON DC sweeps', () => {
     } finally { await wasm.close(); }
   });
 
+  it('accepts an empty native DC measurements list', async () => {
+    const wasm = await createSpiceEngine({ backend: 'spice-ts-wasm' });
+    try {
+      const document = { ...base, analyses: [{ ...sweep, measurements: [] }] };
+      expect(await wasm.validate(request(document), { requestId: 'empty-validate' })).toMatchObject({ ok: true });
+      const result = await wasm.simulate(request(document), { requestId: 'empty-simulate' });
+      expect(result).toMatchObject({ ok: true, data: { analyses: [{ type: 'dc', measurements: [] }] } });
+    } finally { await wasm.close(); }
+  });
+
   it.each([
     ['nested sweep', { ...base, analyses: [{ ...sweep, secondary: { source: 'V2', start: 0, stop: 1, step: 1 } }] }],
-    ['measurements', { ...base, analyses: [{ ...sweep, measurements: [] }] }],
     ['model', { ...base, models: [{ name: 'Dmod', type: 'D', params: {} }] }],
   ])('rejects unsupported %s without partial execution', async (_name, document) => {
     const wasm = await createSpiceEngine({ backend: 'spice-ts-wasm' });
