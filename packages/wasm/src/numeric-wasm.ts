@@ -95,7 +95,7 @@ export async function simulateLinearOpWasmV1(
   if (prepared.analysis === 'op') return simulateOp(prepared, request, exports);
   if (prepared.analysis === 'dc') return simulateDc(prepared, request, exports);
   if (prepared.analysis === 'tran') {
-    if (prepared.transient.startTime !== undefined || prepared.transient.maxTimestep !== undefined
+    if (request.options?.integrationMethod === 'euler' || prepared.transient.startTime !== undefined || prepared.transient.maxTimestep !== undefined
       || request.options?.maxTimestep !== undefined || prepared.transient.useInitialConditions
       || prepared.hierarchical || prepared.compiled.devices.some(device => {
       const waveform = (device as unknown as Partial<SweepableSource>).waveform;
@@ -465,6 +465,7 @@ async function simulateAdaptiveTransient(
     abstol: options?.abstol, vntol: options?.vntol, reltol: options?.reltol,
     maxIterations: options?.maxIterations, maxTransientIterations: options?.maxTransientIterations,
     gmin: options?.gmin, trtol: options?.trtol, maxTimestep: options?.maxTimestep,
+    integrationMethod: options?.integrationMethod,
     solverFactory: (): SparseSolver => {
       let analyzed = false;
       let matrix = new Float64Array(0);
@@ -1002,7 +1003,8 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
       (maxTimestep !== undefined && (!Number.isFinite(maxTimestep) || maxTimestep <= 0))) {
       throw numericError('INVALID_CIRCUIT', 'Invalid transient controls', 'validation');
     }
-    if (request.options && Object.keys(request.options).some(key => key !== 'limits')) unsupported('native-transient-options', 'Only resource limits are supported');
+    if (request.options && Object.keys(request.options).some(key => key !== 'limits' && key !== 'integrationMethod')) unsupported('native-transient-options', 'Only resource limits and integration method are supported');
+    validateIntegrationMethod(request);
   }
   const nets = new Set(document.circuit.nets.map(net => net.toLowerCase()));
   const hasCoupling = components.some(component => component.type.toUpperCase() === 'K');
@@ -1738,12 +1740,17 @@ function validateTransientControls(card: string, request: SimulationRequestV1): 
     unsupported('tran-start-time', 'Transient start time is not supported');
   }
 
-  if (request.options?.integrationMethod && request.options.integrationMethod !== 'trapezoidal') {
-    unsupported('integration-method', 'Only trapezoidal transient integration is supported');
-  }
+  validateIntegrationMethod(request);
 
   if (request.options?.trtol !== undefined) {
     unsupported('trtol', 'Transient LTE controls are not supported');
+  }
+}
+
+function validateIntegrationMethod(request: SimulationRequestV1): void {
+  const method = request.options?.integrationMethod;
+  if (method !== undefined && method !== 'trapezoidal' && method !== 'euler') {
+    unsupported('integration-method', 'Only trapezoidal and backward Euler transient integration are supported');
   }
 }
 

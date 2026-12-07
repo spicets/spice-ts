@@ -1329,13 +1329,13 @@ describe('bounded numeric WebAssembly backend', () => {
           error: { code: 'UNSUPPORTED_FEATURE', message, details: { backend: 'spice-ts-wasm', feature } },
         });
       }
-      const option = await wasm.simulate(request(transientCircuit, { integrationMethod: 'euler' }), {
+      const option = await wasm.simulate(request(transientCircuit, { integrationMethod: 'gear2' }), {
         requestId: 'integration-method',
       });
       expect(option).toMatchObject({
         ok: false,
         error: {
-          code: 'UNSUPPORTED_FEATURE', message: 'Only trapezoidal transient integration is supported',
+          code: 'UNSUPPORTED_FEATURE', message: 'Only trapezoidal and backward Euler transient integration are supported',
           details: { backend: 'spice-ts-wasm', feature: 'integration-method' },
         },
       });
