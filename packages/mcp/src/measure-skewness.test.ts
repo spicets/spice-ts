@@ -44,6 +44,21 @@ describe('transient skewness', () => {
     expect(Math.abs(measure([-1e308, 0, 1e308], [-1e308, 1e308, 1e308]) - expected)).toBeLessThan(1e-10);
   });
 
+  it('preserves offsets when interpolating clipped boundaries', () => {
+    const times = [0, 1, 2]; const values = [0, 3, 4]; const window = { from: 0.1, to: 1.9 };
+    expect(Math.abs(measure(times, values, window) - measure(times, values.map(v => v + 1e12), window))).toBeLessThan(1e-10);
+  });
+
+  it('retains sustained variation after a short initial outlier', () => {
+    const result = measure([0, 2 ** -120, 1, 2], [2 ** 60, 0, 1, 0]);
+    expect(Math.abs(result / 1.152921504606847e18 - 1)).toBeLessThan(1e-10);
+  });
+
+  it('retains a nonzero ramp whose normalized duration underflows', () => {
+    const result = measure([0, 1e-200, 1e200], [0, 1, 1]);
+    expect(Math.abs(result / -1.299038105676658e200 - 1)).toBeLessThan(1e-10);
+  });
+
   it('selects steps without mutating input', () => {
     const base = trace([0, 1, 2], [0, 1, 1]);
     const analysis = base.analyses[0];

@@ -387,9 +387,17 @@ export function measureResult(result: SimulationResultV1, measurements: unknown[
       if (hi === lo) return error('INVALID_MEASUREMENT', 'Skewness requires a nonzero window');
       // Center at an observed value before scaling, preserving small variations
       // on a large DC offset. Halve first only when a difference overflows.
-      const anchor = samples[0];
-      let differences = samples.map(sample => sample - anchor);
-      if (differences.some(v => !Number.isFinite(v))) differences = samples.map(sample => sample / 2 - anchor / 2);
+      // Anchor near the longest segment so a brief outlier cannot erase the
+      // representable variation over the rest of the window.
+      let anchorIndex = 0; let longest = -1;
+      for (let i = 1; i < x.length; i++) {
+        const width = Math.min(hi, x[i]) / 2 - Math.max(lo, x[i - 1]) / 2;
+        if (width > longest) { longest = width; anchorIndex = i - 1; }
+      }
+      const anchor = y[anchorIndex];
+      let centered = y.map(sample => sample - anchor);
+      if (centered.some(v => !Number.isFinite(v))) centered = y.map(sample => sample / 2 - anchor / 2);
+      const differences = points.map(point => interpolate(point, centered));
       const scale = differences.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
       if (!Number.isFinite(scale) || scale === 0) return error('INVALID_MEASUREMENT', 'Skewness requires a finite nonconstant signal');
       const normalized = differences.map(v => v / scale);
@@ -401,15 +409,39 @@ export function measureResult(result: SimulationResultV1, measurements: unknown[
       };
       let mean = 0;
       for (let i = 1; i < points.length; i++) mean += weight(i) * ((normalized[i - 1] + normalized[i]) / 2);
-      let variance = 0; let third = 0;
+      let variance = 0; let third = 0; let weightUnderflow = false;
       for (let i = 1; i < points.length; i++) {
         const a = normalized[i - 1] - mean; const b = normalized[i] - mean;
         const w = weight(i);
+        if (w === 0 && (a !== 0 || b !== 0)) weightUnderflow = true;
         variance += w * (a * a + a * b + b * b) / 3;
         third += w * (a + b) * (a * a + b * b) / 4;
       }
-      const value = (third / variance) / Math.sqrt(variance);
-      return variance > 0 && Number.isFinite(value) ? { value, unit: '1' } : error('INVALID_MEASUREMENT', 'Skewness is undefined or not representable');
+      let value = (third / variance) / Math.sqrt(variance);
+      if (weightUnderflow || !(variance > 0) || !Number.isFinite(value)) {
+        // Square-root weights retain intervals whose normalized duration would
+        // underflow; normalize moments by the deviation before cubing.
+        const rootWeight = (i: number) => {
+          const width = points[i] - points[i - 1];
+          const rootWidth = wide
+            ? Number.isFinite(width) ? Math.sqrt(width) / Math.SQRT2 : Math.sqrt(points[i] / 2 - points[i - 1] / 2)
+            : Math.sqrt(width);
+          return rootWidth / Math.sqrt(span);
+        };
+        let deviation = 0;
+        for (let i = 1; i < points.length; i++) {
+          const a = normalized[i - 1] - mean; const b = normalized[i] - mean;
+          deviation = Math.hypot(deviation, rootWeight(i) * Math.hypot((a + b) / 2, (a - b) / Math.sqrt(12)));
+        }
+        value = 0;
+        for (let i = 1; i < points.length; i++) {
+          const a = normalized[i - 1] - mean; const b = normalized[i] - mean;
+          const w = rootWeight(i);
+          const wa = (w * a) / deviation; const wb = (w * b) / deviation;
+          value += (wa * wa + wb * wb) * ((a + b) / deviation) / 4;
+        }
+      }
+      return Number.isFinite(value) ? { value, unit: '1' } : error('INVALID_MEASUREMENT', 'Skewness is undefined or not representable');
     }
     if (m.kind === 'crestFactor') {
       if (hi === lo) return error('INVALID_MEASUREMENT', 'Crest factor requires a nonzero window');
