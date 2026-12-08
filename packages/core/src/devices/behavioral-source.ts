@@ -190,7 +190,7 @@ export class BehavioralCurrentSource extends BehavioralSource {
   stamp(ctx: StampContext): void {
     const [positive, negative] = this.nodes;
     const current = this.evaluate(ctx);
-    const { factor } = this;
+    const factor = this.factor * (this.params.m ?? 1);
     let equivalent = current;
     for (let i = 0; i < this.gradient.length; i++) {
       const node = this.controlColumn(i);

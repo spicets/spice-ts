@@ -105,14 +105,6 @@ describe('.noise analysis', () => {
   });
 
   it.each([
-    ['diode', `
-      V1 in 0 DC 1 AC 1
-      R1 in outp 1k
-      R2 outn 0 1k
-      D1 outp outn DMOD
-      .model DMOD D(IS=1e-14)
-      .noise v(outp,outn) V1 dec 3 100 10k
-    `],
     ['BJT', `
       V1 in 0 DC 1 AC 1
       R1 in outp 1k
@@ -262,7 +254,7 @@ describe('.noise analysis', () => {
   it.each([
     ['unsupported model level', 'LEVEL=7', /unsupported model LEVEL=7/i],
     ['unsupported noisy parasitic resistance', 'LEVEL=1 RD=10', /does not support MOSFET model parameter 'RD'/i],
-    ['unsupported noise selector', 'LEVEL=1 NLEV=1', /only supports MOSFET NLEV=2/i],
+    ['unsupported noise selector', 'LEVEL=1 NLEV=3', /only supports MOSFET NLEV=0, 1 or 2/i],
   ])('rejects %s explicitly', async (_name, modelParameters, expected) => {
     const deck = mosfetFixture.replace(
       'LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1',

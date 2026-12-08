@@ -125,7 +125,6 @@ const RESULT_AFFECTING_VARIABLES: Record<string, string> = {
   ngbehavior: 'compatibility modes change netlist interpretation',
   nobjthack: 'the BJT three-terminal hack is not implemented',
   notrnoise: 'transient noise switching is not implemented',
-  rndseed: 'random-number seeding is not implemented',
   xtrtol: 'XSPICE truncation tolerance is not implemented',
   nosubckt: 'disabling subcircuit expansion is not implemented',
   dpolydegree: 'polynomial interpolation settings are not implemented',
@@ -161,6 +160,7 @@ export function runControlScript(script: ControlScript, host: ControlHost): Cont
 
 class ControlInterpreter {
   private circuitRemoved = false;
+  private lastSeed: number | undefined;
   private preLoading = true;
   private readonly plots: Plot[] = [constantPlot()];
   private current: Plot = this.plots[0];
@@ -402,6 +402,8 @@ class ControlInterpreter {
         }
         if (!this.host.setSeed) throw new UnsupportedControlCommandError('setseed', 'no retained parameter RNG', line.lineNumber, line.text);
         this.host.setSeed(Number(rest));
+        this.lastSeed = Number(rest);
+        this.variables.set('rndseed', String(Number(rest)));
         return;
       }
       case 'reset':
@@ -658,6 +660,19 @@ class ControlInterpreter {
 
   private set(rest: string, line: ControlSourceLine, preSet = false): void {
     for (const { name, rawValue } of setArguments(rest, line)) {
+      if (name === 'rndseed') {
+        const value = rawValue === undefined ? '' : unquote(rawValue);
+        const seed = Number(value);
+        if (!/^\d+$/.test(value) || !Number.isSafeInteger(seed) || seed <= 0 || seed > 0x7fffffff) {
+          throw new ControlScriptError('rndseed requires one integer in [1, 2147483647]', line.lineNumber, line.text);
+        }
+        if (!this.host.setSeed) throw new UnsupportedControlCommandError('set', 'no retained parameter RNG', line.lineNumber, line.text);
+        // ngspice only reseeds when rndseed changes; setseed always reseeds.
+        if (seed !== this.lastSeed) this.host.setSeed(seed);
+        this.lastSeed = seed;
+        this.variables.set(name, String(seed));
+        continue;
+      }
       const reason = RESULT_AFFECTING_VARIABLES[name];
       if (reason !== undefined && !(preSet && name === 'strict_errorhandling')) {
         throw new UnsupportedControlCommandError('set', `variable '${name}': ${reason}`, line.lineNumber, line.text);
@@ -810,28 +825,72 @@ class ControlInterpreter {
     const params = new Map<string, number>();
     for (const word of words) {
       const [key, value] = word.split('=');
-      if (value === undefined || !['start', 'stop', 'step', 'lin', 'len'].includes(key.toLowerCase())) {
+      if (value === undefined || !['start', 'stop', 'step', 'lin', 'len', 'log', 'dec', 'oct', 'center', 'span'].includes(key.toLowerCase())) {
         throw new UnsupportedControlCommandError('compose', `compose parameter '${word}' is not supported`, line.lineNumber, line.text);
       }
       params.set(key.toLowerCase() === 'len' ? 'lin' : key.toLowerCase(), this.evaluate(value, line).re[0]);
     }
-    const start = params.get('start');
-    const stop = params.get('stop');
+    if ([...params.values()].some(value => !Number.isFinite(value))) {
+      throw new ControlScriptError('compose parameters must be finite', line.lineNumber, line.text);
+    }
+    const center = params.get('center');
+    const span = params.get('span');
+    const explicitStart = params.get('start');
+    const explicitStop = params.get('stop');
+    const deriveBounds = center !== undefined && span !== undefined && explicitStart === undefined && explicitStop === undefined;
+    const start = deriveBounds ? center - span / 2 : explicitStart;
+    const stop = deriveBounds ? center + span / 2 : explicitStop;
     const step = params.get('step');
     const count = params.get('lin');
+    const log = params.get('log');
+    if (['lin', 'log', 'dec', 'oct'].filter(key => params.has(key)).length > 1 || step === 0) {
+      throw new ControlScriptError('compose requires one spacing mode and a nonzero step', line.lineNumber, line.text);
+    }
     let values: number[];
-    if (start !== undefined && step !== undefined && count !== undefined && stop === undefined) {
+    if (log !== undefined || params.has('dec') || params.has('oct')) {
+      const dec = params.get('dec');
+      const oct = params.get('oct');
+      const density = Math.trunc((log ?? dec ?? oct)!);
+      if ((log !== undefined && !Number.isInteger(log)) ||
+          start === undefined || stop === undefined || !Number.isFinite(start) || !Number.isFinite(stop) ||
+          start <= 0 || stop <= 0 || !Number.isFinite(density) || density <= 0 ||
+          (center !== undefined && span !== undefined && (center <= 0 || span <= 0 || center <= span / 2))) {
+        throw new ControlScriptError('compose logarithmic sweep needs positive bounds and one positive density', line.lineNumber, line.text);
+      }
+      // ngspice-47 com_compose rounds the number of intervals, then interpolates
+      // across the entire range, rather than stepping by a fixed log ratio.
+      const ratio = stop / start;
+      const points = log !== undefined ? density : Math.round(density * Math.log10(ratio) / (dec !== undefined ? 1 : Math.log10(2))) + 1;
+      // Safety distinction: reject non-finite, empty, enormous or NaN-producing sweeps.
+      if (!Number.isFinite(ratio) || ratio <= 0 || !Number.isFinite(points) || points < 1 || points > 1_000_000 ||
+          (points === 1 && (log !== undefined || start !== stop))) {
+        throw new ControlScriptError('compose logarithmic sweep has invalid or excessive length', line.lineNumber, line.text);
+      }
+      values = Array.from({ length: points }, (_, index) =>
+        points === 1 ? start : start * Math.pow(ratio, index / (points - 1)));
+    } else if (count !== undefined && step === undefined && ((start === undefined) !== (stop === undefined))) {
+      // A lone explicit bound suppresses center/span in ngspice.
+      if (count < 1 || Math.trunc(count) > 1_000_000) throw new ControlScriptError('compose has invalid or excessive length', line.lineNumber, line.text);
+      const first = start ?? stop! - count + 1;
+      values = Array.from({ length: Math.trunc(count) }, (_, index) => first + index);
+    } else if (start !== undefined && step !== undefined && count !== undefined && stop === undefined) {
+      if (count < 1 || count > 1_000_000) throw new ControlScriptError('compose has invalid or excessive length', line.lineNumber, line.text);
       values = Array.from({ length: Math.trunc(count) }, (_, index) => start + index * step);
     } else if (start !== undefined && stop !== undefined && count !== undefined && step === undefined) {
       const points = Math.trunc(count);
+      if (points < 1 || points > 1_000_000) throw new ControlScriptError('compose has invalid or excessive length', line.lineNumber, line.text);
       values = Array.from({ length: points }, (_, index) =>
-        (points === 1 ? start : start + (index * (stop - start)) / (points - 1)));
+        (points === 1 ? start : start + (index * (stop - start)) / (count - 1)));
     } else if (start !== undefined && stop !== undefined && step !== undefined && count === undefined) {
       if (step === 0) throw new ControlScriptError('compose step must be non-zero', line.lineNumber, line.text);
       const points = Math.trunc(Math.abs((stop - start) / step) + 1.5);
+      if (!Number.isFinite(points) || points < 1 || points > 1_000_000) throw new ControlScriptError('compose has invalid or excessive length', line.lineNumber, line.text);
       values = Array.from({ length: points }, (_, index) => start + index * step);
     } else {
       throw new UnsupportedControlCommandError('compose', 'this compose parameter combination is not supported', line.lineNumber, line.text);
+    }
+    if (values.some(value => !Number.isFinite(value))) {
+      throw new ControlScriptError('compose produced non-finite values', line.lineNumber, line.text);
     }
     this.current.vectors.set(target.toLowerCase(), realVector(target, values));
   }

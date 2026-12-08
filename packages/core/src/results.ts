@@ -56,6 +56,9 @@ export class DCResult {
  * Contains time-domain waveforms for all nodes and branches.
  */
 export class TransientResult {
+  /** `.four` tables. Harmonic zero is the signed DC component. */
+  fourier?: FourierResult[];
+
   constructor(
     /** Array of time points in seconds. */
     public readonly time: number[],
@@ -317,6 +320,8 @@ export class TransferFunctionResult {
     public readonly outputResistance: number,
     /** Output voltage source for current-output analysis; undefined for voltage output. */
     public readonly outputSource?: string,
+    /** Resolved independent input source type. */
+    public readonly inputSourceKind?: 'voltage' | 'current',
   ) {}
 }
 

@@ -63,6 +63,8 @@ export const BEHAVIORAL_FUNCTIONS: readonly BehavioralFunction[] = [
 
 /** ASRC instance parameters (ngspice `asrc.c`); temperatures in Celsius. */
 export interface BehavioralInstanceParams {
+  /** Current-source multiplicity. */
+  m?: number;
   tc1?: number;
   tc2?: number;
   /** Instance temperature; replaces the circuit temperature and `dtemp`. */
@@ -180,7 +182,7 @@ export function parseBehavioralSourceCard(raw: string, lineNumber: number): Beha
       nodes: [card[2], card[3]],
       kind: assignment[1].toLowerCase() === 'v' ? 'voltage' : 'current',
       expression,
-      params: parseInstanceParameters(parser.rest()),
+      params: parseInstanceParameters(parser.rest(), assignment[1].toLowerCase() === 'i'),
     };
   } catch (error) {
     if (error instanceof ExpressionError) throw new ParseError(error.message, lineNumber, raw);
@@ -192,25 +194,26 @@ export function parseBehavioralSourceCard(raw: string, lineNumber: number): Beha
  * ngspice's lexer stops at `tc1=`, `tc2=`, `temp=`, `dtemp=` and `reciproctc=`;
  * spice-ts adds `spice2poly=` for translated POLY cards.
  */
-function parseInstanceParameters(text: string): BehavioralInstanceParams {
+function parseInstanceParameters(text: string, current: boolean): BehavioralInstanceParams {
   const params: BehavioralInstanceParams = {};
   let rest = text;
   while (rest !== '') {
     const match = INSTANCE_PARAMETER.exec(rest);
     if (!match) throw unexpectedTail(rest);
     const name = match[1].toLowerCase();
-    if (!INSTANCE_PARAMETERS.has(name)) {
+    if (!INSTANCE_PARAMETERS.has(name) && !(name === 'm' && current)) {
       throw new ExpressionError(`Unsupported behavioral source parameter '${match[1]}'`);
     }
     let value: number;
     try {
       value = parseNumber(match[2]);
+      if (name === 'm' && !Number.isFinite(value)) throw new Error('nonfinite');
     } catch {
       throw new ExpressionError(`Behavioral source parameter '${match[1]}' needs a number, got '${match[2]}'`);
     }
     if (name === 'reciproctc') params.reciproctc = value === 1;
     else if (name === 'spice2poly') params.spice2poly = value === 1;
-    else params[name as 'tc1' | 'tc2' | 'temp' | 'dtemp'] = value;
+    else params[name as 'tc1' | 'tc2' | 'temp' | 'dtemp' | 'm'] = value;
     rest = rest.slice(match[0].length);
   }
   return params;

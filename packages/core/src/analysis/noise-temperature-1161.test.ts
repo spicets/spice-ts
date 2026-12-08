@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../simulate.js';
-import { InvalidCircuitError } from '../errors.js';
 
 const k = 1.380649e-23;
 const q = 1.602176634e-19;
@@ -46,17 +45,16 @@ Q1 out base 0 QM
     expectRelative(result.noise!.inputNoiseDensity[0] ** 2, 2 * q * 1e-3);
   });
 
-  it('keeps non-temperature-aware MOS1 noise behind a typed error', async () => {
-    await expect(simulate(`mos noise temperature
+  it('supports MOS1 noise at non-nominal temperature', async () => {
+    const result = await simulate(`mos noise temperature
 V1 gate 0 DC 2 AC 1
 VDD drain 0 DC 5
 M1 drain gate 0 0 MM W=10u L=1u
 .model MM NMOS(LEVEL=1 VTO=0.7 KP=200u)
 .options TEMP=127
 .noise v(drain) V1 dec 1 1k 1k
-.end`)).rejects.toMatchObject({
-      name: new InvalidCircuitError('').name,
-      message: expect.stringContaining('.noise does not support MOSFET noise at TEMP=127 C'),
-    });
+.end`);
+    expect(Number.isFinite(result.noise!.inputNoiseDensity[0])).toBe(true);
+    expect(Number.isFinite(result.noise!.outputNoiseDensity[0])).toBe(true);
   });
 });

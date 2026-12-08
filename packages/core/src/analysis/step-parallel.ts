@@ -21,6 +21,7 @@ interface PlainResult {
   outputNode?: string;
   outputSource?: string;
   inputSource?: string;
+  inputSourceKind?: 'voltage' | 'current';
   transfer?: number;
   inputResistance?: number;
   outputResistance?: number;
@@ -64,6 +65,7 @@ function reviveStepResult(step: StepResult): StepResult {
         plain.transferFunction.inputResistance!,
         plain.transferFunction.outputResistance!,
         plain.transferFunction.outputSource,
+        plain.transferFunction.inputSourceKind,
       ) : step.transferFunction,
   };
 }
