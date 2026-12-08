@@ -803,6 +803,10 @@ class TransientSimImpl implements TransientSim {
     return this.assembler.solution;
   }
 
+  capacitorCurrent(device: import('../devices/capacitor.js').Capacitor): number {
+    return this.reactiveTruncation.capacitorCurrent(device);
+  }
+
   /** Test-only accessor; returns the remaining breakpoints in order. */
   breakpointTimes(): readonly number[] {
     return this.breakpoints.remaining();
@@ -1125,6 +1129,7 @@ export function createDriverFromCompiled(
 ): TransientSim & {
   currentSolution(): Float64Array;
   advanceSolution(): Float64Array;
+  capacitorCurrent(device: import('../devices/capacitor.js').Capacitor): number;
 } {
   const impl = new TransientSimImpl(compiled, options, {
     solverFactory: config.solverFactory,

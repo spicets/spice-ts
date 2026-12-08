@@ -88,6 +88,7 @@ export function solveTransient(
       const match = /^@([^\s[\]]+)\[([^\s[\]]+)\]$/.exec(name);
       const values = match && deviceOutputVector({
         devices: compiled.devices, solution, nodeCount: compiled.nodeCount, deviceGmin: options.gmin,
+        capacitorCurrent: device => driver.capacitorCurrent(device),
       }, match[1], match[2]);
       if (!values) throw new InvalidCircuitError(`Unsupported saved device vector '${name}'`);
       deviceArrays.get(name)!.push(values[0]);

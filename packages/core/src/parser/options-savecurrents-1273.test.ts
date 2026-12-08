@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseTitleless as parse } from './index.js';
 import { simulate } from '../simulate.js';
-import { ParseError, InvalidCircuitError } from '../errors.js';
+import { ParseError } from '../errors.js';
 import { savedCurrentVectors } from '../control-device-output.js';
 
 describe('.option savecurrents and autostop (#1273)', () => {
@@ -43,11 +43,9 @@ echo error $&error
     expect(Number(result.control!.output[1].split(' ')[1])).toBeLessThan(1e-10);
   });
 
-  it('rejects automatic current saving for unsupported device types explicitly', async () => {
-    await expect(simulate('unsupported saved current\n.option savecurrents\nV1 n 0 1\nC1 n 0 1n\n.dc v1 0 1 1\n.end'))
-      .rejects.toThrow(InvalidCircuitError);
-    await expect(simulate('unsupported saved current\n.option savecurrents\nV1 n 0 1\nC1 n 0 1n\n.dc v1 0 1 1\n.end'))
-      .rejects.toThrow(/savecurrents.*C1/i);
+  it('saves zero capacitor current in DC', async () => {
+    const result = await simulate('saved current\n.option savecurrents\nV1 n 0 1\nC1 n 0 1n\n.dc v1 0 1 1\n.end');
+    expect([...result.dcSweep!.deviceVectors.get('@c1[i]')!]).toEqual([0, 0]);
   });
 
   it('merges explicit saves case-insensitively and does not enable saving by default', () => {
@@ -101,7 +99,7 @@ echo count $&count
     expect((await simulate(deck, { savecurrents: true })).dcSweep!.deviceVectors.size).toBe(2);
     expect((await simulate(deck.replace('V1', '.option savecurrents\nV1'), { savecurrents: false }))
       .dcSweep!.deviceVectors.size).toBe(0);
-    await expect(simulate(deck.replace('.dc v1 0 2 1', '.op'), { savecurrents: true }))
-      .rejects.toThrow(/savecurrents.*op/);
+    expect((await simulate(deck.replace('.dc v1 0 2 1', '.op'), { savecurrents: true }))
+      .dc!.deviceVectors.size).toBe(2);
   });
 });
