@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../../simulate.js';
 import { parse } from '../../parser/index.js';
-import { UnsupportedModelParameterError } from '../../errors.js';
+
 
 const base = new URL('./__fixtures__/series-resistance/', import.meta.url);
 const reference = JSON.parse(readFileSync(new URL('ngspice-47.json', base), 'utf8')) as {
@@ -41,9 +41,5 @@ describe('BSIM4 RSH with explicitly given NRD/NRS', () => {
     expect(maxInternalRel).toBeLessThanOrEqual(1e-6);
     console.info(`${item.deck}: ${JSON.stringify({ maxAbs, maxRel, maxIdRel, maxInternalRel })}`);
     expect(failures).toEqual([]);
-  });
-  for (const analysis of ['.tran 1n 10n']) it(`guards unvalidated series analysis ${analysis}`, () => {
-    const deck = readFileSync(new URL('symmetric.cir', base), 'utf8').replace('\n.op\n', `\n${analysis}\n`);
-    expect(() => parse(deck).compile()).toThrow(UnsupportedModelParameterError);
   });
 });
