@@ -35,6 +35,7 @@ const supportedFixtures: Fixture[] = [
   { feature: 'bounded sensitivity analysis', netlist: 'V1 in 0 1\nR1 in out 1k\nR2 out 0 1k\n.sens V(out)' },
   { feature: 'bounded single-tone linear distortion analysis', netlist: 'V1 in 0 DC 0 DISTOF1 1 DISTOF2 0\nR1 in out 1k\nC1 out 0 1n\n.disto dec 10 1k 1Meg' },
   { feature: 'solver-backed .options', netlist: '.options reltol=1e-4 itl1=50 method=trap\n.op' },
+  { feature: 'multiple circuit temperatures with fallback', netlist: '.temp 27 77\n.op' },
   { feature: 'output-only directives', netlist: '.save v(out)\n.print tran v(out)\n.plot v(out)\n.op' },
   { feature: 'B-source V= and I= expressions', netlist: 'V1 in 0 1\nB1 out 0 V=V(in)^2 > 0.5 ? 1 : 0\nB2 out 0 I=max(V(in),0) tc1=1m\n.op' },
   { feature: 'S/W switches', netlist: '.model SMOD SW(VT=1 VH=0.1)\n.model WMOD CSW IT=1m\nV1 c 0 1\nS1 out 0 c 0 SMOD ON\nW1 out 0 V1 WMOD\n.op' },
@@ -50,7 +51,6 @@ const supportedFixtures: Fixture[] = [
 
 const unsupportedFixtures: Fixture[] = [
   { feature: 'external source waveform', netlist: 'V1 in 0 EXTERNAL\n.tran 1n 10n' },
-  { feature: 'multiple circuit temperatures', netlist: '.temp 27 77\n.op' },
   { feature: 'PSPICE logic behavioral source', netlist: 'B1 out 0 V=~V(in)\n.op' },
 ];
 
@@ -60,6 +60,14 @@ describe('ngspice parser compatibility fixtures', () => {
       expect(() => parse(fixture.netlist)).not.toThrow();
     });
   }
+
+  it('warns and uses 27 C for multiple circuit temperatures', () => {
+    const circuit = parse('.temp 27 77\n.op');
+    expect(circuit.temperature).toBe(27);
+    expect(circuit.parseWarnings).toHaveLength(1);
+    expect(circuit.parseWarnings[0]).toContain('27 77');
+    expect(circuit.parseWarnings[0]).toContain('27 C');
+  });
 
   it('represents required syntax supplied by a continuation line', () => {
     const circuit = parse('.tran 1n $ step\n+ 10n ; stop time');

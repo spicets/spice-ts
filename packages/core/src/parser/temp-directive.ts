@@ -6,10 +6,7 @@ export function tempDirective(text: string, line: number): { value: number; warn
   if (!match) return undefined;
   const raw = match[1];
   if (/\s/.test(raw)) {
-    throw new ParseError(
-      'Unsupported multi-temperature .temp card: supply one temperature; ngspice-47 warns and falls back to 27 C for multiple values',
-      line, text,
-    );
+    return { value: 27, warning: `Could not set .temp temperature to '${raw.replace(/\s+/g, ' ')}'; set to default 27 C instead (ngspice-47)` };
   }
   if (raw === '') return { value: 0 };
   // Unlike .options TEMP, this card uses strtod, not SPICE scale/unit suffixes.
