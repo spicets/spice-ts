@@ -164,4 +164,3 @@ finite and nonnegative. The shared text measurement engine determines window
 and out-of-range behavior. A failed measurement returns `MEASUREMENT_FAILED`
 instead of a scalar. The capability is `measurements:ac`. Circuit-json
 measurements remain unsupported.
-
