@@ -3,6 +3,7 @@ import type { AnalysisDirective } from './types.js';
 import type { SimulationResult } from './results.js';
 import type { DeviceModel } from './devices/device.js';
 import { Resistor } from './devices/resistor.js';
+import { Inductor } from './devices/inductor.js';
 import { Diode } from './devices/diode.js';
 import { VDMOS } from './devices/vdmos.js';
 import { MOSFET } from './devices/mosfet.js';
@@ -23,7 +24,7 @@ export function savedCurrentVectors(
   for (const device of compiled.devices) {
     const parameter = device instanceof CurrentSource ? 'current'
       : device instanceof Diode ? 'id'
-        : device instanceof Resistor || device instanceof VoltageSource
+        : device instanceof Resistor || device instanceof Inductor || device instanceof VoltageSource
           || device instanceof BehavioralCurrentSource || device instanceof BehavioralVoltageSource ? 'i'
           : undefined;
     if (parameter === undefined) {
@@ -90,6 +91,7 @@ export function controlOperatingState(
  * - I `current`: ISRCcurrent, M * value at the last load (isrc/isrcload.c);
  * - B `i`: ASRCprev_value * M for I=, the branch current for V= (asrc/asrcask.c);
  * - V `i`: the branch current (vsrc/vsrcask.c VSRC_CURRENT).
+ * - L `i`: the branch current (ind/indask.c IND_CURRENT).
  */
 export function deviceOutputVector(
   state: ControlOperatingState | undefined, name: string, parameter: string,
@@ -105,6 +107,7 @@ export function deviceOutputVector(
   const { solution, nodeCount } = state;
   const voltage = (node: number): number => (node >= 0 ? solution[node] : 0);
   const branch = (index: number): number => solution[nodeCount + index];
+  if (device instanceof Inductor && key === 'i') return [branch(device.branchIndex)];
   if (device instanceof Diode && (key === 'id' || key === 'i')) {
     return [device.noiseOperatingPoint(solution, state.deviceGmin).current];
   }
