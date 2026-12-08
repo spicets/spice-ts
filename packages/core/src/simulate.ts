@@ -2,7 +2,7 @@ import { Circuit } from './circuit.js';
 import { evaluateFourierCards, warnSteppedFourierCards } from './parser/dot-four.js';
 import { squaredNoiseOutput } from './results.js';
 import type { CompiledCircuit } from './circuit.js';
-import { parse, parseAsync, parseControlAnalysisCard, parseControlOptions } from './parser/index.js';
+import { parse, parseAsync, parseControlAnalysisCard, parseControlOptions, savedDeviceVectors } from './parser/index.js';
 import type { AnalysisDirective, PoleZeroAnalysis } from './types.js';
 import type { ControlScript } from './parser/control/script.js';
 import type { ControlSourceLine } from './parser/control/source.js';
@@ -168,7 +168,7 @@ export async function simulate(
     return { steps: stepResults, warnings, convergence };
   }
 
-  const result = solveCompiledAnalyses(circuit, compiled, options, warnings, convergence, guard, measures, new Map(), true);
+  const result = solveCompiledAnalyses(circuit, compiled, options, warnings, convergence, guard, measures, new Map(), true, savedDeviceVectors(circuit));
   warnUnmeasuredAnalyses(measures, compiled.analyses, warnings);
   return result;
 }

@@ -85,6 +85,18 @@ C1 n 0 2u ic=1
     expect([...equivalent.deviceVectors.get('@c1[i]')!]).toEqual([...current]);
   });
 
+  it.each(['.op', '.dc V1 0 2 1', '.tran 10u 100u'])('propagates direct explicit saves for %s', async analysis => {
+    const result = await simulate(`direct save\nV1 n 0 1\nC1 n 0 1u\n.save all\n+ @C1[i]\n${analysis}\n.end`);
+    const values = (result.dc ?? result.dcSweep ?? result.transient)!.deviceVectors.get('@c1[i]');
+    expect(values).toBeDefined();
+    expect([...values!].every(Number.isFinite)).toBe(true);
+  });
+
+  it('retains the saved OP device current after another operating point', async () => {
+    const result = await simulate(`historical op\nV1 n 0 1\nR1 n 0 1k\nC1 n 0 1u\n.save @r1[i] @c1[i]\n.control\nop\nalter R1 2k\nop\nsetplot new\necho $&op1.@r1[i] $&op1.@c1[i]\n.endc\n.end`);
+    expect(result.control!.output[0].split(/\s+/).map(Number)).toEqual([0.001, 0]);
+  });
+
   it('saves zero current in OP and DC', async () => {
     const base = 'zero current\n.option savecurrents\nV1 n 0 1\nC1 n 0 1u\n';
     const op = await simulate(`${base}.op\n.end`);

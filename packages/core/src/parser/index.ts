@@ -51,6 +51,13 @@ import { measureCard } from '../measure/dot-measure.js';
 import { addMeasureCard, measureCards } from '../measure/registry.js';
 import { UnsupportedMeasureError } from '../measure/errors.js';
 
+const savedDeviceCards = new WeakMap<Circuit, string[]>();
+
+/** Explicit device vectors requested by parsed .save cards. */
+export function savedDeviceVectors(circuit: Circuit): readonly string[] {
+  return savedDeviceCards.get(circuit) ?? [];
+}
+
 export { parseSourceWaveform } from './waveform-parser.js';
 export { SUPPORTED_MODEL_TYPES, UnsupportedModelTypeError } from './model-type.js';
 export { UnsupportedSourceWaveformError } from './waveform-parser.js';
@@ -774,10 +781,11 @@ function parseDotCommand(
         context,
       );
       break;
-    case '.SAVE':
-      // spice-ts returns all computed vectors through its result API, so this
-      // ngspice output-selection directive is metadata-only.
+    case '.SAVE': {
+      const vectors = context.split(/\s+/).slice(1).filter(word => word.startsWith('@')).map(word => word.toLowerCase());
+      savedDeviceCards.set(circuit, [...(savedDeviceCards.get(circuit) ?? []), ...vectors]);
       break;
+    }
     case '.PRINT':
     case '.PLOT':
       // Metadata-only like .save. ngspice-47 numparam leaves their braces
