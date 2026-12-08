@@ -11,10 +11,10 @@ const request = (source: string, options?: SimulationRequestV1['options']): Simu
 });
 
 describe('bounded adaptive-diode WASM transient', () => {
-  it.each([false, true])('compares rectifier grids and all signals (tight=%s)', async tight => {
-    const engine = await createSpiceEngine({ backend: 'spice-ts-wasm', ...(tight ? { maxPoints: 12_000 } : {}) });
+  it('compares rectifier grids and all signals', async () => {
+    const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
     try {
-      const input = request(rectifier, tight ? { reltol: 1e-10, vntol: 1e-13, abstol: 1e-16 } : undefined);
+      const input = request(rectifier);
       const actual = await engine.simulate(input, { requestId: 'rectifier' });
       expect(actual.ok).toBe(true);
       if (!actual.ok) return;
@@ -22,7 +22,7 @@ describe('bounded adaptive-diode WASM transient', () => {
       const a = actual.data.analyses[0];
       const b = (await simulateProtocolV1(input)).analyses[0];
       if (a?.type !== 'tran' || b?.type !== 'tran') throw new Error('Expected transient');
-      expect(a.timeS).toHaveLength(tight ? 10215 : 2008);
+      expect(a.timeS).toHaveLength(2008);
       expect(a.timeS).toHaveLength(b.timeS.length);
       expect(a.timeS.at(-1)).toBe(0.002);
       let maxDelta = 0;
@@ -33,15 +33,8 @@ describe('bounded adaptive-diode WASM transient', () => {
           values.forEach((value, i) => { maxDelta = Math.max(maxDelta, Math.abs(value - b[field][name]![i]!)); });
         }
       }
-      if (tight) {
-        // Expected difference: dense/sparse rounding feeds adaptive LTE decisions.
-        expect(maxDelta).toBeGreaterThan(1e-10);
-        expect(maxDelta).toBeLessThanOrEqual(9e-10);
-        expect(Math.max(...a.timeS.map((time, i) => Math.abs(time - b.timeS[i]!)))).toBeLessThanOrEqual(1.1e-13);
-      } else {
-        expect(a.timeS).toEqual(b.timeS);
-        expect(maxDelta).toBeLessThanOrEqual(1e-12);
-      }
+      expect(a.timeS).toEqual(b.timeS);
+      expect(maxDelta).toBeLessThanOrEqual(1e-12);
     } finally { await engine.close(); }
   });
 
@@ -103,7 +96,15 @@ describe('bounded adaptive-diode WASM transient', () => {
     const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
     try {
       expect(await engine.simulate(request(rectifier, { reltol: 1e-10, vntol: 1e-13, abstol: 1e-16 }), { requestId: 'default-limit' }))
-        .toMatchObject({ ok: false, error: { code: 'RESOURCE_LIMIT', details: { limit: 'maxPoints', configured: 4096, observed: 4097 } } });
+        .toMatchObject({ ok: false, error: { code: 'RESOURCE_LIMIT', details: { limit: 'maxResultPoints', configured: 4096, observed: 4097 } } });
+    } finally { await engine.close(); }
+  });
+
+  it('enforces the backend cap even when maxPoints is raised', async () => {
+    const engine = await createSpiceEngine({ backend: 'spice-ts-wasm', maxPoints: 12_000 });
+    try {
+      expect(await engine.simulate(request(rectifier, { reltol: 1e-10, vntol: 1e-13, abstol: 1e-16 }), { requestId: 'hard-limit' }))
+        .toMatchObject({ ok: false, error: { code: 'RESOURCE_LIMIT', details: { limit: 'maxResultPoints', configured: 4096, observed: 4097 } } });
     } finally { await engine.close(); }
   });
 

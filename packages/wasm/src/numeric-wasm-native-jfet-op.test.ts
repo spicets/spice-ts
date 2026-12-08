@@ -132,6 +132,17 @@ describe('native JFET WASM operating point', () => {
     } finally { await engine.close(); }
   });
 
+  it('validates and simulates a native JFET transient with Euler integration', async () => {
+    const doc = document();
+    doc.analyses = [{ type: 'tran', timestep: 1e-6, stopTime: 1e-4 }];
+    const input = { ...request(doc), options: { integrationMethod: 'euler' as const } };
+    const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
+    try {
+      expect(await engine.validate(input, { requestId: 'euler' })).toMatchObject({ ok: true });
+      expect(await engine.simulate(input, { requestId: 'euler' })).toMatchObject({ ok: true, data: { analyses: [{ type: 'tran' }] } });
+    } finally { await engine.close(); }
+  });
+
   it('rejects invalid and unsupported requests during validation and simulation', async () => {
     const cases: [string, (doc: SpiceTsCircuitDocumentV1) => void][] = [
       ['unknown model', d => { d.circuit.components.at(-1)!.model = 'missing'; }],
