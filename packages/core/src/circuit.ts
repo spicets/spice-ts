@@ -138,6 +138,8 @@ const CELSIUS_TO_KELVIN = 273.15;
  * node/branch mappings, and analysis commands.
  */
 export interface CompiledCircuit {
+  /** Effective circuit temperature in degrees Celsius, or undefined for 27 C. */
+  temperature?: number;
   /** Retained parser expressions, recompiled at the circuit temperature in Celsius. */
   recompileAtTemperature?: (celsius: number) => CompiledCircuit;
   /** Instantiated device models with resolved node indices */
@@ -2919,6 +2921,7 @@ export class Circuit {
 
     return {
       devices, nodeCount, branchCount: branchNames.length,
+      temperature: this._temperature,
       recompileAtTemperature: this.recompileAtTemperature,
       nodeNames, nodeIndexMap, branchNames,
       analyses: this._analyses, poleZeroAnalyses: this._poleZeroAnalyses, models: this._models,
