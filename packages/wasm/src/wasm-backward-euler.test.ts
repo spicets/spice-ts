@@ -43,6 +43,17 @@ it('follows the discrete RC recurrence in text and native requests', async () =>
   } finally { await engine.close(); }
 });
 
+it('enforces the backend point cap on adaptive Euler transients', async () => {
+  const engine = await createSpiceEngine({ backend: 'spice-ts-wasm', maxPoints: 10000 });
+  try {
+    const input = request('V1 in 0 1\nR1 in out 1k\nC1 out 0 1u\n.tran 1u 5m');
+    input.options!.maxTimestep = 1e-6;
+    expect(await engine.simulate(input, { requestId: 'cap' })).toMatchObject({
+      ok: false, error: { code: 'RESOURCE_LIMIT', details: { limit: 'maxResultPoints', configured: 4096, observed: 4097 } },
+    });
+  } finally { await engine.close(); }
+});
+
 it('decays stored energy in an unforced RLC response after the pulse', async () => {
   const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
   try {

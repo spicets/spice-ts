@@ -489,7 +489,7 @@ async function simulateAdaptiveTransient(
   const timeS: number[] = [];
   const voltagesV = Object.fromEntries(compiled.nodeNames.filter(name => !selection || selection.nodes.has(name)).map(name => [name, [] as number[]]));
   const currentsA = Object.fromEntries(compiled.branchNames.filter(name => !selection || selection.branches.has(name)).map(name => [name, [] as number[]]));
-  const resultLimit = options?.limits?.maxResultPoints ?? Infinity;
+  const resultLimit = Math.min(NUMERIC_WASM_LIMITS.maxResultPoints, options?.limits?.maxResultPoints ?? Infinity);
   const append = (step: TransientStep): void => {
     if (step.time < (transient.startTime ?? 0)) return;
     const observed = timeS.length + 1;
@@ -885,7 +885,7 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
       }
     }
   } else if (hasJfet) {
-    if (request.options && Object.keys(request.options).some(key => !['limits', 'gmin', 'reltol', 'vntol', 'abstol', 'maxIterations'].includes(key))) {
+    if (request.options && Object.keys(request.options).some(key => !(key === 'integrationMethod' && nativeAnalysis.type === 'tran') && !['limits', 'gmin', 'reltol', 'vntol', 'abstol', 'maxIterations'].includes(key))) {
       unsupported('native-jfet-options', 'Only operating point solver controls and resource limits are supported');
     }
     if (!['op', 'dc', 'ac', 'tran'].includes(nativeAnalysis.type) || (nativeAnalysis.type === 'op' && Object.keys(nativeAnalysis).some(key => key !== 'type')) ||
