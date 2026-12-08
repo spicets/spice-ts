@@ -38,6 +38,22 @@ ${resistors}M1 ${d} g ${s} 0 DUT L=1u W=10u NRD=${nrd} NRS=${nrs}
 `;
 }
 
+function checkComplex(real: number, imag: number, er: number, ei: number, label = '') {
+  for (const [component, actual, expected] of [['real', real, er], ['imag', imag, ei]] as const) {
+    const abs = Math.abs(actual - expected), rel = abs / Math.max(Math.abs(expected), 1e-30);
+    expect(abs <= 1e-12 || rel <= 1e-6, `${label} ${component}: actual=${actual}, expected=${expected}, abs=${abs}, rel=${rel}`).toBe(true);
+  }
+}
+
+describe('BSIM4 RSH AC parity bounds', () => {
+  it('rejects a masked real-component error against ngspice', () => {
+    expect(() => checkComplex(-3.2590218667579e-09 + 5e-12, -7.9240041453504e-06, -3.2590218667579e-09, -7.9240041453504e-06)).toThrow();
+  });
+  it('rejects an error exceeding both external comparison thresholds', () => {
+    expect(() => checkComplex(7.9240041453504e-06 + 8.4e-12, 0, 7.9240041453504e-06, 0)).toThrow();
+  });
+});
+
 describe('BSIM4 RSH AC', () => {
   for (const polarity of ['n', 'p'] as const) for (const mode of ['zero', 'drain', 'source', 'both'] as const) {
     it(`${polarity}-${mode}: matches ngspice-47 gain and currents and explicit resistors`, async () => {
@@ -59,9 +75,9 @@ describe('BSIM4 RSH AC', () => {
         if (abs > errors[j].maxAbs) { errors[j].maxAbs = abs; errors[j].maxAbsFrequency = rows[i][0]; }
         if (rel > errors[j].maxRel) { errors[j].maxRel = rel; errors[j].maxRelFrequency = rows[i][0]; }
         // Existing BSIM4 AC bound, body-resistance.test.ts: 1e-12 absolute OR 1e-6 relative.
-        expect(abs <= 1e-12 || rel <= 1e-6, `${polarity}-${mode} vector ${j} at ${rows[i][0]} Hz: ${abs}, ${rel}`).toBe(true);
+        checkComplex(real, imag, er, ei, `${polarity}-${mode} native vector ${j} at ${rows[i][0]} Hz`);
         const [xr, xi] = complex(other[j][index]);
-        expect(Math.hypot(real - xr, imag - xi)).toBeLessThanOrEqual(1e-12 + 1e-6 * Math.hypot(xr, xi));
+        checkComplex(real, imag, xr, xi, `${polarity}-${mode} external vector ${j} at ${rows[i][0]} Hz`);
       }
       for (const name of ['d', 'g', 'vdd']) expect(result.dc!.voltage(name)).toBeCloseTo(external.dc!.voltage(name), 10);
       for (const name of ['Vg', 'Vdd']) expect(result.dc!.current(name)).toBeCloseTo(external.dc!.current(name), 10);
