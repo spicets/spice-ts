@@ -189,7 +189,7 @@ describe('ngspice-47 resistor card forms (#498)', () => {
 
   it.each([
     // Instance TEMP/DTEMP are simulated since #846 (pspice-model-temperature-846.test.ts).
-    ['PSpice T_REL_LOCAL model parameter', 'R1 1 0 rx\n.model rx RES(R=1k T_REL_LOCAL=5)', 'T_REL_LOCAL'],
+    ['unknown RES model parameter', 'R1 1 0 rx\n.model rx RES(R=1k FOO=5)', 'FOO'],
     ['unknown instance keyword', 'R1 1 0 1k foo=1', 'FOO'],
     ['unknown model parameter', 'R1 1 0 rx\n.model rx r r=1k xyz=2', 'XYZ'],
   ])('rejects %s with a typed error', (_label, card, parameter) => {
