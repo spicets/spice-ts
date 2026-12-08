@@ -247,7 +247,6 @@ R2 2 0 1k
   });
 
   it.each([
-
     '.control\nspec 10 1000 10 v(1)\n.endc',
   ])('rejects unsupported semantic/control directives: %s', netlist => {
     expect(() => parse(netlist)).toThrow();
