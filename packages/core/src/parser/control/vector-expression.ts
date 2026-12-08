@@ -54,6 +54,9 @@ export interface ExpressionEnvironment {
   degrees(): boolean;
   /** Current plot scale, including `setscale` on constructed vectors. */
   scale?(): ControlVector | undefined;
+  /** Current scale of the plot containing the resolved vector. */
+  sourceScale?(vector: ControlVector): ControlVector | undefined;
+  interpolationDegree?(): number;
   /** FFT functions also publish a named scale vector in the current plot. */
   spectralTransform?(name: 'fft' | 'ifft', arg: ControlVector): ControlVector;
   /** mtimeavgwindow, or ten times the circuit's transient output timestep. */
@@ -534,7 +537,7 @@ function evaluateLogarithm(arg: ControlVector, { errorName, real }: Logarithm): 
 
 /** Functions of ngspice's front end that spice-ts deliberately does not evaluate. */
 const UNSUPPORTED_FUNCTIONS = new Set([
-  'interpolate', 'sum',
+  'sum',
   'rnd', 'poisson', 'exponential',
 ]);
 
@@ -553,6 +556,40 @@ function continuousPhase(arg: ControlVector, unwrap: boolean, degrees: boolean):
     result[i] = last * factor;
   }
   return realVector('result', result, arg.scale);
+}
+
+/** ngspice-47 cx_interpolate and ft_interpolate, default polydegree=1. */
+function interpolate(arg: ControlVector, target: ControlVector | undefined): ControlVector {
+  const source = arg.scale;
+  if (!source || !target) throw new ExpressionError('interpolate() needs source and current plot scales');
+  if (isComplex(source) || isComplex(target)) throw new ExpressionError('interpolate() needs real scales');
+  if (isComplex(arg)) throw new ExpressionError('interpolate() argument has complex data');
+  if (arg.dims && arg.dims.length > 1) throw new ExpressionError('interpolate() does not support multidimensional vectors');
+  const x = source.re;
+  const t = target.re;
+  if (x.length !== arg.re.length) throw new ExpressionError('interpolate() source scale lengths do not match');
+  if (x.length < 2 || t.length < 2) throw new ExpressionError('interpolate() scale lengths too small');
+  const increasing = x[0] < x[1];
+  const monotonic = (values: Float64Array): boolean => {
+    const up = values[0] < values[1];
+    return values.every((value, i) => i === 0 || (values[i - 1] < value) === up);
+  };
+  if (!monotonic(x) || !monotonic(t)) throw new ExpressionError('interpolate() scale not monotonic');
+  const values = new Float64Array(t.length);
+  let segment = 0;
+  while (segment < x.length - 2 && (increasing ? x[segment + 1] < t[0] : x[segment + 1] > t[0])) segment++;
+  let next = 0;
+  while (segment < x.length - 1 && next < t.length) {
+    const width = x[segment + 1] - x[segment];
+    if (width === 0) throw new ExpressionError('interpolate() has duplicate source scale points');
+    while (next < t.length && (increasing ? t[next] <= x[segment + 1] : t[next] >= x[segment + 1])) {
+      values[next] = arg.re[segment] + (t[next] - x[segment]) * (arg.re[segment + 1] - arg.re[segment]) / width;
+      next++;
+    }
+    segment++;
+  }
+  if (next < t.length) values[t.length - 1] = arg.re[arg.re.length - 1];
+  return realVector('result', values, target);
 }
 
 /** ngspice-47 cmath2.c:323-362,465-516: cumulative average, but a scalar
@@ -702,6 +739,17 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
   }
   if (node.args.length !== 1) {
     throw new ExpressionError(`unknown function '${node.name}' with ${node.args.length} arguments`);
+  }
+  if (node.name === 'interpolate') {
+    if (!env.sourceScale) throw new UnsupportedExpressionFeature('interpolate', 'interpolate() needs a plot context');
+    if ((env.interpolationDegree?.() ?? 1) !== 1) {
+      throw new UnsupportedExpressionFeature('interpolate', 'interpolate() supports only polydegree=1');
+    }
+    const sourceEnv: ExpressionEnvironment = { ...env, lookup: name => {
+      const vector = env.lookup(name);
+      return { ...vector, scale: env.sourceScale!(vector) };
+    } };
+    return interpolate(evaluateVectorExpression(node.args[0], sourceEnv), env.scale?.());
   }
   const arg = evaluateVectorExpression(node.args[0], env);
   if (node.name === 'sunif' || node.name === 'sgauss') {
