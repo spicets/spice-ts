@@ -1510,6 +1510,12 @@ class ControlInterpreter {
       lookup: name => this.lookup(name),
       random: this.host.random?.bind(this.host),
       scale: () => this.current.scale,
+      sourceScale: vector => this.plots.find(plot =>
+        Array.from(plot.vectors.values()).includes(vector))?.scale,
+      interpolationDegree: () => {
+        const degree = this.variables.get('polydegree');
+        return typeof degree === 'string' ? parseControlNumber(degree) ?? 1 : 1;
+      },
       spectralTransform: (name, arg) => this.spectralTransform(name, arg),
       movingAverageWindow: () => {
         const setting = this.variables.get('mtimeavgwindow');
