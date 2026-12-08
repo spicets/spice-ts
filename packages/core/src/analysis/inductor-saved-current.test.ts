@@ -70,8 +70,8 @@ L1 n 0 100m m=2
     expect([...sweep.deviceVectors.get('@l1[i]')!]).toEqual([...sweep.current('L1')]);
   });
 
-  it('still rejects unrelated devices without a saved current readout', async () => {
-    await expect(simulate('unsupported\n.option savecurrents\nV1 n 0 0\nL1 n 0 1m\nC1 n 0 1n\n.dc V1 0 1 1\n.end'))
-      .rejects.toThrow(/savecurrents.*C1/i);
+  it('saves capacitor current alongside inductor current', async () => {
+    const result = await simulate('currents\n.option savecurrents\nV1 in 0 0\nR1 in n 1k\nL1 n 0 1m\nC1 n 0 1n\n.dc V1 0 1 1\n.end');
+    expect([...result.dcSweep!.deviceVectors.get('@c1[i]')!]).toEqual([0, 0]);
   });
 });

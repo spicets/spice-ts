@@ -220,15 +220,21 @@ function solveCompiledAnalyses(
 
   for (const analysis of compiled.analyses) {
     const run: SimulationResult = result.analyses ? { warnings: [] } : result;
-    if (options.savecurrents && !['dc', 'tran'].includes(analysis.type)) {
+    if (options.savecurrents && !['op', 'dc', 'tran'].includes(analysis.type)) {
       throw new InvalidCircuitError(`.option savecurrents is not supported for '${analysis.type}' analyses`);
     }
     switch (analysis.type) {
       case 'op': {
         const opts = resolveOptions(options);
-        const { result: dcResult } = solveDCOperatingPoint(
+        const { result: dcResult, assembler } = solveDCOperatingPoint(
           compiled, opts, undefined, convergence, 'operating-point', guard,
         );
+        for (const name of savedDeviceVectors) {
+          const match = /^@([^\s[\]]+)\[([^\s[\]]+)\]$/.exec(name);
+          const values = match && deviceOutputVector({ devices: compiled.devices, solution: assembler.solution,
+            nodeCount: compiled.nodeCount, deviceGmin: opts.gmin }, match[1], match[2]);
+          if (values) dcResult.deviceVectors.set(name, Float64Array.from(values));
+        }
         guard?.recordResultPoint();
         result.dc = run.dc = dcResult;
         break;

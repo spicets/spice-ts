@@ -46,6 +46,12 @@ export class LinearReactiveTruncation {
     return this.state.size === 0;
   }
 
+  capacitorCurrent(device: Capacitor): number {
+    const index = this.capacitors.indexOf(device);
+    if (index < 0) throw new Error(`Unknown capacitor: ${device.name}`);
+    return this.state.acceptedChargeCurrent(index);
+  }
+
   /**
    * Record an accepted point. `integration` is the rule of the step that
    * reached it; absent for the initial point, whose charges are at rest.

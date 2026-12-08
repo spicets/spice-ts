@@ -4,6 +4,7 @@ import type { SimulationResult } from './results.js';
 import type { DeviceModel } from './devices/device.js';
 import { Resistor } from './devices/resistor.js';
 import { Inductor } from './devices/inductor.js';
+import { Capacitor } from './devices/capacitor.js';
 import { Diode } from './devices/diode.js';
 import { VDMOS } from './devices/vdmos.js';
 import { MOSFET } from './devices/mosfet.js';
@@ -24,7 +25,7 @@ export function savedCurrentVectors(
   for (const device of compiled.devices) {
     const parameter = device instanceof CurrentSource ? 'current'
       : device instanceof Diode ? 'id'
-        : device instanceof Resistor || device instanceof Inductor || device instanceof VoltageSource
+        : device instanceof Resistor || device instanceof Inductor || device instanceof Capacitor || device instanceof VoltageSource
           || device instanceof BehavioralCurrentSource || device instanceof BehavioralVoltageSource ? 'i'
           : undefined;
     if (parameter === undefined) {
@@ -47,6 +48,8 @@ export interface ControlOperatingState {
   readonly solution: Float64Array;
   readonly nodeCount: number;
   readonly deviceGmin?: number;
+  readonly capacitorCurrent?: (device: Capacitor) => number;
+  readonly transient?: boolean;
 }
 
 /** The operating state left by one analysis, or undefined when it leaves none spice-ts can read. */
@@ -79,7 +82,7 @@ export function controlOperatingState(
     const { voltages, currents } = result.transient;
     filled = fill(name => voltages.get(name)?.at(-1), name => currents.get(name)?.at(-1));
   }
-  return filled ? { devices: compiled.devices, solution, nodeCount } : undefined;
+  return filled ? { devices: compiled.devices, solution, nodeCount, transient: directive.type === 'tran' } : undefined;
 }
 
 /**
@@ -107,6 +110,10 @@ export function deviceOutputVector(
   const { solution, nodeCount } = state;
   const voltage = (node: number): number => (node >= 0 ? solution[node] : 0);
   const branch = (index: number): number => solution[nodeCount + index];
+  if (device instanceof Capacitor && key === 'i') {
+    if (state.capacitorCurrent) return [state.capacitorCurrent(device)];
+    return state.transient ? undefined : [0];
+  }
   if (device instanceof Inductor && key === 'i') return [branch(device.branchIndex)];
   if (device instanceof Diode && (key === 'id' || key === 'i')) {
     return [device.noiseOperatingPoint(solution, state.deviceGmin).current];

@@ -159,7 +159,8 @@ op
 let x = ${expression}
 .endc
 .end`;
-    for (const expression of ['@c1[i]', '@i9[current]']) {
+    expect((await simulate(deck('@c1[i]'))).control).toBeDefined();
+    for (const expression of ['@i9[current]']) {
       const error = await simulate(deck(expression)).then(() => undefined, (caught: unknown) => caught);
       expect(error).toBeInstanceOf(UnsupportedControlCommandError);
     }
