@@ -75,7 +75,7 @@ import { bindParameterRandom, parameterRandom } from './parser/statistical-funct
 import { parseNumber, tokenizeLine, tokenizeNetlist } from './parser/tokenizer.js';
 import { formatNumber } from './netlist-number.js';
 import { evaluateSubcircuitParams } from './subcircuit-params.js';
-import { formatNumber as formatNumparamNumber, substituteExpressions } from './parser/preprocessor.js';
+import { formatNumber as formatNumparamNumber, selectSubcircuitConditionals, substituteExpressions } from './parser/preprocessor.js';
 import { isPspiceSwitchModel, translatePspiceSwitchModel } from './parser/pspice-switch.js';
 import { parseModelCard } from './parser/model-parser.js';
 import { assertDeviceModelType, normalizeModelType } from './parser/model-type.js';
@@ -3885,16 +3885,17 @@ export class Circuit {
       ...line,
       lineNumber: def.bodyLines?.[line.lineNumber - 1] ?? line.lineNumber,
     }));
-    const { lines: parsedLines, definitions } = splitNestedSubcircuits(bodyLines);
+    const { lines: unselectedLines, definitions } = splitNestedSubcircuits(bodyLines);
 
     // Model expressions read the same dependency-ordered instance scope as
     // element expressions, including .params written below the .model (#882).
     evaluateSubcircuitParams(
-      parsedLines.filter(({ tokens }) => tokens[0]?.toUpperCase() === '.PARAM')
+      unselectedLines.filter(({ tokens }) => tokens[0]?.toUpperCase() === '.PARAM')
         .map(({ tokens, lineNumber, raw }) => ({ content: tokens.slice(1).join(' '), line: lineNumber, raw })),
       localParams,
       overrides,
     );
+    const parsedLines = selectSubcircuitConditionals(unselectedLines, localParams);
 
     // ngspice-47 subckt.c modtranslate: a .model card in the body becomes a
     // per-instance model `<instance>:<name>`, and the body's device cards (and

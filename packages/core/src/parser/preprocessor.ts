@@ -444,6 +444,49 @@ function guardSelected(guard: BranchGuard[] | undefined, selected: number[]): bo
   return guard === undefined || guard.every(({ block, branch }) => selected[block] === branch);
 }
 
+/** Select element cards after resolving an instance's parameter scope. */
+export function selectSubcircuitConditionals<T extends { raw: string; lineNumber: number }>(
+  lines: readonly T[], params: ParameterScope,
+): T[] {
+  const state = newCollectState();
+  const guards: (BranchGuard[] | undefined)[] = [];
+  for (const line of lines) {
+    const trimmed = line.raw.trim();
+    const card = CONDITIONAL_CARD.exec(trimmed);
+    if (card) {
+      recordConditional(state, card[1].toLowerCase(), trimmed, line.lineNumber);
+      guards.push(undefined);
+    } else guards.push(currentGuard(state));
+  }
+  const open = state.openBlocks[0];
+  if (open !== undefined) {
+    const block = state.blocks[open];
+    throw new ParseError('Unterminated .if block: missing .endif', block.line, block.context);
+  }
+  const selected = state.blocks.map(block => {
+    let chosen = -1;
+    for (const [index, branch] of block.branches.entries()) {
+      let taken = true;
+      if (branch.condition !== undefined) {
+        try {
+          const expression = conditionExpression(branch.condition);
+          if (/\b(?:v|i|agauss|gauss|aunif|unif|limit|random|sgauss)\s*\(/i.test(expression) || /\b(?:time|temper)\b/i.test(expression)) {
+            throw new Error('Unsupported non-static subcircuit condition');
+          }
+          const value = evaluateExpression(expression, params);
+          if (!Number.isFinite(value)) throw new Error('Non-finite subcircuit condition');
+          taken = value !== 0;
+        } catch (error) {
+          throw toParseError(error, branch.line, branch.context);
+        }
+      }
+      if (taken && chosen === -1) chosen = index;
+    }
+    return chosen;
+  });
+  return lines.filter((line, index) => !CONDITIONAL_CARD.test(line.raw.trim()) && guardSelected(guards[index], selected));
+}
+
 /**
  * Expand `.func` calls in every netlist card, each with the functions visible
  * in its subcircuit scope (inner definitions shadow outer ones).
@@ -896,6 +939,7 @@ function* collectStatements(
   const { definitions, statements } = state;
   const lines = netlist.split('\n');
   let inSubckt = 0;
+  const subcktConditions: CollectState[] = [];
   let inControl = false;
   let inOutputCard = false;
   const foldedCallContinuations = new Set<number>();
@@ -974,10 +1018,9 @@ function* collectStatements(
     const conditional = inControl ? null : CONDITIONAL_CARD.exec(trimmed);
     if (conditional) {
       if (inSubckt > 0) {
-        throw new ParseError(
-          '.if inside .subckt is not supported: spice-ts evaluates .if/.elseif/.else/.endif only at the top level',
-          lineNumber, trimmed,
-        );
+        recordConditional(subcktConditions[inSubckt - 1], conditional[1].toLowerCase(), trimmed, lineNumber);
+        passThrough();
+        continue;
       }
       recordConditional(state, conditional[1].toLowerCase(), trimmed, lineNumber);
       blank();
@@ -991,17 +1034,31 @@ function* collectStatements(
     // Track .subckt nesting — don't evaluate params inside subcircuits
     // (ngspice-47 keeps a subcircuit defined inside an unselected branch).
     if (upper.startsWith('.SUBCKT ')) {
+      if (inSubckt > 0 && subcktConditions[inSubckt - 1].openBlocks.length) {
+        throw new ParseError('Subcircuit definitions inside conditional branches are unsupported', lineNumber, trimmed);
+      }
       inSubckt++;
+      subcktConditions.push(newCollectState());
       passThrough();
       state.functionScopes.push({ parent: scope, functions: new Map() });
       state.scopeStack.push(state.functionScopes.length - 1);
       continue;
     }
     if (upper.startsWith('.ENDS')) {
+      const local = subcktConditions.pop();
+      const open = local?.openBlocks[0];
+      if (open !== undefined) {
+        const block = local!.blocks[open];
+        throw new ParseError('Unterminated .if block: missing .endif', block.line, block.context);
+      }
       inSubckt--;
       passThrough();
       if (state.scopeStack.length > 1) state.scopeStack.pop();
       continue;
+    }
+
+    if (inSubckt > 0 && subcktConditions[inSubckt - 1].openBlocks.length && trimmed.startsWith('.')) {
+      throw new ParseError('Non-element cards inside subcircuit conditional branches are unsupported', lineNumber, trimmed);
     }
 
     // `.func`, and a `.param` card defining a function (`.param f(x) = ...`, #870).
