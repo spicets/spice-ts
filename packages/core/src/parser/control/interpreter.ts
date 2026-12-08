@@ -825,7 +825,7 @@ class ControlInterpreter {
     const params = new Map<string, number>();
     for (const word of words) {
       const [key, value] = word.split('=');
-      if (value === undefined || !['start', 'stop', 'step', 'lin', 'len', 'log', 'dec', 'oct', 'center', 'span'].includes(key.toLowerCase())) {
+      if (value === undefined || !['start', 'stop', 'step', 'lin', 'len', 'log', 'dec', 'oct', 'center', 'span', 'unif', 'gauss', 'mean', 'sd'].includes(key.toLowerCase())) {
         throw new UnsupportedControlCommandError('compose', `compose parameter '${word}' is not supported`, line.lineNumber, line.text);
       }
       params.set(key.toLowerCase() === 'len' ? 'lin' : key.toLowerCase(), this.evaluate(value, line).re[0]);
@@ -843,11 +843,26 @@ class ControlInterpreter {
     const step = params.get('step');
     const count = params.get('lin');
     const log = params.get('log');
-    if (['lin', 'log', 'dec', 'oct'].filter(key => params.has(key)).length > 1 || step === 0) {
+    if (['lin', 'log', 'dec', 'oct', 'unif', 'gauss'].filter(key => params.has(key)).length > 1 || step === 0) {
       throw new ControlScriptError('compose requires one spacing mode and a nonzero step', line.lineNumber, line.text);
     }
     let values: number[];
-    if (log !== undefined || params.has('dec') || params.has('oct')) {
+    if (params.has('unif') || params.has('gauss')) {
+      const gaussian = params.has('gauss');
+      const points = Math.trunc(params.get(gaussian ? 'gauss' : 'unif')!);
+      if (points < 1 || points > 1_000_000) throw new ControlScriptError('compose has invalid or excessive length', line.lineNumber, line.text);
+      if (!this.host.random) throw new ControlScriptError('compose needs a random context', line.lineNumber, line.text);
+      let mean = params.get('mean') ?? (gaussian ? 0 : 0.5);
+      let width = gaussian ? (params.get('sd') ?? 1) : (span ?? 1);
+      if (!gaussian && (start !== undefined || stop !== undefined)) {
+        if (start === undefined || stop === undefined || params.has('mean') || span !== undefined) {
+          throw new ControlScriptError('compose uniform bounds must be paired and cannot be mixed with mean or span', line.lineNumber, line.text);
+        }
+        mean = (start + stop) / 2;
+        width = Math.abs(stop - start);
+      }
+      values = Array.from({ length: points }, () => mean + width * (gaussian ? 1 : 0.5) * this.host.random!(gaussian, false));
+    } else if (log !== undefined || params.has('dec') || params.has('oct')) {
       const dec = params.get('dec');
       const oct = params.get('oct');
       const density = Math.trunc((log ?? dec ?? oct)!);
