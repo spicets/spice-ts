@@ -42,7 +42,7 @@ describe('BSIM4 RSH with explicitly given NRD/NRS', () => {
     console.info(`${item.deck}: ${JSON.stringify({ maxAbs, maxRel, maxIdRel, maxInternalRel })}`);
     expect(failures).toEqual([]);
   });
-  for (const analysis of ['.tran 1n 10n', '.ac dec 1 1k 1meg']) it(`guards unvalidated series analysis ${analysis}`, () => {
+  for (const analysis of ['.tran 1n 10n']) it(`guards unvalidated series analysis ${analysis}`, () => {
     const deck = readFileSync(new URL('symmetric.cir', base), 'utf8').replace('\n.op\n', `\n${analysis}\n`);
     expect(() => parse(deck).compile()).toThrow(UnsupportedModelParameterError);
   });

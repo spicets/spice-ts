@@ -107,7 +107,7 @@ export class BSIM4 implements DeviceModel {
   }
   assertAnalyses(analyses: readonly string[]): void {
     for (const analysis of analyses) {
-      if ((analysis === 'tran' || analysis === 'ac') && this.seriesResistance.some(r => r > 0)) this.unsupported('RSH series nodes: ' + analysis);
+      if (analysis === 'tran' && this.seriesResistance.some(r => r > 0)) this.unsupported('RSH series nodes: ' + analysis);
       if (analysis === 'tran') this.terminalCharges(() => 0);
       else if (analysis !== 'op' && analysis !== 'dc' && analysis !== 'ac') this.unsupported(analysis);
     }
