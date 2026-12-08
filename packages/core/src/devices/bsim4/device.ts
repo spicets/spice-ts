@@ -107,7 +107,8 @@ export class BSIM4 implements DeviceModel {
   }
   assertAnalyses(analyses: readonly string[]): void {
     for (const analysis of analyses) {
-      if (analysis === 'tran' && this.seriesResistance.some(r => r > 0)) this.unsupported('RSH series nodes: ' + analysis);
+      if (analysis === 'tran' && this.seriesResistance.some(r => r > 0)
+        && (this.instance.values.rgatemod !== 0 || this.instance.values.rbodymod !== 0)) this.unsupported('RSH series nodes with RGATEMOD/RBODYMOD: tran');
       if (analysis === 'tran') this.terminalCharges(() => 0);
       else if (analysis !== 'op' && analysis !== 'dc' && analysis !== 'ac') this.unsupported(analysis);
     }
@@ -155,7 +156,6 @@ export class BSIM4 implements DeviceModel {
   }
   resetTransient(): void { this.chargeState.reset(); }
   private terminalCharges(read: (node: number) => number) {
-    if (this.seriesResistance.some(r => r > 0)) this.unsupported('RSH series nodes: tran');
     const p = this.model.values.type;
     // RGATEMOD=1/2 store intrinsic and overlap charge at GP (b4ld.c),
     // behind the static/nonlinear gate resistor. Only RGATEMOD=3 splits

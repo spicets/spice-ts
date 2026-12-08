@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../../simulate.js';
-import { parse } from '../../parser/index.js';
-import { UnsupportedModelParameterError } from '../../errors.js';
+
 
 // Self-authored decks and vectors, distributed under the repository licence.
 // Generated with ngspice-47, BSIM4 4.8.3, using the identical circuit below:
@@ -84,7 +83,4 @@ describe('BSIM4 RSH AC', () => {
       console.info(`${polarity}-${mode}: ${JSON.stringify(errors)}`);
     });
   }
-  it('continues rejecting RSH transient with a typed error', () => {
-    expect(() => parse(deck('n', 'both').replace('.ac dec 1 10meg 1gig', '.tran 1n 10n')).compile()).toThrow(UnsupportedModelParameterError);
-  });
 });
