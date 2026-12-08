@@ -353,7 +353,7 @@ class ControlInterpreter {
         this.circuitRemoved = !this.host.removeCircuit();
         this.transientTask = undefined;
         return;
-      case 'op': case 'dc': case 'ac': case 'tran': case 'noise': case 'sp': case 'sens': case 'pz': {
+      case 'op': case 'dc': case 'ac': case 'tran': case 'noise': case 'sp': case 'sens': case 'pz': case 'tf': {
         const tokens = tokenizeNetlist(text)[0]?.tokens ?? [];
         const run = this.host.runAnalysis([`.${name.toUpperCase()}`, ...tokens.slice(1)], line, [...this.savedDeviceVectors]);
         this.recordRun(run);
@@ -1379,6 +1379,16 @@ class ControlInterpreter {
   private plotFor(run: ControlHostRun, saves: Set<string>): Plot {
     const { directive, result } = run;
     switch (directive.type) {
+      case 'tf': {
+        const plot = this.newPlot('tf', 'Transfer Function', undefined, saves);
+        const tf = result.transferFunction;
+        if (tf) {
+          plot.vectors.set('transfer_function', scalar(tf.transfer, 'transfer_function'));
+          plot.vectors.set('input_impedance', scalar(tf.inputResistance, 'input_impedance'));
+          plot.vectors.set('output_impedance', scalar(tf.outputResistance, 'output_impedance'));
+        }
+        return plot;
+      }
       case 'pz': {
         const plot = this.newPlot('pz', 'Pole-Zero Analysis', undefined, saves);
         for (const [kind, roots] of [['pole', result.poleZero?.poles], ['zero', result.poleZero?.zeros]] as const) {

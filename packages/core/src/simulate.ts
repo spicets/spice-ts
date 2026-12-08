@@ -426,8 +426,18 @@ function simulateControlScript(
       : options.sourcePath.replace(/\\/g, '/').replace(/[^/]*$/, '').replace(/\/$/, '') || (options.sourcePath.startsWith('/') ? '/' : '.'),
     writeFile: options?.writeControlFile,
     runAnalysis(tokens, line, saves) {
-      const directive = parseControlAnalysisCard(tokens, line.lineNumber, line.text);
+      // The .tf parser inspects the original card to detect empty comma fields.
+      const context = tokens[0] === '.TF' ? `.${line.text}` : line.text;
+      const directive = parseControlAnalysisCard(tokens, line.lineNumber, context);
       if (directive.type === 'pz') return { directive, result: solve([], [directive], saves) };
+      if (directive.type === 'tf') {
+        try {
+          return { directive, result: solve([directive], [], saves) };
+        } catch (error) {
+          if (error instanceof InvalidCircuitError) throw new ControlScriptError(error.message, line.lineNumber, line.text);
+          throw error;
+        }
+      }
       return { directive, result: solve([directive], [], saves) };
     },
     runDeck(line, saves) {

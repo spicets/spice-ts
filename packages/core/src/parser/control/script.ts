@@ -26,7 +26,7 @@ export interface ControlScript {
 }
 
 /** Analysis commands; each runs one analysis and creates one plot (noise: two). */
-export const CONTROL_ANALYSIS_COMMANDS = new Set(['op', 'dc', 'ac', 'tran', 'noise', 'sp', 'sens', 'pz']);
+export const CONTROL_ANALYSIS_COMMANDS = new Set(['op', 'dc', 'ac', 'tran', 'noise', 'sp', 'sens', 'pz', 'tf']);
 
 /**
  * Commands that only format, display, save or report already-computed vectors,
@@ -54,7 +54,6 @@ const UNSUPPORTED_REASONS: Record<string, string> = {
   spec: 'the spec spectral command is not implemented (fft and psd are)',
   source: 'sourcing further netlists or scripts is not implemented',
   shell: 'shell commands are not executed',
-  tf: 'control-language transfer-function analysis is not implemented',
   disto: 'control-language distortion analysis is not implemented',
   pss: 'periodic steady-state analysis is not implemented',
   hbosc: 'harmonic-balance oscillator analysis is not implemented',
@@ -66,7 +65,7 @@ const STRUCTURE_KEYWORDS = new Set(['if', 'else', 'end', 'endif', 'while', 'dowh
 
 /** The contract text listed in an unsupported-command error. */
 const CONTRACT = 'spice-ts executes the analyses op/dc/ac/tran/noise/run, set/unset, let/unlet, define, alter/altermod/alterparam, reset/mc_source, '
-  + 'option, setplot/destroy, remzerovec, compose, reshape, transpose, strcmp, setscale, meas, linearize, cutout, fft, psd, fourier, the sp and sens analyses, if/else/end, while/dowhile/repeat/foreach/break/continue, label/goto, '
+  + 'option, setplot/destroy, remzerovec, compose, reshape, transpose, strcmp, setscale, meas, linearize, cutout, fft, psd, fourier, the sp, sens, pz and tf analyses, if/else/end, while/dowhile/repeat/foreach/break/continue, label/goto, '
   + 'and treats output-only commands (echo, print, plot, write, wrdata, save, ...) and batch-mode edit as no-ops';
 
 /** Lower-cased command word of a control line. */
