@@ -116,11 +116,11 @@ export function deviceOutputVector(
   if (device instanceof VDMOS && (key === 'id' || key === 'cgd' || key === 'cgs' || key === 'cds')) {
     return [device.outputOperatingPoint(solution)[key]];
   }
-  if (device instanceof Resistor && key === 'i') {
+  if (device instanceof Resistor && (key === 'i' || key === 'p')) {
     const [positive, negative] = device.nodes;
-    return [device.branchIndex !== undefined
-      ? branch(device.branchIndex)
-      : (voltage(positive) - voltage(negative)) * device.conductance];
+    const drop = voltage(positive) - voltage(negative);
+    const current = device.branchIndex !== undefined ? branch(device.branchIndex) : drop * device.conductance;
+    return [key === 'p' ? drop * current : current];
   }
   if (device instanceof CurrentSource && key === 'current') {
     return device.lastCurrent === undefined ? undefined : [device.lastCurrent];
