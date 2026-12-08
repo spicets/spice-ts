@@ -32,6 +32,7 @@ import {
   UnsupportedCircuitModelTypeError,
 } from '../errors.js';
 import { parseTitlelessAsync } from '../parser/index.js';
+import { parseBehavioralExpression } from '../parser/behavioral-expression.js';
 import { VOLTAGE_SOURCE_MULTIPLIER_ERROR } from '../parser/waveform-parser.js';
 import type { ACResult, DCSweepResult, DCResult, SimulationResult, StepResult, TransientResult } from '../results.js';
 import { simulate } from '../simulate.js';
@@ -482,7 +483,12 @@ function coreOptions(options?: SimulationOptionsV1): SimulationOptions {
 export function circuitFromDocument(document: SpiceTsCircuitDocumentV1): Circuit {
   const circuit = new Circuit();
   for (const model of document.models) circuit.addModel(coreModel(model));
-  for (const subcircuit of document.subcircuits) circuit.addSubcircuit(coreSubcircuit(subcircuit));
+  for (const [index, subcircuit] of document.subcircuits.entries()) {
+    for (const [componentIndex, component] of subcircuit.components.entries()) {
+      if (component.type.toUpperCase() === 'B') invalidNativeField(`/input/document/subcircuits/${index}/components/${componentIndex}/type`);
+    }
+    circuit.addSubcircuit(coreSubcircuit(subcircuit));
+  }
   for (const [index, component] of document.circuit.components.entries()) {
     if (component.type.toUpperCase() === 'V') {
       for (const field of ['portnum', 'z0']) {
@@ -491,7 +497,7 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1): Circuit
           || field === 'portnum' && !Number.isInteger(value))) invalidNativeField(`/input/document/circuit/components/${index}/params/${field}`);
       }
     }
-    addComponent(circuit, component);
+    addComponent(circuit, component, `/input/document/circuit/components/${index}`);
   }
   for (const [index, analysis] of document.analyses.entries()) {
     if (analysis.type === 'sens') {
@@ -646,12 +652,36 @@ function addAnalysis(circuit: Circuit, analysis: NativeAnalysisV1): void {
   }
 }
 
-function addComponent(circuit: Circuit, component: CircuitComponentV1): void {
+function addComponent(circuit: Circuit, component: CircuitComponentV1, path?: string): void {
+  if (component.type.toUpperCase() === 'B' && path) {
+    if (!Array.isArray(component.ports) || component.ports.length !== 2
+      || component.ports.some(port => !port || typeof port.net !== 'string' || !port.net.trim())) invalidNativeField(`${path}/ports`);
+    if (!component.params || typeof component.params !== 'object' || Array.isArray(component.params)) invalidNativeField(`${path}/params`);
+  }
   const p = component.params;
   const nodes = component.ports.map(port => port.net);
   const named = (name: string, fallback: number): string => component.ports.find(port => port.name === name)?.net ?? nodes[fallback]!;
   const model = component.model ?? stringParam(p, 'modelName');
   switch (component.type.toUpperCase()) {
+    case 'B': {
+      if (!path) throw new InvalidCircuitError('Native behavioral sources in subcircuits are not supported');
+      for (const key of Object.keys(component)) {
+        if (!['type', 'id', 'name', 'ports', 'params', 'model', 'subcircuit'].includes(key)) invalidNativeField(`${path}/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`);
+      }
+      if (p.kind !== 'voltage' && p.kind !== 'current') invalidNativeField(`${path}/params/kind`);
+      if (typeof p.expression !== 'string' || !p.expression.trim()) invalidNativeField(`${path}/params/expression`);
+      for (const key of Object.keys(p)) {
+        if (key !== 'kind' && key !== 'expression') invalidNativeField(`${path}/params/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`);
+      }
+      if (component.model !== undefined) invalidNativeField(`${path}/model`);
+      if (component.subcircuit !== undefined) invalidNativeField(`${path}/subcircuit`);
+      let expression;
+      try { expression = parseBehavioralExpression(p.expression); }
+      catch { invalidNativeField(`${path}/params/expression`); }
+      if (p.kind === 'voltage') circuit.addBehavioralVoltageSource(component.name, nodes[0]!, nodes[1]!, expression);
+      else circuit.addBehavioralCurrentSource(component.name, nodes[0]!, nodes[1]!, expression);
+      break;
+    }
     case 'R': circuit.addResistor(component.name, named('p', 0), named('n', 1), numberParam(p, 'resistance')); break;
     case 'C': circuit.addCapacitor(component.name, named('p', 0), named('n', 1), optionalNumber(p, 'capacitance'), model, numberParamsExcept(p, ['capacitance', 'modelName'])); break;
     case 'L': circuit.addInductor(component.name, named('p', 0), named('n', 1), optionalNumber(p, 'inductance'), model, numberParamsExcept(p, ['inductance', 'modelName'])); break;

@@ -16,3 +16,20 @@ This subpath has no runtime dependencies and does not import the simulator entry
 It supersedes the standalone `@spice-ts/protocol@0.3.0` package without changing protocol v1.
 Import JSON documents from `@spice-ts/core/protocol/schemas/*` and
 `@spice-ts/core/protocol/fixtures/*`.
+
+## Native behavioral sources
+
+In a native `spice-ts` document's top-level `circuit.components`, a B source
+uses the generic component shape, for example:
+
+```json
+{"type":"B","id":"B1","name":"B1","ports":[{"name":"p","net":"out"},{"name":"n","net":"0"}],"params":{"kind":"voltage","expression":"v(in)*v(in)+1"}}
+```
+
+The two ports are ordered positive then negative. `kind` is `voltage` or
+`current`; current flows from positive to negative. `expression` uses the
+core SPICE behavioral-expression syntax. Only `kind` and `expression` are
+accepted in `params`; instance options, models and native subcircuit B sources
+are not supported. OP and DC sweep behavior is covered by parity tests. The
+generic component schema validates structure; the simulation adapter validates
+B-specific fields and returns an `INVALID_REQUEST` with the field path.
