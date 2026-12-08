@@ -72,7 +72,7 @@ export function parseModelCard(
 ): ModelParams {
   const name = rawTokens[1];
   const type = rawTokens[2].toUpperCase();
-  const temperatures = translatePspiceModelTemperatures(rawTokens.slice(3));
+  const temperatures = translatePspiceModelTemperatures(rawTokens.slice(3), type === 'R' || type === 'RES');
   const tokens = [...rawTokens.slice(0, 3), ...temperatures.body];
   if (temperatures.ignored.length > 0) warn?.(ignoredPspiceTemperatureWarning(name, type, temperatures.ignored));
   const { translated } = temperatures;
