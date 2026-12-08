@@ -753,7 +753,17 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
   for (const model of document.models) circuit.addModel(coreModel(model));
   for (const [index, subcircuit] of document.subcircuits.entries()) {
     for (const [componentIndex, component] of subcircuit.components.entries()) {
-      if (component.type.toUpperCase() === 'B') invalidNativeField(`/input/document/subcircuits/${index}/components/${componentIndex}/type`);
+      if (component.type.toUpperCase() === 'B') {
+        const path = `/input/document/subcircuits/${index}/components/${componentIndex}`;
+        if (!isSafeSubcircuitToken(component.name) || !/^b/i.test(component.name)) invalidNativeField(`${path}/name`);
+        if (!Array.isArray(component.ports) || component.ports.some(port => !port || !isSafeSubcircuitToken(port.net)
+          || typeof port.name !== 'string' || Object.keys(port).some(key => key !== 'name' && key !== 'net'))) invalidNativeField(`${path}/ports`);
+        for (const [analysisIndex, analysis] of document.analyses.entries()) {
+          if (analysis.type !== 'op' && analysis.type !== 'dc') invalidNativeField(`/input/document/analyses/${analysisIndex}/type`);
+        }
+        if (document.noiseAnalyses?.length) invalidNativeField('/input/document/noiseAnalyses');
+        if (document.poleZeroAnalyses?.length) invalidNativeField('/input/document/poleZeroAnalyses');
+      }
       if (component.type.toUpperCase() === 'X') {
         const targetName = component.subcircuit ?? component.params?.subcircuit;
         const target = typeof targetName === 'string' ? document.subcircuits.find(item => item.name.toUpperCase() === targetName.toUpperCase()) : undefined;
@@ -821,7 +831,7 @@ export function circuitFromDocument(document: SpiceTsCircuitDocumentV1, guard?: 
         if (component.params.ICVGS !== undefined && component.params.ICVDS === undefined) invalidNativeField(`${path}/params/ICVGS`);
       }
     }
-    circuit.addSubcircuit(coreSubcircuit(subcircuit));
+    circuit.addSubcircuit(coreSubcircuit(subcircuit, index));
   }
   for (const [index, component] of document.circuit.components.entries()) {
     const componentPath = `/input/document/circuit/components/${index}`;
@@ -1227,14 +1237,14 @@ function isSafeSubcircuitToken(value: unknown): value is string {
   return typeof value === 'string' && /^[^\s,()=;${}]+$/.test(value) && !value.includes('//');
 }
 
-function coreSubcircuit(subcircuit: SubcircuitV1): { name: string; ports: string[]; params: Record<string, number>; body: string[] } {
+function coreSubcircuit(subcircuit: SubcircuitV1, index: number): { name: string; ports: string[]; params: Record<string, number>; body: string[] } {
   return {
     name: subcircuit.name,
     ports: [...subcircuit.ports],
     params: {},
     body: [
       ...(subcircuit.models ?? []).map(modelLine),
-      ...subcircuit.components.map(componentLine),
+      ...subcircuit.components.map((component, componentIndex) => componentLine(component, `/input/document/subcircuits/${index}/components/${componentIndex}`)),
     ],
   };
 }
@@ -1423,7 +1433,6 @@ function addComponent(circuit: Circuit, component: CircuitComponentV1, path?: st
   const model = component.model ?? stringParam(p, 'modelName');
   switch (component.type.toUpperCase()) {
     case 'B': {
-      if (!path) throw new InvalidCircuitError('Native behavioral sources in subcircuits are not supported');
       for (const key of Object.keys(component)) {
         if (!['type', 'id', 'name', 'ports', 'params', 'model', 'subcircuit'].includes(key)) invalidNativeField(`${path}/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`);
       }
@@ -1803,9 +1812,9 @@ function modelLine(model: CircuitModelV1): string {
   return `.model ${model.name} ${model.type}${params ? ` (${params})` : ''}`;
 }
 
-function componentLine(component: CircuitComponentV1): string {
+function componentLine(component: CircuitComponentV1, path: string): string {
   const circuit = new Circuit();
-  addComponent(circuit, component);
+  addComponent(circuit, component, path);
   return circuit.toNetlist().split('\n').find(line => line.startsWith(component.name + ' '))
     ?? (() => { throw new InvalidCircuitError(`Unable to serialize subcircuit component '${component.name}'`); })();
 }

@@ -94,10 +94,4 @@ describe('native behavioral sources', () => {
     // Generic component schema checks structural fields; B parameter semantics are checked by the adapter.
     if (path === 'ports' && !input.input.document.circuit.components[1].ports) expect(ajv.validate(schemaId, input)).toBe(false);
   });
-  it('rejects native subcircuit B sources with their field location', async () => {
-    const input = request('voltage', op);
-    if (input.input.format !== 'spice-ts') throw new Error('expected native');
-    input.input.document.subcircuits = [{ name: 'child', ports: ['p', 'n'], components: [fixtures.voltage.components[1]] }];
-    expect(await executeProtocolV1(input)).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST', phase: 'validation', details: { path: '/input/document/subcircuits/0/components/0/type' } } });
-  });
 });
