@@ -1,5 +1,15 @@
 # Benchmark sources
 
+## Switch thermal noise temperature (#2551)
+
+The inline decks in `packages/core/src/analysis/switch-noise-temperature.test.ts`
+are original project-authored material under the repository MIT licence, not
+copied from third parties. Reference densities and integrated values were
+captured from ngspice-47 with `ngspice -b -r deck.raw deck.cir` on identical
+netlists at each declared temperature. The DC ON and OFF cases both use the
+ngspice-47 small-signal OFF accepted state after operating point; the test does
+not claim to exercise a small-signal ON state.
+
 ## MOS1 noise temperature (#2543)
 
 `reference/mos1-noise-temperature/` contains original project-authored MIT

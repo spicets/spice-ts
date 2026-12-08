@@ -395,7 +395,8 @@ export function solveNoise(
       positive: sw.nodes[0],
       negative: sw.nodes[1],
       currentPowerDensity: (_frequency: number) =>
-        4 * BOLTZMANN_CONSTANT * DEFAULT_TEMPERATURE_KELVIN * sw.smallSignalConductance,
+        4 * BOLTZMANN_CONSTANT * (compiled.temperature === undefined
+          ? DEFAULT_TEMPERATURE_KELVIN : compiled.temperature + CELSIUS_TO_KELVIN) * sw.smallSignalConductance,
     }));
   const vbicSources = devices
     .filter((device): device is VBIC => device instanceof VBIC)
