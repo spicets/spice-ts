@@ -19,6 +19,14 @@ describe('control exponential', () => {
     expect(Number(result.control!.output[1])).toBe(0);
   });
 
+  it('preserves reshaped dimensions when indexing random results', async () => {
+    const result = await simulate(deck('setseed 7\nlet x=unitvec(6)\nreshape x [2][3]\nlet y=exponential(x)\nlet z=y[1]\necho $&y\necho $&z'));
+    const values = result.control!.output[0].split(/\s+/).map(Number);
+    const row = result.control!.output[1].split(/\s+/).map(Number);
+    expect(values).toHaveLength(6);
+    expect(row).toEqual(values.slice(3));
+  });
+
   it('draws once per mean, even zero, preserving scale and signed fractional means', () => {
     const scale = realVector('time', [1, 2, 3, 4]);
     const input = realVector('x', [0, 2, -3, 0.5], scale);

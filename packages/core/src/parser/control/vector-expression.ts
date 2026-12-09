@@ -834,7 +834,9 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
     // ngspice-47 cmath2.c cx_exponential and randnumb.c exprand (BSD-3-Clause):
     // one CombLCGTaus draw per element, including zero means, then -log(U)*mean.
     // The existing random context returns drand() = 2*U-1.
-    return mapReal(arg, value => -Math.log((env.random!(false, false) + 1) / 2) * value);
+    const result = mapReal(arg, value => -Math.log((env.random!(false, false) + 1) / 2) * value);
+    if (arg.dims) result.dims = [...arg.dims];
+    return result;
   }
   if (node.name === 'sunif' || node.name === 'sgauss') {
     if (!env.random) throw new ExpressionError(`${node.name}() needs a random context`);
