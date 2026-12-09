@@ -776,7 +776,7 @@ function parseDotCommand(
       );
       break;
     case '.SAVE':
-      addSaveSelections(circuit, tokens.slice(1), lineNumber, context);
+      addSaveSelections(circuit, lineNumber, context);
       break;
     case '.PRINT':
     case '.PLOT':

@@ -14,6 +14,7 @@ R2 out 0 1k
 .end`;
     const result = await simulate(deck);
     expect([...result.dcSweep!.deviceVectors.get('@r1[i]')!]).toEqual([0, 0.0005, 0.001]);
+    expect([...result.dcSweep!.deviceVectors.get('@r2[p]')!]).toEqual([0, 0.00025, 0.001]);
     const control = await simulate(deck.replace('.end', '.control\nrun\n.endc\n.end'));
     for (const [name, values] of result.dcSweep!.deviceVectors) {
       expect([...values]).toEqual([...control.control!.runs[0].result.dcSweep!.deviceVectors.get(name)!]);
@@ -38,6 +39,12 @@ R2 out 0 1k
       expect([...actual].every(Number.isFinite)).toBe(true);
       expect([...actual]).toEqual([...b.deviceVectors.get(name)!]);
     }
+    if (kind === 'DC') {
+      bare.dcSweep!.sweepValues.forEach((v, i) => {
+        expect(a.deviceVectors.get('@i1[current]')![i]).toBeCloseTo(1e-6, 14);
+        expect(a.deviceVectors.get('@l1[i]')![i]).toBeCloseTo(v / 1000 - 1e-6, 14);
+      });
+    }
     expect(a.voltage('in')).toHaveLength(length);
     expect(a.current('V1')).toHaveLength(length);
     const noSave = await simulate(deck.replace(selections, ''));
@@ -50,7 +57,7 @@ R2 out 0 1k
     expect([...result.dcSweep!.deviceVectors.keys()]).toEqual(['@r1[i]']);
   });
 
-  it.each(['@r1', '@r1[', '@r1[]'])(
+  it.each(['@r1', '@r1[', '@r1[]', '@r1[i](garbage)'])(
     'reports invalid selection %s with its source line', async selection => {
       const deck = `bad save\nV1 in 0 0\nR1 in 0 1k\n.save ${selection}\n.dc V1 0 1 1\n.end`;
       await expect(simulate(deck)).rejects.toMatchObject({ code: 'PARSE_ERROR', line: 4, context: `.save ${selection}` });

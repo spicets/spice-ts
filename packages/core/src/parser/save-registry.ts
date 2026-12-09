@@ -8,9 +8,13 @@ export interface SaveSelection {
 
 const selections = new WeakMap<Circuit, SaveSelection[]>();
 
-export function addSaveSelections(circuit: Circuit, words: readonly string[], line: number, context: string): void {
+export function addSaveSelections(circuit: Circuit, line: number, context: string): void {
   const saves = selections.get(circuit) ?? [];
-  for (const name of words) if (name.startsWith('@')) saves.push({ name, line, context });
+  // Use complete operands: tokenization separates parentheses from a malformed suffix.
+  const directive = context.split(/[;$]/, 1)[0];
+  for (const match of directive.matchAll(/(?:^|[\s,])(@[^\s,]+)/g)) {
+    saves.push({ name: match[1], line, context });
+  }
   selections.set(circuit, saves);
 }
 
