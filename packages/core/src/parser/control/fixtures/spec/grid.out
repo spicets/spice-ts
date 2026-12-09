@@ -1,0 +1,30 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: spec grid semantics, authored for spice-ts, mit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+out                                          0
+v1#branch                                    0
+
+
+No. of Data Rows : 10008
+                spec grid semantics, authored for spice-ts, mit
+                Spectrum  Wed Dec  9 12:41:28  2026
+--------------------------------------------------------------------------------
+Index   frequency       v(out)
+--------------------------------------------------------------------------------
+0	0.000000000000000e+00	2.970740196060047e-15,	0.000000000000000e+00
+1	4.000000000000000e+02	-6.49532617593223e-16,	1.810553449469679e-14
+2	8.000000000000000e+02	-2.31009890227327e-14,	-2.22987750890453e-14
+3	1.200000000000000e+03	4.020128040150204e-14,	-2.00010560661552e-14
+ngspice-47 done

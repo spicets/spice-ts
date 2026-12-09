@@ -1,0 +1,10 @@
+spec zero step, authored for spice-ts, MIT
+V1 out 0 SIN(0 1 1k)
+R1 out 0 1k
+.control
+set noaskquit
+tran 1u 10m
+spec 1k 3k 0 v(out)
+quit
+.endc
+.end

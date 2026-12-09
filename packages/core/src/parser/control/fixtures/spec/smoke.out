@@ -1,0 +1,29 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: spec smoke sine, authored for spice-ts, mit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+out                                          0
+v1#branch                                    0
+
+
+No. of Data Rows : 10008
+                  spec smoke sine, authored for spice-ts, mit
+                  Spectrum  Wed Dec  9 12:41:44  2026
+--------------------------------------------------------------------------------
+Index   frequency       v(out)
+--------------------------------------------------------------------------------
+0	1.000000000000000e+03	-1.38104480757292e-15,	9.993004896571661e-01
+1	2.000000000000000e+03	-1.34152967528124e-15,	1.389117037062813e-14
+2	3.000000000000000e+03	8.592151146799596e-15,	8.501502965457987e-15
+ngspice-47 done
