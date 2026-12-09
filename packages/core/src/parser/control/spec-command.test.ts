@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../../simulate.js';
 import { ControlScriptError } from './errors.js';
@@ -21,6 +22,32 @@ function compare(actual: number[], expected: number[][]): void {
   console.log('spec parity', JSON.stringify({ max: Math.max(...errors), rms: Math.sqrt(errors.reduce((a, x) => a + x*x, 0) / errors.length), count: errors.length }));
   expect(Math.max(...errors)).toBeLessThanOrEqual(1e-3);
 }
+
+describe('independent ngspice-47 fixture', () => {
+  it.each(['default', 'hanning', 'none', 'gaussian'])('matches mixed RC fixture with %s window', async window => {
+    const fixture = (name: string) => readFileSync(new URL(`./fixtures/spec/${name}`, import.meta.url), 'utf8');
+    const deck = fixture('mixed-rc.cir').split('.control')[0];
+    const lines = fixture('mixed-rc.out').split('\n');
+    const ranges: Record<string, [number, number?]> = {
+      default: [28, 42], hanning: [54, 68], none: [80], gaussian: [92],
+    };
+    const [start, second] = ranges[window];
+    const rows = lines.slice(start, start + 7).map(line => line.trim().split(/[,\s]+/).map(Number));
+    const out = second === undefined ? rows.map(row => row.slice(3, 5)) :
+      lines.slice(second, second + 7).map(line => line.trim().split(/[,\s]+/).map(Number).slice(1));
+    const expected = [...rows.map(row => row.slice(second === undefined ? 1 : 2, second === undefined ? 3 : 4)), ...out];
+    const expressions = ['in', 'out'].flatMap(n => Array.from({ length: 7 }, (_, i) => [`real(v(${n})[${i}])`, `imag(v(${n})[${i}])`]).flat());
+    const lets = expressions.map((e, i) => `let probe${i} = ${e}\necho $&probe${i}`);
+    const setting = window === 'default' ? '' : `set specwindow=${window}`;
+    const frequencies = Array.from({ length: 7 }, (_, i) => `let hz${i} = frequency[${i}]\necho $&hz${i}`).join('\n');
+    const result = await simulate(`${deck}\n.control\nset numdgt=17\n${setting}\ntran 1u 10m\nspec 0 3000 500 v(in) v(out)\nlet bins = length(frequency)\necho $&bins\n${frequencies}\n${lets.join('\n')}\n.endc\n.end`);
+    expect(Number(result.control!.output.at(-expressions.length - 8))).toBe(7);
+    expect(result.control!.output.slice(-expressions.length - 7, -expressions.length).map(Number)).toEqual([0, 500, 1000, 1500, 2000, 2500, 3000]);
+    expect(expected).toHaveLength(14);
+    expect(expected.every(pair => pair.length === 2 && pair.every(Number.isFinite))).toBe(true);
+    compare(result.control!.output.slice(-expressions.length).map(Number), expected);
+  });
+});
 
 describe('spec command', () => {
   it('creates a spectrum plot on the requested frequency grid', async () => {
