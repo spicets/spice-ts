@@ -82,9 +82,19 @@ describe('VDMOS ngspice-47 noise parity (#1348)', () => {
     );
   });
 
-  it('supports differential VDMOS noise output', async () => {
-    const result = await simulate(deck.replace('.noise v(out)', '.noise v(out,vdd)'));
-    expect(result.noise!.outputNoiseDensity[0]).toBeGreaterThan(0);
+  it('matches ngspice-47 differential VDMOS noise output', async () => {
+    // ngspice -b -r reference.raw on this identical modified fixture.
+    const differential = deck.replace('.noise v(out)', 'Rref out ref 1k\nRref2 ref 0 1k\n.noise v(out,ref)');
+    const noise = (await simulate(differential)).noise!;
+    const output = [2.8956027179784243e-9, 2.895602717978219e-9, 2.8956027179778775e-9];
+    const input = [2.624124949694877e-9, 2.62412494970985e-9, 2.6241249497348056e-9];
+    expect(noise.frequencies).toEqual([100, 200, 300]);
+    for (let i = 0; i < output.length; i++) {
+      expect(Math.abs(noise.outputNoiseDensity[i] / output[i] - 1)).toBeLessThan(1e-4);
+      expect(Math.abs(noise.inputNoiseDensity[i] / input[i] - 1)).toBeLessThan(1e-4);
+    }
+    expect(Math.abs(noise.integratedOutputNoise! / 4.0950006350089525e-8 - 1)).toBeLessThan(1e-4);
+    expect(Math.abs(noise.integratedInputNoise! / 3.7110730932589324e-8 - 1)).toBeLessThan(1e-4);
   });
 
   it('also supports noise invoked only from .control', async () => {

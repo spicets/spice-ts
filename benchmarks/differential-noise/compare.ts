@@ -211,12 +211,13 @@ async function verifyUnsupportedForms(): Promise<Array<{ form: string; status: s
     try {
       // The first SPICE line is the title; without one the first element card is dropped.
       await simulate(`* ${testCase.form}\n${testCase.deck}`);
-      throw new Error(`${testCase.form} unexpectedly succeeded`);
     } catch (error) {
       const message = (error as Error).message;
       if (!testCase.expected.test(message)) throw error;
       results.push({ form: testCase.form, status: 'explicitly rejected', error: message });
+      continue;
     }
+    throw new Error(`${testCase.form} unexpectedly succeeded`);
   }
   return results;
 }

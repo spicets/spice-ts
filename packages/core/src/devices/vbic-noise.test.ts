@@ -60,7 +60,23 @@ Q1 c b 0 QV
   it('supports differential VBIC noise outputs', async () => {
     const forward = (await simulate(fixture.replace('v(vout) V2', 'v(vout,Q1_E) V2'))).noise!;
     const reverse = (await simulate(fixture.replace('v(vout) V2', 'v(Q1_E,vout) V2'))).noise!;
-    expect(forward.outputNoiseDensity[0]).toBeGreaterThan(0);
+    // ngspice-47 -b -r reference.raw on the same fixture with the same output replacement.
+    const referenceDifferential = [
+      [0, 9.381482242147099e-7, 2.5332193692491956e-7],
+      [25, 1.590205544751802e-7, 1.7756727154523573e-8],
+      [50, 1.2025715881349823e-7, 1.3107612145463183e-8],
+      [75, 1.1220158798365401e-7, 1.3025609144386758e-8],
+      [100, 3.1602506490335346e-8, 1.2912282985258107e-8],
+      [125, 6.013596489103126e-9, 1.0001911480654261e-8],
+    ];
+    expect(forward.frequencies).toHaveLength(126);
+    for (const [index, output, input] of referenceDifferential) {
+      expect(forward.frequencies[index] / (1000 * 10 ** (index / 25))).toBeCloseTo(1, 12);
+      expect(forward.outputNoiseDensity[index] / output).toBeCloseTo(1, 5);
+      expect(forward.inputNoiseDensity[index] / input).toBeCloseTo(1, 5);
+    }
+    expect(forward.integratedOutputNoise! / 0.000251851293901887).toBeCloseTo(1, 5);
+    expect(forward.integratedInputNoise! / 0.00011867955300852444).toBeCloseTo(1, 5);
     expect(reverse.outputNoiseDensity).toEqual(forward.outputNoiseDensity);
     expect(reverse.inputNoiseDensity).toEqual(forward.inputNoiseDensity);
   });
