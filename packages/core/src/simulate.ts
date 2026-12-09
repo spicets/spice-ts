@@ -26,6 +26,7 @@ import {
   assertDistortionSupported, solveDistortion,
 } from './analysis/distortion.js';
 import { Diode } from './devices/diode.js';
+import { JFET } from './devices/jfet.js';
 import { solveDCSweep } from './analysis/dc-sweep.js';
 import { solveStep, generateStepValues, resolveStepTarget } from './analysis/step.js';
 import type { StepStreamEvent, StepAnalysis } from './types.js';
@@ -180,6 +181,7 @@ export async function simulate(
     const parameter = match[2].toLowerCase();
     if (!device || !((device instanceof Resistor && ['i', 'p'].includes(parameter))
       || (device instanceof Inductor && parameter === 'i')
+      || (device instanceof JFET && ['id', 'ig', 'is'].includes(parameter))
       || (device instanceof CurrentSource && parameter === 'current'))) {
       // Unsupported selections historically remained metadata only.
       return [];
@@ -237,6 +239,14 @@ function solveCompiledAnalyses(
   };
 
   for (const analysis of compiled.analyses) {
+    for (const name of savedDeviceVectors) {
+      const match = /^@([^[]+)\[(id|ig|is)\]$/i.exec(name);
+      if (!match) continue;
+      const device = compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1].toLowerCase());
+      if (device instanceof JFET && (device.params.LEVEL !== 1 || !['op', 'dc'].includes(analysis.type))) {
+        throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for JFET level ${device.params.LEVEL} ${analysis.type}`);
+      }
+    }
     const run: SimulationResult = result.analyses ? { warnings: [] } : result;
     if (options.savecurrents && !['dc', 'tran'].includes(analysis.type)) {
       throw new InvalidCircuitError(`.option savecurrents is not supported for '${analysis.type}' analyses`);
@@ -244,9 +254,17 @@ function solveCompiledAnalyses(
     switch (analysis.type) {
       case 'op': {
         const opts = resolveOptions(options);
-        const { result: dcResult } = solveDCOperatingPoint(
+        const { result: dcResult, assembler } = solveDCOperatingPoint(
           compiled, opts, undefined, convergence, 'operating-point', guard,
         );
+        for (const name of savedDeviceVectors) {
+          const match = /^@([^[]+)\[([^\]]+)\]$/.exec(name);
+          const device = match && compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1]);
+          if (!(device instanceof JFET)) continue;
+          const values = deviceOutputVector({ devices: compiled.devices, solution: assembler.solution,
+            nodeCount: compiled.nodeCount, deviceGmin: opts.deviceGmin, jfetDc: true }, match![1], match![2]);
+          if (values) dcResult.deviceVectors.set(name, Float64Array.from(values));
+        }
         guard?.recordResultPoint();
         result.dc = run.dc = dcResult;
         break;
