@@ -1,0 +1,17 @@
+spec invalid inputs, authored for spice-ts, MIT
+V1 out 0 SIN(0 1 1k)
+R1 out 0 1k
+.control
+set noaskquit
+tran 1u 10m
+echo CASE missing-vector
+spec 1k 3k 1k v(missing)
+echo CASE descending
+spec 3k 1k 1k v(out)
+echo CASE negative-start
+spec -1k 1k 1k v(out)
+echo CASE missing-arguments
+spec 1k 3k
+quit
+.endc
+.end

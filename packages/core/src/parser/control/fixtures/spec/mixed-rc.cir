@@ -1,0 +1,26 @@
+spec mixed RC, authored for spice-ts, MIT
+V1 in mid SIN(0.7 1 1k)
+V2 mid 0 SIN(0 0.3 1350)
+R1 in out 1k
+C1 out 0 100n
+.control
+set noaskquit
+set numdgt=15
+tran 1u 10m
+spec 0 3000 500 v(in) v(out)
+print frequency v(in) v(out)
+set specwindow=hanning
+setplot tran1
+spec 0 3000 500 v(in) v(out)
+print frequency v(in) v(out)
+set specwindow=none
+setplot tran1
+spec 0 3000 500 v(in) v(out)
+print v(in) v(out)
+set specwindow=gaussian
+setplot tran1
+spec 0 3000 500 v(in) v(out)
+print v(in) v(out)
+quit
+.endc
+.end

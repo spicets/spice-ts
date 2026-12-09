@@ -1,0 +1,22 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: spec zero step, authored for spice-ts, mit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+out                                          0
+v1#branch                                    0
+
+Error: time span limits step freq to 1.0e+02 Hz
+
+No. of Data Rows : 10008
+ngspice-47 done

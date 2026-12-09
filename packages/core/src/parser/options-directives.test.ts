@@ -247,7 +247,7 @@ R2 2 0 1k
   });
 
   it.each([
-    '.control\nspec 10 1000 10 v(1)\n.endc',
+    '.control\npss 1.8e6 20e-6 4 1024 10 50 5e-3 uic\n.endc',
   ])('rejects unsupported semantic/control directives: %s', netlist => {
     expect(() => parse(netlist)).toThrow();
   });
@@ -292,7 +292,7 @@ ${control}
   });
 
   it.each([
-    ['spec 10 1000 10 v(2)', 'spec'],
+    ['pss 1.8e6 20e-6 4 1024 10 50 5e-3 uic', 'pss'],
   ])('rejects an unexecuted control command %s with a structured error at parse time', (control, command) => {
     let error: unknown;
     try {
