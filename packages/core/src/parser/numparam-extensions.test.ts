@@ -180,9 +180,9 @@ describe('numparam .if/.elseif/.else/.endif', () => {
     expect((await preprocessError('.if (1)\n.else\n.elseif (1)\n.endif')).message).toContain("'.elseif' after '.else'");
   });
 
-  it('rejects .if inside a subcircuit explicitly', async () => {
-    const error = await preprocessError('.subckt s a b\n.if (1)\nR1 a b 1\n.endif\n.ends');
-    expect(error.message).toContain('.if inside .subckt');
+  it('rejects malformed conditionals inside a subcircuit at the source line', async () => {
+    const error = await preprocessError('.subckt s a b\n.if (1)\nR1 a b 1\n.ends');
+    expect(error.message).toContain('missing .endif');
     expect(error.line).toBe(2);
   });
 });
