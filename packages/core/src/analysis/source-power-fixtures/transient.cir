@@ -1,0 +1,10 @@
+Self-authored MIT transient source power
+I1 0 out PULSE(0 1m 1u 1n 1n 10u 20u) m=2
+R1 out 0 1k
+.save all @i1[p] @i1[current] @r1[p]
+.control
+set numdgt=15
+tran 1u 5u
+print @i1[p] @i1[current] @r1[p] v(out)
+.endc
+.end
