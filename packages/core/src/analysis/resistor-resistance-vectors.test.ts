@@ -71,6 +71,15 @@ echo $&old
     expect(result.control!.output[1].split(/\s+/).map(Number)).toEqual(Array(tran.time.length).fill(1000));
   });
 
+  it.each(['.dc V1 0 2 1', '.tran 100u 1m'])('supports top-level .save for %s', async analysis => {
+    const result = await simulate(`Top-level save\nV1 in 0 0\nR1 in 0 1k\n.save @R1[RESISTANCE]\n${analysis}\n.end`);
+    const run = result.dcSweep ?? result.transient!;
+    const values = run.deviceVectors.get('@r1[resistance]')!;
+    const length = result.dcSweep ? result.dcSweep.sweepValues.length : result.transient!.time.length;
+    expect(values).toHaveLength(length);
+    expect([...values].every(value => value === 1000)).toBe(true);
+  });
+
   it('reads the supported zero-ohm branch', async () => {
     const result = await simulate(`Self authored MIT zero ohm
 V1 in 0 2
@@ -82,7 +91,12 @@ let r = @r0[resistance]
 echo $&r
 .endc
 .end`);
-    expect(Number(result.control!.output[0])).toBe(0);
+    expect(Number(result.control!.output[0])).toBe(1e-12);
+  });
+
+  it.each([[1e-15, 1e-12], [-1e-15, -1e-12], [1e-12, 1e-12]])('matches ngspice small nominal resistance %s', async (nominal, expected) => {
+    const result = await simulate(`Small resistance\nV1 in 0 2\nR0 in out ${nominal}\nR2 out 0 1k\n.control\nop\nlet r = @r0[resistance]\necho $&r\n.endc\n.end`);
+    expect(Number(result.control!.output[0])).toBe(expected);
   });
 
   it('does not save unrequested vectors or invent the resist alias', async () => {

@@ -178,7 +178,7 @@ export async function simulate(
     if (!match) throw new ParseError(`Malformed .save device selection '${name}'`, line, context);
     const device = compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1].toLowerCase());
     const parameter = match[2].toLowerCase();
-    if (!device || !((device instanceof Resistor && ['i', 'p'].includes(parameter))
+    if (!device || !((device instanceof Resistor && ['i', 'p', 'resistance'].includes(parameter))
       || (device instanceof Inductor && parameter === 'i')
       || (device instanceof CurrentSource && parameter === 'current'))) {
       // Unsupported selections historically remained metadata only.

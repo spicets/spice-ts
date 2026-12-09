@@ -603,7 +603,7 @@ echo $&old
     expect(result.control!.output).toEqual(['0 0.25 0.5 0.75 1', '0.5 0.5 0.5', '1 0.5 0', '0.5']);
   });
 
-  it.each(['@v1[acmag]', '@r1[resistance]', '@v2[dc]'])('rejects unproduced saved vector %s', async vector => {
+  it.each(['@v1[acmag]', '@r1[resist]', '@v2[dc]'])('rejects unproduced saved vector %s', async vector => {
     const error = await rejection(simulate(`saves\nv1 1 0 0\nv2 2 0 2\nr1 1 0 1k\n.control\nsave ${vector}\ndc v1 0 1 250m\nlet foo = ${vector}\n.endc`));
     expect(error).toBeInstanceOf(UnsupportedControlCommandError);
     expect(error.message).toContain(`saved device-parameter vector '${vector}'`);
