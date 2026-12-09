@@ -1,0 +1,12 @@
+spec grid semantics, authored for spice-ts, MIT
+V1 out 0 SIN(0 1 1k)
+R1 out 0 1k
+.control
+set noaskquit
+set numdgt=15
+tran 1u 10m
+spec 100 1150 400 v(out)
+print frequency v(out)
+quit
+.endc
+.end

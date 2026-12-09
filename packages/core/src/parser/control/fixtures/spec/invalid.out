@@ -1,0 +1,29 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: spec invalid inputs, authored for spice-ts, mit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+out                                          0
+v1#branch                                    0
+
+Warning from checkvalid: vector missing is not available or has zero length.
+Error: bad stop freq 1k
+Error: bad start freq -1k
+spec: too few args.
+
+No. of Data Rows : 10008
+CASE missing-vector
+CASE descending
+CASE negative-start
+CASE missing-arguments
+ngspice-47 done
