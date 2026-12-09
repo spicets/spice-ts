@@ -74,6 +74,59 @@ echo $&vp $&ip
       sample(tran.deviceVectors.get('@r1[p]')!), sample(tran.voltage('out'))], [-0.004, -0.002, 0.004, 2]);
   });
 
+  it('matches changing source power and conserves physical energy in pulsed RC networks', async () => {
+    const result = await simulate(fixture('reactive-transient'));
+    const tran = result.control!.runs[0].result.transient!;
+    // ngspice-47, identical deck, linearly interpolated from its adaptive time grid.
+    const times = [1.1, 1.5, 2, 3, 5.3, 5.7, 6, 7, 8].map(t => t * 1e-6);
+    const values = (v: ArrayLike<number>) => times.map(t => at(tran.time, v, t));
+    const vp = tran.deviceVectors.get('@v1[p]')!;
+    const ip = tran.deviceVectors.get('@i1[p]')!;
+    const current = tran.deviceVectors.get('@i1[current]')!;
+    const r1 = tran.deviceVectors.get('@r1[p]')!;
+    const r2 = tran.deviceVectors.get('@r2[p]')!;
+    const out = tran.voltage('out');
+    const ci = tran.voltage('ci');
+    parity(values(vp), [-0.000954675899334, -0.00268593730313, -0.00162907617129, -0.000599283653867, 0.000912061540827, 0, 0, 0, 0]);
+    parity(values(ip), Array(times.length).fill(0));
+    parity(values(current), [0.001, 0.002, 0.002, 0.002, 0.001, 0, 0, 0, 0]);
+    parity(values(r1), [0.000908240706463, 0.00180374515557, 0.000663538640197, 0.0000897942029706, 0.000856742206461, 0.00175002483821, 0.000960414785023, 0.000129969341524, 0.0000175882649868]);
+    parity(values(r2), [0.00000238000107416, 0.000431870549303, 0.00140538629761, 0.00289122689524, 0.00369086528811, 0.00175002483821, 0.000960414785023, 0.000129969341524, 0.0000175882649868]);
+    parity(values(out), [0.0485087122045, 0.657031348433, 1.18546191435, 1.70035817307, 1.92114040043, 1.32281890417, 0.979958546648, 0.360494585104, 0.132614125704]);
+    parity(values(ci), [0.0485087122045, 0.657031348433, 1.18546191435, 1.70035817307, 1.92114040043, 1.32281890417, 0.979958546648, 0.360494585104, 0.132614125704]);
+    // Trapezoidal integral of physical source and resistor powers plus capacitor energy.
+    // Native @i1[p] uses the unscaled DC parameter, not the loaded pulse current.
+    const integral = (power: (i: number) => number, end: number) => {
+      let sum = 0;
+      for (let i = 1; i < tran.time.length && tran.time[i - 1] < end; i++) {
+        const dt = tran.time[i] - tran.time[i - 1];
+        const fraction = Math.min(1, (end - tran.time[i - 1]) / dt);
+        const first = power(i - 1);
+        sum += dt * fraction * (first + first + fraction * (power(i) - first)) / 2;
+      }
+      return sum;
+    };
+    // Reference integrals use ngspice's adaptive points and the same trapezoidal rule.
+    for (const [end, refV, refR1, refI, refR2, refStored] of [
+      [3e-6, -3.274944516341e-9, 1.829305628121e-9, -4.192910429506e-9, 2.747271541285e-9, 1.445608958357e-9],
+      [7e-6, -3.688167139716e-9, 3.623169909736e-9, -1.284747830613e-8, 1.278248107615e-8, 6.497817294478e-11],
+      [9e-6, -3.688167139716e-9, 3.686958121012e-9, -1.284747830613e-8, 1.284626928743e-8, 1.189840115531e-12],
+    ]) {
+      const ev = integral(i => vp[i], end);
+      const er1 = integral(i => r1[i], end);
+      const ei = integral(i => -ci[i] * current[i], end);
+      const er2 = integral(i => r2[i], end);
+      const storedV = 0.5e-9 * (at(tran.time, out, end) ** 2 - out[0] ** 2);
+      const storedI = 0.5e-9 * (at(tran.time, ci, end) ** 2 - ci[0] ** 2);
+      for (const [actual, reference] of [[ev, refV], [er1, refR1], [ei, refI], [er2, refR2], [storedV, refStored], [storedI, refStored]]) {
+        expect(Math.abs(actual - reference)).toBeLessThan(1e-13);
+      }
+      expect(Math.abs(ev + er1 + storedV)).toBeLessThan(1e-13);
+      expect(Math.abs(ei + er2 + storedI)).toBeLessThan(1e-13);
+    }
+    expect(Math.abs(at(tran.time, ci, 3e-6) * at(tran.time, current, 3e-6))).toBeGreaterThan(0.003);
+  });
+
   it('samples a swept current source before restoring its DC parameter', async () => {
     const result = await simulate(`Current sweep
 I1 0 out 1m m=2
