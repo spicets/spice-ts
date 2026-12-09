@@ -120,6 +120,7 @@ export function deviceOutputVector(
   if (device instanceof VDMOS && (key === 'id' || key === 'cgd' || key === 'cgs' || key === 'cds')) {
     return [device.outputOperatingPoint(solution)[key]];
   }
+  if (device instanceof Resistor && key === 'resistance') return [device.getParameter()];
   if (device instanceof Resistor && (key === 'i' || key === 'p')) {
     const [positive, negative] = device.nodes;
     const drop = voltage(positive) - voltage(negative);
