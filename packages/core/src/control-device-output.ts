@@ -117,6 +117,7 @@ export function deviceOutputVector(
   }
   if (device instanceof Diode && key === 'cd') return [device.outputCapacitance(solution, state.deviceGmin)];
   if (device instanceof MOSFET && key === 'id') return [device.outputDrainCurrent()];
+  if (device instanceof MOSFET && (key === 'gm' || key === 'gds' || key === 'gmbs')) return [device.outputDerivative(key)];
   if (device instanceof VDMOS && (key === 'id' || key === 'cgd' || key === 'cgs' || key === 'cds')) {
     return [device.outputOperatingPoint(solution)[key]];
   }
