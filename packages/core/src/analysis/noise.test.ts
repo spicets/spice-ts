@@ -105,22 +105,6 @@ describe('.noise analysis', () => {
   });
 
   it.each([
-    ['BJT', `
-      V1 in 0 DC 1 AC 1
-      R1 in outp 1k
-      R2 outn 0 1k
-      Q1 outp in outn QMOD
-      .model QMOD NPN (LEVEL=1 IS=1e-14 BF=100)
-      .noise v(outp,outn) V1 dec 3 100 10k
-    `],
-    ['MOS1', `
-      V1 in 0 DC 1 AC 1
-      R1 in outp 1k
-      R2 outn 0 1k
-      M1 outp in outn outn MMOD
-      .model MMOD NMOS (LEVEL=1 VTO=0.7 KP=200u)
-      .noise v(outp,outn) V1 dec 3 100 10k
-    `],
     ['JFET', `
       VDD vdd 0 DC 5 AC 1
       Vg g 0 DC -1
@@ -138,10 +122,10 @@ describe('.noise analysis', () => {
       .model MMOD NMOS (LEVEL=49 VTH0=1 U0=400 TOX=4n)
       .noise v(outp,outn) V1 dec 3 100 10k
     `],
-  ])('rejects differential %s noise outside the resistor-only slice', async (_kind, deck) => {
-    await expect(simulate(deck)).rejects.toEqual(
-      new InvalidCircuitError('.noise differential voltage output only supports resistor noise'),
-    );
+  ])('rejects unsupported differential %s noise', async (kind, deck) => {
+    await expect(simulate(deck)).rejects.toThrow(`.noise does not support ${kind === 'BSIM3' ? 'MOSFET' : kind} noise`);
+    await expect(simulate(deck.replace('v(outp,outn)', 'v(outp)')))
+      .rejects.toThrow(`.noise does not support ${kind === 'BSIM3' ? 'MOSFET' : kind} noise`);
   });
 
   it('returns structured output- and input-referred resistor noise spectra', async () => {

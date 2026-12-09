@@ -53,9 +53,6 @@ const BJT_NOISE_MODEL_PARAMETERS = new Set([
 
 /** Reject devices whose noise sources are not part of the bounded slice. */
 export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
-  const hasDifferentialOutput = compiled.analyses.some(analysis =>
-    analysis.type === 'noise' && analysis.outputReferenceNode !== undefined
-  );
   for (const device of compiled.devices) {
     if (device instanceof Resistor && device.noisy) {
       const { flickerCoefficient: kf, flickerExponent: af, flickerFrequencyExponent: ef,
@@ -65,12 +62,6 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
         throw new InvalidCircuitError(`.noise requires finite resistor KF >= 0, AF, EF and positive noise geometry and M for '${device.name}'`);
       }
     }
-    if (hasDifferentialOutput && isSemiconductorNoiseDevice(device) && !(device instanceof Diode)) {
-      throw new InvalidCircuitError(
-        '.noise differential voltage output only supports resistor noise',
-      );
-    }
-
     let kind: string | undefined;
     if (device instanceof BJT) {
       for (const parameter of Object.keys(device.suppliedParams)) {
@@ -81,6 +72,9 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
           );
         }
       }
+    } else if (device instanceof JFET) {
+      // JFET channel noise is not implemented; do not silently omit it.
+      kind = 'JFET';
     } else if (device instanceof BSIM3v3) {
       device.assertQuasiStaticSmallSignal(false);
       kind = 'MOSFET';
@@ -172,12 +166,6 @@ export function solveNoise(
   const outputReferenceIndex = analysis.outputReferenceNode === undefined
     ? -1
     : findNodeIndex(compiled, analysis.outputReferenceNode);
-  if (analysis.outputReferenceNode !== undefined
-    && devices.some(device => isSemiconductorNoiseDevice(device) && !(device instanceof Diode))) {
-    throw new InvalidCircuitError(
-      '.noise differential voltage output only supports resistor noise',
-    );
-  }
   const inputSource = devices.find(device =>
     (device instanceof VoltageSource || device instanceof CurrentSource)
       && device.name.toLowerCase() === analysis.inputSource.toLowerCase(),
@@ -538,18 +526,6 @@ export function solveNoise(
     integratedInputNoise,
     analysis.outputReferenceNode,
   );
-}
-
-function isSemiconductorNoiseDevice(device: CompiledCircuit['devices'][number]): boolean {
-  return device instanceof Diode
-    || device instanceof VDMOS
-    || device instanceof VBIC
-    || device instanceof BJT
-    || device instanceof JFET
-    || device instanceof MOSFET
-    || device instanceof MOS2
-    || device instanceof MOS3
-    || device instanceof BSIM3v3;
 }
 
 function findNodeIndex(compiled: CompiledCircuit, name: string): number {

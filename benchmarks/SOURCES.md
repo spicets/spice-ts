@@ -3147,3 +3147,7 @@ deck bytes. See the fixture README for commands, fixed tolerances and errors.
 - Semantic reference: ngspice-47 [`dionoise.c`](https://github.com/ngspice/ngspice/blob/ngspice-47/src/spicelib/devices/dio/dionoise.c), BSD-style ngspice licence.
 - Regenerate with `spice-heavy python3 packages/core/src/analysis/diode-series-noise-fixtures/generate.py` using ngspice-47. Identical decks cover RS=10/100 ohms, two biases, 27/77 C, AREA=1/2, M=1/3 and three frequencies. Noise PSD relative error is bounded by 1%, with a 1e-36 V²/Hz absolute denominator floor.
 - Before: rejected all folded finite-RS cases. After: maximum/RMS relative PSD error for total output/input and integrated totals 7.0398e-5/1.8664e-5; isolated series/junction/shot/flicker 2.7931e-5/6.3603e-6. No speed claim.
+
+## Semiconductor differential noise (#2618)
+
+- Original project-authored BJT and MOS1 decks in `packages/core/src/analysis/noise-semiconductor-differential.test.ts`, MIT under the repository licence, https://github.com/spicets/spice-ts. No third-party decks copied. Exact bytes, hashes, reproduction and losses are in [semiconductor-differential-noise.md](semiconductor-differential-noise.md).
