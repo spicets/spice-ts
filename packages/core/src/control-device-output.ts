@@ -3,6 +3,7 @@ import type { AnalysisDirective } from './types.js';
 import type { SimulationResult } from './results.js';
 import type { DeviceModel } from './devices/device.js';
 import { Resistor } from './devices/resistor.js';
+import { Capacitor } from './devices/capacitor.js';
 import { Inductor } from './devices/inductor.js';
 import { Diode } from './devices/diode.js';
 import { VDMOS } from './devices/vdmos.js';
@@ -107,6 +108,9 @@ export function deviceOutputVector(
   const { solution, nodeCount } = state;
   const voltage = (node: number): number => (node >= 0 ? solution[node] : 0);
   const branch = (index: number): number => solution[nodeCount + index];
+  if (device instanceof Capacitor && (key === 'cap' || key === 'capacitance')) return [device.capacitance];
+  // IND_ASK returns the adjusted single-instance inductance, not L / m.
+  if (device instanceof Inductor && key === 'inductance') return [device.inductance * device.multiplier];
   if (device instanceof Inductor && key === 'i') return [branch(device.branchIndex)];
   if (device instanceof Diode && (key === 'id' || key === 'i')) {
     return [device.noiseOperatingPoint(solution, state.deviceGmin).current];
