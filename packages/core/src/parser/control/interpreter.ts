@@ -16,6 +16,7 @@ import {
 import { complexDft, ngspiceFft, ngspiceLinearInterpolate, ngspicePsd, spectrumWindow } from './spectrum.js';
 import { ngspiceFourier } from './fourier.js';
 import { eventOutput } from './event-output.js';
+import { wrdataTable } from './wrdata-table.js';
 import type { FourierResult } from '../../results.js';
 import {
   complexVector, formatVector, isTrue, realVector, renamed, scalar, type ControlVector,
@@ -440,6 +441,7 @@ class ControlInterpreter {
       case 'fourier': return this.fourier(rest, line);
       case 'wrs2p': return this.wrs2p(rest, line);
       case 'write': return this.writeRaw(rest, line);
+      case 'wrdata': return this.wrdata(rest, line);
       case 'eprint': case 'edisplay':
         this.output.push(...eventOutput(name, rest, this.runs, line));
         return;
@@ -477,6 +479,26 @@ class ControlInterpreter {
 
   // -------------------------------------------------------------------------
   // Commands
+
+  private wrdata(rest: string, line: ControlSourceLine): void {
+    const match = /^\s*(\S+)(?:\s+([\s\S]*))?$/.exec(rest);
+    if (!match) throw new ControlScriptError('wrdata needs an output filename', line.lineNumber, line.text);
+    const path = unquote(match[1]);
+    const expressions = match[2]?.trim();
+    if (!path || !expressions) throw new ControlScriptError('wrdata needs a filename and vectors', line.lineNumber, line.text);
+    let names: string[];
+    try { names = splitVectorExpressions(expressions); } catch (error) { throw this.wrap(error, line); }
+    const vectors = names.map(name => renamed(this.evaluate(name, line), name));
+    const scale = this.current.scale ?? [...this.current.vectors.values()][0];
+    if (!scale || !vectors.length || !scale.re.length || vectors.some(vector => vector.re.length !== scale.re.length || (vector.im && vector.im.length !== scale.re.length))) {
+      throw new ControlScriptError('wrdata needs vectors with matching scale lengths', line.lineNumber, line.text);
+    }
+    const contents = wrdataTable(scale, vectors, this.variables.has('wr_singlescale'), this.variables.has('wr_vecnames'));
+    try { this.host.writeFile?.(path, contents); } catch (error) {
+      throw new ControlScriptError(`wrdata: ${error instanceof Error ? error.message : String(error)}`, line.lineNumber, line.text);
+    }
+    this.files.push({ path, contents });
+  }
 
   /** Export constructed vectors as ASCII raw without launching any external process. */
   private writeRaw(rest: string, line: ControlSourceLine): void {
