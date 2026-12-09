@@ -195,6 +195,49 @@ export interface Spectrum {
   vectors: { re: Float64Array; im: Float64Array }[];
 }
 
+/** `spec` uses a different Gaussian from `fft`. Integrate erf for its normalization. */
+export function specGaussianWindow(time: ArrayLike<number>, span: number, order: number): Float64Array {
+  const end = Math.min(10, Math.sqrt(order));
+  const n = Math.ceil(end * 100) * 2;
+  const h = end / n;
+  let sum = 1 + Math.exp(-end * end);
+  for (let i = 1; i < n; i++) sum += (i % 2 ? 4 : 2) * Math.exp(-((i * h) ** 2));
+  const erf = 2 * h * sum / (3 * Math.sqrt(Math.PI));
+  const scale = Math.sqrt(2 * Math.PI / order) * (erf - 0.5);
+  const maxt = time[time.length - 1];
+  return Float64Array.from(time, t => maxt - t > span ? 0 :
+    Math.exp(-0.5 * order * (1 - 2 * (maxt - t) / span) ** 2) / scale);
+}
+
+/** ngspice frontend/spec.c: direct quadrature over the actual time samples. */
+export function ngspiceSpec(time: ArrayLike<number>, inputs: ArrayLike<number>[], window: Float64Array,
+  start: number, step: number, count: number): Spectrum {
+  const frequency = Float64Array.from({ length: count }, (_, i) => start + i * step);
+  const vectors = inputs.map(() => ({ re: new Float64Array(count), im: new Float64Array(count) }));
+  const dc = inputs.map(input => {
+    let sum = 0;
+    for (let k = 1; k < time.length; k++) sum += input[k] * window[k] / (time.length - 1);
+    return sum;
+  });
+  for (let j = 0; j < count; j++) {
+    if (frequency[j] === 0) {
+      vectors.forEach((v, i) => { v.re[j] = dc[i]; });
+      continue;
+    }
+    for (let k = 1; k < time.length; k++) {
+      const amp = 2 * window[k] / (time.length - 1);
+      const angle = 2 * Math.PI * time[k] * frequency[j];
+      const re = amp * Math.cos(angle), im = amp * Math.sin(angle);
+      vectors.forEach((v, i) => {
+        const value = inputs[i][k] - dc[i];
+        v.re[j] += value * re;
+        v.im[j] += value * im;
+      });
+    }
+  }
+  return { frequency, vectors };
+}
+
 /**
  * com_fft (FFTW branch): windowed, unpadded DFT scaled to single-sided
  * amplitudes. The span includes one extra last time step.
