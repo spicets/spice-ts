@@ -1,0 +1,23 @@
+Authored single-tone diode distortion fixture
+V1 in 0 DC 0.6 DISTOF1 0.01 AC 1
+R1 in out 1k
+D1 out 0 diode
+.model diode D is=1e-14 cjo=2p
+.control
+set noaskquit
+disto dec 2 1k 10k
+setplot
+echo current=$curplot
+display
+setplot previous
+echo previous=$curplot
+display
+setplot next
+disto dec 2 1k 10k
+setplot
+echo repeated=$curplot
+op
+echo op=$curplot
+quit
+.endc
+.end
