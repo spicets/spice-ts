@@ -168,6 +168,10 @@ const fourierResult = object(['vector', 'fundamental', 'gridSize', 'degree', 'pe
 });
 const tranResult = object(['type', 'analysisIndex', 'timeS', 'voltagesV', 'currentsA'], { type: { const: 'tran' }, ...commonResult, timeS: array(number), voltagesV: numberSeriesRecord, currentsA: numberSeriesRecord, deviceVectors: numberSeriesRecord, fourier: array(fourierResult), measurements: array(measurementResult) });
 const acResult = object(['type', 'analysisIndex', 'frequencyHz', 'voltagePhasors', 'currentPhasors'], { type: { const: 'ac' }, ...commonResult, frequencyHz: array({ type: 'number', minimum: 0 }), measurements: array(measurementResult), voltagePhasors: complexSeriesRecord, currentPhasors: complexSeriesRecord });
+const rectangular = object(['real', 'imaginary'], { real: number, imaginary: number });
+const rectangularSeries: Schema = { type: 'object', additionalProperties: array(rectangular) };
+const harmonic = object(['voltagesV', 'currentsA'], { voltagesV: rectangularSeries, currentsA: rectangularSeries });
+const distoResult = object(['type', 'analysisIndex', 'frequencyHz', 'harmonics'], { type: { const: 'disto' }, analysisIndex, frequencyHz: array(frequency), harmonics: object(['2', '3'], { '2': harmonic, '3': harmonic }) });
 const simulationResult = object(['status', 'analyses'], { status: { const: 'complete' }, analyses: array(ref('analysisResult')) });
 const tfResult = object(['type', 'analysisIndex', 'transferFunction', 'inputResistanceOhm', 'outputResistanceOhm'], { type: { const: 'tf' }, ...commonResult, transferFunction: number, inputResistanceOhm: number, outputResistanceOhm: number });
 const noiseResult = object(['type', 'analysisIndex', 'frequencyHz', 'outputNoiseDensity', 'inputNoiseDensity', 'outputNoiseDensityUnit', 'inputNoiseDensityUnit', 'integratedOutputNoiseUnit', 'integratedInputNoiseUnit'], {
@@ -244,8 +248,8 @@ export const commonSchemaV1 = {
       input: { type: 'object', required: ['format', 'document'], properties: { format: { const: 'spice-ts' }, document: { type: 'object', required: ['temperatureSweep'], properties: { temperatureSweep: {} } } } },
       options: { type: 'object', required: ['temperature'], properties: { temperature: {} } },
     } } },
-    complex, opResult, dcResult, tranResult, acResult, tfResult, noiseResult, tfAnalysis,
-    analysisResult: { oneOf: [ref('opResult'), ref('dcResult'), ref('tranResult'), ref('acResult'), ref('tfResult'), ref('noiseResult')] }, simulationResult,
+    complex, opResult, dcResult, tranResult, acResult, tfResult, noiseResult, distoResult, tfAnalysis,
+    analysisResult: { oneOf: [ref('opResult'), ref('dcResult'), ref('tranResult'), ref('acResult'), ref('tfResult'), ref('noiseResult'), ref('distoResult')] }, simulationResult,
     diagnostic, apiError, resolvedOptions, runMetadata, partialRunMetadata, successEnvelope, failureEnvelope,
     streamPoint, simulationEvent, partialResult, failureTerminal,
     streamTerminal: { oneOf: [ref('successEnvelope'), ref('failureTerminal')] }, simulationReadData,

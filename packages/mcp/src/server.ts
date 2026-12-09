@@ -1213,6 +1213,7 @@ class StreamStore {
         });
       enforceResultBounds(result, limits);
       if (result.analyses.some(analysis => analysis.type === 'noise')) throw apiError('UNSUPPORTED_FEATURE', 'Noise analysis streaming is not supported', 'validation', { feature: 'noise-streaming' });
+      if (result.analyses.some(analysis => analysis.type === 'disto')) throw apiError('UNSUPPORTED_FEATURE', 'Distortion analysis streaming is not supported', 'validation', { feature: 'disto-streaming' });
       if (!job.terminal) {
         if (!job.liveEventsProduced) {
           job.backlog = { source: resultEvents(result) };
@@ -1403,6 +1404,7 @@ function streamCursor(jobId: string, offset: number): string {
 function* resultEvents(result: SimulationResultV1): Generator<SimulationEventV1, void, undefined> {
   for (const analysis of result.analyses) {
     if (analysis.type === 'noise') throw apiError('UNSUPPORTED_FEATURE', 'Noise analysis streaming is not supported', 'validation', { feature: 'noise-streaming' });
+    if (analysis.type === 'disto') throw apiError('UNSUPPORTED_FEATURE', 'Distortion analysis streaming is not supported', 'validation', { feature: 'disto-streaming' });
     const common = { analysisIndex: analysis.analysisIndex, ...(analysis.step ? { step: analysis.step } : {}) };
     yield { type: 'analysis-start', analysis: analysis.type, ...common };
     let pointCount = 0;
@@ -1416,7 +1418,7 @@ function* resultEvents(result: SimulationResultV1): Generator<SimulationEventV1,
   }
 }
 
-type PointAnalysisV1 = Exclude<AnalysisResultV1, { type: 'op' | 'tf' | 'noise' }>;
+type PointAnalysisV1 = Exclude<AnalysisResultV1, { type: 'op' | 'tf' | 'noise' | 'disto' }>;
 
 function analysisPointCount(analysis: PointAnalysisV1): number {
   switch (analysis.type) {

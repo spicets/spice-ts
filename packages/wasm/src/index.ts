@@ -388,6 +388,13 @@ export async function createSpiceEngine(options: CreateSpiceEngineOptions): Prom
           }, request, manifest, backend));
           return;
         }
+        if (envelope.data.analyses.some(analysis => analysis.type === 'disto')) {
+          yield failedRead(failure(streamOptions.requestId, {
+            code: 'UNSUPPORTED_FEATURE', message: 'Distortion analysis streaming is not supported',
+            retryable: false, phase: 'validation', details: { feature: 'disto-streaming' },
+          }, request, manifest, backend));
+          return;
+        }
         for (const event of resultEvents(envelope.data)) {
           if (streamState.cancelled) {
             yield cancelledRead(streamOptions.requestId, request, manifest, emitted, backend);
@@ -438,6 +445,7 @@ function resultEvents(result: SimulationResultV1): SimulationEventV1[] {
   const events: SimulationEventV1[] = [];
   for (const analysis of result.analyses) {
     if (analysis.type === 'noise') throw new Error('Noise analysis is not streamable');
+    if (analysis.type === 'disto') throw new Error('Distortion analysis is not streamable');
     const common = { analysisIndex: analysis.analysisIndex, ...(analysis.step ? { step: analysis.step } : {}) };
     events.push({ type: 'analysis-start', analysis: analysis.type, ...common });
     const points = analysisPoints(analysis);
@@ -447,7 +455,7 @@ function resultEvents(result: SimulationResultV1): SimulationEventV1[] {
   return events;
 }
 
-function analysisPoints(analysis: Exclude<AnalysisResultV1, { type: 'noise' }>): Array<Extract<SimulationEventV1, { type: 'point' }>['point']> {
+function analysisPoints(analysis: Exclude<AnalysisResultV1, { type: 'noise' | 'disto' }>): Array<Extract<SimulationEventV1, { type: 'point' }>['point']> {
   switch (analysis.type) {
     case 'op':
     case 'tf': return [];

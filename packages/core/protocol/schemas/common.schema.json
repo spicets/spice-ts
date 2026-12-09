@@ -3041,6 +3041,150 @@
       },
       "additionalProperties": false
     },
+    "distoResult": {
+      "type": "object",
+      "required": [
+        "type",
+        "analysisIndex",
+        "frequencyHz",
+        "harmonics"
+      ],
+      "properties": {
+        "type": {
+          "const": "disto"
+        },
+        "analysisIndex": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "frequencyHz": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "harmonics": {
+          "type": "object",
+          "required": [
+            "2",
+            "3"
+          ],
+          "properties": {
+            "2": {
+              "type": "object",
+              "required": [
+                "voltagesV",
+                "currentsA"
+              ],
+              "properties": {
+                "voltagesV": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "real",
+                        "imaginary"
+                      ],
+                      "properties": {
+                        "real": {
+                          "type": "number"
+                        },
+                        "imaginary": {
+                          "type": "number"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "currentsA": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "real",
+                        "imaginary"
+                      ],
+                      "properties": {
+                        "real": {
+                          "type": "number"
+                        },
+                        "imaginary": {
+                          "type": "number"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            "3": {
+              "type": "object",
+              "required": [
+                "voltagesV",
+                "currentsA"
+              ],
+              "properties": {
+                "voltagesV": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "real",
+                        "imaginary"
+                      ],
+                      "properties": {
+                        "real": {
+                          "type": "number"
+                        },
+                        "imaginary": {
+                          "type": "number"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "currentsA": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "real",
+                        "imaginary"
+                      ],
+                      "properties": {
+                        "real": {
+                          "type": "number"
+                        },
+                        "imaginary": {
+                          "type": "number"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "tfAnalysis": {
       "type": "object",
       "required": [
@@ -3082,6 +3226,9 @@
         },
         {
           "$ref": "#/$defs/noiseResult"
+        },
+        {
+          "$ref": "#/$defs/distoResult"
         }
       ]
     },

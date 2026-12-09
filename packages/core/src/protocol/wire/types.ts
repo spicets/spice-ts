@@ -181,7 +181,12 @@ export interface NoiseResultV1 {
   integratedOutputNoiseUnit: 'V' | 'V^2';
   integratedInputNoiseUnit: 'V' | 'A' | 'V^2' | 'A^2';
 }
-export type AnalysisResultV1 = OperatingPointResultV1 | DcResultV1 | TransientResultV1 | AcResultV1 | TfResultV1 | NoiseResultV1;
+export interface DistortionResultV1 {
+  type: 'disto'; analysisIndex: number; step?: never;
+  frequencyHz: number[];
+  harmonics: Record<'2' | '3', { voltagesV: Record<string, { real: number; imaginary: number }[]>; currentsA: Record<string, { real: number; imaginary: number }[]> }>;
+}
+export type AnalysisResultV1 = OperatingPointResultV1 | DcResultV1 | TransientResultV1 | AcResultV1 | TfResultV1 | NoiseResultV1 | DistortionResultV1;
 export interface SimulationResultV1 { status: 'complete'; analyses: AnalysisResultV1[] }
 
 export interface DiagnosticSourceV1 { file: string; line: number; column?: number; excerpt?: string }
