@@ -58,7 +58,25 @@ X2 in b outer parent=3
 
   it('ignores inactive invalid elements', async () => {
     const deck = PROBE.replace('Rtop in out 3k', 'Rtop in out 3k\nZbad');
-    await expect(simulate(deck.replace('choose=0\n.subckt', 'choose=1\n.subckt'))).resolves.toBeDefined();
+    const result = await simulate(deck.replace('choose=0\n.subckt', 'choose=1\n.subckt'));
+    expect(result.dc!.voltage('a')).toBeCloseTo(0.5, 10);
+    expect(result.dc!.voltage('b')).toBeCloseTo(0.5, 10);
+  });
+
+  it('skips an invalid elseif after a selected branch (ngspice-47)', async () => {
+    const deck = PROBE.replace('.else\nRtop in out 3k', '.elseif (1/0)\nRtop in out 3k')
+      .replace('choose=0\n.subckt', 'choose=1\n.subckt');
+    const result = await simulate(deck);
+    expect(result.dc!.voltage('a')).toBeCloseTo(0.5, 10);
+    expect(result.dc!.voltage('b')).toBeCloseTo(0.5, 10);
+  });
+
+  it('skips conditions inside inactive enclosing branches', async () => {
+    const deck = PROBE.replace('Rtop in out 3k', '.if (1/0)\nRtop in out 3k\n.endif')
+      .replace('choose=0\n.subckt', 'choose=1\n.subckt');
+    const result = await simulate(deck);
+    expect(result.dc!.voltage('a')).toBeCloseTo(0.5, 10);
+    expect(result.dc!.voltage('b')).toBeCloseTo(0.5, 10);
   });
 
   it.each([

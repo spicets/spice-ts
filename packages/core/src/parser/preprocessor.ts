@@ -450,10 +450,12 @@ export function selectSubcircuitConditionals<T extends { raw: string; lineNumber
 ): T[] {
   const state = newCollectState();
   const guards: (BranchGuard[] | undefined)[] = [];
+  const blockGuards: (BranchGuard[] | undefined)[] = [];
   for (const line of lines) {
     const trimmed = line.raw.trim();
     const card = CONDITIONAL_CARD.exec(trimmed);
     if (card) {
+      if (card[1].toLowerCase() === 'if') blockGuards.push(currentGuard(state));
       recordConditional(state, card[1].toLowerCase(), trimmed, line.lineNumber);
       guards.push(undefined);
     } else guards.push(currentGuard(state));
@@ -463,8 +465,13 @@ export function selectSubcircuitConditionals<T extends { raw: string; lineNumber
     const block = state.blocks[open];
     throw new ParseError('Unterminated .if block: missing .endif', block.line, block.context);
   }
-  const selected = state.blocks.map(block => {
+  const selected: number[] = [];
+  for (const [blockIndex, block] of state.blocks.entries()) {
     let chosen = -1;
+    if (!guardSelected(blockGuards[blockIndex], selected)) {
+      selected.push(chosen);
+      continue;
+    }
     for (const [index, branch] of block.branches.entries()) {
       let taken = true;
       if (branch.condition !== undefined) {
@@ -480,10 +487,13 @@ export function selectSubcircuitConditionals<T extends { raw: string; lineNumber
           throw toParseError(error, branch.line, branch.context);
         }
       }
-      if (taken && chosen === -1) chosen = index;
+      if (taken) {
+        chosen = index;
+        break;
+      }
     }
-    return chosen;
-  });
+    selected.push(chosen);
+  }
   return lines.filter((line, index) => !CONDITIONAL_CARD.test(line.raw.trim()) && guardSelected(guards[index], selected));
 }
 
