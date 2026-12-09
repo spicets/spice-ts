@@ -1,4 +1,5 @@
 import { XspiceEventNetwork } from '../devices/xspice/event-network.js';
+import { BJT } from '../devices/bjt.js';
 import type {
   ConvergenceTelemetry, ResolvedOptions, SimulationOptions, TransientAnalysis,
 } from '../types.js';
@@ -46,6 +47,18 @@ export function solveTransient(
 ): TransientResult {
   const { nodeNames, branchNames } = compiled;
   const saved = savedDeviceVectors;
+  // BJT's last load state is not a sampled transient terminal current and
+  // omits charge currents. Reject instead of recording misleading vectors.
+  for (const device of compiled.devices) {
+    if (!(device instanceof BJT)) continue;
+    const name = device.name.toLowerCase();
+    const aliases = name.includes('.') ? [name, `q.${name}`] : [name];
+    for (const vector of saved) {
+      if (aliases.some(alias => ['ic', 'ib', 'ie'].some(parameter => vector.toLowerCase() === `@${alias}[${parameter}]`))) {
+        throw new InvalidCircuitError(`Unsupported transient BJT current vector '${vector}'`);
+      }
+    }
+  }
   const deviceArrays = new Map(saved.map(name => [name, [] as number[]]));
   const driver = createDriverFromCompiled(compiled, options, {
     stopTime: analysis.stopTime,

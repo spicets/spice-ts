@@ -1391,6 +1391,12 @@ class ControlInterpreter {
       }
       case 'op': {
         const plot = this.newPlot('op', 'Operating Point', undefined, saves);
+        // Capture saved BJT currents at this operating point, not at a later analysis.
+        for (const name of saves) {
+          const match = /^@(q[^[]+)\[(ic|ib|ie)\]$/.exec(name);
+          const values = match && this.host.parameterVector(match[1], match[2]);
+          if (values) plot.vectors.set(name, realVector(name, values));
+        }
         for (const [node, value] of result.dc?.voltages ?? []) plot.vectors.set(node.toLowerCase(), scalar(value, node));
         for (const [branch, value] of result.dc?.currents ?? []) {
           plot.vectors.set(`${branch.toLowerCase()}#branch`, scalar(value, `${branch}#branch`));
