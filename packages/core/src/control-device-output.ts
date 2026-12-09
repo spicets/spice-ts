@@ -120,6 +120,11 @@ export function deviceOutputVector(
   if (device instanceof VDMOS && (key === 'id' || key === 'cgd' || key === 'cgs' || key === 'cds')) {
     return [device.outputOperatingPoint(solution)[key]];
   }
+  // ngspice substitutes 1e-12 for a nominal zero resistance at setup.
+  if (device instanceof Resistor && key === 'resistance') {
+    const nominal = device.getParameter();
+    return [nominal === 0 ? 1e-12 : nominal];
+  }
   if (device instanceof Resistor && (key === 'i' || key === 'p')) {
     const [positive, negative] = device.nodes;
     const drop = voltage(positive) - voltage(negative);
