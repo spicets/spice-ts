@@ -70,11 +70,7 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
         '.noise differential voltage output only supports resistor noise',
       );
     }
-    if (device instanceof Diode && (device.params.RS ?? 0) > 0) {
-      throw new InvalidCircuitError(
-        `.noise does not support diode series-resistance noise for '${device.name}'`,
-      );
-    }
+
     let kind: string | undefined;
     if (device instanceof BJT) {
       for (const parameter of Object.keys(device.suppliedParams)) {
@@ -369,20 +365,33 @@ export function solveNoise(
       }
       const operatingPoint = diode.noiseOperatingPoint(dcSolution, options.deviceGmin);
       const current = Math.abs(operatingPoint.current);
+      const resistance = diode.params.RS;
+      // Eliminate the folded prime node from the same series R / junction G
+      // network. Independent junction and resistor current sources have terminal
+      // factors 1/(1+RG) and RG/(1+RG), respectively.
+      const junctionFactor = 1 / (1 + resistance * operatingPoint.junctionConductance);
+      const seriesFactor = resistance * operatingPoint.junctionConductance * junctionFactor;
       const sources: Array<{
         nodes: number[];
         powerDensity: (frequency: number) => number;
       }> = [{
         nodes: diode.nodes,
-        powerDensity: () => 2 * ELEMENTARY_CHARGE * current,
+        powerDensity: () => 2 * ELEMENTARY_CHARGE * current * junctionFactor ** 2,
       }];
+      if (resistance > 0) {
+        sources.push({
+          nodes: diode.nodes,
+          powerDensity: () => 4 * BOLTZMANN_CONSTANT * (diode.getTemperature() + CELSIUS_TO_KELVIN)
+            / resistance * seriesFactor ** 2,
+        });
+      }
       if (operatingPoint.flickerCoefficient > 0) {
         const multiplier = operatingPoint.parallelMultiplier;
         sources.push({
           nodes: diode.nodes,
           powerDensity: (frequency: number) => operatingPoint.flickerCoefficient
             * Math.pow(Math.max(current / multiplier, Number.MIN_VALUE), operatingPoint.flickerExponent)
-            * multiplier / frequency,
+            * multiplier / frequency * junctionFactor ** 2,
         });
       }
       return sources;

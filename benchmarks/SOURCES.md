@@ -3140,3 +3140,10 @@ deck bytes. See the fixture README for commands, fixed tolerances and errors.
   - `bjt-high-side.cir`: `33e5cba87af79edcfa58fc4ad6ddbe9b97019081c5e45d3138275ef0f60a63df`
   - `switch-buck.cir`: `093353fff35d5452dff7bae0055a43dc847b723b36675b940ef580c0d777a05c`
   - `switch-boost.cir`: `8b5fac4684975eb2779318715c3443cfef7b347ee27f6f384e5172c974ed572f`
+
+## Diode series noise (#2613)
+
+- Original project-authored decks and generator in `packages/core/src/analysis/diode-series-noise-fixtures`, MIT under the repository licence; no third-party decks copied.
+- Semantic reference: ngspice-47 [`dionoise.c`](https://github.com/ngspice/ngspice/blob/ngspice-47/src/spicelib/devices/dio/dionoise.c), BSD-style ngspice licence.
+- Regenerate with `spice-heavy python3 packages/core/src/analysis/diode-series-noise-fixtures/generate.py` using ngspice-47. Identical decks cover RS=10/100 ohms, two biases, 27/77 C, AREA=1/2, M=1/3 and three frequencies. Noise PSD relative error is bounded by 1%, with a 1e-36 V²/Hz absolute denominator floor.
+- Before: rejected all folded finite-RS cases. After: maximum/RMS relative PSD error for total output/input and integrated totals 7.0398e-5/1.8664e-5; isolated series/junction/shot/flicker 2.7931e-5/6.3603e-6. No speed claim.

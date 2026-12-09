@@ -499,14 +499,15 @@ describe('.noise analysis', () => {
       / 4.130988639567582e-4).toBeLessThan(2e-3);
   });
 
-  it('keeps unexpanded diode series-resistance noise explicitly unsupported', async () => {
-    await expect(simulate(`
+  it('supports unexpanded diode series-resistance noise', async () => {
+    const result = await simulate(`
       V1 in 0 DC 1 AC 1
       R1 in out 1k
       D1 out 0 DMOD
       .model DMOD D(IS=1e-14 RS=10)
       .noise v(out) V1 dec 3 100 10k
-    `)).rejects.toThrow(".noise does not support diode series-resistance noise for 'D1'");
+    `);
+    expect(result.noise!.outputNoiseDensity.every(Number.isFinite)).toBe(true);
   });
 
   it.each([
