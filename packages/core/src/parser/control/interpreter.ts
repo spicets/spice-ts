@@ -13,7 +13,7 @@ import {
   ExpressionError, UnsupportedExpressionFeature, evaluateVectorExpression, parseControlNumber, parseVectorExpression, splitVectorExpressions,
   type ExpressionEnvironment, type ExpressionNode,
 } from './vector-expression.js';
-import { complexDft, ngspiceFft, ngspiceLinearInterpolate, ngspicePsd, spectrumWindow } from './spectrum.js';
+import { complexDft, ngspiceFft, ngspiceLinearInterpolate, ngspicePsd, ngspiceSpec, specGaussianWindow, spectrumWindow } from './spectrum.js';
 import { ngspiceFourier } from './fourier.js';
 import { eventOutput } from './event-output.js';
 import type { FourierResult } from '../../results.js';
@@ -440,6 +440,7 @@ class ControlInterpreter {
       case 'cutout': return this.cutout(rest);
       case 'fft': return this.spectrum('fft', rest, line);
       case 'psd': return this.spectrum('psd', rest, line);
+      case 'spec': return this.spec(rest, line);
       case 'fourier': return this.fourier(rest, line);
       case 'wrs2p': return this.wrs2p(rest, line);
       case 'write': return this.writeRaw(rest, line);
@@ -1210,6 +1211,47 @@ class ControlInterpreter {
         this.current.vectors.set(name, scalar(result.thd, name));
       }
     });
+  }
+
+  private spec(rest: string, line: ControlSourceLine): void {
+    const fail = (message: string): never => { throw new ControlScriptError(`spec: ${message}`, line.lineNumber, line.text); };
+    const source = this.current;
+    const scale = source.scale;
+    if (!scale || scale.im || scale.name !== 'time' || scale.re.length < 2) fail('needs real time scale with at least two points');
+    const words = splitWords(rest);
+    const [start, stop, step] = words.slice(0, 3).map(parseControlNumber);
+    if (start === undefined || !Number.isFinite(start) || start < 0) fail('bad start freq');
+    if (stop === undefined || !Number.isFinite(stop) || stop <= start!) fail('bad stop freq');
+    if (step === undefined || !Number.isFinite(step) || step <= 0 || step > stop! - start!) fail('bad step freq');
+    const time = scale!.re;
+    const duration = time[time.length - 1] - time[0];
+    if (!(duration > 0) || stop! > 0.5 * time.length / duration) fail('nyquist limit exceeded');
+    const span = Math.trunc(duration * step! * 1.000000000001) / step!;
+    if (!(span > 0)) fail('time span limits step freq');
+    const first = Math.trunc(start! / step! * 1.000000000001) * step!;
+    let count = Math.trunc((stop! - first) / step! + 1);
+    if (stop! > first + (count - 1) * step!) count++;
+    if (count > 1_000_000) fail('too many frequency points');
+    const setting = this.variables.get('specwindow');
+    const window = typeof setting === 'string' ? setting : 'hanning';
+    if (!['none', 'rectangular', 'hanning', 'cosine', 'hamming', 'triangle', 'bartlet', 'blackman', 'gaussian'].includes(window)) fail(`unknown window type ${window}`);
+    const orderSetting = Number(this.variables.get('specwindoworder'));
+    const order = Number.isFinite(orderSetting) ? Math.max(2, Math.trunc(orderSetting)) : 2;
+    const weights = window === 'gaussian' ? specGaussianWindow(time, span, order) : spectrumWindow(window, time, time[time.length - 1], span, order)!;
+    const inputs: { name: string; values: Float64Array }[] = [];
+    for (const word of words.slice(3)) {
+      const vector = this.evaluate(word, line);
+      if (vector.im || vector.re.length !== time.length) fail(`invalid vector ${word}`);
+      if (vector === scale) continue;
+      const name = [...source.vectors].find(([, candidate]) => candidate === vector)?.[0] ?? word.toLowerCase();
+      inputs.push({ name, values: vector.re });
+    }
+    if (!inputs.length) fail('no vectors to transform');
+    const result = ngspiceSpec(time, inputs.map(input => input.values), weights, first, step!, count);
+    const frequency = realVector('frequency', result.frequency);
+    const plot = this.newPlot('sp', 'Spectrum', frequency, source.unproducedSaves);
+    inputs.forEach((input, i) => plot.vectors.set(input.name, complexVector(input.name, result.vectors[i].re, result.vectors[i].im, frequency)));
+    this.current = plot;
   }
 
   private spectrum(command: 'fft' | 'psd', rest: string, line: ControlSourceLine): void {
