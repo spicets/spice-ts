@@ -2753,6 +2753,15 @@ Preserves ngspice's non-derivative tanh partials and its unlimited smoothed-knee
 discontinuities. No upstream circuit deck is copied. Before implementation,
 spice-ts rejected both fixtures as unsupported; no baseline waveform exists.
 
+## Control m3avg (#2621)
+
+The `packages/core/src/parser/control/fixtures/m3avg-{real,complex,transient}.cir`
+netlists are original spice-ts fixtures, MIT licensed. Their test references were
+printed by `ngspice -b` using ngspice-47 and `numdgt=15`. The weighting and complex
+endpoint behavior follow BSD-3-Clause ngspice-47
+[`cx_m3avg`](https://github.com/ngspice/ngspice/blob/ngspice-47/src/maths/cmaths/cmath2.c#L370-L418).
+No third-party circuit deck is copied.
+
 ## Control random vectors (#1597)
 
 `packages/core/src/parser/control/fixtures/random-1597.cir` is an original MIT

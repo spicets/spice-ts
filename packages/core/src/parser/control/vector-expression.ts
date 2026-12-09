@@ -872,6 +872,25 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
     }
     return im ? complexVector('result', re, im, arg.scale) : realVector('result', re, arg.scale);
   }
+  if (node.name === 'm3avg') {
+    // ngspice-47 cmath2.c cx_m3avg (BSD-3-Clause): weighted interior, unchanged endpoints.
+    // Its complex first imaginary component is zero except for length one,
+    // where the final endpoint assignment overwrites it.
+    // https://github.com/ngspice/ngspice/blob/ngspice-47/src/maths/cmaths/cmath2.c#L370-L418
+    const length = arg.re.length;
+    if (!length) throw new ExpressionError('m3avg() needs at least one element');
+    const smooth = (input: Float64Array): Float64Array => {
+      const output = Float64Array.from(input);
+      for (let i = 1; i < length - 1; i++) output[i] = (input[i - 1] + input[i + 1]) / 4 + input[i] / 2;
+      return output;
+    };
+    const re = smooth(arg.re);
+    const im = arg.im && smooth(arg.im);
+    if (im && length > 1) im[0] = 0;
+    const result = im ? complexVector('result', re, im, arg.scale) : realVector('result', re, arg.scale);
+    if (arg.dims) result.dims = [...arg.dims];
+    return result;
+  }
   if (node.name === 'avg' || node.name === 'stddev') return vectorStatistic(node.name, arg);
   if (node.name === 'cph' || node.name === 'cphase' || node.name === 'unwrap') {
     return continuousPhase(arg, node.name === 'unwrap', env.degrees());
