@@ -481,9 +481,12 @@ class ControlInterpreter {
   // Commands
 
   private wrdata(rest: string, line: ControlSourceLine): void {
-    const match = /^\s*(\S+)(?:\s+([\s\S]*))?$/.exec(rest);
+    if (this.variables.has('appendwrite')) {
+      throw new ControlScriptError('wrdata: appendwrite is not supported', line.lineNumber, line.text);
+    }
+    const match = /^\s*("[^"]*"|'[^']*'|\S+)(?:\s+([\s\S]*))?$/.exec(rest);
     if (!match) throw new ControlScriptError('wrdata needs an output filename', line.lineNumber, line.text);
-    const path = unquote(match[1]);
+    const path = match[1];
     const expressions = match[2]?.trim();
     if (!path || !expressions) throw new ControlScriptError('wrdata needs a filename and vectors', line.lineNumber, line.text);
     let names: string[];
