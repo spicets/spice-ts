@@ -75,7 +75,7 @@ import { bindParameterRandom, parameterRandom } from './parser/statistical-funct
 import { parseNumber, tokenizeLine, tokenizeNetlist } from './parser/tokenizer.js';
 import { formatNumber } from './netlist-number.js';
 import { evaluateSubcircuitParams } from './subcircuit-params.js';
-import { formatNumber as formatNumparamNumber, selectSubcircuitConditionals, substituteExpressions } from './parser/preprocessor.js';
+import { behavioralCardAsBSource, formatNumber as formatNumparamNumber, selectSubcircuitConditionals, substituteExpressions, toParseError } from './parser/preprocessor.js';
 import { isPspiceSwitchModel, translatePspiceSwitchModel } from './parser/pspice-switch.js';
 import { parseModelCard } from './parser/model-parser.js';
 import { assertDeviceModelType, normalizeModelType } from './parser/model-type.js';
@@ -3895,7 +3895,14 @@ export class Circuit {
       localParams,
       overrides,
     );
-    const parsedLines = selectSubcircuitConditionals(unselectedLines, localParams);
+    const parsedLines = selectSubcircuitConditionals(unselectedLines, localParams).map(line => {
+      try {
+        const raw = behavioralCardAsBSource(line.raw);
+        return raw === undefined ? line : { ...line, raw, tokens: tokenizeLine(raw) };
+      } catch (error) {
+        throw toParseError(error, line.lineNumber, line.raw);
+      }
+    });
 
     // ngspice-47 subckt.c modtranslate: a .model card in the body becomes a
     // per-instance model `<instance>:<name>`, and the body's device cards (and

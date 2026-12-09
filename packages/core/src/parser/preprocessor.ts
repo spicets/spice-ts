@@ -919,7 +919,7 @@ function behavioralControlledSourceAsBSource(line: string): string | undefined {
 }
 
 /** Behavioural R/E/G cards that ngspice rewrites to B-sources, as their B-card. */
-function behavioralCardAsBSource(line: string): string | undefined {
+export function behavioralCardAsBSource(line: string): string | undefined {
   return behavioralResistorAsBSource(line) ?? behavioralControlledSourceAsBSource(line);
 }
 
@@ -1085,11 +1085,13 @@ function* collectStatements(
     }
 
     // Inside a subcircuit — expressions are evaluated per instance later.
-    // A resistor whose value reads v()/i()/time, or a value= E/G card, becomes a B-source here too.
+    // Defer behavioral rewrites inside conditional blocks until after selection,
+    // since validation must not reject an inactive branch.
     if (inSubckt > 0) {
       let text: string;
       try {
-        text = behavioralCardAsBSource(card) ?? compactSubcircuitExpressions(card);
+        text = (subcktConditions[inSubckt - 1].openBlocks.length ? undefined : behavioralCardAsBSource(card))
+          ?? compactSubcircuitExpressions(card);
       } catch (error) {
         throw toParseError(error, lineNumber, trimmed);
       }
