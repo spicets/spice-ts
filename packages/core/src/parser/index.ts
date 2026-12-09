@@ -49,6 +49,7 @@ import type { AnalysisDirective, IncludeResolver, IntegrationMethod, PoleZeroAna
 import type { ProtocolExecutionGuard } from '../protocol/execution-guard.js';
 import { measureCard } from '../measure/dot-measure.js';
 import { addMeasureCard, measureCards } from '../measure/registry.js';
+import { addSaveSelections } from './save-registry.js';
 import { UnsupportedMeasureError } from '../measure/errors.js';
 
 export { parseSourceWaveform } from './waveform-parser.js';
@@ -775,8 +776,7 @@ function parseDotCommand(
       );
       break;
     case '.SAVE':
-      // spice-ts returns all computed vectors through its result API, so this
-      // ngspice output-selection directive is metadata-only.
+      addSaveSelections(circuit, tokens.slice(1), lineNumber, context);
       break;
     case '.PRINT':
     case '.PLOT':

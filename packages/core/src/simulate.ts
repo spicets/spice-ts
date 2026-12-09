@@ -45,6 +45,11 @@ import type { ProtocolExecutionGuard } from './protocol/execution-guard.js';
 import { evaluateMeasureCards, gettokWords, measuredAnalyses, measurePlot, type MeasureCard } from './measure/dot-measure.js';
 import { measureCards } from './measure/registry.js';
 import { UnsupportedMeasureError } from './measure/errors.js';
+import { saveSelections } from './parser/save-registry.js';
+import { ParseError } from './errors.js';
+import { Resistor } from './devices/resistor.js';
+import { Inductor } from './devices/inductor.js';
+import { CurrentSource } from './devices/current-source.js';
 
 class UnsupportedStreamAnalysisError extends InvalidCircuitError {
   readonly code = 'UNSUPPORTED_FEATURE' as const;
@@ -168,7 +173,20 @@ export async function simulate(
     return { steps: stepResults, warnings, convergence };
   }
 
-  const result = solveCompiledAnalyses(circuit, compiled, options, warnings, convergence, guard, measures, new Map(), true);
+  const saves = saveSelections(circuit).flatMap(({ name, line, context }) => {
+    const match = /^@([^\[\]\s]+)\[([^\[\]\s]+)\]$/.exec(name);
+    if (!match) throw new ParseError(`Malformed .save device selection '${name}'`, line, context);
+    const device = compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1].toLowerCase());
+    const parameter = match[2].toLowerCase();
+    if (!device || !((device instanceof Resistor && ['i', 'p'].includes(parameter))
+      || (device instanceof Inductor && parameter === 'i')
+      || (device instanceof CurrentSource && parameter === 'current'))) {
+      // Unsupported selections historically remained metadata only.
+      return [];
+    }
+    return [name.toLowerCase()];
+  });
+  const result = solveCompiledAnalyses(circuit, compiled, options, warnings, convergence, guard, measures, new Map(), true, saves);
   warnUnmeasuredAnalyses(measures, compiled.analyses, warnings);
   return result;
 }
