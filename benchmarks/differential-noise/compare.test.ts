@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
+import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
 
 // Smoke test for issue #410: the differential-noise comparison script must run end to end
@@ -15,6 +17,21 @@ const hasNgspice = (() => {
 })();
 
 describe('differential-noise compare.ts smoke', () => {
+  it('fails when the JFET simulation unexpectedly succeeds', { skip: !hasNgspice && 'ngspice not installed' }, () => {
+    const sourcePath = resolve('benchmarks/differential-noise/compare.ts');
+    const copyPath = resolve(`benchmarks/differential-noise/.compare-${randomUUID()}.ts`);
+    const source = readFileSync(sourcePath, 'utf8');
+    const call = 'await simulate(`* ${testCase.form}\\n${testCase.deck}`);';
+    assert.ok(source.includes(call));
+    writeFileSync(copyPath, source.replace(call, `if (testCase.form !== 'differential JFET noise') ${call}`));
+    try {
+      const run = spawnSync(process.execPath, ['--import', 'tsx', copyPath], { encoding: 'utf8', timeout: 120_000 });
+      assert.notEqual(run.status, 0, 'unexpected success must fail the benchmark');
+      assert.match(run.stderr, /differential JFET noise unexpectedly succeeded/);
+    } finally {
+      unlinkSync(copyPath);
+    }
+  });
   it('runs against ngspice and reports every explicitly rejected form', { skip: !hasNgspice && 'ngspice not installed' }, () => {
     const run = spawnSync(
       process.execPath,
