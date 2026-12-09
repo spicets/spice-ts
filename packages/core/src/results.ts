@@ -288,6 +288,20 @@ export class DistortionResult {
     this.products = [...voltageArrays.keys()];
   }
 
+  /** Node names available for a product, in solver order. */
+  voltageNames(product: DistortionProduct): readonly string[] {
+    const arrays = this.voltageArrays.get(product);
+    if (!arrays) throw new Error(`Distortion product ${product} is unavailable for this analysis`);
+    return [...arrays.keys()];
+  }
+
+  /** Branch names available for a product, in solver order. */
+  currentNames(product: DistortionProduct): readonly string[] {
+    const arrays = this.currentArrays.get(product);
+    if (!arrays) throw new Error(`Distortion product ${product} is unavailable for this analysis`);
+    return [...arrays.keys()];
+  }
+
   voltage(node: string, product: DistortionProduct): ComplexDistortionValue[] {
     const arrays = this.voltageArrays.get(product);
     if (!arrays) throw new Error(`Distortion product ${product} is unavailable for this analysis`);

@@ -353,8 +353,11 @@ class ControlInterpreter {
         this.circuitRemoved = !this.host.removeCircuit();
         this.transientTask = undefined;
         return;
-      case 'op': case 'dc': case 'ac': case 'tran': case 'noise': case 'sp': case 'sens': case 'pz': {
+      case 'op': case 'dc': case 'ac': case 'tran': case 'noise': case 'sp': case 'sens': case 'pz': case 'disto': {
         const tokens = tokenizeNetlist(text)[0]?.tokens ?? [];
+        if (name === 'disto' && tokens.length === 6) {
+          throw new UnsupportedControlCommandError('disto', 'two-tone control distortion is not implemented', line.lineNumber, line.text);
+        }
         const run = this.host.runAnalysis([`.${name.toUpperCase()}`, ...tokens.slice(1)], line, [...this.savedDeviceVectors]);
         this.recordRun(run);
         this.transientTask = run.directive.type === 'tran' ? run.directive : undefined;
@@ -1340,6 +1343,26 @@ class ControlInterpreter {
     const saves = new Set(this.savedDeviceVectors);
     const type = run.directive.type;
     const { result } = run;
+    if (type === 'disto' && result.distortion && result.distortion.f2OverF1 === undefined) {
+      const distortion = result.distortion;
+      for (const product of [2, 3] as const) {
+        // ngspice-47 stores the swept fundamental, not the harmonic frequency.
+        const scale = complexVector('frequency', distortion.frequencies, distortion.frequencies.map(() => 0));
+        const plot = this.newPlot('disto', `DISTORTION - ${product === 2 ? '2nd' : '3rd'} harmonic`, scale, saves);
+        for (const node of distortion.voltageNames(product)) {
+          const values = distortion.voltage(node, product);
+          plot.vectors.set(node.toLowerCase(), complexVector(node, values.map(v => v.real), values.map(v => v.imaginary), scale));
+        }
+        for (const branch of distortion.currentNames(product)) {
+          const name = `${branch.toLowerCase()}#branch`;
+          const values = distortion.current(branch, product);
+          plot.vectors.set(name, complexVector(name, values.map(v => v.real), values.map(v => v.imaginary), scale));
+        }
+        if (product === 2) this.runs.push({ plot: plot.name, analysis: type, result });
+        this.current = plot;
+      }
+      return;
+    }
     if (type === 'noise' && result.noise) {
       let noise = result.noise;
       if (this.variables.has('sqrnoise')) {
