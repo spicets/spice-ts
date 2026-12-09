@@ -975,7 +975,9 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
       const value = Math.hypot(arg.re[0], arg.im?.[0] ?? 0);
       if (!Number.isFinite(value) || value >= 2147483648) throw new ExpressionError('cvector() needs a finite length');
       const length = Math.max(1, Math.trunc(value));
-      return complexVector('result', Float64Array.from({ length }, (_, i) => i), new Float64Array(length));
+      const result = complexVector('result', Float64Array.from({ length }, (_, i) => i), new Float64Array(length));
+      if (arg.dims && arg.dims.reduce((product, dim) => product * dim, 1) === length) result.dims = [...arg.dims];
+      return result;
     }
     case 'vector':
       return realVector('result', Array.from({ length: count(arg, 'vector') }, (_, index) => index));

@@ -28,6 +28,17 @@ describe('ngspice generic vector builtins', () => {
     const result = await simulate(deck);
     expect(result.control!.output.slice(0, 7)).toEqual(['0 1 2', '0', '0 1 2 3 4', '12 16 9', '1 1 1', '1 1', '0']);
   });
+  it('preserves compatible cvector dimensions and scalar behavior in the ngspice deck', async () => {
+    const deck = readFileSync(new URL('./fixtures/cvector-dimensions.cir', import.meta.url), 'utf8');
+    const result = await simulate(deck);
+    expect(result.control!.output.filter(line => /^\d/.test(line))).toEqual(['3 4 5', '0 1 2']);
+    const input = { ...realVector('v', [6, 7, 8, 9, 10, 11]), dims: [2, 3] };
+    const shaped = evaluate('cvector(v)', input);
+    expect(shaped.dims).toEqual([2, 3]);
+    expect(shaped.dims).not.toBe(input.dims);
+    expect(evaluate('cvector(v)', { ...input, re: Float64Array.from([4, 5, 6, 7, 8, 9]) }).dims).toBeUndefined();
+    expect(evaluate('cvector(3)').dims).toBeUndefined();
+  });
   it('retains the input scale and independent dimensions for vecd and pos', () => {
     const scale = realVector('time', [0, 1, 2, 3, 4, 5]);
     const input = { ...complexVector('v', [-2, -1, 0, 1, 2, 3], [9, 8, 7, 6, 5, 4], scale), dims: [2, 3] };
