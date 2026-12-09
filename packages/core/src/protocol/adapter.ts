@@ -1543,6 +1543,7 @@ function serializeDc(result: DCSweepResult, analysis: Extract<AnalysisCommand, {
     } : {}),
     voltagesV: sortedRecord(nodes, name => Array.from(result.voltage(name))),
     currentsA: sortedRecord(branches, name => Array.from(result.current(name))),
+    ...(result.deviceVectors.size ? { deviceVectors: sortedRecord([...result.deviceVectors.keys()], name => Array.from(result.deviceVectors.get(name)!)) } : {}),
   }, step);
 }
 
@@ -1551,6 +1552,7 @@ function serializeTransient(result: TransientResult, analysisIndex: number, node
     type: 'tran', analysisIndex, timeS: [...result.time],
     voltagesV: sortedRecord(nodes, name => [...result.voltage(name)]),
     currentsA: sortedRecord(branches, name => [...result.current(name)]),
+    ...(result.deviceVectors.size ? { deviceVectors: sortedRecord([...result.deviceVectors.keys()], name => Array.from(result.deviceVectors.get(name)!)) } : {}),
     ...(result.fourier ? { fourier: result.fourier.map(serializeFourier) } : {}),
   }, step);
 }

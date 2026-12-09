@@ -150,10 +150,12 @@ export interface DcResultV1 {
   secondaryAxis?: { name: string; unit: 'V' | 'A'; values: number[] };
   measurements?: DcMeasurementResultV1[];
   voltagesV: Record<string, number[]>; currentsA: Record<string, number[]>;
+  deviceVectors?: Record<string, number[]>;
 }
 export interface TransientResultV1 {
   type: 'tran'; analysisIndex: number; step?: StepCoordinateV1;
   timeS: number[]; voltagesV: Record<string, number[]>; currentsA: Record<string, number[]>;
+  deviceVectors?: Record<string, number[]>;
   fourier?: FourierResultV1[];
   measurements?: TransientMeasurementResultV1[];
 }
