@@ -82,9 +82,9 @@ describe('VDMOS ngspice-47 noise parity (#1348)', () => {
     );
   });
 
-  it('rejects differential VDMOS noise output', async () => {
-    await expect(simulate(deck.replace('.noise v(out)', '.noise v(out,vdd)')))
-      .rejects.toThrow(new InvalidCircuitError('.noise differential voltage output only supports resistor noise'));
+  it('supports differential VDMOS noise output', async () => {
+    const result = await simulate(deck.replace('.noise v(out)', '.noise v(out,vdd)'));
+    expect(result.noise!.outputNoiseDensity[0]).toBeGreaterThan(0);
   });
 
   it('also supports noise invoked only from .control', async () => {
