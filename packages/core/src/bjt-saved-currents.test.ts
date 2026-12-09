@@ -69,11 +69,45 @@ describe('saved BJT currents', () => {
 
   it.each(['NPN', 'PNP'] as const)('reads mixed-case %s BJT currents after control op', async polarity => {
     const sweep = polarity === 'NPN' ? 'dc VB 0.65 0.7 0.05' : 'dc VB -0.65 -0.7 -0.05';
-    const result = await simulate(deck(polarity, 1).replace('save all @q1[ic] @q1[ib] @q1[ie]\n', '').replace(sweep, () => 'op\nlet a = @Q1[IC]\nlet b = @q1[IB]\nlet c = @Q1[ie]\necho terminal_values $&a $&b $&c'));
+    const result = await simulate(deck(polarity, 1).replace(sweep, () => 'op\nlet a = @Q1[IC]\nlet b = @q1[IB]\nlet c = @Q1[ie]\necho terminal_values $&a $&b $&c'));
     const values = result.control!.output.find(line => line.startsWith('terminal_values '))!.split(' ').slice(1).map(Number);
 
     expect(values).toHaveLength(3);
     for (let i = 0; i < 3; i++) expect(Math.abs(values[i] - references[`${polarity}-1`][0][i])).toBeLessThan(0.01 * Math.abs(references[`${polarity}-1`][0][i]));
+  });
+
+  it.each(['ic', 'ib', 'ie'])('rejects explicitly saved transient BJT %s', async parameter => {
+    const transient = deck('NPN', 1)
+      .replace('VB b 0 0.65', 'VB b 0 PULSE(0.5 0.7 1n 0.1n 0.1n 3n 6n)')
+      .replace('IS=1e-15 BF=100 VAF=100', 'IS=1e-15 BF=100 VAF=100 CJE=1p CJC=1p')
+      .replace('save all @q1[ic] @q1[ib] @q1[ie]', `save all @q1[${parameter}]`)
+      .replace('dc VB 0.65 0.7 0.05', 'tran 0.1n 5n');
+    await expect(simulate(transient)).rejects.toThrow(/transient.*@q1\[i[ceb]\]/i);
+  });
+
+  it('rejects transient BJT currents expanded by savecurrents', async () => {
+    const transient = deck('NPN', 1)
+      .replace('.options reltol', '.option savecurrents\n.options reltol')
+      .replace('save all @q1[ic] @q1[ib] @q1[ie]\n', '')
+      .replace('dc VB 0.65 0.7 0.05', 'tran 0.1n 5n');
+    await expect(simulate(transient)).rejects.toThrow(/transient.*@q1\[i[ceb]\]/i);
+  });
+
+  it('keeps saved OP currents attached to their original plot', async () => {
+    const result = await simulate(deck('NPN', 1).replace('dc VB 0.65 0.7 0.05', () =>
+      'op\nalter VB = 0.7\nop\nlet a = op1.@q1[ic]\nlet b = @q1[ic]\necho op_values $&a $&b'));
+    const values = result.control!.output.find(line => line.startsWith('op_values '))!.trim().split(/\s+/).slice(1).map(Number);
+    expect(values).toHaveLength(2);
+    expect(Math.abs(values[0] - references['NPN-1'][0][0])).toBeLessThan(0.01 * references['NPN-1'][0][0]);
+    expect(Math.abs(values[1] - references['NPN-1'][1][0])).toBeLessThan(0.01 * references['NPN-1'][1][0]);
+  });
+
+  it('rejects nested saved BJT currents during transient analysis', async () => {
+    const transient = deck('NPN', 1)
+      .replace('Q1 c b e QM m=1', '.subckt stage c b e\nQ1 c b e QM m=1\n.ends stage\nX1 c b e stage')
+      .replaceAll('@q1[', '@q.x1.q1[')
+      .replace('dc VB 0.65 0.7 0.05', 'tran 0.1n 5n');
+    await expect(simulate(transient)).rejects.toThrow(/transient.*@q\.x1\.q1\[ic\]/i);
   });
 
   it('supports compiled subcircuit names', async () => {
