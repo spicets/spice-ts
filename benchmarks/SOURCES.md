@@ -3160,3 +3160,9 @@ deck bytes. See the fixture README for commands, fixed tolerances and errors.
 ## Semiconductor differential noise (#2618)
 
 - Original project-authored BJT and MOS1 decks in `packages/core/src/analysis/noise-semiconductor-differential.test.ts`, MIT under the repository licence, https://github.com/spicets/spice-ts. No third-party decks copied. Exact bytes, hashes, reproduction and losses are in [semiconductor-differential-noise.md](semiconductor-differential-noise.md).
+
+## Generic control-vector functions (#2624)
+
+- Original MIT-authored identical decks `packages/core/src/parser/control/fixtures/vector-builtins-{parity,boundaries}.cir`; reference `ngspice -b <deck>`, ngspice-47, `numdgt=15`. Tests pin printed components and dimensions.
+- Semantic sources: ngspice-47 [`parse.c`](https://github.com/ngspice/ngspice/blob/ngspice-47/src/frontend/parse.c), [`cmath1.c`](https://github.com/ngspice/ngspice/blob/ngspice-47/src/maths/cmaths/cmath1.c), [`cmath2.c`](https://github.com/ngspice/ngspice/blob/ngspice-47/src/maths/cmaths/cmath2.c), BSD-3-Clause.
+- Singleton `vecd` is deliberately rejected: ngspice-47 reads outside the input array and its result is undefined. No speed claim.

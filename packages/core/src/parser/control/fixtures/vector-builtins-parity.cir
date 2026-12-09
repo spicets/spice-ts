@@ -1,0 +1,24 @@
+vector builtins oracle - MIT
+V1 1 0 1
+R1 1 0 1k
+.control
+set numdgt=15
+let x=vector(4)
+let c=cvector(4)
+let d=vecd(x^2)
+let z=x^2+j(2*x+3)
+let zd=vecd(z)
+let p=pos(x-1+j(2-x))
+let cr=real(c)
+let ci=imag(c)
+let dr=real(zd)
+let di=imag(zd)
+echo $&cr
+echo $&ci
+echo $&d
+echo $&dr
+echo $&di
+echo $&p
+quit
+.endc
+.end
