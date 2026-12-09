@@ -682,6 +682,129 @@ function roundHalfEven(value: number): number {
   return floor % 2 === 0 ? floor : floor + 1;
 }
 
+/*
+ * Index partitioning follows the Bentley-McIlroy sort used by macOS ngspice-47.
+ * Adapted from https://github.com/apple-oss-distributions/Libc/blob/main/stdlib/FreeBSD/qsort.c
+ * Copyright (c) 1992, 1993
+ * The Regents of the University of California.  All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ * 3. Neither the name of the University nor the names of its contributors
+ *    may be used to endorse or promote products derived from this software
+ *    without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS ``AS IS'' AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED.  IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+ * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+ * HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+ * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+ * SUCH DAMAGE.
+ */
+function sortOrder(arg: ControlVector): ControlVector {
+  if (isComplex(arg)) throw new UnsupportedExpressionFeature('sortorder', 'sortorder() is not supported for complex data');
+  if (!arg.re.every(Number.isFinite)) throw new ExpressionError('sortorder() needs finite values');
+  const indices = Array.from(arg.re, (_, index) => index);
+  const compare = (a: number, b: number): number => arg.re[a] < arg.re[b] ? -1 : arg.re[a] > arg.re[b] ? 1 : 0;
+  const swap = (a: number, b: number): void => { [indices[a], indices[b]] = [indices[b], indices[a]]; };
+  const median = (a: number, b: number, c: number): number => compare(indices[a], indices[b]) < 0
+    ? (compare(indices[b], indices[c]) < 0 ? b : compare(indices[a], indices[c]) < 0 ? c : a)
+    : (compare(indices[b], indices[c]) > 0 ? b : compare(indices[a], indices[c]) < 0 ? a : c);
+  const insertion = (start: number, n: number, limit: number): boolean => {
+    let swaps = 0;
+    for (let i = start + 1; i < start + n; i++) {
+      for (let j = i; j > start && compare(indices[j - 1], indices[j]) > 0; j--) {
+        swap(j, j - 1);
+        if (limit && ++swaps > limit) return false;
+      }
+    }
+    return true;
+  };
+  const sort = (start: number, n: number, depth: number): void => {
+    if (n < 2) return;
+    if (depth <= 0) {
+      // Match the native qsort's heapsort fallback, including equal-key order.
+      const at = (i: number): number => start + i - 1;
+      for (let root = Math.floor(n / 2); root >= 1; root--) {
+        let parent = root;
+        while (parent * 2 <= n) {
+          let child = parent * 2;
+          if (child < n && compare(indices[at(child)], indices[at(child + 1)]) < 0) child++;
+          if (compare(indices[at(child)], indices[at(parent)]) <= 0) break;
+          swap(at(parent), at(child));
+          parent = child;
+        }
+      }
+      for (let size = n; size > 1;) {
+        const displaced = indices[at(size)];
+        indices[at(size)] = indices[start];
+        size--;
+        let parent = 1;
+        while (parent * 2 <= size) {
+          let child = parent * 2;
+          if (child < size && compare(indices[at(child)], indices[at(child + 1)]) < 0) child++;
+          indices[at(parent)] = indices[at(child)];
+          parent = child;
+        }
+        while (parent > 1 && compare(displaced, indices[at(Math.floor(parent / 2))]) >= 0) {
+          indices[at(parent)] = indices[at(Math.floor(parent / 2))];
+          parent = Math.floor(parent / 2);
+        }
+        indices[at(parent)] = displaced;
+      }
+      return;
+    }
+    if (n <= 7) { insertion(start, n, 0); return; }
+    let left = start;
+    let middle = start + Math.floor(n / 2);
+    let right = start + n - 1;
+    if (n > 40) {
+      const step = Math.floor(n / 8);
+      left = median(left, left + step, left + 2 * step);
+      middle = median(middle - step, middle, middle + step);
+      right = median(right - 2 * step, right - step, right);
+    }
+    swap(start, median(left, middle, right));
+    let a = start + 1, b = a, c = start + n - 1, d = c;
+    let moved = false;
+    while (true) {
+      while (b <= c && compare(indices[b], indices[start]) <= 0) {
+        if (compare(indices[b], indices[start]) === 0) { swap(a++, b); moved = true; }
+        b++;
+      }
+      while (b <= c && compare(indices[c], indices[start]) >= 0) {
+        if (compare(indices[c], indices[start]) === 0) { swap(c, d--); moved = true; }
+        c--;
+      }
+      if (b > c) break;
+      swap(b++, c--);
+      moved = true;
+    }
+    const l = Math.min(a - start, b - a);
+    const r = Math.min(d - c, start + n - d - 1);
+    for (let i = 0; i < l; i++) swap(start + i, b - l + i);
+    for (let i = 0; i < r; i++) swap(b + i, start + n - r + i);
+    if (!moved && insertion(start, n, 1 + Math.floor(n / 4))) return;
+    sort(start, b - a, depth - 1);
+    sort(start + n - (d - c), d - c, depth - 1);
+  };
+  sort(0, indices.length, 2 * Math.floor(Math.log2(indices.length || 1)));
+  const result = realVector('result', indices, arg.scale);
+  if (arg.dims) result.dims = [...arg.dims];
+  return result;
+}
+
 function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: ExpressionEnvironment): ControlVector {
   // Built-ins consume the comma as complex construction; user-defined
   // functions use its leaves as their argument list, like ngspice's front end.
@@ -704,6 +827,7 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
     throw new ExpressionError(`unknown function '${node.name}' with ${node.args.length} arguments`);
   }
   const arg = evaluateVectorExpression(node.args[0], env);
+  if (node.name === 'sortorder') return sortOrder(arg);
   if (node.name === 'sunif' || node.name === 'sgauss') {
     if (!env.random) throw new ExpressionError(`${node.name}() needs a random context`);
     const re = new Float64Array(arg.re.length);
