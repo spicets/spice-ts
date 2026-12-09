@@ -57,9 +57,12 @@ Q1 c b 0 QV
     expect(power[0] / power[1]).toBeCloseTo(10 ** 1.4, 8);
   });
 
-  it('keeps differential semiconductor outputs explicitly unsupported', async () => {
-    await expect(simulate(fixture.replace('v(vout) V2', 'v(vout,Q1_E) V2')))
-      .rejects.toThrow('.noise differential voltage output only supports resistor noise');
+  it('supports differential VBIC noise outputs', async () => {
+    const forward = (await simulate(fixture.replace('v(vout) V2', 'v(vout,Q1_E) V2'))).noise!;
+    const reverse = (await simulate(fixture.replace('v(vout) V2', 'v(Q1_E,vout) V2'))).noise!;
+    expect(forward.outputNoiseDensity[0]).toBeGreaterThan(0);
+    expect(reverse.outputNoiseDensity).toEqual(forward.outputNoiseDensity);
+    expect(reverse.inputNoiseDensity).toEqual(forward.inputNoiseDensity);
   });
 
   it('matches the unchanged corpus-f noise_scale_test against ngspice-47', async () => {
