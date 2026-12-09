@@ -1,0 +1,17 @@
+Self-authored MIT reversed and absorbing sources
+V1 out 0 2
+I1 out 0 1m
+R1 out 0 1k
+V2 0 reversed -2
+R2 reversed 0 1k
+.control
+op
+let a = @v1[p]
+let b = @i1[p]
+let c = @v2[p]
+let d = @r1[p]
+let e = @r2[p]
+echo $&a $&b $&c $&d $&e
+print @v1[p] @i1[p] @v2[p] @r1[p] @r2[p]
+.endc
+.end
