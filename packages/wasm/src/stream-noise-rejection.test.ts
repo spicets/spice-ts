@@ -18,6 +18,17 @@ const noiseResult = { status: 'complete', analyses: [{
 }] };
 
 describe('noise at the streaming boundary', () => {
+  it('rejects a real distortion stream without emitting events', async () => {
+    const engine = await createSpiceEngine({ backend: 'spice-ts-js' });
+    const distoRequest: SimulationRequestV1 = { apiVersion: '1', input: { format: 'spice', source: 'V1 in 0 DC 5 DISTOF1 0.01\nD1 in out DM\nR1 out 0 1k\n.model DM D IS=1e-14 TT=0.1n CJO=2p\n.disto dec 1 1k 1k' } };
+    try {
+      expect(await engine.simulate(distoRequest, { requestId: 'disto-batch' })).toMatchObject({ ok: true, data: { analyses: [{ type: 'disto' }] } });
+      const reads = [];
+      for await (const read of engine.simulateStream(distoRequest, { requestId: 'disto-stream' })) reads.push(read);
+      expect(reads).toHaveLength(1);
+      expect(reads[0]).toMatchObject({ status: 'failed', events: [], terminal: { ok: false, error: { code: 'UNSUPPORTED_FEATURE' } } });
+    } finally { await engine.close(); }
+  });
   it('returns a structured failure for a native noise request through the real worker', async () => {
     const engine = await createSpiceEngine({ backend: 'spice-ts-js' });
     try {

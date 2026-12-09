@@ -28,6 +28,10 @@ const runtimeAccepts = (item: unknown) => {
 };
 
 describe('measurement option validation', () => {
+  it('rejects scalar measurement of distortion harmonics', () => {
+    const disto = { status: 'complete' as const, analyses: [{ type: 'disto' as const, analysisIndex: 0, frequencyHz: [1000], harmonics: { 2: { voltagesV: { out: [{ real: 1, imaginary: 0 }] }, currentsA: {} }, 3: { voltagesV: {}, currentsA: {} } } }] };
+    expect(measureResult(disto, [{ analysis: 0, signal: 'v(out)', kind: 'max' }]).measurements[0]).toMatchObject({ error: { code: 'UNKNOWN_SIGNAL' } });
+  });
   it('covers every advertised kind', () => {
     expect(Object.keys(minimal).sort()).toEqual([...measurementListSchema.items.properties.kind.enum].sort());
   });
