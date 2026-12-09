@@ -535,7 +535,7 @@ function evaluateLogarithm(arg: ControlVector, { errorName, real }: Logarithm): 
 /** Functions of ngspice's front end that spice-ts deliberately does not evaluate. */
 const UNSUPPORTED_FUNCTIONS = new Set([
   'interpolate', 'sum',
-  'rnd', 'poisson', 'exponential',
+  'poisson', 'exponential',
 ]);
 
 /** ngspice-47 cmath1.c:93-136. The unit conversions depend on cx_degrees,
@@ -828,6 +828,21 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
   }
   const arg = evaluateVectorExpression(node.args[0], env);
   if (node.name === 'sortorder') return sortOrder(arg);
+  if (node.name === 'rnd') {
+    // ngspice-47 cx_rnd floors before converting to int and skips zero bounds.
+    // Its libc rand() stream differs from the shared per-deck spice-ts stream.
+    if (isComplex(arg)) throw new UnsupportedExpressionFeature('rnd', 'rnd() is not supported for complex data');
+    if (!arg.re.every(value => Number.isFinite(value) && Math.floor(value) >= -2147483648 && Math.floor(value) <= 2147483647)) {
+      throw new ExpressionError('rnd() needs finite 32-bit integer bounds after flooring');
+    }
+    if (!env.random) throw new ExpressionError('rnd() needs a random context');
+    const result = mapReal(arg, value => {
+      const bound = Math.abs(Math.floor(value));
+      return bound === 0 ? 0 : Math.floor((env.random!(false, false) + 1) / 2 * bound);
+    });
+    if (arg.dims) result.dims = [...arg.dims];
+    return result;
+  }
   if (node.name === 'sunif' || node.name === 'sgauss') {
     if (!env.random) throw new ExpressionError(`${node.name}() needs a random context`);
     const re = new Float64Array(arg.re.length);
