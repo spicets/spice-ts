@@ -31,12 +31,22 @@ function evaluate(expression: string, input: ControlVector): ControlVector {
 
 describe('elementwise control vector dimensions', () => {
   it('retains row selection through the native sqrt deck', async () => {
-    const result = await simulate(`shape oracle\nV1 1 0 1\nR1 1 0 1k\n.control\n${deck}\n.endc\n.end`);
+    const result = await simulate(`shape oracle\nV1 1 0 1\nR1 1 0 1k\n.control\nop\n${deck}\n.endc\n.end`);
     expect(result.control?.output).toEqual(['sqrt 1.73205 2 2.23607', 'abs 1 0 1', 'real 3 4 5', 'imag 4 5 6']);
     const input = { ...realVector('x', [0, 1, 2, 3, 4, 5]), dims: [2, 3] };
     const row = evaluate('sqrt(x)[1]', input);
     expect(Array.from(row.re)).toHaveLength(3);
     [Math.sqrt(3), 2, Math.sqrt(5)].forEach((value, i) => expect(Math.abs(row.re[i] - value)).toBeLessThanOrEqual(1e-12));
+  });
+
+  it('matches the native complex square root row', () => {
+    const input = { ...complexVector('x', [0, 1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6]), dims: [2, 3] };
+    const row = evaluate('sqrt(x)[1]', input);
+    const re = [2, 2.280693341665298, 2.530834810483159];
+    const im = [1, 1.096157889501519, 1.185379617655596];
+    expect(row.re).toHaveLength(3);
+    re.forEach((value, i) => expect(Math.abs(row.re[i] - value)).toBeLessThanOrEqual(1e-12));
+    im.forEach((value, i) => expect(Math.abs(row.im![i] - value)).toBeLessThanOrEqual(1e-12));
   });
 
   it.each(['sqrt(x)', 'abs(x)', 'real(x)', 'imag(x)', 'phase(x)', 'db(x)', 'conj(x)'])

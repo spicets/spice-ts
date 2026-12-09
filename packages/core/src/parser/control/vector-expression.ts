@@ -659,8 +659,14 @@ function movingTimeAverage(arg: ControlVector, scale: ControlVector | undefined,
   return realVector('result', result, scale);
 }
 
+function realElementwise(vector: ControlVector, values: ArrayLike<number>, keepScale = true): ControlVector {
+  const result = realVector('result', values, keepScale ? vector.scale : undefined);
+  if (vector.dims) result.dims = [...vector.dims];
+  return result;
+}
+
 function mapReal(vector: ControlVector, operation: (value: number) => number, keepScale = true): ControlVector {
-  return realVector('result', Array.from(vector.re, operation), keepScale ? vector.scale : undefined);
+  return realElementwise(vector, Array.from(vector.re, operation), keepScale);
 }
 
 function magnitudes(vector: ControlVector): Float64Array {
@@ -876,25 +882,25 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
     case 'mag':
     case 'abs':
     case 'magnitude':
-      return realVector('result', magnitudes(arg), arg.scale);
+      return realElementwise(arg, magnitudes(arg));
     case 'ph':
     case 'phase': {
       const factor = env.degrees() ? 180 / Math.PI : 1;
-      return realVector('result', Array.from(arg.re, (value, index) =>
-        Math.atan2(arg.im ? arg.im[index] : 0, value) * factor), arg.scale);
+      return realElementwise(arg, Array.from(arg.re, (value, index) =>
+        Math.atan2(arg.im ? arg.im[index] : 0, value) * factor));
     }
     case 'db':
       // ngspice-47 cx_db: rcheck(x > 0) on the real value or the magnitude.
-      return realVector('result', Array.from(isComplex(arg) ? magnitudes(arg) : arg.re, value => {
+      return realElementwise(arg, Array.from(isComplex(arg) ? magnitudes(arg) : arg.re, value => {
         if (!(value > 0)) throw new ExpressionError('argument out of range for db');
         return 20 * Math.log10(value);
-      }), arg.scale);
+      }));
     case 'real':
     case 're':
-      return realVector('result', arg.re, arg.scale);
+      return realElementwise(arg, arg.re);
     case 'imag':
     case 'im':
-      return realVector('result', arg.im ?? new Float64Array(arg.re.length), arg.scale);
+      return realElementwise(arg, arg.im ?? new Float64Array(arg.re.length));
     case 'conj':
       return mapComplex(arg, value => ({ re: value.re, im: -value.im }));
     case 'j':
