@@ -2552,6 +2552,15 @@
             }
           }
         },
+        "deviceVectors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
         "measurements": {
           "type": "array",
           "items": {
@@ -2646,6 +2655,15 @@
           }
         },
         "currentsA": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "deviceVectors": {
           "type": "object",
           "additionalProperties": {
             "type": "array",

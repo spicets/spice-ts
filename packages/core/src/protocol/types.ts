@@ -125,10 +125,12 @@ export interface DcResultV1 {
   /** Native measurements, or SPICE-text FIND AT measurements for single-source DC sweeps. */
   measurements?: DcMeasurementResultV1[];
   voltagesV: Record<string, number[]>; currentsA: Record<string, number[]>;
+  deviceVectors?: Record<string, number[]>;
 }
 export interface TransientResultV1 {
   type: 'tran'; analysisIndex: number; step?: StepCoordinateV1;
   timeS: number[]; voltagesV: Record<string, number[]>; currentsA: Record<string, number[]>;
+  deviceVectors?: Record<string, number[]>;
   fourier?: FourierResultV1[];
   /** Native measurements, or SPICE-text transient FIND AT measurements. */
   measurements?: TransientMeasurementResultV1[];
