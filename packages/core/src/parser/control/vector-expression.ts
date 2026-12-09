@@ -535,7 +535,7 @@ function evaluateLogarithm(arg: ControlVector, { errorName, real }: Logarithm): 
 /** Functions of ngspice's front end that spice-ts deliberately does not evaluate. */
 const UNSUPPORTED_FUNCTIONS = new Set([
   'interpolate', 'sum',
-  'rnd', 'poisson', 'exponential',
+  'rnd', 'exponential',
 ]);
 
 /** ngspice-47 cmath1.c:93-136. The unit conversions depend on cx_degrees,
@@ -834,6 +834,24 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
   }
   const arg = evaluateVectorExpression(node.args[0], env);
   if (node.name === 'sortorder') return sortOrder(arg);
+  if (node.name === 'poisson') {
+    if (isComplex(arg)) throw new UnsupportedExpressionFeature('poisson', 'poisson() is not supported for complex data');
+    if (!env.random) throw new ExpressionError('poisson() needs a random context');
+    const random = env.random;
+    // ngspice-47 randnumb.c uses inverse CDF with a hard 1000-step ceiling.
+    return mapReal(arg, lambda => {
+      const uniform = (random(false, false) + 1) / 2;
+      let probability = Math.exp(-lambda);
+      let cumulative = probability;
+      if (cumulative >= uniform) return 0;
+      for (let k = 1; k < 1000; k++) {
+        probability *= lambda / k;
+        cumulative += probability;
+        if (cumulative >= uniform) return k;
+      }
+      return 1000;
+    });
+  }
   if (node.name === 'sunif' || node.name === 'sgauss') {
     if (!env.random) throw new ExpressionError(`${node.name}() needs a random context`);
     const re = new Float64Array(arg.re.length);
