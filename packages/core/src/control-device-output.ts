@@ -8,6 +8,7 @@ import { Inductor } from './devices/inductor.js';
 import { Diode } from './devices/diode.js';
 import { VDMOS } from './devices/vdmos.js';
 import { MOSFET } from './devices/mosfet.js';
+import { JFET } from './devices/jfet.js';
 import { CurrentSource } from './devices/current-source.js';
 import { VoltageSource } from './devices/voltage-source.js';
 import { BehavioralCurrentSource, BehavioralVoltageSource } from './devices/behavioral-source.js';
@@ -48,6 +49,7 @@ export interface ControlOperatingState {
   readonly solution: Float64Array;
   readonly nodeCount: number;
   readonly deviceGmin?: number;
+  readonly jfetDc?: boolean;
 }
 
 /** The operating state left by one analysis, or undefined when it leaves none spice-ts can read. */
@@ -80,7 +82,8 @@ export function controlOperatingState(
     const { voltages, currents } = result.transient;
     filled = fill(name => voltages.get(name)?.at(-1), name => currents.get(name)?.at(-1));
   }
-  return filled ? { devices: compiled.devices, solution, nodeCount } : undefined;
+  return filled ? { devices: compiled.devices, solution, nodeCount, deviceGmin: compiled.simulationOptions.deviceGmin,
+    jfetDc: directive.type === 'op' || directive.type === 'dc' } : undefined;
 }
 
 /**
@@ -93,6 +96,8 @@ export function controlOperatingState(
  * - B `i`: ASRCprev_value * M for I=, the branch current for V= (asrc/asrcask.c);
  * - V `i`: the branch current (vsrc/vsrcask.c VSRC_CURRENT).
  * - L `i`: the branch current (ind/indask.c IND_CURRENT).
+ * - J `id`, `ig`, `is`: normalized CD, CG, -(CD+CG) (jfet/jfetask.c;
+ *   jfet/jfetload.c defines CD as channel current minus gate-drain current).
  */
 export function deviceOutputVector(
   state: ControlOperatingState | undefined, name: string, parameter: string,
@@ -116,6 +121,10 @@ export function deviceOutputVector(
     return [device.noiseOperatingPoint(solution, state.deviceGmin).current];
   }
   if (device instanceof Diode && key === 'cd') return [device.outputCapacitance(solution, state.deviceGmin)];
+  if (state.jfetDc && device instanceof JFET && (key === 'id' || key === 'ig' || key === 'is')) {
+    const currents = device.outputCurrents(solution, state.deviceGmin);
+    return currents === undefined ? undefined : [currents[key]];
+  }
   if (device instanceof MOSFET && key === 'id') return [device.outputDrainCurrent()];
   if (device instanceof MOSFET && (key === 'gm' || key === 'gds' || key === 'gmbs')) return [device.outputDerivative(key)];
   if (device instanceof VDMOS && (key === 'id' || key === 'cgd' || key === 'cgs' || key === 'cds')) {

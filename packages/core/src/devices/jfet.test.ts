@@ -49,6 +49,19 @@ function level2DrainResidual(vGS: number, vDS: number): { current: number; gm: n
 }
 
 describe('NJF level-1', () => {
+  it.each([1, -1] as const)('stamps the same gate current reported for polarity %s', polarity => {
+    for (const [vd, vg] of [[-0.4, 0.1], [0.4, 0.1], [0.4, -0.5]]) {
+      const assembler = new MNAAssembler(2, 0);
+      assembler.solution[0] = vd * polarity;
+      assembler.solution[1] = vg * polarity;
+      const device = new JFET('J1', [0, 1, -1], { IS: 1e-10, BETA: 1e-3, VTO: -2 }, polarity, { AREA: 2, M: 3 });
+      device.stamp(assembler.getStampContext());
+      const gate = assembler.G.get(1, 0) * vd * polarity + assembler.G.get(1, 1) * vg * polarity - assembler.b[1];
+      const outputs = device.outputCurrents(assembler.solution)!;
+      expect(Math.abs(gate - polarity * outputs.ig)).toBeLessThan(1e-12);
+      expect(Math.abs(outputs.id + outputs.ig + outputs.is)).toBeLessThan(1e-12);
+    }
+  });
   it('matches ngspice-47 in the linear region', async () => {
     const result = await operatingPoint(1, -1);
     expect(result.dc!.current('Vd')).toBeCloseTo(-1.11743e-4, 9);

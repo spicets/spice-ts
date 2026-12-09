@@ -189,6 +189,23 @@ export class JFET implements DeviceModel {
     this.integratesTransientCharge = this.storesCharge;
   }
 
+  /** ngspice-47 jfetask.c returns normalized load currents, including for PJF. */
+  outputCurrents(solution: Float64Array, gmin = DEVICE_GMIN): { id: number; ig: number; is: number } | undefined {
+    if (this.params.LEVEL !== 1) return undefined;
+    const voltage = (node: number): number => node >= 0 ? this.polarity * solution[node] : 0;
+    const [d, g, s] = this.nodes.map(voltage);
+    const vgs = g - s;
+    const vgd = g - d;
+    const gd = this.gateJunction(vgd, gmin).current;
+    const ig = this.gateJunction(vgs, gmin).current + gd;
+    const vds = d - s;
+    const channel = vds >= 0
+      ? channelCurrent(vgs, vds, this.params).current
+      : -channelCurrent(vgd, -vds, this.params).current;
+    const id = channel - gd;
+    return { id, ig, is: -id - ig };
+  }
+
   stamp(ctx: StampContext): void {
     let nD = this.nodes[0];
     const nG = this.nodes[1];
@@ -425,16 +442,28 @@ export class JFET implements DeviceModel {
     return result;
   }
 
+  // ngspice-47 jfetload.c uses a cubic reverse-bias approximation for LEVEL=1:
+  // https://github.com/ngspice/ngspice/blob/ngspice-47/src/spicelib/devices/jfet/jfetload.c
+  private gateJunction(voltage: number, deviceGmin: number): { current: number; conductance: number } {
+    const gmin = deviceGmin * this.multiplicity;
+    if (this.params.LEVEL === 1 && voltage < -3 * this.thermalVoltage) {
+      const arg = (3 * this.thermalVoltage / (voltage * Math.E)) ** 3;
+      return { current: -this.params.IS * (1 + arg) + gmin * voltage,
+        conductance: this.params.IS * 3 * arg / voltage + gmin };
+    }
+    const exponential = Math.exp(this.params.LEVEL === 1
+      ? voltage / this.thermalVoltage : Math.min(voltage / this.thermalVoltage, 40));
+    return { current: this.params.IS * (exponential - 1) + gmin * voltage,
+      conductance: this.params.IS * exponential / this.thermalVoltage + gmin };
+  }
+
   private stampGateJunction(
     ctx: StampContext,
     anode: number,
     cathode: number,
     voltage: number,
   ): void {
-    const exponential = Math.exp(Math.min(voltage / this.thermalVoltage, 40));
-    const gmin = (ctx.gmin ?? DEVICE_GMIN) * this.multiplicity;
-    const current = this.params.IS * (exponential - 1) + gmin * voltage;
-    const conductance = this.params.IS * exponential / this.thermalVoltage + gmin;
+    const { current, conductance } = this.gateJunction(voltage, ctx.gmin ?? DEVICE_GMIN);
     const ieq = this.polarity * (current - conductance * voltage);
     stampTwoTerminal(ctx, anode, cathode, conductance, ieq);
   }

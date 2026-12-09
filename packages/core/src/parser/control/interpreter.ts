@@ -1439,6 +1439,7 @@ class ControlInterpreter {
       }
       case 'op': {
         const plot = this.newPlot('op', 'Operating Point', undefined, saves);
+        for (const [name, values] of result.dc?.deviceVectors ?? []) plot.vectors.set(name, realVector(name, values));
         for (const [node, value] of result.dc?.voltages ?? []) plot.vectors.set(node.toLowerCase(), scalar(value, node));
         for (const [branch, value] of result.dc?.currents ?? []) {
           plot.vectors.set(`${branch.toLowerCase()}#branch`, scalar(value, `${branch}#branch`));
