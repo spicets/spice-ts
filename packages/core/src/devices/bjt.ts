@@ -629,6 +629,12 @@ export class BJT implements DeviceModel {
     vBE: 0, vBC: 0, collectorCurrent: 0, baseCurrent: 0,
     gmForward: 0, gmReverse: 0, gpi: 0, gmu: 0,
   };
+  /** Terminal currents from the last load, in the external polarity convention. */
+  outputTerminalCurrents(): { ic: number; ib: number; ie: number } {
+    const ic = this.params.polarity * this.lastLoad.collectorCurrent;
+    const ib = this.params.polarity * this.lastLoad.baseCurrent;
+    return { ic, ib, ie: -ic - ib };
+  }
   /**
    * Bias-dependent base resistance (RBM != RB, see
    * {@link hasBiasDependentBaseResistance}): the device stamps gx itself
