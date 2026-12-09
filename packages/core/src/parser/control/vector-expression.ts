@@ -535,7 +535,7 @@ function evaluateLogarithm(arg: ControlVector, { errorName, real }: Logarithm): 
 /** Functions of ngspice's front end that spice-ts deliberately does not evaluate. */
 const UNSUPPORTED_FUNCTIONS = new Set([
   'interpolate', 'sum',
-  'rnd', 'poisson',
+  'rnd',
 ]);
 
 /** ngspice-47 cmath1.c:93-136. The unit conversions depend on cx_degrees,
@@ -659,8 +659,14 @@ function movingTimeAverage(arg: ControlVector, scale: ControlVector | undefined,
   return realVector('result', result, scale);
 }
 
+function realElementwise(vector: ControlVector, values: ArrayLike<number>, keepScale = true): ControlVector {
+  const result = realVector('result', values, keepScale ? vector.scale : undefined);
+  if (vector.dims) result.dims = [...vector.dims];
+  return result;
+}
+
 function mapReal(vector: ControlVector, operation: (value: number) => number, keepScale = true): ControlVector {
-  return realVector('result', Array.from(vector.re, operation), keepScale ? vector.scale : undefined);
+  return realElementwise(vector, Array.from(vector.re, operation), keepScale);
 }
 
 function magnitudes(vector: ControlVector): Float64Array {
@@ -838,6 +844,24 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
     if (arg.dims) result.dims = [...arg.dims];
     return result;
   }
+  if (node.name === 'poisson') {
+    if (isComplex(arg)) throw new UnsupportedExpressionFeature('poisson', 'poisson() is not supported for complex data');
+    if (!env.random) throw new ExpressionError('poisson() needs a random context');
+    const random = env.random;
+    // ngspice-47 randnumb.c uses inverse CDF with a hard 1000-step ceiling.
+    return mapReal(arg, lambda => {
+      const uniform = (random(false, false) + 1) / 2;
+      let probability = Math.exp(-lambda);
+      let cumulative = probability;
+      if (cumulative >= uniform) return 0;
+      for (let k = 1; k < 1000; k++) {
+        probability *= lambda / k;
+        cumulative += probability;
+        if (cumulative >= uniform) return k;
+      }
+      return 1000;
+    });
+  }
   if (node.name === 'sunif' || node.name === 'sgauss') {
     if (!env.random) throw new ExpressionError(`${node.name}() needs a random context`);
     const re = new Float64Array(arg.re.length);
@@ -886,25 +910,25 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
     case 'mag':
     case 'abs':
     case 'magnitude':
-      return realVector('result', magnitudes(arg), arg.scale);
+      return realElementwise(arg, magnitudes(arg));
     case 'ph':
     case 'phase': {
       const factor = env.degrees() ? 180 / Math.PI : 1;
-      return realVector('result', Array.from(arg.re, (value, index) =>
-        Math.atan2(arg.im ? arg.im[index] : 0, value) * factor), arg.scale);
+      return realElementwise(arg, Array.from(arg.re, (value, index) =>
+        Math.atan2(arg.im ? arg.im[index] : 0, value) * factor));
     }
     case 'db':
       // ngspice-47 cx_db: rcheck(x > 0) on the real value or the magnitude.
-      return realVector('result', Array.from(isComplex(arg) ? magnitudes(arg) : arg.re, value => {
+      return realElementwise(arg, Array.from(isComplex(arg) ? magnitudes(arg) : arg.re, value => {
         if (!(value > 0)) throw new ExpressionError('argument out of range for db');
         return 20 * Math.log10(value);
-      }), arg.scale);
+      }));
     case 'real':
     case 're':
-      return realVector('result', arg.re, arg.scale);
+      return realElementwise(arg, arg.re);
     case 'imag':
     case 'im':
-      return realVector('result', arg.im ?? new Float64Array(arg.re.length), arg.scale);
+      return realElementwise(arg, arg.im ?? new Float64Array(arg.re.length));
     case 'conj':
       return mapComplex(arg, value => ({ re: value.re, im: -value.im }));
     case 'j':

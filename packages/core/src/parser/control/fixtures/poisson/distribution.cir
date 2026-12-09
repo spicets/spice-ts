@@ -1,0 +1,13 @@
+Poisson predeclared distribution oracle, authored for spice-ts, MIT
+V1 out 0 1
+R1 out 0 1k
+.control
+op
+setseed 73
+let means=unitvec(4096)*4
+let samples=poisson(means)
+let avg=mean(samples)
+let sd=stddev(samples)
+echo stats $&avg $&sd
+.endc
+.end

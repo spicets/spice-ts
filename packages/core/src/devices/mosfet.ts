@@ -907,6 +907,14 @@ export class MOSFET implements DeviceModel {
     return this.stateStore.values[this.stateBase + STATE_CD];
   }
 
+  /** mos1ask.c returns the last load's polarity-normalized derivatives. */
+  outputDerivative(parameter: 'gm' | 'gds' | 'gmbs'): number {
+    const offset = parameter === 'gm' ? STATE_GM : parameter === 'gds' ? STATE_GDS : STATE_GMBS;
+    const value = this.stateStore.values[this.stateBase + offset];
+    // The local channel stamp adds a numerical shunt not present in MOS1gds.
+    return parameter === 'gds' ? value - GMIN : value;
+  }
+
   /** Level-1 DC quantities used by the small-signal noise generators. */
   noiseOperatingPoint(solution: Float64Array): MOSFETOperatingPoint {
     const { polarity } = this.params;

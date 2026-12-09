@@ -11,13 +11,47 @@ type Measurement = {
 type MeasurementErrorCode = 'INVALID_MEASUREMENT' | 'UNKNOWN_SIGNAL' | 'UNKNOWN_ANALYSIS' | 'AMBIGUOUS_ANALYSIS' | 'UNKNOWN_STEP' | 'OUT_OF_RANGE' | 'NO_CROSSING' | 'NON_FINITE_RESULT';
 type MeasurementResult = { value: number; unit: string } | { error: { code: MeasurementErrorCode; message: string } };
 
+// Fields shared by every reducer include window clipping and step selection.
+// Each kind names its additional required and optional fields once for both boundaries.
+const measurementFields: Record<Measurement['kind'], { required: string[]; optional: string[] }> = {
+  min: { required: ['signal'], optional: [] }, max: { required: ['signal'], optional: [] },
+  avg: { required: ['signal'], optional: [] }, rms: { required: ['signal'], optional: [] },
+  crestFactor: { required: ['signal'], optional: [] }, skewness: { required: ['signal'], optional: [] },
+  rmsError: { required: ['signal', 'referenceSignal'], optional: [] },
+  meanAbsoluteError: { required: ['signal', 'referenceSignal'], optional: [] },
+  relativeRmsError: { required: ['signal', 'referenceSignal'], optional: [] },
+  maxAbsoluteError: { required: ['signal', 'referenceSignal'], optional: [] },
+  totalVariation: { required: ['signal'], optional: [] }, pp: { required: ['signal'], optional: [] },
+  at: { required: ['signal', 'at'], optional: [] }, slope: { required: ['signal', 'at'], optional: [] },
+  cross: { required: ['signal', 'value'], optional: ['edge', 'occurrence'] },
+  when: { required: ['signal', 'value'], optional: ['edge', 'occurrence'] },
+  crossingCount: { required: ['signal', 'value'], optional: ['edge'] },
+  integ: { required: ['signal'], optional: [] }, absInteg: { required: ['signal'], optional: [] },
+  timeCentroid: { required: ['signal'], optional: [] },
+  delay: { required: ['trigger', 'target'], optional: [] },
+  duty: { required: ['signal', 'value'], optional: [] },
+  timeInBand: { required: ['signal', 'lower', 'upper'], optional: [] },
+  longestTimeInBand: { required: ['signal', 'lower', 'upper'], optional: [] },
+  pulseWidth: { required: ['signal', 'value', 'edge'], optional: ['occurrence'] },
+  period: { required: ['signal', 'value', 'edge'], optional: ['occurrence'] },
+  frequency: { required: ['signal', 'value', 'edge'], optional: ['occurrence'] },
+};
+const commonFields = ['kind', 'analysis', 'step', 'from', 'to'];
+const optionFields = ['signal', 'at', 'value', 'lower', 'upper', 'edge', 'occurrence', 'trigger', 'target', 'referenceSignal'];
+
 const signalDescription = 'Case-insensitive v(node), v(positive,negative), or i(branch); AC also accepts mag(...), db(...), and phase(...) around one such selector. An exact literal voltage name takes precedence over differential parsing. Node 0 is ground. No arbitrary expressions.';
 
 export const measurementListSchema = {
   type: 'array', minItems: 1, maxItems: 128,
   items: {
     type: 'object', required: ['kind', 'analysis'], additionalProperties: false,
-    allOf: [{
+    allOf: [...kinds.map(kind => {
+      const { required, optional } = measurementFields[kind];
+      return {
+        if: { properties: { kind: { const: kind } } },
+        then: { required, not: { anyOf: optionFields.filter(key => !required.includes(key) && !optional.includes(key)).map(key => ({ required: [key] })) } },
+      };
+    }), {
       if: { properties: { kind: { const: 'delay' } } },
       then: { required: ['trigger', 'target'], not: { anyOf: ['signal', 'at', 'value', 'edge'].map(key => ({ required: [key] })) } },
       else: { required: ['signal'], not: { anyOf: ['trigger', 'target'].map(key => ({ required: [key] })) } },
@@ -60,7 +94,7 @@ export const measurementListSchema = {
       occurrence: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER, description: 'One-based crossing, complete pulse, or consecutive-crossing pair within from/to; defaults to 1.' },
       ...Object.fromEntries(['trigger', 'target'].map(key => [key, {
         type: 'object', description: 'Transient crossing; counted independently within from/to. Delay is target time minus trigger time, in seconds.', required: ['signal', 'threshold'], additionalProperties: false,
-        properties: { signal: { type: 'string', minLength: 1, maxLength: 256, description: signalDescription }, threshold: { type: 'number' }, edge: { enum: ['rising', 'falling', 'either'], description: 'Defaults to either.' }, occurrence: { type: 'integer', minimum: 1, description: 'One-based crossing number; defaults to 1.' } },
+        properties: { signal: { type: 'string', minLength: 1, maxLength: 256, description: signalDescription }, threshold: { type: 'number' }, edge: { enum: ['rising', 'falling', 'either'], description: 'Defaults to either.' }, occurrence: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER, description: 'One-based crossing number; defaults to 1.' } },
       }])),
     },
   },
@@ -73,6 +107,10 @@ function error(code: MeasurementErrorCode, message: string): MeasurementResult {
 function valid(value: unknown): value is Measurement {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const m = value as Measurement;
+  if (!kinds.includes(m.kind)) return false;
+  const { required, optional } = measurementFields[m.kind];
+  if (!required.every(key => Object.prototype.hasOwnProperty.call(m, key))
+    || !Object.keys(m).every(key => [...commonFields, ...required, ...optional].includes(key))) return false;
   const crossingValid = (c: Crossing | undefined): boolean => !!c && typeof c === 'object' && !Array.isArray(c)
     && typeof c.signal === 'string' && c.signal.length > 0 && c.signal.length <= 256
     && typeof c.threshold === 'number' && Number.isFinite(c.threshold)
