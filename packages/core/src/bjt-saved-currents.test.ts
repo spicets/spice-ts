@@ -110,6 +110,19 @@ describe('saved BJT currents', () => {
     await expect(simulate(transient)).rejects.toThrow(/transient.*@q\.x1\.q1\[ic\]/i);
   });
 
+  it.each(['x1.q1', 'q.x1.q1'])('captures saved nested OP currents for %s on each historical plot', async instance => {
+    const nested = deck('NPN', 1)
+      .replace('Q1 c b e QM m=1', '.subckt stage c b e\nQ1 c b e QM m=1\n.ends stage\nX1 c b e stage')
+      .replaceAll('@q1[', `@${instance}[`)
+      .replace('dc VB 0.65 0.7 0.05', () =>
+        `op\nalter VB = 0.7\nop\nlet a = op1.@${instance}[ic]\nlet b = @${instance}[ic]\necho op_values $&a $&b`);
+    const result = await simulate(nested);
+    const values = result.control!.output.find(line => line.startsWith('op_values '))!.trim().split(/\s+/).slice(1).map(Number);
+    expect(values).toHaveLength(2);
+    expect(Math.abs(values[0] - references['NPN-1'][0][0])).toBeLessThan(0.01 * references['NPN-1'][0][0]);
+    expect(Math.abs(values[1] - references['NPN-1'][1][0])).toBeLessThan(0.01 * references['NPN-1'][1][0]);
+  });
+
   it('supports compiled subcircuit names', async () => {
     const nested = deck('NPN', 1).replace('Q1 c b e QM m=1', '.subckt stage c b e\nQ1 c b e QM m=1\n.ends stage\nX1 c b e stage').replaceAll('@q1[', '@q.x1.q1[');
     const vectors = (await simulate(nested)).dcSweep!.deviceVectors;

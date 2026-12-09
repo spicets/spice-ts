@@ -1393,7 +1393,7 @@ class ControlInterpreter {
         const plot = this.newPlot('op', 'Operating Point', undefined, saves);
         // Capture saved BJT currents at this operating point, not at a later analysis.
         for (const name of saves) {
-          const match = /^@(q[^[]+)\[(ic|ib|ie)\]$/.exec(name);
+          const match = /^@((?:q[^[]+|x[^[]*\.q[^[]+))\[(ic|ib|ie)\]$/.exec(name);
           const values = match && this.host.parameterVector(match[1], match[2]);
           if (values) plot.vectors.set(name, realVector(name, values));
         }
