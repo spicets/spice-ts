@@ -31,8 +31,21 @@ describe('differential-noise compare.ts smoke', () => {
     assert.ok(report.unsupported.length > 0);
     for (const entry of report.unsupported) assert.equal(entry.status, 'explicitly rejected');
     assert.ok(!report.unsupported.some((entry: { form: string }) => entry.form === 'differential diode noise'));
-    for (const form of ['BJT', 'MOS1', 'JFET', 'BSIM3']) {
+    for (const form of ['JFET', 'BSIM3']) {
       assert.ok(report.unsupported.some((entry: { form: string }) => entry.form === `differential ${form} noise`));
+    }
+    for (const [form, sha256] of Object.entries({
+      BJT: 'a8b990fee2a379f99be39d67a8795135d07b07f314eb4e470326be158274e7dd',
+      MOS1: '65088cc05fbe2dc433d129a694426aff69e8c8a1135e21df8629686804b94a8e',
+    })) {
+      assert.ok(!report.unsupported.some((entry: { form: string }) => entry.form === `differential ${form} noise`));
+      const comparison = report.semiconductors[form];
+      assert.equal(comparison.identicalNetlistForBothEngines, true);
+      assert.equal(comparison.sha256, sha256);
+      assert.ok(comparison.matchedPointCount >= 3);
+      for (const key of ['outputDensity', 'inputDensity', 'integratedOutput', 'integratedInput']) {
+        assert.ok(comparison.errors[key].normalizedMaximumError <= 0.01, `${form} ${key}`);
+      }
     }
     assert.equal(report.diode.identicalNetlistForBothEngines, true);
     assert.equal(report.diode.sha256, 'af7403a45b6e408d0af26123931e28e5d6fc78bec5848656d796ca47c11faa0d');

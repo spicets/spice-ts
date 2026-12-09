@@ -43,6 +43,7 @@ async function main(): Promise<void> {
     assertMatchedFrequencies(actual.frequencies, reference.frequencies);
     const unsupported = await verifyUnsupportedForms();
     const diode = await compareDiode(workspace);
+    const semiconductors = await compareSemiconductors(workspace);
 
     const report = JSON.stringify({
       fixture: 'benchmarks/differential-noise/differential-divider.cir',
@@ -82,14 +83,15 @@ async function main(): Promise<void> {
       },
       unsupported,
       diode,
+      semiconductors,
       exclusions: [
         'Current-valued noise outputs remain unsupported; current-source input referral is covered by benchmarks/current-source-noise (#314).',
-        'Differential output with BJT, JFET, MOS1, BSIM3, or broader noisy device forms remains unsupported; diodes with RS > 0 remain unsupported.',
+        'JFET and BSIM3 noise, and other unsupported device noise forms, remain explicitly unsupported.',
         'Stepped noise remains unsupported; resistor noise follows circuit temperature.',
       ],
       losses: [
         'Every non-zero residual is retained in errors; no tolerance or circuit value is tuned per engine.',
-        'The bounded differential form covers resistor and ideal-diode noise only.',
+        'Semiconductor coverage is limited to already-supported noise source models.',
         'Runtime values are not directly comparable because ngspice includes process startup.',
       ],
       redReceipt: 'Remediation RED: focused noise test 1 failed, 47 passed; the reviewer NJF deck unexpectedly returned 7 points and outputNoiseDensity[0]=5.028812192176008e-9.',
@@ -119,13 +121,49 @@ D1 outp outn DMOD
 .noise v(outp,outn) V1 dec 3 100 10k
 .end
 `;
-  const path = join(workspace, 'diode.cir');
-  const raw = join(workspace, 'diode.raw');
+  return compareDeck(workspace, 'diode', deck);
+}
+
+async function compareSemiconductors(workspace: string): Promise<Record<string, object>> {
+  // Original MIT decks, identical to the literals in noise-semiconductor-differential.test.ts.
+  const decks: Record<string, string> = {
+    BJT: `* MIT original BJT differential noise
+VCC vcc 0 5
+VIN in 0 DC 0.8 AC 1
+VBIAS bias 0 0.8
+R1 vcc outp 2k
+R2 vcc outn 2k
+RE emit 0 1k
+Q1 outp in emit QMOD
+Q2 outn bias emit QMOD
+.model QMOD NPN (IS=1e-14 BF=100)
+.noise v(outp,outn) VIN dec 3 100 10k
+.end
+`,
+    MOS1: `* MIT original MOS1 differential noise
+VDD vdd 0 5
+VIN in 0 DC 2 AC 1
+R1 vdd outp 2k
+R2 outn 0 1k
+M1 outp in outn outn MMOD W=10u L=1u
+.model MMOD NMOS (LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02)
+.noise v(outp,outn) VIN dec 3 100 10k
+.end
+`,
+  };
+  const results: Record<string, object> = {};
+  for (const [name, deck] of Object.entries(decks)) results[name] = await compareDeck(workspace, name, deck);
+  return results;
+}
+
+async function compareDeck(workspace: string, name: string, deck: string): Promise<object> {
+  const path = join(workspace, `${name}.cir`);
+  const raw = join(workspace, `${name}.raw`);
   writeFileSync(path, deck);
   execFileSync('ngspice', ['-b', '-r', raw, path], { encoding: 'utf8', timeout: 30_000 });
   const reference = readNoiseRaw(raw);
   const result = await simulate(deck);
-  if (!result.noise) throw new Error('spice-ts returned no diode noise result');
+  if (!result.noise) throw new Error(`spice-ts returned no ${name} noise result`);
   assertMatchedFrequencies(result.noise.frequencies, reference.frequencies);
   const normalizedMetrics = (actual: number[], expected: number[]): object => ({
     ...metrics(actual, expected),
@@ -157,28 +195,15 @@ async function verifyUnsupportedForms(): Promise<Array<{ form: string; status: s
       deck: 'V1 in 0 AC 1\nR1 in 0 1k\n.noise v(in) V1 dec 3 100 10k\n.step param R1 list 1k 2k',
       expected: /\.step cannot be combined with \.noise/,
     },
-    ...[
-      {
-        kind: 'BJT',
-        body: 'Q1 outp in outn QMOD\n.model QMOD NPN (LEVEL=1 IS=1e-14 BF=100)',
-      },
-      {
-        kind: 'MOS1',
-        body: 'M1 outp in outn outn MMOD\n.model MMOD NMOS (LEVEL=1 VTO=0.7 KP=200u)',
-      },
-      {
-        kind: 'JFET',
-        body: 'J1 outp in outn JMOD\n.model JMOD NJF (LEVEL=1 BETA=2.69e-5 VTO=-3.795 LAMBDA=0.0181 AF=1 KF=0.05)',
-      },
-    ].map(({ kind, body }) => ({
-      form: `differential ${kind} noise`,
-      deck: `V1 in 0 DC 1 AC 1\nR1 in outp 1k\nR2 outn 0 1k\n${body}\n.noise v(outp,outn) V1 dec 3 100 10k`,
-      expected: /differential voltage output only supports resistor noise/,
-    })),
+    {
+      form: 'differential JFET noise',
+      deck: 'V1 in 0 DC 1 AC 1\nR1 in outp 1k\nR2 outn 0 1k\nJ1 outp in outn JMOD\n.model JMOD NJF (LEVEL=1 BETA=2.69e-5 VTO=-3.795 LAMBDA=0.0181 AF=1 KF=0.05)\n.noise v(outp,outn) V1 dec 3 100 10k',
+      expected: /JFET.*noise|noise.*JFET/i,
+    },
     {
       form: 'differential BSIM3 noise',
       deck: 'V1 in 0 DC 1 AC 1\nR1 in outp 1k\nR2 outn 0 1k\nM1 outp in outn outn MMOD\n.model MMOD NMOS (LEVEL=49 VTH0=1 U0=400 TOX=4n)\n.noise v(outp,outn) V1 dec 3 100 10k',
-      expected: /differential voltage output only supports resistor noise/,
+      expected: /MOSFET.*noise|noise.*MOSFET/i,
     },
   ];
   const results = [];
