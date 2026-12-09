@@ -5,6 +5,7 @@ import { evaluateVectorExpression, parseVectorExpression } from './vector-expres
 import { realVector } from './vector.js';
 
 const fixture = readFileSync(new URL('./fixtures/poisson/oracle.cir', import.meta.url), 'utf8');
+const distribution = readFileSync(new URL('./fixtures/poisson/distribution.cir', import.meta.url), 'utf8');
 const deck = (script: string) => `poisson test\nV1 out 0 1\nR1 out 0 1k\n.control\nop\n${script}\n.endc\n.end`;
 
 describe('real poisson control vectors', () => {
@@ -26,6 +27,15 @@ describe('real poisson control vectors', () => {
     const values = result.control!.output[0].trim().split(/\s+/).map(Number);
     expect(values).toHaveLength(128);
     expect(values.every(value => Number.isSafeInteger(value) && value >= 0)).toBe(true);
+  });
+
+  it('meets fixed theoretical moment bounds for an independent seed', async () => {
+    const result = await simulate(distribution);
+    const [, mean, sd] = result.control!.output[0].split(/\s+/).map(Number);
+    expect(mean).toBeGreaterThan(3.8);
+    expect(mean).toBeLessThan(4.2);
+    expect(sd).toBeGreaterThan(1.8);
+    expect(sd).toBeLessThan(2.2);
   });
 
   it('preserves independent multidimensional shape and scale', () => {
