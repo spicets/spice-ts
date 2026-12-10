@@ -83,11 +83,14 @@ export function renderHeadline(report: Report): string {
   }
   lines.push('', '| Scaling workload (requested nodes) | baseline median wallMs | candidate median wallMs | ngspice median wallMs | baseline / candidate | ngspice / candidate | baseline median runtimeMs | candidate median runtimeMs | ngspice median runtimeMs |', '|---|---:|---:|---:|---:|---:|---:|---:|---:|');
   for (const row of report.scaling) {
-    const value = (engine: Engine, metric: 'wallMs' | 'runtimeMs' = 'wallMs') => row.samples.length === report.environment.rounds && row.samples.every(sample => sample[engine].status === 'success' && Number.isFinite(sample[engine][metric]))
-      ? median(row.samples.map(sample => sample[engine][metric])) : null;
+    const value = (engine: Engine, metric: 'wallMs' | 'runtimeMs' = 'wallMs') => {
+      if (row.samples.length !== (report.environment.rounds ?? 3) || row.samples.some(sample => sample[engine].status !== 'success')) return 'failed/timeout';
+      if (row.samples.some(sample => !Number.isFinite(sample[engine][metric]))) return 'unavailable';
+      return median(row.samples.map(sample => sample[engine][metric]));
+    };
     const a = value('baseline'), b = value('candidate'), n = value('ngspice');
-    const format = (value: number | null) => value === null ? 'failed/timeout' : value.toFixed(2);
-    const ratio = (left: number | null, right: number | null) => left === null || right === null ? '—' : `${(left / right).toFixed(2)}×`;
+    const format = (value: number | string | null) => typeof value === 'number' ? value.toFixed(2) : value ?? 'unavailable';
+    const ratio = (left: number | string | null, right: number | string | null) => typeof left !== 'number' || typeof right !== 'number' ? '—' : `${(left / right).toFixed(2)}×`;
     lines.push(`| ${row.name} | ${format(a)} | ${format(b)} | ${format(n)} | ${ratio(a, b)} | ${ratio(n, b)} | ${format(value('baseline', 'runtimeMs'))} | ${format(value('candidate', 'runtimeMs'))} | ${format(value('ngspice', 'runtimeMs'))} |`);
   }
   lines.push('', 'Ratios >1 favour the candidate. Timings are not correctness wins. Failed/timeout cells have no speed ratio.');
@@ -125,7 +128,9 @@ async function main() {
   if (!baseline || !output) throw new Error('--baseline <installed core entry> and --output <directory> are required');
   const timeoutMs = Number(flag('--timeout-ms') ?? 120000);
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1000) throw new Error('invalid --timeout-ms');
-  const rounds = Number(flag('--rounds') ?? 7);
+  const roundsArgument = flag('--rounds');
+  if (process.argv.includes('--rounds') && roundsArgument === undefined) throw new Error('invalid --rounds');
+  const rounds = Number(roundsArgument ?? 7);
   if (!Number.isInteger(rounds) || rounds < 1) throw new Error('invalid --rounds');
   const baselineEntry = resolve(baseline);
   const baselinePackage = JSON.parse(readFileSync(resolve(dirname(baselineEntry), '../package.json'), 'utf8'));
