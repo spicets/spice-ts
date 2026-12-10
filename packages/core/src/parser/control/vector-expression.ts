@@ -535,7 +535,7 @@ function evaluateLogarithm(arg: ControlVector, { errorName, real }: Logarithm): 
 /** Functions of ngspice's front end that spice-ts deliberately does not evaluate. */
 const UNSUPPORTED_FUNCTIONS = new Set([
   'interpolate', 'sum',
-  'rnd', 'poisson', 'exponential',
+  'rnd',
 ]);
 
 /** ngspice-47 cmath1.c:93-136. The unit conversions depend on cx_degrees,
@@ -659,8 +659,14 @@ function movingTimeAverage(arg: ControlVector, scale: ControlVector | undefined,
   return realVector('result', result, scale);
 }
 
+function realElementwise(vector: ControlVector, values: ArrayLike<number>, keepScale = true): ControlVector {
+  const result = realVector('result', values, keepScale ? vector.scale : undefined);
+  if (vector.dims) result.dims = [...vector.dims];
+  return result;
+}
+
 function mapReal(vector: ControlVector, operation: (value: number) => number, keepScale = true): ControlVector {
-  return realVector('result', Array.from(vector.re, operation), keepScale ? vector.scale : undefined);
+  return realElementwise(vector, Array.from(vector.re, operation), keepScale);
 }
 
 function magnitudes(vector: ControlVector): Float64Array {
@@ -680,6 +686,129 @@ function roundHalfEven(value: number): number {
   if (fraction > 0.5) return floor + 1;
   if (fraction < 0.5) return floor;
   return floor % 2 === 0 ? floor : floor + 1;
+}
+
+/*
+ * Index partitioning follows the Bentley-McIlroy sort used by macOS ngspice-47.
+ * Adapted from https://github.com/apple-oss-distributions/Libc/blob/main/stdlib/FreeBSD/qsort.c
+ * Copyright (c) 1992, 1993
+ * The Regents of the University of California.  All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ * 3. Neither the name of the University nor the names of its contributors
+ *    may be used to endorse or promote products derived from this software
+ *    without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS ``AS IS'' AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED.  IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+ * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+ * HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+ * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+ * SUCH DAMAGE.
+ */
+function sortOrder(arg: ControlVector): ControlVector {
+  if (isComplex(arg)) throw new UnsupportedExpressionFeature('sortorder', 'sortorder() is not supported for complex data');
+  if (!arg.re.every(Number.isFinite)) throw new ExpressionError('sortorder() needs finite values');
+  const indices = Array.from(arg.re, (_, index) => index);
+  const compare = (a: number, b: number): number => arg.re[a] < arg.re[b] ? -1 : arg.re[a] > arg.re[b] ? 1 : 0;
+  const swap = (a: number, b: number): void => { [indices[a], indices[b]] = [indices[b], indices[a]]; };
+  const median = (a: number, b: number, c: number): number => compare(indices[a], indices[b]) < 0
+    ? (compare(indices[b], indices[c]) < 0 ? b : compare(indices[a], indices[c]) < 0 ? c : a)
+    : (compare(indices[b], indices[c]) > 0 ? b : compare(indices[a], indices[c]) < 0 ? a : c);
+  const insertion = (start: number, n: number, limit: number): boolean => {
+    let swaps = 0;
+    for (let i = start + 1; i < start + n; i++) {
+      for (let j = i; j > start && compare(indices[j - 1], indices[j]) > 0; j--) {
+        swap(j, j - 1);
+        if (limit && ++swaps > limit) return false;
+      }
+    }
+    return true;
+  };
+  const sort = (start: number, n: number, depth: number): void => {
+    if (n < 2) return;
+    if (depth <= 0) {
+      // Match the native qsort's heapsort fallback, including equal-key order.
+      const at = (i: number): number => start + i - 1;
+      for (let root = Math.floor(n / 2); root >= 1; root--) {
+        let parent = root;
+        while (parent * 2 <= n) {
+          let child = parent * 2;
+          if (child < n && compare(indices[at(child)], indices[at(child + 1)]) < 0) child++;
+          if (compare(indices[at(child)], indices[at(parent)]) <= 0) break;
+          swap(at(parent), at(child));
+          parent = child;
+        }
+      }
+      for (let size = n; size > 1;) {
+        const displaced = indices[at(size)];
+        indices[at(size)] = indices[start];
+        size--;
+        let parent = 1;
+        while (parent * 2 <= size) {
+          let child = parent * 2;
+          if (child < size && compare(indices[at(child)], indices[at(child + 1)]) < 0) child++;
+          indices[at(parent)] = indices[at(child)];
+          parent = child;
+        }
+        while (parent > 1 && compare(displaced, indices[at(Math.floor(parent / 2))]) >= 0) {
+          indices[at(parent)] = indices[at(Math.floor(parent / 2))];
+          parent = Math.floor(parent / 2);
+        }
+        indices[at(parent)] = displaced;
+      }
+      return;
+    }
+    if (n <= 7) { insertion(start, n, 0); return; }
+    let left = start;
+    let middle = start + Math.floor(n / 2);
+    let right = start + n - 1;
+    if (n > 40) {
+      const step = Math.floor(n / 8);
+      left = median(left, left + step, left + 2 * step);
+      middle = median(middle - step, middle, middle + step);
+      right = median(right - 2 * step, right - step, right);
+    }
+    swap(start, median(left, middle, right));
+    let a = start + 1, b = a, c = start + n - 1, d = c;
+    let moved = false;
+    while (true) {
+      while (b <= c && compare(indices[b], indices[start]) <= 0) {
+        if (compare(indices[b], indices[start]) === 0) { swap(a++, b); moved = true; }
+        b++;
+      }
+      while (b <= c && compare(indices[c], indices[start]) >= 0) {
+        if (compare(indices[c], indices[start]) === 0) { swap(c, d--); moved = true; }
+        c--;
+      }
+      if (b > c) break;
+      swap(b++, c--);
+      moved = true;
+    }
+    const l = Math.min(a - start, b - a);
+    const r = Math.min(d - c, start + n - d - 1);
+    for (let i = 0; i < l; i++) swap(start + i, b - l + i);
+    for (let i = 0; i < r; i++) swap(b + i, start + n - r + i);
+    if (!moved && insertion(start, n, 1 + Math.floor(n / 4))) return;
+    sort(start, b - a, depth - 1);
+    sort(start + n - (d - c), d - c, depth - 1);
+  };
+  sort(0, indices.length, 2 * Math.floor(Math.log2(indices.length || 1)));
+  const result = realVector('result', indices, arg.scale);
+  if (arg.dims) result.dims = [...arg.dims];
+  return result;
 }
 
 function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: ExpressionEnvironment): ControlVector {
@@ -704,6 +833,35 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
     throw new ExpressionError(`unknown function '${node.name}' with ${node.args.length} arguments`);
   }
   const arg = evaluateVectorExpression(node.args[0], env);
+  if (node.name === 'sortorder') return sortOrder(arg);
+  if (node.name === 'exponential') {
+    if (isComplex(arg)) throw new UnsupportedExpressionFeature('exponential', 'exponential() is not supported for complex data');
+    if (!env.random) throw new ExpressionError('exponential() needs a random context');
+    // ngspice-47 cmath2.c cx_exponential and randnumb.c exprand (BSD-3-Clause):
+    // one CombLCGTaus draw per element, including zero means, then -log(U)*mean.
+    // The existing random context returns drand() = 2*U-1.
+    const result = mapReal(arg, value => -Math.log((env.random!(false, false) + 1) / 2) * value);
+    if (arg.dims) result.dims = [...arg.dims];
+    return result;
+  }
+  if (node.name === 'poisson') {
+    if (isComplex(arg)) throw new UnsupportedExpressionFeature('poisson', 'poisson() is not supported for complex data');
+    if (!env.random) throw new ExpressionError('poisson() needs a random context');
+    const random = env.random;
+    // ngspice-47 randnumb.c uses inverse CDF with a hard 1000-step ceiling.
+    return mapReal(arg, lambda => {
+      const uniform = (random(false, false) + 1) / 2;
+      let probability = Math.exp(-lambda);
+      let cumulative = probability;
+      if (cumulative >= uniform) return 0;
+      for (let k = 1; k < 1000; k++) {
+        probability *= lambda / k;
+        cumulative += probability;
+        if (cumulative >= uniform) return k;
+      }
+      return 1000;
+    });
+  }
   if (node.name === 'sunif' || node.name === 'sgauss') {
     if (!env.random) throw new ExpressionError(`${node.name}() needs a random context`);
     const re = new Float64Array(arg.re.length);
@@ -713,6 +871,25 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
       if (im) im[i] = env.random(node.name === 'sgauss', true);
     }
     return im ? complexVector('result', re, im, arg.scale) : realVector('result', re, arg.scale);
+  }
+  if (node.name === 'm3avg') {
+    // ngspice-47 cmath2.c cx_m3avg (BSD-3-Clause): weighted interior, unchanged endpoints.
+    // Its complex first imaginary component is zero except for length one,
+    // where the final endpoint assignment overwrites it.
+    // https://github.com/ngspice/ngspice/blob/ngspice-47/src/maths/cmaths/cmath2.c#L370-L418
+    const length = arg.re.length;
+    if (!length) throw new ExpressionError('m3avg() needs at least one element');
+    const smooth = (input: Float64Array): Float64Array => {
+      const output = Float64Array.from(input);
+      for (let i = 1; i < length - 1; i++) output[i] = (input[i - 1] + input[i + 1]) / 4 + input[i] / 2;
+      return output;
+    };
+    const re = smooth(arg.re);
+    const im = arg.im && smooth(arg.im);
+    if (im && length > 1) im[0] = 0;
+    const result = im ? complexVector('result', re, im, arg.scale) : realVector('result', re, arg.scale);
+    if (arg.dims) result.dims = [...arg.dims];
+    return result;
   }
   if (node.name === 'avg' || node.name === 'stddev') return vectorStatistic(node.name, arg);
   if (node.name === 'cph' || node.name === 'cphase' || node.name === 'unwrap') {
@@ -752,25 +929,25 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
     case 'mag':
     case 'abs':
     case 'magnitude':
-      return realVector('result', magnitudes(arg), arg.scale);
+      return realElementwise(arg, magnitudes(arg));
     case 'ph':
     case 'phase': {
       const factor = env.degrees() ? 180 / Math.PI : 1;
-      return realVector('result', Array.from(arg.re, (value, index) =>
-        Math.atan2(arg.im ? arg.im[index] : 0, value) * factor), arg.scale);
+      return realElementwise(arg, Array.from(arg.re, (value, index) =>
+        Math.atan2(arg.im ? arg.im[index] : 0, value) * factor));
     }
     case 'db':
       // ngspice-47 cx_db: rcheck(x > 0) on the real value or the magnitude.
-      return realVector('result', Array.from(isComplex(arg) ? magnitudes(arg) : arg.re, value => {
+      return realElementwise(arg, Array.from(isComplex(arg) ? magnitudes(arg) : arg.re, value => {
         if (!(value > 0)) throw new ExpressionError('argument out of range for db');
         return 20 * Math.log10(value);
-      }), arg.scale);
+      }));
     case 'real':
     case 're':
-      return realVector('result', arg.re, arg.scale);
+      return realElementwise(arg, arg.re);
     case 'imag':
     case 'im':
-      return realVector('result', arg.im ?? new Float64Array(arg.re.length), arg.scale);
+      return realElementwise(arg, arg.im ?? new Float64Array(arg.re.length));
     case 'conj':
       return mapComplex(arg, value => ({ re: value.re, im: -value.im }));
     case 'j':

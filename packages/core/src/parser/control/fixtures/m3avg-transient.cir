@@ -1,0 +1,11 @@
+m3avg transient reference - MIT license
+V1 in 0 2
+R1 in 0 1k
+.control
+set numdgt=15
+tran 1n 4n
+let smooth = m3avg(v(in))
+echo $&smooth
+quit
+.endc
+.end

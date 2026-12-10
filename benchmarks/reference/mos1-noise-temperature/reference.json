@@ -1,0 +1,754 @@
+{
+  "cases": [
+    {
+      "polarity": "n",
+      "nlev": 0,
+      "setting": "circuit0",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 2 AC 1\nRload vdd out 2k\nM1 out gate 0 0 MOD W=10u L=1u M=2\n.model MOD NMOS (LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=0)\n.options TEMP=0\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "a56b871aa4ce6e50d83b7b1eef32304e82c098b10ac63508e1ad6aa7ec5943e5",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        5.9745603244886604e-05,
+        1.8893218681646637e-05,
+        5.974560457325144e-06,
+        1.8893222882304686e-06
+      ],
+      "input": [
+        0.00011747808314513967,
+        3.7149831864016737e-05,
+        1.174780857571102e-05,
+        3.7149840123791993e-06
+      ]
+    },
+    {
+      "polarity": "n",
+      "nlev": 0,
+      "setting": "circuit77",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 2 AC 1\nRload vdd out 2k\nM1 out gate 0 0 MOD W=10u L=1u M=2\n.model MOD NMOS (LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=0)\n.options TEMP=77\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "5233d10c829da880a8d9560649a744b9e8f6f7f59329f7e2fcb81af93f08fe45",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        9.093558393231343e-05,
+        2.875635663480292e-05,
+        9.0935586591658e-06,
+        2.8756365044387744e-06
+      ],
+      "input": [
+        0.00011773872892614815,
+        3.723225532096244e-05,
+        1.1773873236933107e-05,
+        3.723226620926144e-06
+      ]
+    },
+    {
+      "polarity": "n",
+      "nlev": 0,
+      "setting": "instance0",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 2 AC 1\nRload vdd out 2k\nM1 out gate 0 0 MOD W=10u L=1u M=2 TEMP=0\n.model MOD NMOS (LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=0)\n.options TEMP=77\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "de8ff7936c31894b7778183a7c476b977388d9879e42fd7e6bfccb8ed4b3d2cf",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        5.974560324585469e-05,
+        1.889321868470799e-05,
+        5.974560467005991e-06,
+        1.8893223188439876e-06
+      ],
+      "input": [
+        0.00011747808314704324,
+        3.714983187003629e-05,
+        1.174780859474652e-05,
+        3.7149840725747168e-06
+      ]
+    },
+    {
+      "polarity": "n",
+      "nlev": 0,
+      "setting": "dtemp",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 2 AC 1\nRload vdd out 2k\nM1 out gate 0 0 MOD W=10u L=1u M=2 DTEMP=50\n.model MOD NMOS (LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=0)\n.options TEMP=27\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "c06d3759f2581c7ceef0f2dd024951d5f7e723139fe35b43263a5c76604d232e",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        9.093558393131408e-05,
+        2.8756356631642678e-05,
+        9.093558649172231e-06,
+        2.8756364728363445e-06
+      ],
+      "input": [
+        0.00011773872892485425,
+        3.723225531687072e-05,
+        1.1773873223993948e-05,
+        3.7232265800089384e-06
+      ]
+    },
+    {
+      "polarity": "n",
+      "nlev": 0,
+      "setting": "temp-wins",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 2 AC 1\nRload vdd out 2k\nM1 out gate 0 0 MOD W=10u L=1u M=2 TEMP=0 DTEMP=50\n.model MOD NMOS (LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=0)\n.options TEMP=27\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "2a06d4711c3cea19f03d0ae7e416ca7c020c0fe4892df24227a3951809924b65",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        5.974560324522606e-05,
+        1.88932186827201e-05,
+        5.974560460719727e-06,
+        1.8893222989650791e-06
+      ],
+      "input": [
+        0.00011747808314580716,
+        3.714983186612749e-05,
+        1.1747808582385805e-05,
+        3.7149840334867183e-06
+      ]
+    },
+    {
+      "polarity": "n",
+      "nlev": 1,
+      "setting": "circuit0",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 2 AC 1\nRload vdd out 2k\nM1 out gate 0 0 MOD W=10u L=1u M=2\n.model MOD NMOS (LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=1)\n.options TEMP=0\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "5b3a702b2c856fdaf08d6d06787f033b2d048fad7e00803185866d084fff7c5e",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        1.889321868164664e-05,
+        5.974560457325144e-06,
+        1.889322288230469e-06,
+        5.974573740958702e-07
+      ],
+      "input": [
+        3.7149831864016737e-05,
+        1.174780857571102e-05,
+        3.7149840123791997e-06,
+        1.1747834695387162e-06
+      ]
+    },
+    {
+      "polarity": "n",
+      "nlev": 1,
+      "setting": "circuit77",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 2 AC 1\nRload vdd out 2k\nM1 out gate 0 0 MOD W=10u L=1u M=2\n.model MOD NMOS (LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=1)\n.options TEMP=77\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "654861cac0699eb7924b93285c4f5e0da727f9e978f2287240f243caea519634",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        2.8756356634802924e-05,
+        9.0935586591658e-06,
+        2.875636504438775e-06,
+        9.093585252572329e-07
+      ],
+      "input": [
+        3.7232255320962444e-05,
+        1.1773873236933108e-05,
+        3.7232266209261443e-06,
+        1.1773907668711593e-06
+      ]
+    },
+    {
+      "polarity": "n",
+      "nlev": 1,
+      "setting": "instance0",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 2 AC 1\nRload vdd out 2k\nM1 out gate 0 0 MOD W=10u L=1u M=2 TEMP=0\n.model MOD NMOS (LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=1)\n.options TEMP=77\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "e0ab32d76d491d82f832f6c61a7f5cba11536cea73743e74b63432ddd9fac053",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        1.8893218684707994e-05,
+        5.974560467005991e-06,
+        1.8893223188439878e-06,
+        5.974574709041143e-07
+      ],
+      "input": [
+        3.714983187003629e-05,
+        1.174780859474652e-05,
+        3.7149840725747176e-06,
+        1.174783659893258e-06
+      ]
+    },
+    {
+      "polarity": "n",
+      "nlev": 1,
+      "setting": "dtemp",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 2 AC 1\nRload vdd out 2k\nM1 out gate 0 0 MOD W=10u L=1u M=2 DTEMP=50\n.model MOD NMOS (LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=1)\n.options TEMP=27\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "049819a3316705cbcabe5b2d936bc9af9b78e5d7fc4c83c1a8d9764da179d20c",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        2.875635663164268e-05,
+        9.093558649172233e-06,
+        2.875636472836345e-06,
+        9.093584253218352e-07
+      ],
+      "input": [
+        3.723225531687072e-05,
+        1.1773873223993948e-05,
+        3.7232265800089392e-06,
+        1.1773906374799333e-06
+      ]
+    },
+    {
+      "polarity": "n",
+      "nlev": 1,
+      "setting": "temp-wins",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 2 AC 1\nRload vdd out 2k\nM1 out gate 0 0 MOD W=10u L=1u M=2 TEMP=0 DTEMP=50\n.model MOD NMOS (LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=1)\n.options TEMP=27\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "64f3f83397d3286bdc5a74b2d25f4471fc60757b61f50abc6aec89b9e2651b07",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        1.8893218682720102e-05,
+        5.974560460719727e-06,
+        1.8893222989650795e-06,
+        5.9745740804162e-07
+      ],
+      "input": [
+        3.7149831866127495e-05,
+        1.1747808582385805e-05,
+        3.714984033486719e-06,
+        1.1747835362864163e-06
+      ]
+    },
+    {
+      "polarity": "n",
+      "nlev": 2,
+      "setting": "circuit0",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 2 AC 1\nRload vdd out 2k\nM1 out gate 0 0 MOD W=10u L=1u M=2\n.model MOD NMOS (LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=2)\n.options TEMP=0\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "5d7c95a5641602bde9d2f3ced3b5b2594fc6be633c62c4a6e0daf2c167dd8f24",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        6.11966570144885e-07,
+        1.9352454955013e-07,
+        6.120962431635525e-08,
+        1.9393421358445512e-08
+      ],
+      "input": [
+        1.2033129754310376e-06,
+        3.805283048108091e-07,
+        1.2035679521463327e-07,
+        3.813338292824385e-08
+      ]
+    },
+    {
+      "polarity": "n",
+      "nlev": 2,
+      "setting": "circuit77",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 2 AC 1\nRload vdd out 2k\nM1 out gate 0 0 MOD W=10u L=1u M=2\n.model MOD NMOS (LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=2)\n.options TEMP=77\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "0a017ad8237ec08af698e46973d4567be43613297daff1e6e49ed5ab92603987",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        9.293801988277554e-07,
+        2.93903304318335e-07,
+        9.296403670693109e-08,
+        2.947249741723303e-08
+      ],
+      "input": [
+        1.2033138026645207e-06,
+        3.8053092069428515e-07,
+        1.2036506551566154e-07,
+        3.8159477666818364e-08
+      ]
+    },
+    {
+      "polarity": "n",
+      "nlev": 2,
+      "setting": "instance0",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 2 AC 1\nRload vdd out 2k\nM1 out gate 0 0 MOD W=10u L=1u M=2 TEMP=0\n.model MOD NMOS (LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=2)\n.options TEMP=77\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "51a971c02a1784a121347b20c35fb5f8d22099ab5bb75ea1cfab85faacf3b047",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        6.119666646578899e-07,
+        1.935248484205284e-07,
+        6.121056923895686e-08,
+        1.9396403522147978e-08
+      ],
+      "input": [
+        1.2033131612724392e-06,
+        3.805288924811916e-07,
+        1.2035865322074466e-07,
+        3.813924677188026e-08
+      ]
+    },
+    {
+      "polarity": "n",
+      "nlev": 2,
+      "setting": "dtemp",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 2 AC 1\nRload vdd out 2k\nM1 out gate 0 0 MOD W=10u L=1u M=2 DTEMP=50\n.model MOD NMOS (LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=2)\n.options TEMP=27\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "5677298dc396c6089991fdae7d8d2fc21e0b4da2f0690d2fdc6f7513bb94f903",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        9.293801010452702e-07,
+        2.939029951106897e-07,
+        9.296305915064272e-08,
+        2.9469413801551493e-08
+      ],
+      "input": [
+        1.2033136760607753e-06,
+        3.805305203480889e-07,
+        1.2036379982592964e-07,
+        3.815548515942861e-08
+      ]
+    },
+    {
+      "polarity": "n",
+      "nlev": 2,
+      "setting": "temp-wins",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 2 AC 1\nRload vdd out 2k\nM1 out gate 0 0 MOD W=10u L=1u M=2 TEMP=0 DTEMP=50\n.model MOD NMOS (LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=2)\n.options TEMP=27\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "61e981a252e6ac91cc531237d009e467458b1e83da29110c193949a5e41e241f",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        6.119666032858105e-07,
+        1.9352465434889366e-07,
+        6.120995565451263e-08,
+        1.939446710441575e-08
+      ],
+      "input": [
+        1.2033130405962077e-06,
+        3.8052851087715045e-07,
+        1.2035744672653518e-07,
+        3.813543918385712e-08
+      ]
+    },
+    {
+      "polarity": "p",
+      "nlev": 0,
+      "setting": "circuit0",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 3 AC 1\nRload 0 out 2k\nM1 out gate vdd vdd MOD W=10u L=1u M=2\n.model MOD PMOS (LEVEL=1 VTO=-0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=0)\n.options TEMP=0\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "fa4b7db649f7488a3513dfcdbb521d0c7977c8d9f1ea369a20380cb3d0f1be0e",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        6.0412032662044216e-05,
+        1.910396216812104e-05,
+        6.041203401401933e-06,
+        1.9103966443441318e-06
+      ],
+      "input": [
+        0.00011653113200866883,
+        3.685037962148579e-05,
+        1.1653113461654651e-05,
+        3.685038786831825e-06
+      ]
+    },
+    {
+      "polarity": "p",
+      "nlev": 0,
+      "setting": "circuit77",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 3 AC 1\nRload 0 out 2k\nM1 out gate vdd vdd MOD W=10u L=1u M=2\n.model MOD PMOS (LEVEL=1 VTO=-0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=0)\n.options TEMP=77\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "fc28ef09fefaece2c7cf31fd79d0de978ee8f3dd571c4b3e0685750afc13f839",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        8.850042129656108e-05,
+        2.7986290591486356e-05,
+        8.850042384720494e-06,
+        2.798629865732937e-06
+      ],
+      "input": [
+        0.0001198381451723786,
+        3.789614903075311e-05,
+        1.198381486261975e-05,
+        3.7896159952686045e-06
+      ]
+    },
+    {
+      "polarity": "p",
+      "nlev": 0,
+      "setting": "instance0",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 3 AC 1\nRload 0 out 2k\nM1 out gate vdd vdd MOD W=10u L=1u M=2 TEMP=0\n.model MOD PMOS (LEVEL=1 VTO=-0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=0)\n.options TEMP=77\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "1f8d7d0dc16fa573b142add0ef829baaa4d1bed185e75c1d73bf1aa09142bb06",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        6.0412032663023873e-05,
+        1.9103962171218994e-05,
+        6.041203411198523e-06,
+        1.9103966753236655e-06
+      ],
+      "input": [
+        0.00011653113201055854,
+        3.6850379627461555e-05,
+        1.1653113480551677e-05,
+        3.685038846589459e-06
+      ]
+    },
+    {
+      "polarity": "p",
+      "nlev": 0,
+      "setting": "dtemp",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 3 AC 1\nRload 0 out 2k\nM1 out gate vdd vdd MOD W=10u L=1u M=2 DTEMP=50\n.model MOD PMOS (LEVEL=1 VTO=-0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=0)\n.options TEMP=27\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "ccd5efbbfc266028a56f36f2627e292fde316a236f81858e1bab78363efb1f9a",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        8.850042129559088e-05,
+        2.7986290588418277e-05,
+        8.85004237501838e-06,
+        2.7986298350521667e-06
+      ],
+      "input": [
+        0.00011983814517106484,
+        3.789614902659863e-05,
+        1.1983814849482147e-05,
+        3.7896159537238687e-06
+      ]
+    },
+    {
+      "polarity": "p",
+      "nlev": 0,
+      "setting": "temp-wins",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 3 AC 1\nRload 0 out 2k\nM1 out gate vdd vdd MOD W=10u L=1u M=2 TEMP=0 DTEMP=50\n.model MOD PMOS (LEVEL=1 VTO=-0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=0)\n.options TEMP=27\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "ca69d8b7e95fe2084f76c8bb8c697f4f45f3f16f81d606ba0affea23ce46c58c",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        6.041203266238773e-05,
+        1.9103962169207335e-05,
+        6.0412034048371006e-06,
+        1.9103966552070854e-06
+      ],
+      "input": [
+        0.00011653113200933147,
+        3.685037962358119e-05,
+        1.165311346828088e-05,
+        3.685038807785801e-06
+      ]
+    },
+    {
+      "polarity": "p",
+      "nlev": 1,
+      "setting": "circuit0",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 3 AC 1\nRload 0 out 2k\nM1 out gate vdd vdd MOD W=10u L=1u M=2\n.model MOD PMOS (LEVEL=1 VTO=-0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=1)\n.options TEMP=0\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "c6ec7e45534065c3a570a3312071a9bc7981d1e7b2e916177647aa6496730d9e",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        1.9103962168121042e-05,
+        6.041203401401933e-06,
+        1.910396644344132e-06,
+        6.041216921137871e-07
+      ],
+      "input": [
+        3.68503796214858e-05,
+        1.1653113461654651e-05,
+        3.685038786831826e-06,
+        1.1653139540401944e-06
+      ]
+    },
+    {
+      "polarity": "p",
+      "nlev": 1,
+      "setting": "circuit77",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 3 AC 1\nRload 0 out 2k\nM1 out gate vdd vdd MOD W=10u L=1u M=2\n.model MOD PMOS (LEVEL=1 VTO=-0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=1)\n.options TEMP=77\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "2271941e5f4670ec99f0d046f7f7c821fbdce26df595e72a14844458e5b2f708",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        2.798629059148636e-05,
+        8.850042384720494e-06,
+        2.7986298657329376e-06,
+        8.850067891121935e-07
+      ],
+      "input": [
+        3.7896149030753115e-05,
+        1.198381486261975e-05,
+        3.789615995268605e-06,
+        1.1983849400758597e-06
+      ]
+    },
+    {
+      "polarity": "p",
+      "nlev": 1,
+      "setting": "instance0",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 3 AC 1\nRload 0 out 2k\nM1 out gate vdd vdd MOD W=10u L=1u M=2 TEMP=0\n.model MOD PMOS (LEVEL=1 VTO=-0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=1)\n.options TEMP=77\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "187c3ad3c0d56d00ff7566cb3b207fc67f3c1825ccc06ed2e9ec3cc045a6c564",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        1.9103962171218997e-05,
+        6.041203411198523e-06,
+        1.910396675323666e-06,
+        6.041217900794678e-07
+      ],
+      "input": [
+        3.685037962746156e-05,
+        1.1653113480551677e-05,
+        3.68503884658946e-06,
+        1.1653141430100266e-06
+      ]
+    },
+    {
+      "polarity": "p",
+      "nlev": 1,
+      "setting": "dtemp",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 3 AC 1\nRload 0 out 2k\nM1 out gate vdd vdd MOD W=10u L=1u M=2 DTEMP=50\n.model MOD PMOS (LEVEL=1 VTO=-0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=1)\n.options TEMP=27\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "3470059046e86f25fa5aeef38377bd66bcc3d22149ebf13ee343a8de86018e37",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        2.798629058841828e-05,
+        8.85004237501838e-06,
+        2.798629835052167e-06,
+        8.850066920913281e-07
+      ],
+      "input": [
+        3.7896149026598636e-05,
+        1.1983814849482148e-05,
+        3.789615953723869e-06,
+        1.1983848087002076e-06
+      ]
+    },
+    {
+      "polarity": "p",
+      "nlev": 1,
+      "setting": "temp-wins",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 3 AC 1\nRload 0 out 2k\nM1 out gate vdd vdd MOD W=10u L=1u M=2 TEMP=0 DTEMP=50\n.model MOD PMOS (LEVEL=1 VTO=-0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=1)\n.options TEMP=27\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "e82029172ebdf2be91850d9eba2e0911833c44b07bfa1ada5e9b8b80051e81c5",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        1.9103962169207338e-05,
+        6.0412034048371006e-06,
+        1.9103966552070858e-06,
+        6.041217264653912e-07
+      ],
+      "input": [
+        3.6850379623581195e-05,
+        1.165311346828088e-05,
+        3.685038807785802e-06,
+        1.1653140203023468e-06
+      ]
+    },
+    {
+      "polarity": "p",
+      "nlev": 2,
+      "setting": "circuit0",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 3 AC 1\nRload 0 out 2k\nM1 out gate vdd vdd MOD W=10u L=1u M=2\n.model MOD PMOS (LEVEL=1 VTO=-0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=2)\n.options TEMP=0\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "3c954e6c558dd76be6d5055c27aef4aab1eaa9d94d46db31df99279c9748c5aa",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        6.238211199459832e-07,
+        1.9727332303015382e-07,
+        6.239520340722743e-08,
+        1.976869118369429e-08
+      ],
+      "input": [
+        1.2033129506647722e-06,
+        3.805282264945022e-07,
+        1.203565476041926e-07,
+        3.8132601411589975e-08
+      ]
+    },
+    {
+      "polarity": "p",
+      "nlev": 2,
+      "setting": "circuit77",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 3 AC 1\nRload 0 out 2k\nM1 out gate vdd vdd MOD W=10u L=1u M=2\n.model MOD PMOS (LEVEL=1 VTO=-0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=2)\n.options TEMP=77\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "9ad690f4e2720706bf17264020348e78c5f9865b9d81bec17a99f96906a75edc",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        8.886468048356842e-07,
+        2.8102209630544325e-07,
+        8.889007874127104e-08,
+        2.8182420891430194e-08
+      ],
+      "input": [
+        1.2033138740437521e-06,
+        3.8053114640942937e-07,
+        1.2036577910612195e-07,
+        3.8161728459788946e-08
+      ]
+    },
+    {
+      "polarity": "p",
+      "nlev": 2,
+      "setting": "instance0",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 3 AC 1\nRload 0 out 2k\nM1 out gate vdd vdd MOD W=10u L=1u M=2 TEMP=0\n.model MOD PMOS (LEVEL=1 VTO=-0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=2)\n.options TEMP=77\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "cf04c3e2db9b72e658cd22c01c68915f91d727f75d13f63797f84ecf2bcb6b54",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        6.238212148180407e-07,
+        1.972736230360123e-07,
+        6.239615192160934e-08,
+        1.9771684741355246e-08
+      ],
+      "input": [
+        1.2033131336671933e-06,
+        3.8052880518753335e-07,
+        1.203583772306723e-07,
+        3.813837580201508e-08
+      ]
+    },
+    {
+      "polarity": "p",
+      "nlev": 2,
+      "setting": "dtemp",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 3 AC 1\nRload 0 out 2k\nM1 out gate vdd vdd MOD W=10u L=1u M=2 DTEMP=50\n.model MOD PMOS (LEVEL=1 VTO=-0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=2)\n.options TEMP=27\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "f7e21a264b4de604fa79ccfb4db08c082f447ba55b2b845331631fd2f762c7e3",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        8.886467082122293e-07,
+        2.810217907630406e-07,
+        8.888911277760459e-08,
+        2.8179374000535607e-08
+      ],
+      "input": [
+        1.2033137432062324e-06,
+        3.805307326754124e-07,
+        1.2036447109772613e-07,
+        3.815760267430679e-08
+      ]
+    },
+    {
+      "polarity": "p",
+      "nlev": 2,
+      "setting": "temp-wins",
+      "deck": "\nVdd vdd 0 DC 5\nVgate gate 0 DC 3 AC 1\nRload 0 out 2k\nM1 out gate vdd vdd MOD W=10u L=1u M=2 TEMP=0 DTEMP=50\n.model MOD PMOS (LEVEL=1 VTO=-0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1 NLEV=2)\n.options TEMP=27\n.noise v(out) Vgate dec 1 10 10k\n",
+      "sha256": "7acd03f6d0296a8212ac79fd2608b5646dd3c431cd603953172688ac27179365",
+      "frequencies": [
+        10.0,
+        100.00000000000001,
+        1000.0000000000003,
+        10000.000000000005
+      ],
+      "output": [
+        6.238211532128103e-07,
+        1.9727342822706525e-07,
+        6.239553600482108e-08,
+        1.9769740924349805e-08
+      ],
+      "input": [
+        1.2033130148344555e-06,
+        3.80528429412938e-07,
+        1.203571891646961e-07,
+        3.813462629738694e-08
+      ]
+    }
+  ]
+}

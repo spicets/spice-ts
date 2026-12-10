@@ -6,7 +6,8 @@
  * occurrence is renamed (an `else if` chain over `search_plain_identifier`);
  * any further `t_abs`/`t_rel_global`/`t_measured` keeps its PSpice name, which
  * no ngspice device knows, so inpgmod.c reports "unrecognized parameter (...)
- * - ignored" and drops it. `T_REL_LOCAL` (AKO models) is not translated.
+ * - ignored" and drops it. `T_REL_LOCAL` (AKO models) is not translated;
+ * on resistor models it is ignored with the same warning.
  *
  * Only parameter names are matched; ngspice would also rename a model whose
  * name is exactly `t_abs`, which no real library relies on.
@@ -40,8 +41,9 @@ function takesBareValue(body: readonly string[], index: number): boolean {
 }
 
 /** Apply inpcompat.c's T_ABS / T_REL_GLOBAL / T_MEASURED rename to `.model` body tokens. */
-export function translatePspiceModelTemperatures(body: readonly string[]): PspiceModelTemperatureTranslation {
-  if (!body.some(token => PSPICE_KEYS.has(keyOf(token)))) return { body: [...body], ignored: [] };
+export function translatePspiceModelTemperatures(body: readonly string[], resistor = false): PspiceModelTemperatureTranslation {
+  const ignoredKey = (key: string) => PSPICE_KEYS.has(key) || (resistor && key === 'T_REL_LOCAL');
+  if (!body.some(token => ignoredKey(keyOf(token)))) return { body: [...body], ignored: [] };
 
   let target = -1;
   let translated: { from: string; to: string } | undefined;
@@ -60,7 +62,7 @@ export function translatePspiceModelTemperatures(body: readonly string[]): Pspic
     const key = keyOf(token);
     if (index === target) {
       out.push(`${translated!.to}${token.slice(key.length)}`);
-    } else if (PSPICE_KEYS.has(key)) {
+    } else if (ignoredKey(key)) {
       ignored.push(key);
       if (takesBareValue(body, index)) index++;
     } else {
@@ -74,5 +76,5 @@ export function translatePspiceModelTemperatures(body: readonly string[]): Pspic
 export function ignoredPspiceTemperatureWarning(name: string, type: string, keys: readonly string[]): string {
   return `Model '${name}' (${type}): `
     + keys.map(key => `unrecognized parameter (${key.toLowerCase()}) - ignored`).join(', ')
-    + ', as ngspice-47 does (inpcompat.c renames only the first T_ABS, T_REL_GLOBAL or T_MEASURED on a .model card)';
+    + ', as ngspice-47 does (inpcompat.c renames only the first T_ABS, T_REL_GLOBAL or T_MEASURED on a .model card; T_REL_LOCAL is not translated)';
 }

@@ -53,9 +53,6 @@ const BJT_NOISE_MODEL_PARAMETERS = new Set([
 
 /** Reject devices whose noise sources are not part of the bounded slice. */
 export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
-  const hasDifferentialOutput = compiled.analyses.some(analysis =>
-    analysis.type === 'noise' && analysis.outputReferenceNode !== undefined
-  );
   for (const device of compiled.devices) {
     if (device instanceof Resistor && device.noisy) {
       const { flickerCoefficient: kf, flickerExponent: af, flickerFrequencyExponent: ef,
@@ -64,16 +61,6 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
         || (kf !== 0 && (![af, ef, area, m].every(Number.isFinite) || !(area > 0) || !(m > 0)))) {
         throw new InvalidCircuitError(`.noise requires finite resistor KF >= 0, AF, EF and positive noise geometry and M for '${device.name}'`);
       }
-    }
-    if (hasDifferentialOutput && isSemiconductorNoiseDevice(device)) {
-      throw new InvalidCircuitError(
-        '.noise differential voltage output only supports resistor noise',
-      );
-    }
-    if (device instanceof Diode && (device.params.RS ?? 0) > 0) {
-      throw new InvalidCircuitError(
-        `.noise does not support diode series-resistance noise for '${device.name}'`,
-      );
     }
     let kind: string | undefined;
     if (device instanceof BJT) {
@@ -85,6 +72,9 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
           );
         }
       }
+    } else if (device instanceof JFET) {
+      // JFET channel noise is not implemented; do not silently omit it.
+      kind = 'JFET';
     } else if (device instanceof BSIM3v3) {
       device.assertQuasiStaticSmallSignal(false);
       kind = 'MOSFET';
@@ -112,11 +102,6 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
       }
     }
     if (device instanceof MOSFET) {
-      if (device.getTemperature() !== 27) {
-        throw new InvalidCircuitError(
-          `.noise does not support MOSFET noise at TEMP=${device.getTemperature()} C for '${device.name}' (noise sources are evaluated at 27 C)`,
-        );
-      }
       if (device.params.LEVEL !== 1) {
         throw new InvalidCircuitError(
           `.noise only supports MOSFET level 1 for '${device.name}'`,
@@ -147,8 +132,8 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
       if (!(KF >= 0) || !Number.isFinite(KF) || !(AF > 0) || !Number.isFinite(AF)) {
         throw new InvalidCircuitError(`.noise requires finite MOSFET KF >= 0 and AF > 0 for '${device.name}'`);
       }
-      if (NLEV !== 2) {
-        throw new InvalidCircuitError(`.noise only supports MOSFET NLEV=2 for '${device.name}'`);
+      if (![0, 1, 2].includes(NLEV)) {
+        throw new InvalidCircuitError(`.noise only supports MOSFET NLEV=0, 1 or 2 for '${device.name}'`);
       }
       if (TOX !== undefined && (!(TOX > 0) || !Number.isFinite(TOX))) {
         throw new InvalidCircuitError(`.noise requires a positive finite MOSFET TOX for '${device.name}'`);
@@ -163,8 +148,7 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
 }
 
 /**
- * Solve the bounded noise slice at the circuit/device temperature (MOS1 is
- * restricted to ngspice's default 27 C circuit temperature):
+ * Solve the bounded noise slice at the circuit/device temperature:
  * resistor and S/W switch thermal noise, diode junction shot/flicker noise, BJT level-1
  * collector/base shot, base-current KF/AF flicker noise, and RB/RC/RE
  * thermal noise, VBIC thermal/shot/KFN noise, MOS1/2/3/9 channel thermal/KF/AF flicker,
@@ -182,11 +166,6 @@ export function solveNoise(
   const outputReferenceIndex = analysis.outputReferenceNode === undefined
     ? -1
     : findNodeIndex(compiled, analysis.outputReferenceNode);
-  if (analysis.outputReferenceNode !== undefined && devices.some(isSemiconductorNoiseDevice)) {
-    throw new InvalidCircuitError(
-      '.noise differential voltage output only supports resistor noise',
-    );
-  }
   const inputSource = devices.find(device =>
     (device instanceof VoltageSource || device instanceof CurrentSource)
       && device.name.toLowerCase() === analysis.inputSource.toLowerCase(),
@@ -275,23 +254,29 @@ export function solveNoise(
     .filter((device): device is MOSFET => device instanceof MOSFET)
     .flatMap(mosfet => {
       const operatingPoint = mosfet.noiseOperatingPoint(dcSolution);
-      const { W, KF, AF, TOX, M } = mosfet.params;
-      // mos1noi.c (NLEV=2): KF * gm^2 / M over W * (L - 2*LD); gm already carries M.
+      // MOS1cd includes the bulk-drain current and is stored by the DC load.
+      const drainCurrent = mosfet.outputDrainCurrent();
+      const { W, KF, AF, NLEV, TOX, M } = mosfet.params;
+      // ngspice-47 mos1noi.c: NLEV 0/1 use per-instance Id^AF at 1/f,
+      // over L^2 or W*L; NLEV 2 uses gm^2/M at 1/f^AF over W*L.
+      // gm already carries M, and L is the effective length.
       const L = mosfet.effectiveLength;
       const oxideCapacitance = 3.9 * 8.854214871e-12 / (TOX ?? 1e-7);
       const sources = [{
         positive: operatingPoint.drainNode,
         negative: operatingPoint.sourceNode,
-        currentPowerDensity: (_frequency: number) => 4 * BOLTZMANN_CONSTANT * DEFAULT_TEMPERATURE_KELVIN
+        currentPowerDensity: (_frequency: number) => 4 * BOLTZMANN_CONSTANT * (mosfet.getTemperature() + CELSIUS_TO_KELVIN)
           * (2 / 3) * Math.abs(operatingPoint.transconductance),
       }];
       if (KF > 0) {
         sources.push({
           positive: operatingPoint.drainNode,
           negative: operatingPoint.sourceNode,
-          currentPowerDensity: (frequency: number) => KF
-            * operatingPoint.transconductance * operatingPoint.transconductance
-            / (M * Math.pow(frequency, AF) * W * L * oxideCapacitance),
+          currentPowerDensity: (frequency: number) => NLEV === 2
+            ? KF * operatingPoint.transconductance * operatingPoint.transconductance
+              / (M * Math.pow(frequency, AF) * W * L * oxideCapacitance)
+            : M * KF * Math.pow(Math.max(Math.abs(drainCurrent / M), 1e-38), AF)
+              / (frequency * (NLEV === 0 ? L * L : W * L) * oxideCapacitance),
         });
       }
       return sources;
@@ -368,20 +353,33 @@ export function solveNoise(
       }
       const operatingPoint = diode.noiseOperatingPoint(dcSolution, options.deviceGmin);
       const current = Math.abs(operatingPoint.current);
+      const resistance = diode.params.RS;
+      // Eliminate the folded prime node from the same series R / junction G
+      // network. Independent junction and resistor current sources have terminal
+      // factors 1/(1+RG) and RG/(1+RG), respectively.
+      const junctionFactor = 1 / (1 + resistance * operatingPoint.junctionConductance);
+      const seriesFactor = resistance * operatingPoint.junctionConductance * junctionFactor;
       const sources: Array<{
         nodes: number[];
         powerDensity: (frequency: number) => number;
       }> = [{
         nodes: diode.nodes,
-        powerDensity: () => 2 * ELEMENTARY_CHARGE * current,
+        powerDensity: () => 2 * ELEMENTARY_CHARGE * current * junctionFactor ** 2,
       }];
+      if (resistance > 0) {
+        sources.push({
+          nodes: diode.nodes,
+          powerDensity: () => 4 * BOLTZMANN_CONSTANT * (diode.getTemperature() + CELSIUS_TO_KELVIN)
+            / resistance * seriesFactor ** 2,
+        });
+      }
       if (operatingPoint.flickerCoefficient > 0) {
         const multiplier = operatingPoint.parallelMultiplier;
         sources.push({
           nodes: diode.nodes,
           powerDensity: (frequency: number) => operatingPoint.flickerCoefficient
             * Math.pow(Math.max(current / multiplier, Number.MIN_VALUE), operatingPoint.flickerExponent)
-            * multiplier / frequency,
+            * multiplier / frequency * junctionFactor ** 2,
         });
       }
       return sources;
@@ -394,7 +392,8 @@ export function solveNoise(
       positive: sw.nodes[0],
       negative: sw.nodes[1],
       currentPowerDensity: (_frequency: number) =>
-        4 * BOLTZMANN_CONSTANT * DEFAULT_TEMPERATURE_KELVIN * sw.smallSignalConductance,
+        4 * BOLTZMANN_CONSTANT * (compiled.temperature === undefined
+          ? DEFAULT_TEMPERATURE_KELVIN : compiled.temperature + CELSIUS_TO_KELVIN) * sw.smallSignalConductance,
     }));
   const vbicSources = devices
     .filter((device): device is VBIC => device instanceof VBIC)
@@ -527,18 +526,6 @@ export function solveNoise(
     integratedInputNoise,
     analysis.outputReferenceNode,
   );
-}
-
-function isSemiconductorNoiseDevice(device: CompiledCircuit['devices'][number]): boolean {
-  return device instanceof Diode
-    || device instanceof VDMOS
-    || device instanceof VBIC
-    || device instanceof BJT
-    || device instanceof JFET
-    || device instanceof MOSFET
-    || device instanceof MOS2
-    || device instanceof MOS3
-    || device instanceof BSIM3v3;
 }
 
 function findNodeIndex(compiled: CompiledCircuit, name: string): number {

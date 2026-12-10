@@ -16,6 +16,7 @@ import {
 import { complexDft, ngspiceFft, ngspiceLinearInterpolate, ngspicePsd, spectrumWindow } from './spectrum.js';
 import { ngspiceFourier } from './fourier.js';
 import { eventOutput } from './event-output.js';
+import { wrdataTable } from './wrdata-table.js';
 import type { FourierResult } from '../../results.js';
 import {
   complexVector, formatVector, isTrue, realVector, renamed, scalar, type ControlVector,
@@ -125,7 +126,6 @@ const RESULT_AFFECTING_VARIABLES: Record<string, string> = {
   ngbehavior: 'compatibility modes change netlist interpretation',
   nobjthack: 'the BJT three-terminal hack is not implemented',
   notrnoise: 'transient noise switching is not implemented',
-  rndseed: 'random-number seeding is not implemented',
   xtrtol: 'XSPICE truncation tolerance is not implemented',
   nosubckt: 'disabling subcircuit expansion is not implemented',
   dpolydegree: 'polynomial interpolation settings are not implemented',
@@ -161,6 +161,7 @@ export function runControlScript(script: ControlScript, host: ControlHost): Cont
 
 class ControlInterpreter {
   private circuitRemoved = false;
+  private lastSeed: number | undefined;
   private preLoading = true;
   private readonly plots: Plot[] = [constantPlot()];
   private current: Plot = this.plots[0];
@@ -353,8 +354,11 @@ class ControlInterpreter {
         this.circuitRemoved = !this.host.removeCircuit();
         this.transientTask = undefined;
         return;
-      case 'op': case 'dc': case 'ac': case 'tran': case 'noise': case 'sp': case 'sens': case 'pz': {
+      case 'op': case 'dc': case 'ac': case 'tran': case 'noise': case 'sp': case 'sens': case 'pz': case 'disto': {
         const tokens = tokenizeNetlist(text)[0]?.tokens ?? [];
+        if (name === 'disto' && tokens.length === 6) {
+          throw new UnsupportedControlCommandError('disto', 'two-tone control distortion is not implemented', line.lineNumber, line.text);
+        }
         const run = this.host.runAnalysis([`.${name.toUpperCase()}`, ...tokens.slice(1)], line, [...this.savedDeviceVectors]);
         this.recordRun(run);
         this.transientTask = run.directive.type === 'tran' ? run.directive : undefined;
@@ -402,6 +406,8 @@ class ControlInterpreter {
         }
         if (!this.host.setSeed) throw new UnsupportedControlCommandError('setseed', 'no retained parameter RNG', line.lineNumber, line.text);
         this.host.setSeed(Number(rest));
+        this.lastSeed = Number(rest);
+        this.variables.set('rndseed', String(Number(rest)));
         return;
       }
       case 'reset':
@@ -438,6 +444,7 @@ class ControlInterpreter {
       case 'fourier': return this.fourier(rest, line);
       case 'wrs2p': return this.wrs2p(rest, line);
       case 'write': return this.writeRaw(rest, line);
+      case 'wrdata': return this.wrdata(rest, line);
       case 'eprint': case 'edisplay':
         this.output.push(...eventOutput(name, rest, this.runs, line));
         return;
@@ -475,6 +482,29 @@ class ControlInterpreter {
 
   // -------------------------------------------------------------------------
   // Commands
+
+  private wrdata(rest: string, line: ControlSourceLine): void {
+    if (this.variables.has('appendwrite')) {
+      throw new ControlScriptError('wrdata: appendwrite is not supported', line.lineNumber, line.text);
+    }
+    const match = /^\s*("[^"]*"|'[^']*'|\S+)(?:\s+([\s\S]*))?$/.exec(rest);
+    if (!match) throw new ControlScriptError('wrdata needs an output filename', line.lineNumber, line.text);
+    const path = match[1];
+    const expressions = match[2]?.trim();
+    if (!path || !expressions) throw new ControlScriptError('wrdata needs a filename and vectors', line.lineNumber, line.text);
+    let names: string[];
+    try { names = splitVectorExpressions(expressions); } catch (error) { throw this.wrap(error, line); }
+    const vectors = names.map(name => renamed(this.evaluate(name, line), name));
+    const scale = this.current.scale ?? [...this.current.vectors.values()][0];
+    if (!scale || !vectors.length || !scale.re.length || vectors.some(vector => vector.re.length !== scale.re.length || (vector.im && vector.im.length !== scale.re.length))) {
+      throw new ControlScriptError('wrdata needs vectors with matching scale lengths', line.lineNumber, line.text);
+    }
+    const contents = wrdataTable(scale, vectors, this.variables.has('wr_singlescale'), this.variables.has('wr_vecnames'));
+    try { this.host.writeFile?.(path, contents); } catch (error) {
+      throw new ControlScriptError(`wrdata: ${error instanceof Error ? error.message : String(error)}`, line.lineNumber, line.text);
+    }
+    this.files.push({ path, contents });
+  }
 
   /** Export constructed vectors as ASCII raw without launching any external process. */
   private writeRaw(rest: string, line: ControlSourceLine): void {
@@ -658,6 +688,19 @@ class ControlInterpreter {
 
   private set(rest: string, line: ControlSourceLine, preSet = false): void {
     for (const { name, rawValue } of setArguments(rest, line)) {
+      if (name === 'rndseed') {
+        const value = rawValue === undefined ? '' : unquote(rawValue);
+        const seed = Number(value);
+        if (!/^\d+$/.test(value) || !Number.isSafeInteger(seed) || seed <= 0 || seed > 0x7fffffff) {
+          throw new ControlScriptError('rndseed requires one integer in [1, 2147483647]', line.lineNumber, line.text);
+        }
+        if (!this.host.setSeed) throw new UnsupportedControlCommandError('set', 'no retained parameter RNG', line.lineNumber, line.text);
+        // ngspice only reseeds when rndseed changes; setseed always reseeds.
+        if (seed !== this.lastSeed) this.host.setSeed(seed);
+        this.lastSeed = seed;
+        this.variables.set(name, String(seed));
+        continue;
+      }
       const reason = RESULT_AFFECTING_VARIABLES[name];
       if (reason !== undefined && !(preSet && name === 'strict_errorhandling')) {
         throw new UnsupportedControlCommandError('set', `variable '${name}': ${reason}`, line.lineNumber, line.text);
@@ -810,28 +853,87 @@ class ControlInterpreter {
     const params = new Map<string, number>();
     for (const word of words) {
       const [key, value] = word.split('=');
-      if (value === undefined || !['start', 'stop', 'step', 'lin', 'len'].includes(key.toLowerCase())) {
+      if (value === undefined || !['start', 'stop', 'step', 'lin', 'len', 'log', 'dec', 'oct', 'center', 'span', 'unif', 'gauss', 'mean', 'sd'].includes(key.toLowerCase())) {
         throw new UnsupportedControlCommandError('compose', `compose parameter '${word}' is not supported`, line.lineNumber, line.text);
       }
       params.set(key.toLowerCase() === 'len' ? 'lin' : key.toLowerCase(), this.evaluate(value, line).re[0]);
     }
-    const start = params.get('start');
-    const stop = params.get('stop');
+    if ([...params.values()].some(value => !Number.isFinite(value))) {
+      throw new ControlScriptError('compose parameters must be finite', line.lineNumber, line.text);
+    }
+    const center = params.get('center');
+    const span = params.get('span');
+    const explicitStart = params.get('start');
+    const explicitStop = params.get('stop');
+    const deriveBounds = center !== undefined && span !== undefined && explicitStart === undefined && explicitStop === undefined;
+    const start = deriveBounds ? center - span / 2 : explicitStart;
+    const stop = deriveBounds ? center + span / 2 : explicitStop;
     const step = params.get('step');
     const count = params.get('lin');
+    const log = params.get('log');
+    if (['lin', 'log', 'dec', 'oct', 'unif', 'gauss'].filter(key => params.has(key)).length > 1 || step === 0) {
+      throw new ControlScriptError('compose requires one spacing mode and a nonzero step', line.lineNumber, line.text);
+    }
     let values: number[];
-    if (start !== undefined && step !== undefined && count !== undefined && stop === undefined) {
+    if (params.has('unif') || params.has('gauss')) {
+      const gaussian = params.has('gauss');
+      const points = Math.trunc(params.get(gaussian ? 'gauss' : 'unif')!);
+      if (points < 1 || points > 1_000_000) throw new ControlScriptError('compose has invalid or excessive length', line.lineNumber, line.text);
+      if (!this.host.random) throw new ControlScriptError('compose needs a random context', line.lineNumber, line.text);
+      let mean = params.get('mean') ?? (gaussian ? 0 : 0.5);
+      let width = gaussian ? (params.get('sd') ?? 1) : (span ?? 1);
+      if (!gaussian && (start !== undefined || stop !== undefined)) {
+        if (start === undefined || stop === undefined || params.has('mean') || span !== undefined) {
+          throw new ControlScriptError('compose uniform bounds must be paired and cannot be mixed with mean or span', line.lineNumber, line.text);
+        }
+        mean = (start + stop) / 2;
+        width = Math.abs(stop - start);
+      }
+      values = Array.from({ length: points }, () => mean + width * (gaussian ? 1 : 0.5) * this.host.random!(gaussian, false));
+    } else if (log !== undefined || params.has('dec') || params.has('oct')) {
+      const dec = params.get('dec');
+      const oct = params.get('oct');
+      const density = Math.trunc((log ?? dec ?? oct)!);
+      if ((log !== undefined && !Number.isInteger(log)) ||
+          start === undefined || stop === undefined || !Number.isFinite(start) || !Number.isFinite(stop) ||
+          start <= 0 || stop <= 0 || !Number.isFinite(density) || density <= 0 ||
+          (center !== undefined && span !== undefined && (center <= 0 || span <= 0 || center <= span / 2))) {
+        throw new ControlScriptError('compose logarithmic sweep needs positive bounds and one positive density', line.lineNumber, line.text);
+      }
+      // ngspice-47 com_compose rounds the number of intervals, then interpolates
+      // across the entire range, rather than stepping by a fixed log ratio.
+      const ratio = stop / start;
+      const points = log !== undefined ? density : Math.round(density * Math.log10(ratio) / (dec !== undefined ? 1 : Math.log10(2))) + 1;
+      // Safety distinction: reject non-finite, empty, enormous or NaN-producing sweeps.
+      if (!Number.isFinite(ratio) || ratio <= 0 || !Number.isFinite(points) || points < 1 || points > 1_000_000 ||
+          (points === 1 && (log !== undefined || start !== stop))) {
+        throw new ControlScriptError('compose logarithmic sweep has invalid or excessive length', line.lineNumber, line.text);
+      }
+      values = Array.from({ length: points }, (_, index) =>
+        points === 1 ? start : start * Math.pow(ratio, index / (points - 1)));
+    } else if (count !== undefined && step === undefined && ((start === undefined) !== (stop === undefined))) {
+      // A lone explicit bound suppresses center/span in ngspice.
+      if (count < 1 || Math.trunc(count) > 1_000_000) throw new ControlScriptError('compose has invalid or excessive length', line.lineNumber, line.text);
+      const first = start ?? stop! - count + 1;
+      values = Array.from({ length: Math.trunc(count) }, (_, index) => first + index);
+    } else if (start !== undefined && step !== undefined && count !== undefined && stop === undefined) {
+      if (count < 1 || count > 1_000_000) throw new ControlScriptError('compose has invalid or excessive length', line.lineNumber, line.text);
       values = Array.from({ length: Math.trunc(count) }, (_, index) => start + index * step);
     } else if (start !== undefined && stop !== undefined && count !== undefined && step === undefined) {
       const points = Math.trunc(count);
+      if (points < 1 || points > 1_000_000) throw new ControlScriptError('compose has invalid or excessive length', line.lineNumber, line.text);
       values = Array.from({ length: points }, (_, index) =>
-        (points === 1 ? start : start + (index * (stop - start)) / (points - 1)));
+        (points === 1 ? start : start + (index * (stop - start)) / (count - 1)));
     } else if (start !== undefined && stop !== undefined && step !== undefined && count === undefined) {
       if (step === 0) throw new ControlScriptError('compose step must be non-zero', line.lineNumber, line.text);
       const points = Math.trunc(Math.abs((stop - start) / step) + 1.5);
+      if (!Number.isFinite(points) || points < 1 || points > 1_000_000) throw new ControlScriptError('compose has invalid or excessive length', line.lineNumber, line.text);
       values = Array.from({ length: points }, (_, index) => start + index * step);
     } else {
       throw new UnsupportedControlCommandError('compose', 'this compose parameter combination is not supported', line.lineNumber, line.text);
+    }
+    if (values.some(value => !Number.isFinite(value))) {
+      throw new ControlScriptError('compose produced non-finite values', line.lineNumber, line.text);
     }
     this.current.vectors.set(target.toLowerCase(), realVector(target, values));
   }
@@ -1266,6 +1368,26 @@ class ControlInterpreter {
     const saves = new Set(this.savedDeviceVectors);
     const type = run.directive.type;
     const { result } = run;
+    if (type === 'disto' && result.distortion && result.distortion.f2OverF1 === undefined) {
+      const distortion = result.distortion;
+      for (const product of [2, 3] as const) {
+        // ngspice-47 stores the swept fundamental, not the harmonic frequency.
+        const scale = complexVector('frequency', distortion.frequencies, distortion.frequencies.map(() => 0));
+        const plot = this.newPlot('disto', `DISTORTION - ${product === 2 ? '2nd' : '3rd'} harmonic`, scale, saves);
+        for (const node of distortion.voltageNames(product)) {
+          const values = distortion.voltage(node, product);
+          plot.vectors.set(node.toLowerCase(), complexVector(node, values.map(v => v.real), values.map(v => v.imaginary), scale));
+        }
+        for (const branch of distortion.currentNames(product)) {
+          const name = `${branch.toLowerCase()}#branch`;
+          const values = distortion.current(branch, product);
+          plot.vectors.set(name, complexVector(name, values.map(v => v.real), values.map(v => v.imaginary), scale));
+        }
+        if (product === 2) this.runs.push({ plot: plot.name, analysis: type, result });
+        this.current = plot;
+      }
+      return;
+    }
     if (type === 'noise' && result.noise) {
       let noise = result.noise;
       if (this.variables.has('sqrnoise')) {

@@ -169,7 +169,7 @@ export function assertSupportedResistorModel(tokens: string[], lineNumber: numbe
   if (type !== 'R' && type !== 'RES') return;
   const unsupported: string[] = [];
   // PSpice T_ABS/T_REL_GLOBAL/T_MEASURED: renamed (or dropped) as in parseModelCard.
-  for (const token of translatePspiceModelTemperatures(tokens.slice(3)).body) {
+  for (const token of translatePspiceModelTemperatures(tokens.slice(3), true).body) {
     if (isExpression(token)) {
       throw new UnsupportedResistorParameterError(
         tokens[1], [token], lineNumber, context,

@@ -62,7 +62,7 @@ describe('.temp single circuit temperature (#871)', () => {
     },
   );
 
-  it.each(['.temp 27 77', '.temp -300', '.temp {temper+1}'])(
+  it.each(['.temp -300', '.temp {temper+1}'])(
     'retains limitations of the final effective card: %s', async final => {
       const netlist = deck(`.temp 77\n${final}`);
       expect(() => parse(netlist)).toThrow();
@@ -78,9 +78,29 @@ describe('.temp single circuit temperature (#871)', () => {
     expect(() => parse(deck('.param t=temper+1\n.temp {t}'))).toThrow(/\.temp expressions depending on TEMPER are not supported/);
   });
 
-  it.each(['.temp 27 77', '.temp=27 77', '.temp {27} {77}'])('explicitly rejects unsupported multiple temperatures: %s', async cards => {
-    expect(() => parse(deck(cards))).toThrow(/Unsupported multi-temperature \.temp/);
-    await expect(simulate(deck(cards))).rejects.toThrow(/Unsupported multi-temperature \.temp/);
+  // Self-authored public-domain resistor OP deck. The same bytes were run with ngspice-47.
+  it.each([
+    ['.temp 27 77', '27 77'],
+    ['.temp 77 127', '77 127'],
+    ['.temp 27\t77', '27 77'],
+    ['.temp=27 77', '27 77'],
+    ['.temp = 27 77   ', '27 77'],
+  ])('warns and performs one 27 C operating point for %s', async (card, values) => {
+    const netlist = `temperature parity\nV1 a 0 1\nR1 a 0 1k tc1=0.01\n${card}\n.op\n.end\n`;
+    for (const circuit of [parse(netlist), await parseAsync(netlist)]) {
+      expect(circuit.temperature).toBe(27);
+      expect(circuit.parseWarnings).toHaveLength(1);
+      expect(circuit.parseWarnings[0]).toContain(values);
+      expect(circuit.parseWarnings[0]).toContain('27 C');
+    }
+    const result = await simulate(netlist);
+    const reference = await simulate(netlist.replace(card, '.temp 27'));
+    expect(result.warnings.filter(warning => warning.type === 'parse')).toHaveLength(1);
+    expect(result.warnings).toContainEqual(expect.objectContaining({ type: 'parse', message: expect.stringContaining(values) }));
+    expect(result.dc).toBeDefined();
+    const current = result.dc!.current('V1');
+    expect(Math.abs(current - (-0.001))).toBeLessThanOrEqual(1e-12 + 1e-10 * 0.001);
+    expect(current).toBe(reference.dc!.current('V1'));
   });
 
   it.each(['.temp -273.15', '.temp 1e999'])('rejects nonphysical/nonfinite circuit temperatures: %s', cards => {

@@ -3,6 +3,8 @@ import type { AnalysisDirective } from './types.js';
 import type { SimulationResult } from './results.js';
 import type { DeviceModel } from './devices/device.js';
 import { Resistor } from './devices/resistor.js';
+import { Capacitor } from './devices/capacitor.js';
+import { Inductor } from './devices/inductor.js';
 import { Diode } from './devices/diode.js';
 import { VDMOS } from './devices/vdmos.js';
 import { MOSFET } from './devices/mosfet.js';
@@ -23,7 +25,7 @@ export function savedCurrentVectors(
   for (const device of compiled.devices) {
     const parameter = device instanceof CurrentSource ? 'current'
       : device instanceof Diode ? 'id'
-        : device instanceof Resistor || device instanceof VoltageSource
+        : device instanceof Resistor || device instanceof Inductor || device instanceof VoltageSource
           || device instanceof BehavioralCurrentSource || device instanceof BehavioralVoltageSource ? 'i'
           : undefined;
     if (parameter === undefined) {
@@ -90,6 +92,7 @@ export function controlOperatingState(
  * - I `current`: ISRCcurrent, M * value at the last load (isrc/isrcload.c);
  * - B `i`: ASRCprev_value * M for I=, the branch current for V= (asrc/asrcask.c);
  * - V `i`: the branch current (vsrc/vsrcask.c VSRC_CURRENT).
+ * - L `i`: the branch current (ind/indask.c IND_CURRENT).
  */
 export function deviceOutputVector(
   state: ControlOperatingState | undefined, name: string, parameter: string,
@@ -105,24 +108,39 @@ export function deviceOutputVector(
   const { solution, nodeCount } = state;
   const voltage = (node: number): number => (node >= 0 ? solution[node] : 0);
   const branch = (index: number): number => solution[nodeCount + index];
+  if (device instanceof Capacitor && (key === 'cap' || key === 'capacitance')) return [device.capacitance];
+  // IND_ASK returns the adjusted single-instance inductance, not L / m.
+  if (device instanceof Inductor && key === 'inductance') return [device.inductance * device.multiplier];
+  if (device instanceof Inductor && key === 'i') return [branch(device.branchIndex)];
   if (device instanceof Diode && (key === 'id' || key === 'i')) {
     return [device.noiseOperatingPoint(solution, state.deviceGmin).current];
   }
   if (device instanceof Diode && key === 'cd') return [device.outputCapacitance(solution, state.deviceGmin)];
   if (device instanceof MOSFET && key === 'id') return [device.outputDrainCurrent()];
+  if (device instanceof MOSFET && (key === 'gm' || key === 'gds' || key === 'gmbs')) return [device.outputDerivative(key)];
   if (device instanceof VDMOS && (key === 'id' || key === 'cgd' || key === 'cgs' || key === 'cds')) {
     return [device.outputOperatingPoint(solution)[key]];
   }
-  if (device instanceof Resistor && key === 'i') {
+  if (device instanceof Resistor && (key === 'i' || key === 'p')) {
     const [positive, negative] = device.nodes;
-    return [device.branchIndex !== undefined
-      ? branch(device.branchIndex)
-      : (voltage(positive) - voltage(negative)) * device.conductance];
+    const drop = voltage(positive) - voltage(negative);
+    const current = device.branchIndex !== undefined ? branch(device.branchIndex) : drop * device.conductance;
+    return [key === 'p' ? drop * current : current];
   }
   if (device instanceof CurrentSource && key === 'current') {
     return device.lastCurrent === undefined ? undefined : [device.lastCurrent];
   }
-  if (device instanceof BehavioralCurrentSource && key === 'i') return [device.lastValue];
+  // ngspice-47 reports current-source power from the *unscaled DC parameter*,
+  // not ISRCcurrent. In particular m and time-dependent loads do not affect it.
+  if (device instanceof CurrentSource && key === 'p') {
+    const dc = device.waveform.type === 'dc' ? device.waveform.value : device.waveform.dc ?? 0;
+    const [positive, negative] = device.nodes;
+    return [dc * (voltage(positive) - voltage(negative))];
+  }
+  if (device instanceof VoltageSource && key === 'p' && !device.port) {
+    return [(voltage(device.nodes[0]) - voltage(device.nodes[1])) * branch(device.branchIndex)];
+  }
+  if (device instanceof BehavioralCurrentSource && key === 'i') return [device.lastValue * (device.params.m ?? 1)];
   if ((device instanceof BehavioralVoltageSource || device instanceof VoltageSource) && key === 'i') {
     return [branch(device.branches[0])];
   }

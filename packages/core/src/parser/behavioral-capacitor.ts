@@ -6,8 +6,8 @@ import { parseNumber } from './tokenizer.js';
 /**
  * ngspice-47 inpcom.c:6952-6988, enabled C= lowering. This is C(expr)*dV/dt,
  * NOT d(C(expr)*V)/dt (Q= has a different lowering). Use the same six ordinary
- * devices, including the derivative probe's RC and the 1e15-ohm shunt, so the
- * existing transient history, AC linearisation and subcircuit binding apply.
+ * devices, including the derivative probe's RC and the 1e15-ohm shunt. Q=
+ * instead follows inpcom.c:6937-6951: the G/L/B charge-to-current lowering.
  */
 export function lowerBehavioralCapacitors<T extends { text: string; line: number; control?: boolean }>(statements: readonly T[]): T[] {
   // No capacitor can be introduced by a continuation: it belongs to the
@@ -58,8 +58,24 @@ export function lowerBehavioralCapacitors<T extends { text: string; line: number
     const fail = (message: string): never => {
       throw new ParseError(`behavioral capacitor '${name}': ${message}`, statement.line, raw);
     };
+    if (/\bq\s*=/i.test(body)) {
+      const charge = /^q\s*=\s*(?:\{([^{}]+)\}|'([^']+)')\s*$/i.exec(body);
+      if (!charge) return fail('expected Q= with a braced or quoted expression and no additional fields');
+      let names: string[];
+      do {
+        const stem = `__behavioral_cap_${serial++}`;
+        names = [`g${stem}`, `l${stem}`, `b${stem}`, `${stem}_1`];
+      } while (names.some(candidate => occupied.has(candidate)));
+      names.forEach(candidate => occupied.add(candidate));
+      const [g, l, b, internal] = names;
+      return [
+        `${g} ${positive} ${negative} ${internal} 0 1`,
+        `${l} ${internal} 0 1`,
+        `${b} 0 ${internal} i=(${charge[1] ?? charge[2]}) reciproctc=1`,
+      ].map(text => ({ ...statement, text }));
+    }
     const value = /^(?:c\s*=\s*)?(?:\{([^{}]+)\}|'([^']+)')\s*(.*)$/i.exec(body);
-    if (!value) return fail('expected a braced or quoted C= expression; Q= is not supported');
+    if (!value) return fail('expected a braced or quoted C= expression');
     const expression = value[1] ?? value[2];
     const params: Record<string, string> = {};
     let rest = value[3].trim();

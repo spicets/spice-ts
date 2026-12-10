@@ -372,7 +372,7 @@ describe('behavioral source expressions', () => {
     ['b1 1 0 i=sqrt(v(1),2)', 'sqrt() takes one argument'],
     ['b1 1 0 i=ternary_fcn(1,2)', 'ternary_fcn() takes three arguments'],
     ['b1 1 0 i=v(1) ? 1', "Expected ':'"],
-    ['b1 1 0 i=v(2) m=2', "Unsupported behavioral source parameter 'm'"],
+    ['b1 1 0 v=v(2) m=2', "Unsupported behavioral source parameter 'm'"],
     ['b1 1 0 i=v(2) tc1=x', "Behavioral source parameter 'tc1' needs a number"],
     ['b1 1 0 i=v(1,2,3)', 'v() takes one or two node names'],
     ['b1 1 0 i=(v(2)', "Expected ')'"],

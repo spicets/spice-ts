@@ -105,30 +105,6 @@ describe('.noise analysis', () => {
   });
 
   it.each([
-    ['diode', `
-      V1 in 0 DC 1 AC 1
-      R1 in outp 1k
-      R2 outn 0 1k
-      D1 outp outn DMOD
-      .model DMOD D(IS=1e-14)
-      .noise v(outp,outn) V1 dec 3 100 10k
-    `],
-    ['BJT', `
-      V1 in 0 DC 1 AC 1
-      R1 in outp 1k
-      R2 outn 0 1k
-      Q1 outp in outn QMOD
-      .model QMOD NPN (LEVEL=1 IS=1e-14 BF=100)
-      .noise v(outp,outn) V1 dec 3 100 10k
-    `],
-    ['MOS1', `
-      V1 in 0 DC 1 AC 1
-      R1 in outp 1k
-      R2 outn 0 1k
-      M1 outp in outn outn MMOD
-      .model MMOD NMOS (LEVEL=1 VTO=0.7 KP=200u)
-      .noise v(outp,outn) V1 dec 3 100 10k
-    `],
     ['JFET', `
       VDD vdd 0 DC 5 AC 1
       Vg g 0 DC -1
@@ -146,10 +122,10 @@ describe('.noise analysis', () => {
       .model MMOD NMOS (LEVEL=49 VTH0=1 U0=400 TOX=4n)
       .noise v(outp,outn) V1 dec 3 100 10k
     `],
-  ])('rejects differential %s noise outside the resistor-only slice', async (_kind, deck) => {
-    await expect(simulate(deck)).rejects.toEqual(
-      new InvalidCircuitError('.noise differential voltage output only supports resistor noise'),
-    );
+  ])('rejects unsupported differential %s noise', async (kind, deck) => {
+    await expect(simulate(deck)).rejects.toThrow(`.noise does not support ${kind === 'BSIM3' ? 'MOSFET' : kind} noise`);
+    await expect(simulate(deck.replace('v(outp,outn)', 'v(outp)')))
+      .rejects.toThrow(`.noise does not support ${kind === 'BSIM3' ? 'MOSFET' : kind} noise`);
   });
 
   it('returns structured output- and input-referred resistor noise spectra', async () => {
@@ -262,7 +238,7 @@ describe('.noise analysis', () => {
   it.each([
     ['unsupported model level', 'LEVEL=7', /unsupported model LEVEL=7/i],
     ['unsupported noisy parasitic resistance', 'LEVEL=1 RD=10', /does not support MOSFET model parameter 'RD'/i],
-    ['unsupported noise selector', 'LEVEL=1 NLEV=1', /only supports MOSFET NLEV=2/i],
+    ['unsupported noise selector', 'LEVEL=1 NLEV=3', /only supports MOSFET NLEV=0, 1 or 2/i],
   ])('rejects %s explicitly', async (_name, modelParameters, expected) => {
     const deck = mosfetFixture.replace(
       'LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02 KF=1e-25 AF=1',
@@ -507,14 +483,15 @@ describe('.noise analysis', () => {
       / 4.130988639567582e-4).toBeLessThan(2e-3);
   });
 
-  it('keeps unexpanded diode series-resistance noise explicitly unsupported', async () => {
-    await expect(simulate(`
+  it('supports unexpanded diode series-resistance noise', async () => {
+    const result = await simulate(`
       V1 in 0 DC 1 AC 1
       R1 in out 1k
       D1 out 0 DMOD
       .model DMOD D(IS=1e-14 RS=10)
       .noise v(out) V1 dec 3 100 10k
-    `)).rejects.toThrow(".noise does not support diode series-resistance noise for 'D1'");
+    `);
+    expect(result.noise!.outputNoiseDensity.every(Number.isFinite)).toBe(true);
   });
 
   it.each([
