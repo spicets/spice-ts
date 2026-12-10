@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -90,6 +91,22 @@ test('scaling headline uses wall medians and reports worker runtime separately',
   assert.match(text, /runtimeMs/);
   assert.match(text, /rc-10 \| 10\.00 \| 20\.00 \| 30\.00/);
   assert.match(text, /1\.00 \| 2\.00 \| 3\.00/);
+});
+
+test('legacy scaling reports three runtime medians without inventing wall timings', () => {
+  const run = { status: 'success', runtimeMs: 12 };
+  const samples = Array.from({ length: 3 }, () => ({ baseline: run, candidate: run, ngspice: run }));
+  const report = JSON.parse(JSON.stringify({ environment: {}, rows: [], scaling: [{ name: 'legacy', samples }] }));
+  assert.match(renderHeadline(report), /legacy \| unavailable \| unavailable \| unavailable \| — \| — \| 12\.00 \| 12\.00 \| 12\.00/);
+  report.scaling[0].samples.pop();
+  assert.match(renderHeadline(report), /legacy \| failed\/timeout/);
+});
+
+test('a trailing rounds flag is rejected before reading the baseline', () => {
+  const result = spawnSync(process.execPath, [...process.execArgv, 'benchmarks/release/then-vs-now.ts',
+    '--baseline', '/nonexistent/index.js', '--output', '../out', '--rounds'], { encoding: 'utf8' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /invalid --rounds/);
 });
 
 test('medians keep empty samples unavailable', () => {
