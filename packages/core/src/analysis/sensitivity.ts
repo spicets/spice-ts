@@ -214,8 +214,11 @@ function rescaled(base: number, numerator: number, denominator: number): number 
 
 function parameterTarget(device: DeviceModel, mode: 'dc' | 'ac', zeroACResponse: boolean): ParameterTarget | null {
   if (device instanceof Resistor) {
-    if (mode === 'ac' && device.hasAcResistance) {
-      throw unsupported(device, 'AC sensitivity of a resistor with an ac= resistance is not supported');
+    // The primary target is the nominal resistance. With an explicit ac=
+    // value it leaves the small-signal stamp unchanged, matching ngspice v(r1).
+    // A non-finite AC stamp would otherwise propagate NaNs through every vector.
+    if (mode === 'ac' && device.hasAcResistance && !Number.isFinite(device.acConductance)) {
+      throw unsupported(device, 'AC resistance produces non-finite conductance');
     }
     return mutable(device, 'resistance', device.getParameter(), value => device.setParameter(value));
   }
