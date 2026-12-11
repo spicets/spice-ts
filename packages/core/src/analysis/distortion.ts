@@ -77,11 +77,6 @@ function assertSupportedDevices(compiled: CompiledCircuit): asserts compiled is 
       device.assertDistortionSupported();
       continue;
     }
-    if (device instanceof Resistor && device.hasAcResistance) {
-      throw new InvalidCircuitError(
-        `.disto does not support a resistor with an ac= resistance; found ${device.name}`,
-      );
-    }
     if (
       device instanceof Resistor
       || device instanceof Capacitor
@@ -151,7 +146,16 @@ function solveDiodeDistortion(
     diode,
     diode.distortionCoefficients(dcSolution),
   ]));
-  const system = createLinearizedFrequencySystem(compiled, options, dcSolution, 'distortion');
+  // Distortion uses the AC resistor conductance while retaining its own diode
+  // dynamic stamping. The frequency system's distortion mode otherwise uses
+  // each device's DC stamp, so adapt only resistors with an explicit override.
+  const frequencyCircuit = {
+    ...compiled,
+    devices: compiled.devices.map(device => device instanceof Resistor && device.hasAcResistance
+      ? Object.assign(Object.create(device) as Resistor, { stamp: device.stampSmallSignal.bind(device) })
+      : device),
+  };
+  const system = createLinearizedFrequencySystem(frequencyCircuit, options, dcSolution, 'distortion');
   const products: DistortionProduct[] = analysis.f2OverF1 === undefined
     ? [2, 3]
     : ['f1+f2', 'f1-f2', '2f1-f2'];
