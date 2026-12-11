@@ -954,6 +954,31 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
       return combine(arg, arg, value => multiply(I, value), true);
     case 'length':
       return scalar(arg.re.length);
+    case 'pos':
+      return realElementwise(arg, Array.from(arg.re, value => value > 0 ? 1 : 0));
+    case 'vecd': {
+      // ngspice-47 cmath2.c cx_d: endpoints use adjacent differences,
+      // interior points use the difference between their two neighbours.
+      // The reference reads out of bounds for singletons, so reject them.
+      const length = arg.re.length;
+      if (length < 2) throw new ExpressionError('vecd() needs at least two elements');
+      const difference = (values: Float64Array): Float64Array =>
+        Float64Array.from(values, (_, i) => values[Math.min(i + 1, length - 1)] - values[Math.max(i - 1, 0)]);
+      const re = difference(arg.re);
+      const im = arg.im && difference(arg.im);
+      const result = im ? complexVector('result', re, im, arg.scale) : realVector('result', re, arg.scale);
+      if (arg.dims) result.dims = [...arg.dims];
+      return result;
+    }
+    case 'cvector': {
+      // ngspice-47 cx_cvector uses the magnitude of the first element.
+      const value = Math.hypot(arg.re[0], arg.im?.[0] ?? 0);
+      if (!Number.isFinite(value) || value >= 2147483648) throw new ExpressionError('cvector() needs a finite length');
+      const length = Math.max(1, Math.trunc(value));
+      const result = complexVector('result', Float64Array.from({ length }, (_, i) => i), new Float64Array(length));
+      if (arg.dims && arg.dims.reduce((product, dim) => product * dim, 1) === length) result.dims = [...arg.dims];
+      return result;
+    }
     case 'vector':
       return realVector('result', Array.from({ length: count(arg, 'vector') }, (_, index) => index));
     case 'unitvec':
