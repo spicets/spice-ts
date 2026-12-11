@@ -484,9 +484,6 @@ class ControlInterpreter {
   // Commands
 
   private wrdata(rest: string, line: ControlSourceLine): void {
-    if (this.variables.has('appendwrite')) {
-      throw new ControlScriptError('wrdata: appendwrite is not supported', line.lineNumber, line.text);
-    }
     const match = /^\s*("[^"]*"|'[^']*'|\S+)(?:\s+([\s\S]*))?$/.exec(rest);
     if (!match) throw new ControlScriptError('wrdata needs an output filename', line.lineNumber, line.text);
     const path = match[1];
@@ -499,9 +496,14 @@ class ControlInterpreter {
     if (!scale || !vectors.length || !scale.re.length || vectors.some(vector => vector.re.length !== scale.re.length || (vector.im && vector.im.length !== scale.re.length))) {
       throw new ControlScriptError('wrdata needs vectors with matching scale lengths', line.lineNumber, line.text);
     }
-    const contents = wrdataTable(scale, vectors, this.variables.has('wr_singlescale'), this.variables.has('wr_vecnames'));
+    const table = wrdataTable(scale, vectors, this.variables.has('wr_singlescale'), this.variables.has('wr_vecnames'));
+    const previous = this.files.filter(file => file.path === path).at(-1);
+    const contents = (this.variables.has('appendwrite') ? previous?.contents ?? '' : '') + table;
     try { this.host.writeFile?.(path, contents); } catch (error) {
       throw new ControlScriptError(`wrdata: ${error instanceof Error ? error.message : String(error)}`, line.lineNumber, line.text);
+    }
+    for (let i = this.files.length - 1; i >= 0; i--) {
+      if (this.files[i].path === path) this.files.splice(i, 1);
     }
     this.files.push({ path, contents });
   }
