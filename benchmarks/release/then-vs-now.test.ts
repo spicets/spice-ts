@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { median, summarize, renderHeadline, POLICY } from './then-vs-now.js';
+import { median, summarize, renderHeadline, POLICY, SCALING_SIZES, roundOrder } from './then-vs-now.js';
 import type { EngineExecution } from '../corpus/classic/report.js';
 
 // Use the CLI's read-only planner, not `status`: status also checks changed files
@@ -71,6 +72,43 @@ function execution(value: number): EngineExecution {
     series: { grid: [0], signals: { 'v(out)': [{ re: value, im: 0 }] } } }] };
 }
 
+test('scaling uses small sizes and alternates execution order every round', () => {
+  assert.deepEqual(SCALING_SIZES.slice(0, 3), [10, 100, 1000]);
+  assert.deepEqual(roundOrder(0), ['baseline', 'candidate', 'ngspice']);
+  assert.deepEqual(roundOrder(1), ['ngspice', 'candidate', 'baseline']);
+  assert.deepEqual(roundOrder(2), roundOrder(0));
+});
+
+test('scaling headline uses wall medians and reports worker runtime separately', () => {
+  const summary = summarize(execution(1), execution(1));
+  const sample = { repeat: 0, order: ['baseline', 'candidate', 'ngspice'] as const,
+    baseline: { ...summary, runtimeMs: 1, wallMs: 10 },
+    candidate: { ...summary, runtimeMs: 2, wallMs: 20 },
+    ngspice: { status: 'success' as const, runtimeMs: 3, wallMs: 30 } };
+  const samples = Array.from({ length: 7 }, (_, repeat) => ({ ...sample, repeat, order: [...sample.order] }));
+  const text = renderHeadline({ environment: { rounds: 7 }, rows: [], scaling: [{ name: 'rc-10', requestedNodes: 10, actualNodes: 10, sha256: '', samples }] });
+  assert.match(text, /baseline median wallMs/);
+  assert.match(text, /runtimeMs/);
+  assert.match(text, /rc-10 \| 10\.00 \| 20\.00 \| 30\.00/);
+  assert.match(text, /1\.00 \| 2\.00 \| 3\.00/);
+});
+
+test('legacy scaling reports three runtime medians without inventing wall timings', () => {
+  const run = { status: 'success', runtimeMs: 12 };
+  const samples = Array.from({ length: 3 }, () => ({ baseline: run, candidate: run, ngspice: run }));
+  const report = JSON.parse(JSON.stringify({ environment: {}, rows: [], scaling: [{ name: 'legacy', samples }] }));
+  assert.match(renderHeadline(report), /legacy \| unavailable \| unavailable \| unavailable \| — \| — \| 12\.00 \| 12\.00 \| 12\.00/);
+  report.scaling[0].samples.pop();
+  assert.match(renderHeadline(report), /legacy \| failed\/timeout/);
+});
+
+test('a trailing rounds flag is rejected before reading the baseline', () => {
+  const result = spawnSync(process.execPath, [...process.execArgv, 'benchmarks/release/then-vs-now.ts',
+    '--baseline', '/nonexistent/index.js', '--output', '../out', '--rounds'], { encoding: 'utf8' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /invalid --rounds/);
+});
+
 test('medians keep empty samples unavailable', () => {
   assert.equal(median([]), null);
   assert.equal(median([90, 10, 20]), 20);
@@ -93,8 +131,8 @@ test('voltage headline does not label pole frequencies or noise densities as vol
   const summary = summarize(execution(3), execution(1));
   const signals = [...summary.signals, ...summary.signals.map(signal => ({ ...signal, key: 'pz:1:v(zero(1))',
     ...(signal.status === 'compared' ? { absoluteError: { max: 9000, rms: 9000 } } : {}) }))];
-  const run = { ...summary, signals, runtimeMs: 1 };
+  const run = { ...summary, signals, runtimeMs: 1, wallMs: 2 };
   const text = renderHeadline({ environment: {}, rows: [{ name: 'test', sha256: '', baseline: run, candidate: run,
-    ngspice: { status: 'success', runtimeMs: 1 } }], scaling: [] });
+    ngspice: { status: 'success', runtimeMs: 1, wallMs: 2 } }], scaling: [] });
   assert.match(text, /absolute max \(V\) \| 2\.000000e\+0/);
 });

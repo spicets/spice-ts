@@ -21,6 +21,7 @@ const script = fileURLToPath(import.meta.url);
 const root = resolve(dirname(script), '../..');
 export const CORPORA = ['ngspice', 'classic', 'xyce', 'corpus-d', 'corpus-e'];
 export const POLICY = { absoluteMax: 1e-6, relativeMax: 0.01, minimumGridCoverage: 0.95 };
+export const SCALING_SIZES = [10, 100, 1000, 10000, 50000];
 const hash = (value: Buffer | string) => createHash('sha256').update(value).digest('hex');
 const flag = (name: string) => { const i = process.argv.indexOf(name); return i < 0 ? undefined : process.argv[i + 1]; };
 export function median(values: number[]): number | null {
@@ -52,10 +53,13 @@ export function summarize(execution: EngineExecution, reference: EngineExecution
 }
 
 type Engine = 'baseline' | 'candidate' | 'ngspice';
+export function roundOrder(round: number): Engine[] {
+  return round % 2 ? ['ngspice', 'candidate', 'baseline'] : ['baseline', 'candidate', 'ngspice'];
+}
 interface Job { input: Buffer; circuit: ClassicCircuit; engine: Engine; coreModule?: string }
-interface Receipt { execution: EngineExecution; runtimeMs: number; wallMs?: number }
-type Summary = ReturnType<typeof summarize> & { runtimeMs: number };
-interface ReferenceSummary { status: EngineExecution['status']; error?: string; runtimeMs: number }
+interface Receipt { execution: EngineExecution; runtimeMs: number; wallMs: number }
+type Summary = ReturnType<typeof summarize> & { runtimeMs: number; wallMs: number };
+interface ReferenceSummary { status: EngineExecution['status']; error?: string; runtimeMs: number; wallMs: number }
 interface Runs { baseline: Summary; candidate: Summary; ngspice: ReferenceSummary }
 interface Row extends Runs { name: string; sha256: string }
 interface ScalingSample extends Runs { repeat: number; order: Engine[] }
@@ -77,14 +81,17 @@ export function renderHeadline(report: Report): string {
     };
     lines.push(`| Worst matched-point absolute max (${unit}) | ${worst('baseline')} | ${worst('candidate')} | — |`);
   }
-  lines.push('', '| Scaling workload (requested nodes) | baseline median ms | candidate median ms | ngspice median ms | baseline / candidate | ngspice / candidate |', '|---|---:|---:|---:|---:|---:|');
+  lines.push('', '| Scaling workload (requested nodes) | baseline median wallMs | candidate median wallMs | ngspice median wallMs | baseline / candidate | ngspice / candidate | baseline median runtimeMs | candidate median runtimeMs | ngspice median runtimeMs |', '|---|---:|---:|---:|---:|---:|---:|---:|---:|');
   for (const row of report.scaling) {
-    const value = (engine: Engine) => row.samples.length === 3 && row.samples.every(sample => sample[engine].status === 'success')
-      ? median(row.samples.map(sample => sample[engine].runtimeMs)) : null;
+    const value = (engine: Engine, metric: 'wallMs' | 'runtimeMs' = 'wallMs') => {
+      if (row.samples.length !== (report.environment.rounds ?? 3) || row.samples.some(sample => sample[engine].status !== 'success')) return 'failed/timeout';
+      if (row.samples.some(sample => !Number.isFinite(sample[engine][metric]))) return 'unavailable';
+      return median(row.samples.map(sample => sample[engine][metric]));
+    };
     const a = value('baseline'), b = value('candidate'), n = value('ngspice');
-    const format = (value: number | null) => value === null ? 'failed/timeout' : value.toFixed(2);
-    const ratio = (left: number | null, right: number | null) => left === null || right === null ? '—' : `${(left / right).toFixed(2)}×`;
-    lines.push(`| ${row.name} | ${format(a)} | ${format(b)} | ${format(n)} | ${ratio(a, b)} | ${ratio(n, b)} |`);
+    const format = (value: number | string | null) => typeof value === 'number' ? value.toFixed(2) : value ?? 'unavailable';
+    const ratio = (left: number | string | null, right: number | string | null) => typeof left !== 'number' || typeof right !== 'number' ? '—' : `${(left / right).toFixed(2)}×`;
+    lines.push(`| ${row.name} | ${format(a)} | ${format(b)} | ${format(n)} | ${ratio(a, b)} | ${ratio(n, b)} | ${format(value('baseline', 'runtimeMs'))} | ${format(value('candidate', 'runtimeMs'))} | ${format(value('ngspice', 'runtimeMs'))} |`);
   }
   lines.push('', 'Ratios >1 favour the candidate. Timings are not correctness wins. Failed/timeout cells have no speed ratio.');
   return lines.join('\n') + '\n';
@@ -121,6 +128,10 @@ async function main() {
   if (!baseline || !output) throw new Error('--baseline <installed core entry> and --output <directory> are required');
   const timeoutMs = Number(flag('--timeout-ms') ?? 120000);
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1000) throw new Error('invalid --timeout-ms');
+  const roundsArgument = flag('--rounds');
+  if (process.argv.includes('--rounds') && roundsArgument === undefined) throw new Error('invalid --rounds');
+  const rounds = Number(roundsArgument ?? 7);
+  if (!Number.isInteger(rounds) || rounds < 1) throw new Error('invalid --rounds');
   const baselineEntry = resolve(baseline);
   const baselinePackage = JSON.parse(readFileSync(resolve(dirname(baselineEntry), '../package.json'), 'utf8'));
   if (baselinePackage.name !== '@spice-ts/core') throw new Error('baseline must be an installed @spice-ts/core package');
@@ -145,7 +156,7 @@ async function main() {
     candidateEntrySha256: hash(readFileSync(resolve(root, 'packages/core/dist/index.js'))),
     sourcesSha256: hash(readFileSync(resolve(root, 'benchmarks/SOURCES.md'))),
     ngspice: spawnSync('ngspice', ['--version'], { encoding: 'utf8' }).stdout.trim(),
-    generatedAt: new Date().toISOString(), timeoutMs, policy: POLICY,
+    generatedAt: new Date().toISOString(), timeoutMs, rounds, policy: POLICY,
   };
   const rows: Row[] = [];
   const scaling: ScalingRow[] = [];
@@ -156,29 +167,28 @@ async function main() {
       const order: Engine[] = index % 2 ? ['candidate', 'baseline', 'ngspice'] : ['baseline', 'candidate', 'ngspice'];
       for (const engine of order) runs[engine] = bounded({ ...fixture, engine, coreModule: engine === 'ngspice' ? undefined : modules[engine] }, directory, timeoutMs);
       rows.push({ name: fixture.name, sha256: hash(fixture.input),
-        baseline: { ...summarize(runs.baseline.execution, runs.ngspice.execution), runtimeMs: runs.baseline.runtimeMs },
-        candidate: { ...summarize(runs.candidate.execution, runs.ngspice.execution), runtimeMs: runs.candidate.runtimeMs },
-        ngspice: { status: runs.ngspice.execution.status, error: runs.ngspice.execution.error, runtimeMs: runs.ngspice.runtimeMs } });
+        baseline: { ...summarize(runs.baseline.execution, runs.ngspice.execution), runtimeMs: runs.baseline.runtimeMs, wallMs: runs.baseline.wallMs },
+        candidate: { ...summarize(runs.candidate.execution, runs.ngspice.execution), runtimeMs: runs.candidate.runtimeMs, wallMs: runs.candidate.wallMs },
+        ngspice: { status: runs.ngspice.execution.status, error: runs.ngspice.execution.error, runtimeMs: runs.ngspice.runtimeMs, wallMs: runs.ngspice.wallMs } });
       checkpoint();
       console.log(`fixture ${index + 1}/100 ${fixture.name}: ${runs.baseline.execution.status}/${runs.candidate.execution.status}/${runs.ngspice.execution.status}`);
     }
-    for (const circuitName of M2_CIRCUITS) for (const nodes of [1000, 10000, 50000]) {
+    for (const circuitName of M2_CIRCUITS) for (const nodes of SCALING_SIZES) {
       const generated = m2Netlist(circuitName, nodes);
       // All engines get the same save directive, bounding raw-file IO to the measured probe.
       const input = Buffer.from(generated.netlist.replace(/\.end\s*$/, `.save v(${generated.probe})\n.end\n`));
       const circuit = { id: `${circuitName}-${nodes}`, localPath: `${circuitName}-${nodes}.cir`, analyses: [circuitName === 'resistor-mesh-op' ? 'op' : 'tran'] } as ClassicCircuit;
       const samples: ScalingSample[] = [];
-      for (let repeat = 0; repeat < 3; repeat++) {
-        const engines: Engine[] = ['baseline', 'candidate', 'ngspice'];
-        const order = [...engines.slice(repeat), ...engines.slice(0, repeat)];
+      for (let repeat = 0; repeat < rounds; repeat++) {
+        const order = roundOrder(repeat);
         const runs = {} as Record<Engine, Receipt>;
         for (const engine of order) {
           runs[engine] = bounded({ input, circuit, engine, coreModule: engine === 'ngspice' ? undefined : modules[engine] }, directory, timeoutMs);
           console.log(`scaling ${circuit.id} repeat=${repeat + 1} ${engine}: ${runs[engine].execution.status} ${runs[engine].runtimeMs.toFixed(1)}ms`);
         }
-        samples.push({ repeat, order, baseline: { ...summarize(runs.baseline.execution, runs.ngspice.execution), runtimeMs: runs.baseline.runtimeMs },
-          candidate: { ...summarize(runs.candidate.execution, runs.ngspice.execution), runtimeMs: runs.candidate.runtimeMs },
-          ngspice: { status: runs.ngspice.execution.status, error: runs.ngspice.execution.error, runtimeMs: runs.ngspice.runtimeMs } });
+        samples.push({ repeat, order, baseline: { ...summarize(runs.baseline.execution, runs.ngspice.execution), runtimeMs: runs.baseline.runtimeMs, wallMs: runs.baseline.wallMs },
+          candidate: { ...summarize(runs.candidate.execution, runs.ngspice.execution), runtimeMs: runs.candidate.runtimeMs, wallMs: runs.candidate.wallMs },
+          ngspice: { status: runs.ngspice.execution.status, error: runs.ngspice.execution.error, runtimeMs: runs.ngspice.runtimeMs, wallMs: runs.ngspice.wallMs } });
         scaling.splice(scaling.findIndex(row => row.name === circuit.id) < 0 ? scaling.length : scaling.findIndex(row => row.name === circuit.id), 1,
           { name: circuit.id, requestedNodes: nodes, actualNodes: generated.actualNodes, sha256: hash(input), samples: [...samples] });
         checkpoint();
