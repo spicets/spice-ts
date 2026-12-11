@@ -73,8 +73,16 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
         }
       }
     } else if (device instanceof JFET) {
-      // JFET channel noise is not implemented; do not silently omit it.
-      kind = 'JFET';
+      if (device.params.LEVEL !== 1) {
+        throw new InvalidCircuitError(`.noise only supports JFET level 1 for '${device.name}'`);
+      }
+      if (device.params.RD !== 0 || device.params.RS !== 0) {
+        throw new InvalidCircuitError(`.noise does not support JFET RD or RS for '${device.name}'`);
+      }
+      if (!Number.isFinite(device.params.KF) || device.params.KF < 0
+        || !Number.isFinite(device.params.AF) || device.params.AF <= 0) {
+        throw new InvalidCircuitError(`.noise requires finite JFET KF >= 0 and AF > 0 for '${device.name}'`);
+      }
     } else if (device instanceof BSIM3v3) {
       device.assertQuasiStaticSmallSignal(false);
       kind = 'MOSFET';
@@ -249,6 +257,21 @@ export function solveNoise(
           4 * BOLTZMANN_CONSTANT * kelvin * resistor.conductance
           + (flicker === 0 ? 0 : flicker / Math.pow(frequency, resistor.flickerFrequencyExponent)),
       };
+    });
+  // ngspice-47 jfetnoi.c: channel thermal and per-instance-current flicker.
+  const jfetSources = devices
+    .filter((device): device is JFET => device instanceof JFET)
+    .flatMap(device => {
+      const op = device.noiseOperatingPoint(dcSolution, options.deviceGmin);
+      return [{
+        positive: device.nodes[0], negative: device.nodes[2],
+        currentPowerDensity: (_frequency: number) => 4 * BOLTZMANN_CONSTANT
+          * (op.temperatureC + CELSIUS_TO_KELVIN) * (2 / 3) * Math.abs(op.gm),
+      }, {
+        positive: device.nodes[0], negative: device.nodes[2],
+        currentPowerDensity: (frequency: number) => op.multiplier * device.params.KF
+          * Math.pow(Math.max(Math.abs(op.cd), 1e-38), device.params.AF) / frequency,
+      }];
     });
   const mosfetSources = devices
     .filter((device): device is MOSFET => device instanceof MOSFET)
@@ -434,7 +457,7 @@ export function solveNoise(
             * Math.exp(op.af * Math.log(Math.max(Math.abs(op.id), 1e-38))) / (frequency * cox * cox) },
       ];
     });
-  const noiseSources = [...resistorSources, ...switchSources, ...mosfetSources, ...classicMosSources, ...vdmosSources, ...bjtSources, ...vbicSources, ...devices.flatMap(otaNoiseSources), ...devices.flatMap(gainNoiseSources)];
+  const noiseSources = [...resistorSources, ...switchSources, ...jfetSources, ...mosfetSources, ...classicMosSources, ...vdmosSources, ...bjtSources, ...vbicSources, ...devices.flatMap(otaNoiseSources), ...devices.flatMap(gainNoiseSources)];
 
   const frequencies = frequencyGrid(analysis, options.reltol, 'noise');
   const hasIntegratedTotals = analysis.stopFreq > analysis.startFreq;
