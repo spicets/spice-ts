@@ -17,17 +17,17 @@ const hasNgspice = (() => {
 })();
 
 describe('differential-noise compare.ts smoke', () => {
-  it('fails when the JFET simulation unexpectedly succeeds', { skip: !hasNgspice && 'ngspice not installed' }, () => {
+  it('fails when the unsupported JFET series-resistance simulation unexpectedly succeeds', { skip: !hasNgspice && 'ngspice not installed' }, () => {
     const sourcePath = resolve('benchmarks/differential-noise/compare.ts');
     const copyPath = resolve(`benchmarks/differential-noise/.compare-${randomUUID()}.ts`);
     const source = readFileSync(sourcePath, 'utf8');
     const call = 'await simulate(`* ${testCase.form}\\n${testCase.deck}`);';
     assert.ok(source.includes(call));
-    writeFileSync(copyPath, source.replace(call, `if (testCase.form !== 'differential JFET noise') ${call}`));
+    writeFileSync(copyPath, source.replace(call, `if (testCase.form !== 'differential JFET series-resistance noise') ${call}`));
     try {
       const run = spawnSync(process.execPath, ['--import', 'tsx', copyPath], { encoding: 'utf8', timeout: 120_000 });
       assert.notEqual(run.status, 0, 'unexpected success must fail the benchmark');
-      assert.match(run.stderr, /differential JFET noise unexpectedly succeeded/);
+      assert.match(run.stderr, /differential JFET series-resistance noise unexpectedly succeeded/);
     } finally {
       unlinkSync(copyPath);
     }
@@ -48,8 +48,17 @@ describe('differential-noise compare.ts smoke', () => {
     assert.ok(report.unsupported.length > 0);
     for (const entry of report.unsupported) assert.equal(entry.status, 'explicitly rejected');
     assert.ok(!report.unsupported.some((entry: { form: string }) => entry.form === 'differential diode noise'));
-    for (const form of ['JFET', 'BSIM3']) {
+    for (const form of ['BSIM3']) {
       assert.ok(report.unsupported.some((entry: { form: string }) => entry.form === `differential ${form} noise`));
+    }
+    assert.ok(report.unsupported.some((entry: { form: string }) => entry.form === 'differential JFET series-resistance noise'));
+    assert.ok(!report.unsupported.some((entry: { form: string }) => entry.form === 'differential JFET noise'));
+    const jfet = report.semiconductors.JFET;
+    assert.equal(jfet.identicalNetlistForBothEngines, true);
+    assert.equal(jfet.sha256, '3559aab4cbeed34018ac0eee589a37e5ce9cd1541b63b0a2468ae5e0554e58b7');
+    assert.ok(jfet.matchedPointCount >= 3);
+    for (const key of ['outputDensity', 'inputDensity', 'integratedOutput', 'integratedInput']) {
+      assert.ok(jfet.errors[key].normalizedMaximumError <= 0.01, `JFET ${key}`);
     }
     for (const [form, sha256] of Object.entries({
       BJT: 'a8b990fee2a379f99be39d67a8795135d07b07f314eb4e470326be158274e7dd',

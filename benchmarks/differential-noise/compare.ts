@@ -86,7 +86,7 @@ async function main(): Promise<void> {
       semiconductors,
       exclusions: [
         'Current-valued noise outputs remain unsupported; current-source input referral is covered by benchmarks/current-source-noise (#314).',
-        'JFET and BSIM3 noise, and other unsupported device noise forms, remain explicitly unsupported.',
+        'JFET series resistance and BSIM3 noise, and other unsupported device noise forms, remain explicitly unsupported.',
         'Stepped noise remains unsupported; resistor noise follows circuit temperature.',
       ],
       losses: [
@@ -125,7 +125,7 @@ D1 outp outn DMOD
 }
 
 async function compareSemiconductors(workspace: string): Promise<Record<string, object>> {
-  // Original MIT decks, identical to the literals in noise-semiconductor-differential.test.ts.
+  // Original MIT decks; BJT and MOS1 also appear in noise-semiconductor-differential.test.ts.
   const decks: Record<string, string> = {
     BJT: `* MIT original BJT differential noise
 VCC vcc 0 5
@@ -148,6 +148,15 @@ R2 outn 0 1k
 M1 outp in outn outn MMOD W=10u L=1u
 .model MMOD NMOS (LEVEL=1 VTO=0.7 KP=200u LAMBDA=0.02)
 .noise v(outp,outn) VIN dec 3 100 10k
+.end
+`,
+    JFET: `* MIT original JFET differential noise
+V1 in 0 DC 1 AC 1
+R1 in outp 1k
+R2 outn 0 1k
+J1 outp in outn JMOD
+.model JMOD NJF (LEVEL=1 BETA=2.69e-5 VTO=-3.795 LAMBDA=0.0181 AF=1 KF=0.05)
+.noise v(outp,outn) V1 dec 3 100 10k
 .end
 `,
   };
@@ -196,8 +205,8 @@ async function verifyUnsupportedForms(): Promise<Array<{ form: string; status: s
       expected: /\.step cannot be combined with \.noise/,
     },
     {
-      form: 'differential JFET noise',
-      deck: 'V1 in 0 DC 1 AC 1\nR1 in outp 1k\nR2 outn 0 1k\nJ1 outp in outn JMOD\n.model JMOD NJF (LEVEL=1 BETA=2.69e-5 VTO=-3.795 LAMBDA=0.0181 AF=1 KF=0.05)\n.noise v(outp,outn) V1 dec 3 100 10k',
+      form: 'differential JFET series-resistance noise',
+      deck: 'V1 in 0 DC 1 AC 1\nR1 in outp 1k\nR2 outn 0 1k\nJ1 outp in outn JMOD\n.model JMOD NJF (LEVEL=1 BETA=2.69e-5 VTO=-3.795 LAMBDA=0.0181 AF=1 KF=0.05 RD=10)\n.noise v(outp,outn) V1 dec 3 100 10k',
       expected: /JFET.*noise|noise.*JFET/i,
     },
     {
