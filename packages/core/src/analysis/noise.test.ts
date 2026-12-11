@@ -104,8 +104,8 @@ describe('.noise analysis', () => {
     expect(first.integratedOutputNoise).toBeGreaterThan(0);
   });
 
-  it.each([
-    ['JFET', `
+  it('supports single-ended and differential JFET noise', async () => {
+    const deck = `
       VDD vdd 0 DC 5 AC 1
       Vg g 0 DC -1
       R1 vdd outp 1k
@@ -113,7 +113,15 @@ describe('.noise analysis', () => {
       J1 outp g outn MOD
       .model MOD NJF LEVEL=1 BETA=2.69e-5 VTO=-3.795 LAMBDA=0.0181 AF=1 KF=0.05
       .noise v(outp,outn) VDD dec 3 100 10k
-    `],
+    `;
+    for (const input of [deck, deck.replace('v(outp,outn)', 'v(outp)')]) {
+      const result = (await simulate(input)).noise!;
+      expect(result.outputNoiseDensity.every(value => Number.isFinite(value) && value > 0)).toBe(true);
+      expect(result.integratedOutputNoise).toBeGreaterThan(0);
+    }
+  });
+
+  it.each([
     ['BSIM3', `
       V1 in 0 DC 1 AC 1
       R1 in outp 1k
