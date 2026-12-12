@@ -1007,12 +1007,16 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
     case 'vecmin': {
       const values = arg.im ? magnitudes(arg) : arg.re;
       if (values.length === 0) throw new ExpressionError(`${node.name}() of an empty vector`);
-      return scalar(node.name === 'vecmax' ? Math.max(...values) : Math.min(...values));
+      return scalar(node.name === 'vecmax'
+        ? values.reduce((result, value) => Math.max(result, value), -Infinity)
+        : values.reduce((result, value) => Math.min(result, value), Infinity));
     }
     case 'norm': {
-      const largest = Math.max(...magnitudes(arg));
+      const largest = magnitudes(arg).reduce((result, value) => Math.max(result, value), -Infinity);
       if (largest === 0) throw new ExpressionError('norm() of a zero vector');
-      return binary('/', arg, scalar(largest));
+      // Preserve the existing empty and nonfinite behavior of complex division.
+      if (!Number.isFinite(largest) || arg.re.length === 0) return binary('/', arg, scalar(largest));
+      return combine(arg, scalar(largest), a => ({ re: a.re / largest, im: a.im / largest }));
     }
     case 'floor': return mapComplex(arg, value => ({ re: Math.floor(value.re), im: Math.floor(value.im) }));
     case 'ceil': return mapComplex(arg, value => ({ re: Math.ceil(value.re), im: Math.ceil(value.im) }));
