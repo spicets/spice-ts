@@ -1014,7 +1014,9 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
     case 'norm': {
       const largest = magnitudes(arg).reduce((result, value) => Math.max(result, value), -Infinity);
       if (largest === 0) throw new ExpressionError('norm() of a zero vector');
-      return binary('/', arg, scalar(largest));
+      // Preserve the existing empty and nonfinite behavior of complex division.
+      if (!Number.isFinite(largest) || arg.re.length === 0) return binary('/', arg, scalar(largest));
+      return combine(arg, scalar(largest), a => ({ re: a.re / largest, im: a.im / largest }));
     }
     case 'floor': return mapComplex(arg, value => ({ re: Math.floor(value.re), im: Math.floor(value.im) }));
     case 'ceil': return mapComplex(arg, value => ({ re: Math.ceil(value.re), im: Math.ceil(value.im) }));

@@ -33,6 +33,20 @@ describe('large waveform reductions', () => {
     const result = evaluate('norm', realVector('v', re));
     expect([result.re[0], result.re[17], result.re[123], result.re[size - 1]]).toEqual([-0.25, 0, -1, -0.25]);
   });
+  for (const magnitude of [1e200, 1e-200]) {
+    it(`normalizes a large real waveform at magnitude ${magnitude}`, () => {
+      const re = new Float64Array(size).fill(magnitude);
+      const real = evaluate('norm', realVector('v', re));
+      expect([real.re[0], real.re[size - 1]]).toEqual([1, 1]);
+    });
+    it(`normalizes a large complex waveform at magnitude ${magnitude}`, () => {
+      const re = new Float64Array(size).fill(magnitude);
+      const im = new Float64Array(size).fill(-magnitude);
+      const complex = evaluate('norm', complexVector('v', re, im));
+      expect(complex.re[0]).toBeCloseTo(Math.SQRT1_2, 14);
+      expect(complex.im![size - 1]).toBeCloseTo(-Math.SQRT1_2, 14);
+    });
+  }
   it('normalizes both components of a large complex vector', () => {
     const re = new Float64Array(size).fill(3);
     const im = new Float64Array(size).fill(4);
