@@ -47,6 +47,18 @@ test('rejects outside entries and child failures', async t => {
   await assert.rejects(measureImportFootprint(join(root, '..', 'escape.mjs'), root), /outside|ENOENT/i);
   await assert.rejects(measureImportFootprint(join(root, 'bad.mjs'), root), /child exploded/);
 });
+test('rejects CommonJS loaded synchronously from ESM', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'footprint-require-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, 'package.json'), '{"version":"1.0"}');
+  writeFileSync(join(root, 'index.mjs'), "import { createRequire } from 'node:module'; const req = createRequire(import.meta.url); req('./leaf.cjs'); export function parse() {}\n");
+  writeFileSync(join(root, 'leaf.cjs'), 'module.exports = 123;');
+  await assert.rejects(measureImportFootprint(join(root, 'index.mjs'), root), /CommonJS/);
+  writeFileSync(join(root, 'index.mjs'), "import { createRequire } from 'node:module'; const req = createRequire(import.meta.url); req('node:path'); export function parse() {}\n");
+  assert.deepEqual((await measureImportFootprint(join(root, 'index.mjs'), root)).files.map(x => x.path), ['index.mjs']);
+  writeFileSync(join(root, 'index.mjs'), "import { createRequire } from 'node:module'; const req = createRequire(import.meta.url); req('node:path'); try { req('./leaf.cjs'); } catch {} export function parse() {}\n");
+  await assert.rejects(measureImportFootprint(join(root, 'index.mjs'), root), /CommonJS/);
+});
 test('CLI rejects malformed arguments', () => {
   for (const args of [[], ['only-one'], ['a', 'b', 'c']]) {
     const result = spawnSync(process.execPath, [fileURLToPath(cli), ...args], { encoding: 'utf8' });

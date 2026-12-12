@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { register } from 'node:module';
+import Module, { isBuiltin, register } from 'node:module';
 import { rcLadderTran } from '../scaling-m2-fixture.mjs';
 
 const usage = 'usage: node import-footprint.mjs <built-core-entry> <package-root>';
@@ -46,9 +46,20 @@ export async function measureImportFootprint(entry, packageRoot) {
 async function main(args) {
   if (args[0] === '--child' && args.length === 2) {
     register(new URL('./import-footprint-hook.mjs', import.meta.url));
+    // Asynchronous ESM hooks do not observe createRequire's synchronous loads.
+    const originalLoad = Module._load;
+    let commonJsAttempted = false;
+    Module._load = function (request, ...rest) {
+      if (!isBuiltin(request)) {
+        commonJsAttempted = true;
+        throw Error('CommonJS graphs are not supported by this measurement');
+      }
+      return originalLoad.call(this, request, ...rest);
+    };
     const engine = await import(args[1]);
     if (typeof engine.parse !== 'function') throw Error('engine must export parse');
     await engine.parse(rcLadderTran(1000).netlist);
+    if (commonJsAttempted) throw Error('CommonJS graphs are not supported by this measurement');
     return;
   }
   if (args.length !== 2 || args.some(arg => !arg)) throw Error(usage);
