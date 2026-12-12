@@ -242,7 +242,7 @@ R2 out 0 1k
 V1 in 0 1
 D1 in out DTEST
 R1 out 0 1k
-.model DTEST D(IS=1e-14)
+.model DTEST D(IS=1e-14 BV=10)
 .sens V(out)
 .end`)).rejects.toThrow(/\.sens does not support.*D1/i);
   });

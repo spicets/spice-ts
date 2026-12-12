@@ -369,6 +369,7 @@ export interface ComplexSensitivityValue {
  * resistor, capacitor, inductor or current source (`scale`: R, C and L only).
  * DC BJTs additionally expose positive IS/BF/NF/VAF/BR/NR as `bjt:<name>`
  * (ngspice `<dev>:<name>`), and the instance multiplier (`<dev>_m`).
+ * Ordinary DC diodes expose positive IS/N as `diode:<name>` (ngspice `<dev>:<name>`).
  */
 export interface SensitivityEntry {
   device: string;
@@ -377,7 +378,8 @@ export interface SensitivityEntry {
   parameter:
     | 'resistance' | 'capacitance' | 'inductance' | 'dc' | 'acMagnitude' | 'gain'
     | 'multiplier' | 'scale'
-    | 'bjt:is' | 'bjt:bf' | 'bjt:nf' | 'bjt:vaf' | 'bjt:br' | 'bjt:nr';
+    | 'bjt:is' | 'bjt:bf' | 'bjt:nf' | 'bjt:vaf' | 'bjt:br' | 'bjt:nr'
+    | 'diode:is' | 'diode:n';
   dc?: number;
   ac?: ComplexSensitivityValue[];
 }

@@ -1794,6 +1794,7 @@ function sensitivityVectorNames(
   const name = device.toLowerCase();
   const plain = (vectorName: string) => [{ name: vectorName, firstPointOnly: false }];
   if (parameter.startsWith('bjt:')) return plain(`${name}:${parameter.slice(4)}`);
+  if (parameter.startsWith('diode:')) return plain(`${name}:${parameter.slice(6)}`);
   switch (parameter) {
     case 'resistance':
       return ac

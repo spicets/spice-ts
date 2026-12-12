@@ -4,6 +4,7 @@ import { Capacitor } from '../devices/capacitor.js';
 import { CCCS } from '../devices/cccs.js';
 import { CCVS } from '../devices/ccvs.js';
 import { CurrentSource } from '../devices/current-source.js';
+import { Diode } from '../devices/diode.js';
 import type { DeviceModel } from '../devices/device.js';
 import { Inductor } from '../devices/inductor.js';
 import { Resistor } from '../devices/resistor.js';
@@ -36,7 +37,8 @@ interface ParameterTarget {
 /**
  * Solve the bounded `.sens` slice (primary device values plus the instance
  * multiplier and scale of R, C, L and current sources, plus positive BJT
- * IS/BF/NF/VAF/BR/NR and instance m in DC) by symmetric perturbation.
+ * IS/BF/NF/VAF/BR/NR and instance m, plus ordinary diode IS/N in DC)
+ * by symmetric perturbation.
  * With zero AC excitation, nonlinear devices may participate in the source
  * transfer calculation; their model/instance parameter vectors are not exposed.
  */
@@ -128,6 +130,10 @@ function collectTargets(compiled: CompiledCircuit, mode: 'dc' | 'ac'): Parameter
       targets.push(...bjtTargets(compiled, device));
       continue;
     }
+    if (mode === 'dc' && device instanceof Diode) {
+      targets.push(...diodeTargets(compiled, device));
+      continue;
+    }
     const target = parameterTarget(device, mode, zeroACResponse);
     if (target && (target.value !== 0 || target.parameter === 'acMagnitude')) targets.push(target);
     targets.push(...scalingTargets(device));
@@ -135,6 +141,29 @@ function collectTargets(compiled: CompiledCircuit, mode: 'dc' | 'ac'): Parameter
   // Stable sort: within a device the primary value precedes `m` and `scale`.
   return targets.sort((left, right) =>
     left.device.localeCompare(right.device, 'en', { sensitivity: 'base' }),
+  );
+}
+
+/** Perturb a single instance stamp, matching ngspice's sensitivity generator. */
+function diodeTargets(compiled: CompiledCircuit, device: Diode): ParameterTarget[] {
+  const p = device.suppliedParams;
+  const permitted = new Set(['IS', 'N', 'TNOM', 'EG', 'XTI', 'RS', 'LEVEL']);
+  if (Object.keys(p).some(key => !permitted.has(key)) || device.nodes.length !== 2
+      || Object.keys(device.instanceParams).length !== 0 || device.params.RS !== 0
+      || (p.LEVEL !== undefined && p.LEVEL !== 1)) {
+    throw unsupported(device, 'only ordinary level-1 junctions without extensions are supported');
+  }
+  const index = compiled.devices.indexOf(device);
+  return ([['IS', 'diode:is', p.IS ?? 1e-14], ['N', 'diode:n', p.N ?? 1]] as const).map(
+    ([key, parameter, value]) => {
+      if (!(value > 0) || !Number.isFinite(value)) throw unsupported(device, `${key} must be finite and positive`);
+      return {
+        device: device.name, parameter, value, step: value * 1e-3,
+        set: (next: number) => {
+          compiled.devices[index] = next === value ? device : device.withSensitivityParameter(key, next);
+        },
+      };
+    },
   );
 }
 
@@ -309,7 +338,7 @@ function differentiateScalar(
     const low = evaluate(target.value - step);
     const coarse = (high - low) / (2 * step);
     if (target.step === undefined) return coarse;
-    // Larger relative BJT steps avoid cancellation in weak derivatives;
+    // Larger relative nonlinear-device steps avoid cancellation in weak derivatives;
     // Richardson extrapolation removes their leading truncation error.
     const halfHigh = evaluate(target.value + step / 2);
     const halfLow = evaluate(target.value - step / 2);
