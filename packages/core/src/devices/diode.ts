@@ -530,6 +530,14 @@ export class Diode implements DeviceModel {
     this.applyTemperature();
   }
 
+  /** Reconstruct nominal model and temperature caches for one instance stamp. */
+  withSensitivityParameter(parameter: 'IS' | 'N', value: number): Diode {
+    const copy = new Diode(this.name, this.nodes, { ...this.suppliedParams, [parameter]: value },
+      this.hasExternalSeriesResistance, this.instanceParams, this.currentControlNode, this.seriesResistanceParams);
+    copy.setTemperature(this.ambientTemperature - (this.instanceParams.DTEMP ?? 0));
+    return copy;
+  }
+
   /**
    * ngspice-47 diotemp.c (TLEV = 0) at the device temperature: the
    * saturation currents follow exp((T/TNOM - 1)*EG/(N*vt) + XTI/N*ln(T/TNOM))
