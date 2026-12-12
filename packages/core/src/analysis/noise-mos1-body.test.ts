@@ -3,6 +3,7 @@
 // https://github.com/ngspice/ngspice/blob/ngspice-47/src/spicelib/devices/mos1/mos1noi.c#L113-L115
 // https://github.com/ngspice/ngspice/blob/ngspice-47/src/spicelib/devices/mos1/mos1load.c#L478-L485
 import { describe, expect, it } from 'vitest';
+import { InvalidCircuitError } from '../errors.js';
 import { simulate } from '../simulate.js';
 
 const cases = [
@@ -35,9 +36,30 @@ describe('MOS1 reverse-body thermal noise', () => {
     it(`matches ngspice-47 spectra for ${label}`, async () => {
       const result = await simulate(deck(polarity, reference.bias, reverse, '.noise v(out) Vin dec 2 10 10000'));
       expect(result.noise!.frequencies).toHaveLength(7);
+      result.noise!.frequencies.forEach((value, i) => {
+        expect(Math.abs(value - 10 * 10 ** (i / 2)) / value).toBeLessThan(1e-12);
+      });
+      // Uniform absolute floor of 1e-20 V/sqrt(Hz) for relative error.
       for (const [actual, expected] of [[result.noise!.outputNoiseDensity, reference.output], [result.noise!.inputNoiseDensity, reference.input]] as const) {
         for (const value of actual) expect(Math.abs(value - expected) / Math.max(expected, 1e-20)).toBeLessThan(0.01);
       }
+      // Independent current-source transfer: no resistor or flicker noise in this deck.
+      const transferDeck = deck(polarity, reference.bias, reverse, '.ac lin 1 1k 1k')
+        .replace('AC 1', 'AC 0').replace('Gload out', 'Itest 0 out AC 1\nGload out');
+      const transfer = (await simulate(transferDeck)).ac!.voltage('out')[0].magnitude;
+      const expectedOutput = Math.sqrt(4 * 1.380649e-23 * 300.15 * (2 / 3) * reference.gm) * transfer;
+      expect(Math.abs(result.noise!.outputNoiseDensity[0] - expectedOutput) / expectedOutput).toBeLessThan(0.01);
     });
   }
+  it.each(['RD=10', 'RS=10', 'LEVEL=7', 'KF=1e-25', 'NLEV=1'])('rejects unsupported body form %s', async parameter => {
+    const model = parameter.startsWith('LEVEL=') ? parameter : `LEVEL=1 ${parameter}`;
+    const input = deck(1, 0.5, false, '.noise v(out) Vin dec 2 10 10000')
+      .replace('LEVEL=1', model)
+      .replace(parameter.startsWith('KF=') ? 'KF=0' : 'NLEV=2', parameter.startsWith('KF=') ? '' : parameter.startsWith('NLEV=') ? '' : 'NLEV=2');
+    await expect(simulate(input)).rejects.toBeInstanceOf(InvalidCircuitError);
+  });
+  it('rejects forward-biased body junctions', async () => {
+    await expect(simulate(deck(1, -0.5, false, '.noise v(out) Vin dec 2 10 10000')))
+      .rejects.toThrow(new InvalidCircuitError(".noise requires reverse-biased MOSFET bulk junctions for 'M1'"));
+  });
 });
