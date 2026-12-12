@@ -23,12 +23,29 @@ function packageVersion(entry) {
 
 function mapResult(result) {
   const tran = result?.transient;
-  if (!tran || !tran.time || !tran.voltages || !tran.currents || !tran.deviceVectors) throw Error('missing transient vectors');
+  if (!tran || !tran.time) throw Error('missing transient vectors');
+  const legacyKeys = ['voltageArrays', 'currentArrays'];
+  const currentKeys = ['voltages', 'currents', 'deviceVectors'];
+  const has = key => key in tran;
+  const getter = key => typeof Object.getOwnPropertyDescriptor(Object.getPrototypeOf(tran), key)?.get === 'function';
+  const backedGetters = legacyKeys.every(has) && getter('voltages') && getter('currents');
+  const legacy = legacyKeys.every(has) && !has('deviceVectors') &&
+    ((!has('voltages') && !has('currents')) || backedGetters);
+  const current = currentKeys.every(has) && (!legacyKeys.some(has) || backedGetters);
+  if (!legacy && !current) throw Error('missing or mixed transient vector schema');
+  const voltages = legacy ? tran.voltageArrays : tran.voltages;
+  const currents = legacy ? tran.currentArrays : tran.currents;
+  if (!(voltages instanceof Map) || !(currents instanceof Map) ||
+      (current && !(tran.deviceVectors instanceof Map) && !Array.isArray(tran.deviceVectors))) throw Error('invalid transient vectors');
+  if (backedGetters) {
+    const same = (a, b) => a instanceof Map && b instanceof Map && a.size === b.size && [...a].every(([key, value]) => b.get(key) === value);
+    if (!same(tran.voltageArrays, tran.voltages) || !same(tran.currentArrays, tran.currents)) throw Error('inconsistent transient vector schema');
+  }
   const vectors = [
     ['time', tran.time],
-    ...[...tran.voltages].map(([name, values]) => [`v(${name})`, values]),
-    ...[...tran.currents].map(([name, values]) => [`i(${name})`, values]),
-    ...tran.deviceVectors,
+    ...[...voltages].map(([name, values]) => [`v(${name})`, values]),
+    ...[...currents].map(([name, values]) => [`i(${name})`, values]),
+    ...(current ? tran.deviceVectors : []),
   ];
   vectors.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
   const hash = createHash('sha256');
