@@ -1007,10 +1007,12 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
     case 'vecmin': {
       const values = arg.im ? magnitudes(arg) : arg.re;
       if (values.length === 0) throw new ExpressionError(`${node.name}() of an empty vector`);
-      return scalar(node.name === 'vecmax' ? Math.max(...values) : Math.min(...values));
+      return scalar(node.name === 'vecmax'
+        ? values.reduce((result, value) => Math.max(result, value), -Infinity)
+        : values.reduce((result, value) => Math.min(result, value), Infinity));
     }
     case 'norm': {
-      const largest = Math.max(...magnitudes(arg));
+      const largest = magnitudes(arg).reduce((result, value) => Math.max(result, value), -Infinity);
       if (largest === 0) throw new ExpressionError('norm() of a zero vector');
       return binary('/', arg, scalar(largest));
     }

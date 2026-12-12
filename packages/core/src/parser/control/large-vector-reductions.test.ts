@@ -41,6 +41,25 @@ describe('large waveform reductions', () => {
     const result = evaluate('norm', complexVector('v', re, im));
     expect([result.re[0], result.im![0], result.re[17], result.im![17], result.re[123], result.im![123]]).toEqual([0.3, 0.4, 0, 0, -0.6, 0.8]);
   });
+  it('matches finite ngspice-47 real reductions and complex normalization from a small deck', () => {
+    // Deck: r=vector(4)*2-8; z=(vector(4)*3,vector(4)*4).
+    const r = realVector('v', [-8, -6, -4, -2]);
+    const z = complexVector('v', [0, 3, 6, 9], [0, 4, 8, 12]);
+    expect(evaluate('vecmin', r).re[0]).toBe(-8);
+    expect(evaluate('vecmax', r).re[0]).toBe(-2);
+    expect(Array.from(evaluate('norm', r).re)).toEqual([-1, -0.75, -0.5, -0.25]);
+    const normalized = evaluate('norm', z);
+    const expectedRe = [0, 0.2, 0.4, 0.6];
+    const expectedIm = [0, 4 / 15, 8 / 15, 0.8];
+    for (let i = 0; i < 4; i++) {
+      expect(normalized.re[i]).toBeCloseTo(expectedRe[i], 14);
+      expect(normalized.im![i]).toBeCloseTo(expectedIm[i], 14);
+    }
+    // Existing spice-ts semantics differ: ngspice returns the selected complex
+    // element, whereas these functions return its magnitude as a real scalar.
+    expect(evaluate('vecmin', z).re[0]).toBe(0);
+    expect(evaluate('vecmax', z).re[0]).toBe(15);
+  });
   it('preserves singleton, signed zero, nonfinite and structured error semantics', () => {
     expect(evaluate('vecmin', realVector('v', [-0, 0])).re[0]).toBe(-0);
     expect(evaluate('vecmax', realVector('v', [-0, 0])).re[0]).toBe(0);
