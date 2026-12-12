@@ -147,7 +147,17 @@ function collectTargets(compiled: CompiledCircuit, mode: 'dc' | 'ac'): Parameter
 /** Perturb a single instance stamp, matching ngspice's sensitivity generator. */
 function diodeTargets(compiled: CompiledCircuit, device: Diode): ParameterTarget[] {
   const p = device.suppliedParams;
-  const permitted = new Set(['IS', 'N', 'TNOM', 'EG', 'XTI', 'RS', 'LEVEL']);
+  const permitted = new Set(['IS', 'N', 'TNOM', 'EG', 'XTI', 'RS', 'LEVEL', 'CJO', 'VJ', 'M', 'FC', 'TT']);
+  // Charge parameters do not affect DC transport, but must describe a valid junction.
+  for (const [key, min, max] of [
+    ['CJO', 0, Infinity], ['TT', 0, Infinity], ['VJ', Number.MIN_VALUE, Infinity],
+    ['M', 0, 1], ['FC', 0, 1],
+  ] as const) {
+    const value = p[key];
+    if (value !== undefined && (!Number.isFinite(value) || value < min || value >= max)) {
+      throw unsupported(device, `invalid diode ${key}`);
+    }
+  }
   const instance = device.instanceParams;
   const permittedInstance = new Set(['AREA', 'M', 'TEMP', 'DTEMP']);
   if (Object.entries(instance).some(([key, value]) => !permittedInstance.has(key)
