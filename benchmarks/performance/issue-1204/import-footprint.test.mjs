@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { measureImportFootprint } from './import-footprint.mjs';
 
@@ -41,12 +41,15 @@ test('rejects outside entries and child failures', async t => {
   const root = mkdtempSync(join(tmpdir(), 'footprint-fail-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   writeFileSync(join(root, 'bad.mjs'), 'throw Error("child exploded");');
+  writeFileSync(join(root, 'common.cjs'), "exports.parse = () => require('./leaf.cjs');");
+  writeFileSync(join(root, 'leaf.cjs'), 'module.exports = 1;');
+  await assert.rejects(measureImportFootprint(join(root, 'common.cjs'), root), /CommonJS/);
   await assert.rejects(measureImportFootprint(join(root, '..', 'escape.mjs'), root), /outside|ENOENT/i);
   await assert.rejects(measureImportFootprint(join(root, 'bad.mjs'), root), /child exploded/);
 });
 test('CLI rejects malformed arguments', () => {
   for (const args of [[], ['only-one'], ['a', 'b', 'c']]) {
-    const result = spawnSync(process.execPath, [cli.pathname, ...args], { encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [fileURLToPath(cli), ...args], { encoding: 'utf8' });
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /usage/i);
   }

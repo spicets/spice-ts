@@ -51,7 +51,7 @@ async function main(args) {
     await engine.parse(rcLadderTran(1000).netlist);
     return;
   }
-  if (args.length !== 2 || args.some(arg => !arg || arg.startsWith('--'))) throw Error(usage);
+  if (args.length !== 2 || args.some(arg => !arg)) throw Error(usage);
   console.log(JSON.stringify(await measureImportFootprint(...args), null, 2));
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
