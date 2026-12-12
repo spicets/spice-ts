@@ -73,8 +73,8 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
       if (device.params.LEVEL !== 1) {
         throw new InvalidCircuitError(`.noise only supports JFET level 1 for '${device.name}'`);
       }
-      if (device.params.RD !== 0 || device.params.RS !== 0) {
-        throw new InvalidCircuitError(`.noise does not support JFET RD or RS for '${device.name}'`);
+      if (![device.params.RD, device.params.RS].every(value => Number.isFinite(value) && value >= 0)) {
+        throw new InvalidCircuitError(`.noise requires finite JFET RD and RS >= 0 for '${device.name}'`);
       }
       if (!Number.isFinite(device.params.KF) || device.params.KF < 0
         || !Number.isFinite(device.params.AF) || device.params.AF <= 0) {
@@ -210,6 +210,16 @@ export function solveNoise(
   const expandedBjtBaseNames = new Set(devices
     .filter((device): device is BJT => device instanceof BJT && device.params.RB > 0)
     .map(device => `${device.name}.RB`));
+  // JFET expansion stamps RD/RS with AREA*M scaling, but the synthetic
+  // resistor's circuit temperature may differ from its parent instance.
+  const jfetSeriesTemperatures = new Map<string, number>();
+  for (const device of devices) {
+    if (device instanceof JFET) {
+      const temperature = device.noiseOperatingPoint(dcSolution, options.deviceGmin).temperatureC;
+      if (device.params.RD > 0) jfetSeriesTemperatures.set(`${device.name}.RD`, temperature);
+      if (device.params.RS > 0) jfetSeriesTemperatures.set(`${device.name}.RS`, temperature);
+    }
+  }
   const resistorSources = devices
     .filter((device): device is Resistor => device instanceof Resistor && device.noisy
       && !expandedBjtBaseNames.has(device.name))
@@ -221,7 +231,7 @@ export function solveNoise(
       }
       // ngspice resnoise.c: thermal noise uses the DC conductance RESconduct even with ac=,
       // at the instance temperature REStemp + RESdtemp (model TEMP/DTEMP, #846).
-      const kelvin = resistor.getTemperature() + CELSIUS_TO_KELVIN;
+      const kelvin = (jfetSeriesTemperatures.get(resistor.name) ?? resistor.getTemperature()) + CELSIUS_TO_KELVIN;
       const voltage = (resistor.nodes[0] < 0 ? 0 : dcSolution[resistor.nodes[0]])
         - (resistor.nodes[1] < 0 ? 0 : dcSolution[resistor.nodes[1]]);
       // resnoise.c: REScurrent is the total DC current, including temperature, SCALE and M.

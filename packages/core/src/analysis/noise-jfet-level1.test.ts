@@ -59,7 +59,7 @@ describe('level-1 JFET channel noise', () => {
     close(result.integratedOutputNoise!, expected * Math.sqrt(100000 - 10));
   });
 
-  it.each(['LEVEL=2', 'KF=-1', 'AF=0', 'RD=10', 'RS=10'])(
+  it.each(['LEVEL=2', 'KF=-1', 'AF=0'])(
     'explicitly rejects unsupported %s', async parameter => {
       const [key] = parameter.split('=');
       const input = /^(LEVEL|KF|AF)$/.test(key)
