@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { main } from './paired-runner.mjs';
 
 test('opt-in profiling records validated unique profiles in alternating order', () => {
-  const dir = mkdtempSync(join(process.env.TMPDIR, 'profile-test-'));
+  const dir = mkdtempSync(join(tmpdir(), 'profile-test-'));
   try {
     const output = join(dir, 'report.json'), profiles = join(dir, 'profiles'), calls = [];
     const child = (exe, args) => {
@@ -25,7 +26,7 @@ test('opt-in profiling records validated unique profiles in alternating order', 
 });
 
 test('default invocation omits profiler flags', () => {
-  const dir = mkdtempSync(join(process.env.TMPDIR, 'profile-default-'));
+  const dir = mkdtempSync(join(tmpdir(), 'profile-default-'));
   try {
     let args;
     const spawn = (_, argv) => { args = argv; return { status: 1, stderr: 'stop' }; };
@@ -38,7 +39,7 @@ test('default invocation omits profiler flags', () => {
 
 test('failed children and missing or malformed profiles preserve prior report', () => {
   for (const kind of ['child', 'missing', 'json', 'unknown-id', 'mismatched']) {
-    const dir = mkdtempSync(join(process.env.TMPDIR, 'profile-failure-'));
+    const dir = mkdtempSync(join(tmpdir(), 'profile-failure-'));
     try {
       const output = join(dir,'report'), profiles = join(dir,'profiles');
       writeFileSync(output, 'prior report');
@@ -57,7 +58,7 @@ test('failed children and missing or malformed profiles preserve prior report', 
 });
 
 test('existing temporary report is never removed', () => {
-  const dir = mkdtempSync(join(process.env.TMPDIR, 'profile-temp-'));
+  const dir = mkdtempSync(join(tmpdir(), 'profile-temp-'));
   try {
     const output = join(dir, 'report'), temporary = `${output}.${process.pid}.tmp`;
     writeFileSync(temporary, 'prior temporary');
@@ -68,7 +69,7 @@ test('existing temporary report is never removed', () => {
 });
 
 test('existing profile directory or colliding path is rejected without overwriting', () => {
-  const dir = mkdtempSync(join(process.env.TMPDIR, 'profile-collision-'));
+  const dir = mkdtempSync(join(tmpdir(), 'profile-collision-'));
   try {
     const input = join(dir, 'input'); writeFileSync(input, 'input');
     for (const profile of [dir, input, join(dir, 'report')]) {
