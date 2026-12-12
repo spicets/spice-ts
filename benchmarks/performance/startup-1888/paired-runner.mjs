@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { writeFileSync, renameSync, unlinkSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
+import { writeFileSync, renameSync, unlinkSync, mkdirSync, readFileSync, realpathSync, existsSync } from 'node:fs';
+import { resolve, dirname, basename, join, relative, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const worker = resolve(dirname(fileURLToPath(import.meta.url)), 'worker.mjs');
@@ -44,11 +44,19 @@ export function validateSample(json, path, nodes) {
   return x;
 }
 
-function sample(path, nodes) {
+function sample(path, nodes, profile, spawn = spawnSync) {
   const start = performance.now();
-  const child = spawnSync(process.execPath, [worker, path, String(nodes)], { encoding: 'utf8', maxBuffer: 1024 * 1024 });
+  const flags = profile ? ['--cpu-prof', `--cpu-prof-dir=${dirname(profile)}`, `--cpu-prof-name=${basename(profile)}`] : [];
+  const child = spawn(process.execPath, [...flags, worker, path, String(nodes)], { encoding: 'utf8', maxBuffer: 1024 * 1024 });
   const childWallMs = performance.now() - start;
   if (child.error || child.status !== 0) throw Error(`worker failed (${child.status}): ${child.error?.message ?? child.stderr}`);
+  if (profile) {
+    let data;
+    try { data = JSON.parse(readFileSync(profile, 'utf8')); } catch (e) { throw Error(`invalid or missing CPU profile ${profile}: ${e.message}`); }
+    if (!data || !Array.isArray(data.nodes) || !data.nodes.length || !Array.isArray(data.samples) || !Array.isArray(data.timeDeltas) || data.samples.length !== data.timeDeltas.length || data.nodes.some(n => !Number.isSafeInteger(n?.id)) || data.timeDeltas.some(n => !Number.isFinite(n) || n < 0)) throw Error(`invalid CPU profile ${profile}`);
+    const ids = new Set(data.nodes.map(n => n.id));
+    if (ids.size !== data.nodes.length || data.samples.some(id => !ids.has(id))) throw Error(`invalid CPU profile ${profile}`);
+  }
   return { ...validateSample(child.stdout, path, nodes), childWallMs };
 }
 
@@ -65,7 +73,7 @@ function argumentsFrom(args) {
   const opts = {};
   if (args.length % 2) throw Error('flags require values');
   for (let i = 0; i < args.length; i += 2) {
-    if (!['--baseline', '--candidate', '--sizes', '--rounds', '--output', '--oracle'].includes(args[i]) || !args[i + 1]) throw Error('invalid flag');
+    if (!['--baseline', '--candidate', '--sizes', '--rounds', '--output', '--oracle', '--cpu-profile-dir'].includes(args[i]) || !args[i + 1]) throw Error('invalid flag');
     opts[args[i]] = args[i + 1];
   }
   if (['--baseline', '--candidate', '--sizes', '--rounds', '--output'].some(k => !opts[k])) throw Error('required flags: --baseline --candidate --sizes --rounds --output');
@@ -77,19 +85,34 @@ function argumentsFrom(args) {
   if (!Number.isSafeInteger(rounds)) throw Error('invalid rounds');
   const baseline = resolve(opts['--baseline']), candidate = resolve(opts['--candidate']), output = resolve(opts['--output']);
   if (output === baseline || output === candidate || output === worker) throw Error('output must not overwrite an input');
-  return { baseline, candidate, sizes: sizes.map(Number), rounds, output, ...(opts['--oracle'] ? { oracle: opts['--oracle'] } : {}) };
+  const physical = p => existsSync(p) ? realpathSync(p) : join(realpathSync(dirname(p)), basename(p));
+  if ([baseline, candidate, worker].some(p => existsSync(p) && physical(p) === physical(output))) throw Error('output must not overwrite an input');
+  let profileDir;
+  if (opts['--cpu-profile-dir']) {
+    profileDir = resolve(opts['--cpu-profile-dir']);
+    if (existsSync(profileDir)) throw Error('CPU profile directory must not already exist');
+    const target = physical(profileDir);
+    for (const p of [baseline, candidate, worker, output]) {
+      const rel = relative(target, physical(p));
+      if (!rel || (!rel.startsWith('..' + sep) && rel !== '..' && !isAbsolute(rel))) throw Error('CPU profile directory collides with input or report');
+    }
+  }
+  return { baseline, candidate, sizes: sizes.map(Number), rounds, output, ...(profileDir ? { profileDir } : {}), ...(opts['--oracle'] ? { oracle: opts['--oracle'] } : {}) };
 }
 
-export function main(args, takeSample = sample) {
+export function main(args, takeSample = sample, spawn = spawnSync) {
   const options = argumentsFrom(args);
   const report = { schemaVersion: 1, method: { ordering: 'alternating per round', quantiles: 'linear interpolation at (n-1)*p', parsePrecheckMs: 'extra explicit parse precheck, not internal parse', simulateInclusiveMs: 'inclusive simulate call, not transient stepping', childWallMs: 'parent-observed process wall time' }, options, sizes: {} };
+  if (options.profileDir) { mkdirSync(options.profileDir); report.profiles = []; }
   for (const nodes of options.sizes) {
     const samples = { baseline: [], candidate: [] };
     for (let round = 0; round < options.rounds; round++) {
       for (const name of round % 2 ? ['candidate', 'baseline'] : ['baseline', 'candidate']) {
-        const result = takeSample(options[name], nodes);
+        const profile = options.profileDir && join(options.profileDir, `${name}-${nodes}-round-${round + 1}.cpuprofile`);
+        const result = takeSample(options[name], nodes, profile, spawn);
         if (name === 'candidate' && options.oracle === 'pinned') validateOracle(result, nodes);
         samples[name].push({ round: round + 1, ...result });
+        if (profile) report.profiles.push({ engine: name, size: nodes, round: round + 1, modulePath: result.modulePath, nodeVersion: result.nodeVersion, path: profile });
       }
     }
     const baseline = summarize(samples.baseline), candidate = summarize(samples.candidate);
@@ -97,8 +120,9 @@ export function main(args, takeSample = sample) {
       medianDifferenceMs: Object.fromEntries(phases.map(k => [k, candidate.metrics[k].median - baseline.metrics[k].median])) } };
   }
   const temporary = `${options.output}.${process.pid}.tmp`;
-  try { writeFileSync(temporary, `${JSON.stringify(report, null, 2)}\n`, { flag: 'wx' }); renameSync(temporary, options.output); }
-  finally { try { unlinkSync(temporary); } catch (e) { if (e.code !== 'ENOENT') throw e; } }
+  let created = false;
+  try { writeFileSync(temporary, `${JSON.stringify(report, null, 2)}\n`, { flag: 'wx' }); created = true; renameSync(temporary, options.output); }
+  finally { if (created) { try { unlinkSync(temporary); } catch (e) { if (e.code !== 'ENOENT') throw e; } } }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
