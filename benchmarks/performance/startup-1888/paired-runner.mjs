@@ -8,6 +8,23 @@ const worker = resolve(dirname(fileURLToPath(import.meta.url)), 'worker.mjs');
 const phases = ['importMs', 'parsePrecheckMs', 'simulateInclusiveMs', 'resultMappingMs', 'childWallMs'];
 const counters = ['acceptedSteps', 'rejectedSteps', 'newtonIterations', 'nrRetries', 'lteRetries'];
 
+// Pinned pre-optimisation records in core's rc-ladder-startup-1888.test.ts.
+const hashes = {
+  10: 'e4143b8bbae4f3cee1d29a0685dd1647c6ddfdb978235e338f4e018f447aa496',
+  100: 'e6ebb9ce1ad39bef02b24c2240c681c469d143eaa52a8e5b6d1cbc8bf55cca67',
+  1000: '11164c811f40dc95aa1e01a75186e3fef65d2461032534564fa86d100d4320c9',
+};
+const pinnedCounters = [119, 0, 238, 0, 0];
+
+export function validateOracle(sample, nodes) {
+  if (!Object.hasOwn(hashes, nodes) || sample.nodes !== nodes) throw Error(`oracle: invalid size ${nodes}`);
+  if (sample.vectorHash !== hashes[nodes]) throw Error(`oracle: vector hash mismatch for ${nodes}: expected ${hashes[nodes]}, observed ${sample.vectorHash}`);
+  if (sample.pointCount !== 120) throw Error(`oracle: point count mismatch for ${nodes}: expected 120, observed ${sample.pointCount}`);
+  for (const [index, key] of counters.entries()) {
+    if (sample.counters?.[key] !== pinnedCounters[index]) throw Error(`oracle: ${key} mismatch for ${nodes}: expected ${pinnedCounters[index]}, observed ${sample.counters?.[key]}`);
+  }
+}
+
 // Linear interpolation at index (n - 1) * p, including both endpoints.
 export function statistics(values) {
   if (!values.length || values.some(x => !Number.isFinite(x) || x < 0)) throw Error('invalid statistics input');
@@ -48,10 +65,11 @@ function argumentsFrom(args) {
   const opts = {};
   if (args.length % 2) throw Error('flags require values');
   for (let i = 0; i < args.length; i += 2) {
-    if (!['--baseline', '--candidate', '--sizes', '--rounds', '--output'].includes(args[i]) || !args[i + 1]) throw Error('invalid flag');
+    if (!['--baseline', '--candidate', '--sizes', '--rounds', '--output', '--oracle'].includes(args[i]) || !args[i + 1]) throw Error('invalid flag');
     opts[args[i]] = args[i + 1];
   }
   if (['--baseline', '--candidate', '--sizes', '--rounds', '--output'].some(k => !opts[k])) throw Error('required flags: --baseline --candidate --sizes --rounds --output');
+  if (opts['--oracle'] && opts['--oracle'] !== 'pinned') throw Error('invalid oracle: expected pinned');
   const sizes = opts['--sizes'].split(',');
   if (sizes.some(x => !['10', '100', '1000'].includes(x)) || new Set(sizes).size !== sizes.length) throw Error('sizes must be distinct values from 10,100,1000');
   if (!/^[1-9]\d*$/.test(opts['--rounds'])) throw Error('rounds must be a positive integer');
@@ -59,16 +77,20 @@ function argumentsFrom(args) {
   if (!Number.isSafeInteger(rounds)) throw Error('invalid rounds');
   const baseline = resolve(opts['--baseline']), candidate = resolve(opts['--candidate']), output = resolve(opts['--output']);
   if (output === baseline || output === candidate || output === worker) throw Error('output must not overwrite an input');
-  return { baseline, candidate, sizes: sizes.map(Number), rounds, output };
+  return { baseline, candidate, sizes: sizes.map(Number), rounds, output, ...(opts['--oracle'] ? { oracle: opts['--oracle'] } : {}) };
 }
 
-function main(args) {
+export function main(args, takeSample = sample) {
   const options = argumentsFrom(args);
   const report = { schemaVersion: 1, method: { ordering: 'alternating per round', quantiles: 'linear interpolation at (n-1)*p', parsePrecheckMs: 'extra explicit parse precheck, not internal parse', simulateInclusiveMs: 'inclusive simulate call, not transient stepping', childWallMs: 'parent-observed process wall time' }, options, sizes: {} };
   for (const nodes of options.sizes) {
     const samples = { baseline: [], candidate: [] };
     for (let round = 0; round < options.rounds; round++) {
-      for (const name of round % 2 ? ['candidate', 'baseline'] : ['baseline', 'candidate']) samples[name].push({ round: round + 1, ...sample(options[name], nodes) });
+      for (const name of round % 2 ? ['candidate', 'baseline'] : ['baseline', 'candidate']) {
+        const result = takeSample(options[name], nodes);
+        if (name === 'candidate' && options.oracle === 'pinned') validateOracle(result, nodes);
+        samples[name].push({ round: round + 1, ...result });
+      }
     }
     const baseline = summarize(samples.baseline), candidate = summarize(samples.candidate);
     report.sizes[nodes] = { baseline, candidate, comparison: { pointCountEqual: baseline.pointCount === candidate.pointCount, vectorHashEqual: baseline.vectorHash === candidate.vectorHash,
