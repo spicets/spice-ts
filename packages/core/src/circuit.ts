@@ -198,6 +198,8 @@ interface DeviceDescriptor {
   modelName?: string;
   /** Resolved junction card for the two branches of an RSW diode. */
   diodeModelParams?: Record<string, number>;
+  /** Resolved user-supplied series parameters before diode expansion. */
+  diodeSeriesResistanceParams?: Readonly<{ RS?: number; RSW?: number }>;
   /** RSW keeps the bottom RS explicit, including charge-free junctions. */
   diodeForcePrimeNode?: boolean;
   /** NS-absent RSW current is evaluated at the bottom prime node (ngspice-47). */
@@ -2590,6 +2592,7 @@ export class Circuit {
             hasExpandedSeriesResistance,
             instanceParams,
             desc.diodeCurrentControlNode === undefined ? undefined : resolveNode(desc.diodeCurrentControlNode),
+            desc.diodeSeriesResistanceParams,
           ));
           break;
         }
@@ -3116,6 +3119,10 @@ export class Circuit {
         const model = desc.modelName ? this._models.get(desc.modelName) : undefined;
         const modelParams = desc.diodeModelParams ?? model?.params;
         const seriesResistance = desc.params?.RS ?? modelParams?.RS;
+        const diodeSeriesResistanceParams = desc.diodeSeriesResistanceParams ?? {
+          ...(seriesResistance === undefined ? {} : { RS: seriesResistance }),
+          ...(modelParams?.RSW === undefined ? {} : { RSW: modelParams.RSW }),
+        };
         const junctionCapacitance = modelParams ? diodeZeroBiasCapacitance(desc.name, modelParams) : undefined;
         const sidewallCapacitance = modelParams?.CJSW ?? modelParams?.CJP;
         const effectiveArea = (desc.params?.AREA ?? 1) * (desc.params?.M ?? 1);
@@ -3129,7 +3136,7 @@ export class Circuit {
           const [anode, cathode] = desc.nodes;
           const junction = internalNodeName(desc.name, 'rsw');
           const bottom = {
-            ...desc, diodeForcePrimeNode: true,
+            ...desc, diodeSeriesResistanceParams, diodeForcePrimeNode: true,
             diodeModelParams: { ...common, JSW: 0, CJSW: 0 },
           };
           // diosetup.c/diotemp.c: RSW/(PJ*M), with the same TRS law as RS.
@@ -3145,7 +3152,7 @@ export class Circuit {
               },
             });
             result.push({
-              ...desc, name: `${desc.name}.SW`, nodes: [junction, cathode],
+              ...desc, diodeSeriesResistanceParams, name: `${desc.name}.SW`, nodes: [junction, cathode],
               params: { ...desc.params, RS: 0 },
               diodeCurrentControlNode: card.NS === undefined
                 ? (isPositiveFinite(seriesResistance) ? internalNodeName(desc.name, 'rs') : anode)
@@ -3188,11 +3195,12 @@ export class Circuit {
           });
           result.push({
             ...desc,
+            diodeSeriesResistanceParams,
             nodes: [junction, cathode],
             params: { ...desc.params, RS: 0 },
           });
         } else {
-          result.push(desc);
+          result.push({ ...desc, diodeSeriesResistanceParams });
         }
         continue;
       }
