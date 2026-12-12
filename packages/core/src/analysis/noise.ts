@@ -125,12 +125,13 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
       const sourceNode = device.nodes[2];
       const bulkNode = device.nodes[3] ?? sourceNode;
       if (
-        bulkNode !== sourceNode
+        (bulkNode !== sourceNode
         || device.suppliedParams.GAMMA !== undefined
-        || device.suppliedParams.PHI !== undefined
+        || device.suppliedParams.PHI !== undefined)
+        && (device.params.KF !== 0 || device.params.NLEV !== 2)
       ) {
         throw new InvalidCircuitError(
-          `.noise does not support MOSFET bulk/body-effect form for '${device.name}'`,
+          `.noise only supports MOSFET bulk/body-effect form with KF=0 and NLEV=2 for '${device.name}'`,
         );
       }
       const { W, L, KF, AF, NLEV, TOX } = device.params;
@@ -276,6 +277,15 @@ export function solveNoise(
   const mosfetSources = devices
     .filter((device): device is MOSFET => device instanceof MOSFET)
     .flatMap(mosfet => {
+      const [drain, , source, bulk = source] = mosfet.nodes;
+      if (bulk !== source || mosfet.suppliedParams.GAMMA !== undefined || mosfet.suppliedParams.PHI !== undefined) {
+        const voltage = (node: number): number => node >= 0 ? dcSolution[node] : 0;
+        const body = mosfet.params.polarity * voltage(bulk);
+        if (body > mosfet.params.polarity * voltage(source) + 1e-12
+          || body > mosfet.params.polarity * voltage(drain) + 1e-12) {
+          throw new InvalidCircuitError(`.noise requires reverse-biased MOSFET bulk junctions for '${mosfet.name}'`);
+        }
+      }
       const operatingPoint = mosfet.noiseOperatingPoint(dcSolution);
       // MOS1cd includes the bulk-drain current and is stored by the DC load.
       const drainCurrent = mosfet.outputDrainCurrent();

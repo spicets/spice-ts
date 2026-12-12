@@ -291,7 +291,7 @@ describe('.noise analysis', () => {
       .replace('KF=1e-25 AF=1', `KF=1e-25 AF=1${modelSuffix}`);
 
     await expect(simulate(deck)).rejects.toThrow(
-      new InvalidCircuitError(".noise does not support MOSFET bulk/body-effect form for 'M1'"),
+      new InvalidCircuitError(".noise only supports MOSFET bulk/body-effect form with KF=0 and NLEV=2 for 'M1'"),
     );
   });
 
