@@ -148,8 +148,14 @@ function collectTargets(compiled: CompiledCircuit, mode: 'dc' | 'ac'): Parameter
 function diodeTargets(compiled: CompiledCircuit, device: Diode): ParameterTarget[] {
   const p = device.suppliedParams;
   const permitted = new Set(['IS', 'N', 'TNOM', 'EG', 'XTI', 'RS', 'LEVEL']);
+  const instance = device.instanceParams;
+  const permittedInstance = new Set(['AREA', 'M', 'TEMP', 'DTEMP']);
+  if (Object.entries(instance).some(([key, value]) => !permittedInstance.has(key)
+      || !Number.isFinite(value) || (['AREA', 'M'].includes(key) && !(value! > 0)))) {
+    throw unsupported(device, 'invalid or unsupported diode instance parameter');
+  }
   if (Object.keys(p).some(key => !permitted.has(key)) || device.nodes.length !== 2
-      || Object.keys(device.instanceParams).length !== 0 || device.params.RS !== 0
+      || device.params.RS !== 0
       || (p.LEVEL !== undefined && p.LEVEL !== 1)) {
     throw unsupported(device, 'only ordinary level-1 junctions without extensions are supported');
   }
