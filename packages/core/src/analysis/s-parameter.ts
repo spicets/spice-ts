@@ -4,6 +4,7 @@ import { Capacitor } from '../devices/capacitor.js';
 import { CCCS } from '../devices/cccs.js';
 import { CCVS } from '../devices/ccvs.js';
 import { CurrentSource } from '../devices/current-source.js';
+import { Diode } from '../devices/diode.js';
 import { Inductor } from '../devices/inductor.js';
 import { MutualInductor } from '../devices/mutual-inductor.js';
 import { Resistor } from '../devices/resistor.js';
@@ -19,11 +20,12 @@ import { frequencyGrid } from './frequency-grid.js';
 
 /** ngspice-47 const.h CONSTboltz (the SP noise path normalizes Cy by the same 4kT). */
 const NGSPICE_BOLTZMANN = 1.38064852e-23;
+const ELEMENTARY_CHARGE = 1.602176634e-19;
 const CELSIUS_TO_KELVIN = 273.15;
 /** ngspice's default circuit temperature in degrees Celsius. */
 const NOMINAL_TEMPERATURE_C = 27;
 
-/** Devices whose only `.sp` noise is resistor thermal noise; anything else is rejected with donoise. */
+/** Linear devices with resistor thermal noise or no modeled noise. Diodes are checked separately. */
 const SP_NOISE_DEVICES = [
   Resistor, Capacitor, Inductor, MutualInductor, VoltageSource, CurrentSource, VCVS, VCCS, CCVS, CCCS,
 ];
@@ -39,7 +41,8 @@ type Matrix = ComplexValue[][];
  * port's outer terminals, i into the circuit) fill column k of A and B, and
  * `S = B A^-1`; Z and Y follow from S with the diagonal reference impedances.
  *
- * With `donoise`, each noisy resistor's thermal current noise is propagated to
+ * With `donoise`, each noisy resistor's thermal current noise and supported
+ * diode's shot noise are propagated to
  * the port voltages and converted to port noise currents
  * `in_d = vn_d / z0_d + sum_s Y_ds vn_s`, accumulated into `Cy = sum in in^H`
  * (span.c / nevalsrc.c). Two-port circuits also get NF, SOpt, NFmin and Rn.
@@ -70,7 +73,14 @@ export function solveSParameters(
   }
   const twoPortNoise = analysis.noise && n === 2;
   if (twoPortNoise) for (const name of ['NF', 'SOpt', 'NFmin', 'Rn']) vectors.set(name, []);
-  const noiseSources = analysis.noise ? resistorNoiseSources(compiled.devices) : [];
+  const noiseSources = analysis.noise ? [
+    ...resistorNoiseSources(compiled.devices),
+    ...compiled.devices.filter((device): device is Diode => device instanceof Diode).map(diode => ({
+      positive: diode.nodes[0],
+      negative: diode.nodes[1],
+      powerDensity: 2 * ELEMENTARY_CHARGE * Math.abs(diode.noiseOperatingPoint(dcSolution, options.deviceGmin).current),
+    })),
+  ] : [];
   const noiseKelvin = twoPortNoise ? circuitKelvin(compiled.devices) : 0;
 
   const portVoltage = (x: { real: Float64Array; imaginary: Float64Array }, port: VoltageSource): ComplexValue => {
@@ -186,9 +196,16 @@ function assertSingleExcitationKind(compiled: CompiledCircuit): void {
 
 function assertNoiseDevicesSupported(devices: DeviceModel[]): void {
   for (const device of devices) {
+    if (device instanceof Diode) {
+      if (!device.supportsNoise || (device.seriesResistanceParams.RS ?? 0) !== 0 ||
+          (device.seriesResistanceParams.RSW ?? 0) !== 0 || device.params.KF !== 0) {
+        throw new InvalidCircuitError(`.sp donoise does not support self-heating, RS, RSW or KF for '${device.name}'`);
+      }
+      continue;
+    }
     if (!SP_NOISE_DEVICES.some(kind => device instanceof kind)) {
       throw new InvalidCircuitError(
-        `.sp donoise only supports resistor thermal noise; '${device.name}' has unsupported S-parameter noise`,
+        `.sp donoise only supports resistor thermal and bounded diode shot noise; '${device.name}' has unsupported S-parameter noise`,
       );
     }
   }
@@ -213,7 +230,7 @@ function resistorNoiseSources(devices: DeviceModel[]): Array<{ positive: number;
 
 /**
  * The circuit temperature (CKTtemp) in kelvin that ngspice span.c normalizes
- * Cy with. Resistors are the only `.sp` noise sources and `.options temp`
+ * Cy with. `.options temp`
  * sets every resistor's circuit temperature; an instance or `.model`
  * TEMP/DTEMP (#846) changes only that resistor's noise power, not CKTtemp.
  */
