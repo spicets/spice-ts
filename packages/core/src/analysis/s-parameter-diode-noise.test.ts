@@ -153,7 +153,7 @@ const oracles: Record<string, number[][]> = {
 };
 
 describe('diode noise support boundaries', () => {
-  it.each(['rs=5', 'rsw=5', 'kf=1e-12'])('rejects used %s with a typed error', async parameter => {
+  it.each(['rs=5', 'rsw=5'])('rejects used %s with a typed error', async parameter => {
     const deck = DECK.replace('.model dm D(is=1e-12)', `.model dm D(is=1e-12 ${parameter})`);
     await expect(simulate(deck)).rejects.toThrow(InvalidCircuitError);
     await expect(simulate(deck)).rejects.toThrow(/D1/);

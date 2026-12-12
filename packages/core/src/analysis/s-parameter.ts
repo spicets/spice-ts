@@ -46,7 +46,7 @@ type Matrix = ComplexValue[][];
  * the port voltages and converted to port noise currents
  * `in_d = vn_d / z0_d + sum_s Y_ds vn_s`, accumulated into `Cy = sum in in^H`
  * (span.c / nevalsrc.c). Two-port circuits also get NF, SOpt, NFmin and Rn.
- * ngspice adds no SP-mode noise for flicker terms, so resistor KF is ignored.
+ * ngspice adds no SP-mode noise for flicker terms, so resistor and diode KF are ignored.
  */
 export function solveSParameters(
   compiled: CompiledCircuit,
@@ -198,8 +198,8 @@ function assertNoiseDevicesSupported(devices: DeviceModel[]): void {
   for (const device of devices) {
     if (device instanceof Diode) {
       if (!device.supportsNoise || (device.seriesResistanceParams.RS ?? 0) !== 0 ||
-          (device.seriesResistanceParams.RSW ?? 0) !== 0 || device.params.KF !== 0) {
-        throw new InvalidCircuitError(`.sp donoise does not support self-heating, RS, RSW or KF for '${device.name}'`);
+          (device.seriesResistanceParams.RSW ?? 0) !== 0) {
+        throw new InvalidCircuitError(`.sp donoise does not support self-heating, RS or RSW for '${device.name}'`);
       }
       continue;
     }
