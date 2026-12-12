@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { readFile, writeFile, rename, unlink } from 'node:fs/promises';
+import { readFile, writeFile, rename, unlink, realpath } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
 import { resolve, dirname, basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -64,7 +65,12 @@ async function main(args) {
     else paths.push(args[i]);
   }
   if (!paths.length) throw new Error('provide at least one profile; use --help');
-  if (output && paths.some(path => resolve(path) === resolve(output))) throw new Error('output must differ from input');
+  if (output) {
+    const entry = async path => resolve(await realpath(dirname(path)), basename(path));
+    const outputEntry = await entry(output);
+    const inputEntries = await Promise.all(paths.flatMap(path => [entry(path), realpath(path)]));
+    if (inputEntries.includes(outputEntry)) throw new Error('output must differ from input');
+  }
   const profiles = await Promise.all(paths.map(async path => JSON.parse(await readFile(path, 'utf8'))));
   const json = JSON.stringify(summarizeProfiles(profiles), null, 2) + '\n';
   if (!output) { process.stdout.write(json); return; }
@@ -73,6 +79,9 @@ async function main(args) {
   finally { await unlink(temp).catch(() => {}); }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+let entryUrl;
+try { if (process.argv[1]) entryUrl = pathToFileURL(realpathSync(process.argv[1])).href; }
+catch { /* A non-file entry point can import this module. */ }
+if (import.meta.url === entryUrl) {
   main(process.argv.slice(2)).catch(error => { console.error(`profile-summary: ${error.message}`); process.exitCode = 1; });
 }

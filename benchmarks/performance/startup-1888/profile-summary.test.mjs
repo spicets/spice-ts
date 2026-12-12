@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -45,6 +45,40 @@ test('rejects malformed profiles before reporting results', () => {
     assert.throws(() => summarizeProfiles([good, bad]));
   }
   assert.throws(() => summarizeProfiles([]));
+});
+
+test('CLI rejects output pointing to an input through a directory symlink', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'profile-summary-test-'));
+  try {
+    const cli = fileURLToPath(new URL('./profile-summary.mjs', import.meta.url));
+    const real = join(dir, 'real'), alias = join(dir, 'alias');
+    mkdirSync(real);
+    symlinkSync(real, alias, 'dir');
+    const input = join(real, 'in.cpuprofile');
+    const original = JSON.stringify(profile([[1, frame('x')]], [1], [7]));
+    writeFileSync(input, original);
+    const result = spawnSync(process.execPath, [cli, '--output', join(alias, 'in.cpuprofile'), input], { encoding: 'utf8' });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /output must differ from input/);
+    assert.equal(readFileSync(input, 'utf8'), original);
+    const inputLink = join(dir, 'input-link.cpuprofile');
+    symlinkSync(input, inputLink);
+    const linkedInput = spawnSync(process.execPath, [cli, '--output', input, inputLink], { encoding: 'utf8' });
+    assert.notEqual(linkedInput.status, 0);
+    assert.equal(readFileSync(input, 'utf8'), original);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('CLI invoked through a symlink prints help', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'profile-summary-test-'));
+  try {
+    const cli = fileURLToPath(new URL('./profile-summary.mjs', import.meta.url));
+    const link = join(dir, 'link.mjs');
+    symlinkSync(cli, link);
+    const result = spawnSync(process.execPath, [link, '--help'], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Usage:.*PROFILE/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('CLI returns JSON, help and preserves output on failure', () => {
