@@ -147,6 +147,7 @@ export class JFET implements DeviceModel {
   readonly params: JFETParams;
   private readonly multiplicity: number;
   private readonly thermalVoltage: number;
+  private readonly temperatureC: number;
   /** Gate charges qgd/qgs integrated as ngspice jfetload.c (NIintegrate) when CGD or CGS is set. */
   readonly integratesTransientCharge: boolean;
   readonly storesCharge: boolean;
@@ -170,6 +171,7 @@ export class JFET implements DeviceModel {
     this.params = resolveNJFETParams(params);
     this.params.TNOM = params.TNOM ?? environment.nominalTemperatureC ?? 27;
     const temperatureC = instance.TEMP ?? ((environment.temperatureC ?? 27) + (instance.DTEMP ?? 0));
+    this.temperatureC = temperatureC;
     applyTemperature(this.params, params, temperatureC);
     this.thermalVoltage = (temperatureC + 273.15) * K_OVER_Q * this.params.N;
     const area = instance.AREA ?? 1;
@@ -187,6 +189,28 @@ export class JFET implements DeviceModel {
     this.params.DELTA /= scale;
     this.storesCharge = this.params.CGS !== 0 || this.params.CGD !== 0;
     this.integratesTransientCharge = this.storesCharge;
+  }
+
+  /** Read-only ngspice jfetload operating point, before the parallel multiplier. */
+  noiseOperatingPoint(solution: Float64Array, gmin: number): {
+    gm: number; cd: number; multiplier: number; temperatureC: number;
+  } {
+    const [d, g, s] = this.nodes;
+    const voltage = (node: number): number => node >= 0 ? this.polarity * solution[node] : 0;
+    const vgs = voltage(g) - voltage(s);
+    const vgd = voltage(g) - voltage(d);
+    const vds = vgs - vgd;
+    const channel = channelCurrent(vds < 0 ? vgd : vgs, Math.abs(vds), this.params);
+    const csat = this.params.IS / this.multiplicity;
+    const junction = vgd <= -3 * this.thermalVoltage
+      ? -csat * (1 + Math.pow(3 * this.thermalVoltage / (vgd * Math.E), 3)) + gmin * vgd
+      : csat * (Math.exp(Math.min(vgd / this.thermalVoltage, 40)) - 1) + gmin * vgd;
+    return {
+      gm: channel.gm,
+      cd: (vds < 0 ? -channel.current : channel.current) / this.multiplicity - junction,
+      multiplier: this.multiplicity,
+      temperatureC: this.temperatureC,
+    };
   }
 
   stamp(ctx: StampContext): void {
