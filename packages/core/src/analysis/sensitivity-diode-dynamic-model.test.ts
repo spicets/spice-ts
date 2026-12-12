@@ -10,6 +10,9 @@ import { solveSensitivity } from './sensitivity.js';
 // ngspice sensitivity perturbation and diode model vector registration:
 // https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/analysis/cktsens.c#L571-L630
 // https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/dio/dio.c#L48-L62
+// The charge path is gated to transient/AC modes in dioload.c:
+// https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/dio/dioload.c#L529-L573
+// A 1e-12 absolute derivative floor handles near-zero finite-difference roundoff.
 const cases = [
   [0.8, 27, '', [-2.30096765155621e12, 0.4392653850669946, -2.30090222274326e9, 0.000439252232779398]],
   [1, 70, '', [-3.18744869829053e12, 0.6419407301601405, -3.18740217325437e9, 0.0006419307740086773]],
@@ -44,6 +47,7 @@ describe('dynamic diode model DC sensitivity', () => {
       const op = await simulate(deck(bias, temp, instance, true).replace('.sens v(out)', '.op'));
       const staticOp = await simulate(deck(bias, temp, instance, false).replace('.sens v(out)', '.op'));
       expect(op.dc!.voltage('out')).toBeCloseTo(staticOp.dc!.voltage('out'), 12);
+      expect(op.dc!.current('Vbias')).toBeCloseTo(staticOp.dc!.current('Vbias'), 12);
     }
   });
 
