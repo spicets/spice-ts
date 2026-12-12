@@ -1,4 +1,4 @@
-import { UnsupportedModelParameterError } from '../errors.js';
+import { InvalidCircuitError, UnsupportedModelParameterError } from '../errors.js';
 import type {
   ChargeIntegration, ChargeTruncation, DeviceModel, StampContext,
 } from './device.js';
@@ -129,11 +129,16 @@ export function resolveNJFETParams(params: Record<string, number>): JFETParams {
     THETA: params.THETA ?? 0,
   };
 
-  if (resolved.BETA < 0 || resolved.RD < 0 || resolved.RS < 0
-    || resolved.CGS < 0 || resolved.CGD < 0 || resolved.PB <= 0
-    || resolved.IS <= 0 || resolved.FC <= 0 || resolved.FC >= 1
-    || resolved.DELTA < 0 || !Number.isFinite(resolved.N) || resolved.N <= 0) {
-    throw new Error(`Invalid NJF level-${level} model parameter value`);
+  const invalid = [
+    ['BETA', resolved.BETA < 0], ['RD', resolved.RD < 0], ['RS', resolved.RS < 0],
+    ['CGS', resolved.CGS < 0], ['CGD', resolved.CGD < 0], ['PB', resolved.PB <= 0],
+    ['IS', resolved.IS <= 0], ['FC', resolved.FC <= 0 || resolved.FC >= 1],
+    ['DELTA', resolved.DELTA < 0], ['N', !Number.isFinite(resolved.N) || resolved.N <= 0],
+  ] as const;
+  for (const [parameter, isInvalid] of invalid) {
+    if (isInvalid) {
+      throw new InvalidCircuitError(`Invalid NJF level-${level} model parameter value: ${parameter}=${resolved[parameter]}`);
+    }
   }
   return resolved;
 }
