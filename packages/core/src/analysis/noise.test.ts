@@ -430,7 +430,7 @@ describe('.noise analysis', () => {
     }
   });
 
-  it.each(['PTF', 'TRB1'])(
+  it.each(['TRB1'])(
     'rejects unsupported BJT noise model parameter %s explicitly',
     async parameter => {
       const deck = bjtFixture.replace('NR=1)', `NR=1 ${parameter}=1)`);

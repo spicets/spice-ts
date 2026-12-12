@@ -17,11 +17,9 @@ import { gainNoiseSources } from '../devices/xspice/gain-noise.js';
 import { VBIC } from '../devices/vbic.js';
 import { VDMOS } from '../devices/vdmos.js';
 import { InvalidCircuitError } from '../errors.js';
-import { createMatrixVariableIdentities, MNAAssembler } from '../mna/assembler.js';
+import { createLinearizedFrequencySystem } from './ac.js';
 import { NoiseResult } from '../results.js';
 import { frequencyGrid } from './frequency-grid.js';
-import { toCsc } from '../solver/csc-matrix.js';
-import { ComplexSparseSolver } from '../solver/complex-sparse-solver.js';
 import type { NoiseAnalysis, ResolvedOptions } from '../types.js';
 
 const BOLTZMANN_CONSTANT = 1.380649e-23;
@@ -45,7 +43,7 @@ const N_MINGAIN = 1e-20;
 const BJT_NOISE_MODEL_PARAMETERS = new Set([
   'LEVEL', 'BF', 'BR', 'IS', 'NF', 'NR', 'VAF', 'VA', 'IKF', 'IK', 'ISE', 'C2', 'NE',
   'VAR', 'VB', 'IKR', 'ISC', 'C4', 'NC', 'NKF', 'NK', 'RB', 'RBM', 'IRB', 'RC', 'RE', 'KF', 'AF',
-  'CJE', 'VJE', 'PE', 'MJE', 'ME', 'TF', 'XTF', 'VTF', 'ITF',
+  'CJE', 'VJE', 'PE', 'MJE', 'ME', 'TF', 'XTF', 'VTF', 'ITF', 'PTF',
   'CJC', 'VJC', 'PC', 'MJC', 'MC', 'XCJC', 'TR', 'FC',
   'XTI', 'XTB', 'EG', 'polarity',
   'ISS', 'NS', 'CJS', 'CSUB', 'CCS', 'VJS', 'PS', 'MJS', 'MS', 'SUBS', 'TNOM', 'TREF',
@@ -65,8 +63,7 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
     let kind: string | undefined;
     if (device instanceof BJT) {
       for (const parameter of Object.keys(device.suppliedParams)) {
-        if (!BJT_NOISE_MODEL_PARAMETERS.has(parameter)
-          && !(parameter === 'PTF' && device.suppliedParams.PTF === 0)) {
+        if (!BJT_NOISE_MODEL_PARAMETERS.has(parameter)) {
           throw new InvalidCircuitError(
             `.noise does not support BJT model parameter '${parameter}' for '${device.name}'`,
           );
@@ -170,7 +167,7 @@ export function solveNoise(
   options: ResolvedOptions,
   dcSolution: Float64Array,
 ): NoiseResult {
-  const { devices, nodeCount, branchCount, nodeNames, branchNames } = compiled;
+  const { devices, nodeCount, branchCount } = compiled;
   const outputIndex = findNodeIndex(compiled, analysis.outputNode);
   const outputReferenceIndex = analysis.outputReferenceNode === undefined
     ? -1
@@ -185,24 +182,9 @@ export function solveNoise(
     );
   }
 
-  const assembler = new MNAAssembler(nodeCount, branchCount, { deviceGmin: options.deviceGmin });
-  assembler.solution.set(dcSolution);
-  const ctx = assembler.getStampContext();
-  for (const device of devices) {
-    if (device.stampSmallSignal) device.stampSmallSignal(ctx);
-    else device.stamp(ctx);
-  }
-  for (const device of devices) device.stampDynamic?.(ctx);
-  for (let i = 0; i < nodeCount; i++) assembler.G.add(i, i, options.gmin);
-
-  const { csc: gCsc } = toCsc(assembler.G);
-  const { csc: cCsc } = toCsc(assembler.C);
-  const solver = new ComplexSparseSolver();
-  solver.analyzePattern(
-    gCsc,
-    cCsc,
-    createMatrixVariableIdentities(nodeNames, branchNames),
-  );
+  // Preserve the established noise treatment of other dispersive devices.
+  const system = createLinearizedFrequencySystem(compiled, options, dcSolution, 'standard',
+    device => device instanceof BJT);
 
   const systemSize = nodeCount + branchCount;
   const zeroImaginary = new Float64Array(systemSize);
@@ -478,8 +460,8 @@ export function solveNoise(
   const diodeOutputPowerDensity = diodeSources.map(() => [] as number[]);
 
   for (const frequency of frequencies) {
-    solver.factorize(gCsc, cCsc, 2 * Math.PI * frequency);
-    const [gainReal, gainImaginary] = solver.solve(gainRhs, zeroImaginary);
+    system.factorize(2 * Math.PI * frequency);
+    const { real: gainReal, imaginary: gainImaginary } = system.solveFactored({ real: gainRhs, imaginary: zeroImaginary });
     const gain = differentialMagnitude(
       gainReal, gainImaginary, outputIndex, outputReferenceIndex,
     );
@@ -506,7 +488,7 @@ export function solveNoise(
       if (negative >= 0) rhs[negative] += currentDensity;
       const source = noiseSources[index];
       if ('branch' in source && typeof source.branch === 'number') rhs[nodeCount + source.branch] += currentDensity;
-      const [real, imaginary] = solver.solve(rhs, zeroImaginary);
+      const { real, imaginary } = system.solveFactored({ real: rhs, imaginary: zeroImaginary });
       const contribution = Math.sign(powerDensity) * differentialMagnitudeSquared(
         real, imaginary, outputIndex, outputReferenceIndex,
       );
@@ -522,7 +504,7 @@ export function solveNoise(
       const currentDensity = Math.sqrt(powerDensity(frequency));
       if (positive >= 0) rhs[positive] -= currentDensity;
       if (negative >= 0) rhs[negative] += currentDensity;
-      const [real, imaginary] = solver.solve(rhs, zeroImaginary);
+      const { real, imaginary } = system.solveFactored({ real: rhs, imaginary: zeroImaginary });
       const contribution = differentialMagnitudeSquared(
         real, imaginary, outputIndex, outputReferenceIndex,
       );
