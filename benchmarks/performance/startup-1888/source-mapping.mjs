@@ -34,8 +34,8 @@ export async function loadSourceMaps(pairs) {
           for (const char of part) {
             const digit = alphabet.indexOf(char);
             value += (digit % 32) * factor;
-            // Node's SourceMap uses 32-bit bitwise decoding, not JS safe integers.
-            if (value > 0x7fffffff || factor > 0x40000000) throw Error('invalid mappings');
+            // The unsigned 32-bit VLQ includes the sign bit; larger encodings wrap in Node.
+            if (value > 0xffffffff || factor > 0x40000000) throw Error('invalid mappings');
             if (digit >= 32) {
               factor *= 32;
               if (!Number.isSafeInteger(factor)) throw Error('invalid mappings');

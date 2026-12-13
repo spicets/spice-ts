@@ -79,6 +79,23 @@ test('CLI accepts valid cumulative source and name deltas across lines', () => {
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
 
+test('CLI maps unsigned VLQ boundary positions without overflow', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'source-map-vlq-boundary-'));
+  try {
+    const js = join(dir, 'out.js'), map = join(dir, 'out.js.map'), input = join(dir, 'profile.json');
+    const url = pathToFileURL(js).href;
+    writeFileSync(input, JSON.stringify({nodes:[{id:1,callFrame:{functionName:'f',url,lineNumber:0,columnNumber:0}}],samples:[1],timeDeltas:[1]}));
+    for (const [mappings, column] of [['AAAggggggC', 1073741824], ['AAA+/////D', 2147483647]]) {
+      writeFileSync(map, JSON.stringify({version:3,sources:['x.ts'],names:[],mappings}));
+      const result = spawnSync(process.execPath,[cli,'--map',js,map,input],{encoding:'utf8'});
+      assert.equal(result.status,0,result.stderr);
+      const summary = JSON.parse(result.stdout);
+      assert.equal(summary.mappingCoverage.mappedSampleCount,1);
+      assert.equal(summary.mappedBuckets[0].original.columnNumber,column);
+    }
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
 for (const [label, invalid] of [
   ['overflow', { mappings: 'AAAggggggE' }],
   ['negative zero', { mappings: 'ABAA' }],
