@@ -57,7 +57,7 @@ export function solveSParameters(
 ): SParameterResult {
   const ports = rfPorts(compiled);
   assertSingleExcitationKind(compiled);
-  if (analysis.noise) assertNoiseDevicesSupported(compiled.devices);
+  if (analysis.noise) assertSPNoiseDevicesSupported(compiled.devices);
 
   const { nodeCount } = compiled;
   const system = createLinearizedFrequencySystem(compiled, options, dcSolution);
@@ -194,12 +194,20 @@ function assertSingleExcitationKind(compiled: CompiledCircuit): void {
   }
 }
 
-function assertNoiseDevicesSupported(devices: DeviceModel[]): void {
+export function assertSPNoiseDevicesSupported(devices: DeviceModel[]): void {
   for (const device of devices) {
     if (device instanceof Diode) {
-      if (!device.supportsNoise || (device.seriesResistanceParams.RS ?? 0) !== 0 ||
-          (device.seriesResistanceParams.RSW ?? 0) !== 0) {
-        throw new InvalidCircuitError(`.sp donoise does not support self-heating, RS or RSW for '${device.name}'`);
+      const rs = device.seriesResistanceParams.RS ?? 0;
+      const area = (device.instanceParams.AREA ?? 1) * (device.instanceParams.M ?? 1);
+      // The compiler emits <diode>.RS between the terminal and the diode's
+      // prime node only for expanded models. That resistor is already counted
+      // by resistorNoiseSources. Reject the folded form and RESMIN clamps.
+      const resistor = devices.find(candidate => candidate instanceof Resistor &&
+        candidate.name.toLowerCase() === `${device.name}.rs`.toLowerCase() && candidate.nodes[1] === device.nodes[0]);
+      if (!device.supportsNoise || (device.seriesResistanceParams.RSW ?? 0) !== 0 ||
+          (rs !== 0 && (!(rs > 0) || !(area > 0) || !(rs / area >= 1e-12) || !(resistor instanceof Resistor) ||
+            !Number.isFinite(resistor.conductance) || resistor.conductance <= 0))) {
+        throw new InvalidCircuitError(`.sp donoise does not support self-heating, RSW or unsafe/unexpanded RS for '${device.name}'`);
       }
       continue;
     }

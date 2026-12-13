@@ -18,7 +18,7 @@ import { transientStepCap } from './analysis/max-timestep.js';
 import { TransientOutputGrid, interpolateOutputValue } from './analysis/transient-output.js';
 import { buildACRHS, solveAC } from './analysis/ac.js';
 import { assertNoiseDevicesSupported, solveNoise } from './analysis/noise.js';
-import { solveSParameters } from './analysis/s-parameter.js';
+import { assertSPNoiseDevicesSupported, solveSParameters } from './analysis/s-parameter.js';
 import { solveTransferFunction } from './analysis/transfer-function.js';
 import { solvePoleZero } from './analysis/pole-zero.js';
 import { solveSensitivity } from './analysis/sensitivity.js';
@@ -311,6 +311,7 @@ function solveCompiledAnalyses(
         break;
       }
       case 'sp': {
+        if (analysis.noise) assertSPNoiseDevicesSupported(compiled.devices);
         const opts = resolveOptions(options);
         const { assembler: dcAsm } = solveDCOperatingPoint(
           compiled, opts, undefined, convergence, 'operating-point', guard,
