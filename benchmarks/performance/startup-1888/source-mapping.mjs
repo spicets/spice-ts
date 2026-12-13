@@ -15,7 +15,39 @@ export async function loadSourceMaps(pairs) {
       // Validate segment structure; Node's decoder silently accepts invalid characters.
       const vlq = '[g-z0-9+/]*[A-Za-f]';
       const segment = new RegExp(`^(?:${vlq})(?:(?:${vlq}){3}(?:${vlq})?)?$`);
-      if (payload.mappings.split(';').some(line => line && line.split(',').some(part => !segment.test(part)))) throw Error('invalid mappings');
+      const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+      let source = 0, originalLine = 0, originalColumn = 0, name = 0;
+      for (const line of payload.mappings.split(';')) {
+        let generatedColumn = 0;
+        if (!line) continue;
+        for (const part of line.split(',')) {
+          if (!segment.test(part)) throw Error('invalid mappings');
+          const values = [];
+          let value = 0, factor = 1;
+          for (const char of part) {
+            const digit = alphabet.indexOf(char);
+            value += (digit % 32) * factor;
+            if (!Number.isSafeInteger(value)) throw Error('invalid mappings');
+            if (digit >= 32) {
+              factor *= 32;
+              if (!Number.isSafeInteger(factor)) throw Error('invalid mappings');
+            } else {
+              values.push((value % 2 ? -1 : 1) * Math.floor(value / 2));
+              value = 0; factor = 1;
+            }
+          }
+          generatedColumn += values[0];
+          if (!Number.isSafeInteger(generatedColumn) || values[0] < 0) throw Error('invalid mappings');
+          if (values.length > 1) {
+            source += values[1]; originalLine += values[2]; originalColumn += values[3];
+            if (!Number.isSafeInteger(source) || source < 0 || source >= payload.sources.length || !Number.isSafeInteger(originalLine) || originalLine < 0 || !Number.isSafeInteger(originalColumn) || originalColumn < 0) throw Error('invalid mappings');
+            if (values.length === 5) {
+              name += values[4];
+              if (!Number.isSafeInteger(name) || name < 0 || name >= payload.names.length) throw Error('invalid mappings');
+            }
+          }
+        }
+      }
       // A trailing semicolon makes Node decode the final segment, including an
       // unmapped final segment. It does not add a generated mapping.
       const map = new SourceMap({ ...payload, mappings: payload.mappings + ';' });

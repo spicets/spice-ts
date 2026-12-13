@@ -49,6 +49,35 @@ test('missing and malformed explicit maps fail clearly; zero time has null cover
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
 
+test('CLI rejects semantically invalid mapping references and positions', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'source-map-indices-'));
+  try {
+    const js = join(dir, 'out.js'), map = join(dir, 'out.js.map'), input = join(dir, 'profile.json');
+    writeFileSync(input, JSON.stringify({nodes:[{id:1,callFrame:{functionName:'f',url:pathToFileURL(js).href,lineNumber:0,columnNumber:0}}],samples:[1],timeDeltas:[1]}));
+    for (const mappings of ['ACAA', 'ADAA', 'AAAAC', 'AAAAD', 'AADA', 'AAAD', 'D', 'AAAA,D', 'gggggggggggA']) {
+      writeFileSync(map, JSON.stringify({version:3,sources:['x.ts'],names:[],mappings}));
+      const result = spawnSync(process.execPath,[cli,'--map',js,map,input],{encoding:'utf8'});
+      assert.notEqual(result.status,0,`accepted ${mappings}`);
+      assert.match(result.stderr,/source map .*invalid mappings/);
+    }
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+test('CLI accepts valid cumulative source and name deltas across lines', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'source-map-deltas-'));
+  try {
+    const js = join(dir, 'out.js'), map = join(dir, 'out.js.map'), input = join(dir, 'profile.json');
+    writeFileSync(map, JSON.stringify({version:3,sources:['a.ts','b.ts'],names:['a','b'],mappings:'ACAAC;ADAAD'}));
+    const url = pathToFileURL(js).href;
+    writeFileSync(input, JSON.stringify({nodes:[0,1].map((lineNumber,i)=>({id:i+1,callFrame:{functionName:'f',url,lineNumber,columnNumber:0}})),samples:[1,2],timeDeltas:[1,1]}));
+    const result = spawnSync(process.execPath,[cli,'--map',js,map,input],{encoding:'utf8'});
+    assert.equal(result.status,0,result.stderr);
+    const summary = JSON.parse(result.stdout);
+    assert.equal(summary.mappingCoverage.mappedSampleCount,2);
+    assert.deepEqual(new Set(summary.mappedBuckets.map(b=>b.original.source)), new Set(['a.ts','b.ts'].map(s=>pathToFileURL(join(dir,s)).href)));
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
 test('mapped ordering is deterministic and unmapped final segments stay unmapped', () => {
   const dir = mkdtempSync(join(tmpdir(), 'source-map-last-'));
   try {
