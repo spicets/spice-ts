@@ -6,6 +6,7 @@ import { CCVS } from '../devices/ccvs.js';
 import { CurrentSource } from '../devices/current-source.js';
 import { Diode } from '../devices/diode.js';
 import { Inductor } from '../devices/inductor.js';
+import { JFET } from '../devices/jfet.js';
 import { MutualInductor } from '../devices/mutual-inductor.js';
 import { Resistor } from '../devices/resistor.js';
 import { VCCS } from '../devices/vccs.js';
@@ -41,12 +42,12 @@ type Matrix = ComplexValue[][];
  * port's outer terminals, i into the circuit) fill column k of A and B, and
  * `S = B A^-1`; Z and Y follow from S with the diagonal reference impedances.
  *
- * With `donoise`, each noisy resistor's thermal current noise and supported
- * diode's shot noise are propagated to
+ * With `donoise`, resistor thermal, diode shot and level-1 JFET channel
+ * thermal noise are propagated to
  * the port voltages and converted to port noise currents
  * `in_d = vn_d / z0_d + sum_s Y_ds vn_s`, accumulated into `Cy = sum in in^H`
  * (span.c / nevalsrc.c). Two-port circuits also get NF, SOpt, NFmin and Rn.
- * ngspice adds no SP-mode noise for flicker terms, so resistor and diode KF are ignored.
+ * ngspice adds no SP-mode noise for flicker terms, so KF is ignored.
  */
 export function solveSParameters(
   compiled: CompiledCircuit,
@@ -80,6 +81,16 @@ export function solveSParameters(
       negative: diode.nodes[1],
       powerDensity: 2 * ELEMENTARY_CHARGE * Math.abs(diode.noiseOperatingPoint(dcSolution, options.deviceGmin).current),
     })),
+    ...compiled.devices.filter((device): device is JFET => device instanceof JFET).map(device => {
+      const op = device.noiseOperatingPoint(dcSolution, options.deviceGmin);
+      // The returned gm uses the already AREA- and M-scaled BETA in params.
+      return {
+        positive: device.nodes[0],
+        negative: device.nodes[2],
+        powerDensity: 4 * NGSPICE_BOLTZMANN * (op.temperatureC + CELSIUS_TO_KELVIN)
+          * (2 / 3) * Math.abs(op.gm),
+      };
+    }),
   ] : [];
   const noiseKelvin = twoPortNoise ? circuitKelvin(compiled.devices) : 0;
 
@@ -196,6 +207,14 @@ function assertSingleExcitationKind(compiled: CompiledCircuit): void {
 
 export function assertSPNoiseDevicesSupported(devices: DeviceModel[]): void {
   for (const device of devices) {
+    if (device instanceof JFET) {
+      if (device.params.LEVEL !== 1 || device.params.RD !== 0 || device.params.RS !== 0 ||
+          !Number.isFinite(device.params.KF) || device.params.KF < 0 ||
+          !Number.isFinite(device.params.AF) || device.params.AF <= 0) {
+        throw new InvalidCircuitError(`.sp donoise requires a level-1 JFET with RD=RS=0 and valid KF/AF for '${device.name}'`);
+      }
+      continue;
+    }
     if (device instanceof Diode) {
       const rs = device.seriesResistanceParams.RS ?? 0;
       const area = (device.instanceParams.AREA ?? 1) * (device.instanceParams.M ?? 1);
@@ -213,7 +232,7 @@ export function assertSPNoiseDevicesSupported(devices: DeviceModel[]): void {
     }
     if (!SP_NOISE_DEVICES.some(kind => device instanceof kind)) {
       throw new InvalidCircuitError(
-        `.sp donoise only supports resistor thermal and bounded diode shot noise; '${device.name}' has unsupported S-parameter noise`,
+        `.sp donoise only supports resistor, bounded diode and level-1 JFET noise; '${device.name}' has unsupported S-parameter noise`,
       );
     }
   }
