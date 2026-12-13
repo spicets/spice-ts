@@ -74,9 +74,14 @@ describe('diode instance temperature (#1397)', () => {
     await expect(simulate(input)).rejects.toBeInstanceOf(InvalidCircuitError);
   });
 
-  it('runs the unchanged corpus-f diode-soa-simple DC sweep', async () => {
+  it('runs the unchanged (rejects unsupported settype) corpus-f diode-soa-simple DC sweep', async () => {
     const input = readFileSync(new URL('../../../../benchmarks/corpus/corpus-f/fixtures/examples/soa/diode-soa-simple.cir', import.meta.url), 'utf8');
-    const result = await simulate(input);
+    await expect(simulate(input)).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTROL_COMMAND', command: 'settype' });
+  }, 30_000);
+
+  it('runs the fixture without unsupported settype corpus-f diode-soa-simple DC sweep', async () => {
+    const input = readFileSync(new URL('../../../../benchmarks/corpus/corpus-f/fixtures/examples/soa/diode-soa-simple.cir', import.meta.url), 'utf8');
+    const result = await simulate(input.replace(/^\s*settype\s+(?:impedance|temperature|temp-sweep|decibel|phase)\b[^\r\n]*/gim, ''));
     const sweep = result.dcSweep!;
     expect(sweep.current('v1')).toHaveLength(100);
     expect(sweep.current('v1').every(Number.isFinite)).toBe(true);

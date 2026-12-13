@@ -79,10 +79,15 @@ echo $&a $&b $&c $&d $&f $&n
     expect(output).toEqual(['sp1', 'sp2 const sp1 sp2']);
   });
 
-  it('makes the vectors of a deck .sp run readable as s_1_1 (Tschebyschef-LP.cir)', async () => {
+  it('rejects unsupported settype in the unchanged deck as s_1_1 (Tschebyschef-LP.cir)', async () => {
+    const deck = fixture('examples/rf/sp/Tschebyschef-LP.cir');
+    await expect(simulate(deck)).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTROL_COMMAND', command: 'settype' });
+  }, 30_000);
+
+  it('makes the vectors of a deck without unsupported settype readable as s_1_1 (Tschebyschef-LP.cir)', async () => {
     const deck = fixture('examples/rf/sp/Tschebyschef-LP.cir');
     // A replacer function: `$&` in a replacement string would insert the match.
-    const result = await simulate(deck.replace(/\.endc/i, () => 'set numdgt=17\nlet m = S11db[0]\necho $curplot $&m\n.endc'));
+    const result = await simulate(deck.replace(/^\s*settype\s+(?:decibel|phase)\b[^\r\n]*/gim, '').replace(/\.endc/i, () => 'set numdgt=17\nlet m = S11db[0]\necho $curplot $&m\n.endc'));
     const s11 = result.sParameters!.vector('S_1_1')[0];
     const [plot, value] = result.control!.output[0].split(' ');
     expect(plot).toBe('sp1');

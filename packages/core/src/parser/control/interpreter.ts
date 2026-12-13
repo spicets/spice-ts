@@ -446,6 +446,7 @@ class ControlInterpreter {
       case 'fourier': return this.fourier(rest, line);
       case 'wrs2p': return this.wrs2p(rest, line);
       case 'write': return this.writeRaw(rest, line);
+      case 'settype': return this.settype(rest, line);
       case 'wrdata': return this.wrdata(rest, line);
       case 'eprint': case 'edisplay':
         this.output.push(...eventOutput(name, rest, this.runs, line));
@@ -477,13 +478,26 @@ class ControlInterpreter {
         throw new QuitSignal(status, line);
       }
       default:
-        // Output-only commands (print, plot, write, wrdata, settype, rusage, ...).
+        // Output-only commands (print, plot, write, wrdata, rusage, ...).
         return;
     }
   }
 
   // -------------------------------------------------------------------------
   // Commands
+
+  private settype(rest: string, line: ControlSourceLine): void {
+    const [rawType, ...names] = splitWords(rest);
+    if (!rawType || !names.length) {
+      throw new ControlScriptError('settype needs a type and vectors', line.lineNumber, line.text);
+    }
+    const type = rawType.toLowerCase();
+    if (type !== 'voltage' && type !== 'current' && type !== 'notype') {
+      throw new UnsupportedControlCommandError('settype', `vector type '${rawType}' is not supported`, line.lineNumber, line.text);
+    }
+    const vectors = names.map(name => this.vector(name, line));
+    for (const vector of vectors) vector.type = type;
+  }
 
   private wrdata(rest: string, line: ControlSourceLine): void {
     if (this.variables.has('appendwrite')) {
@@ -526,7 +540,11 @@ class ControlInterpreter {
       `Title: ${this.current.title}`, `Plotname: ${this.current.name}`,
       `Flags: ${complex ? 'complex' : 'real'}`, `No. Variables: ${vectors.length}`,
       `No. Points: ${scale.re.length}`, 'Variables:',
-      ...vectors.map((vector, index) => `\t${index}\t${vector.name}\tnotype`), 'Values:',
+      ...vectors.map((vector, index) => {
+        const prefix = vector.type === 'voltage' ? 'v' : vector.type === 'current' ? 'i' : undefined;
+        const name = prefix && !vector.name.startsWith(`${prefix}(`) ? `${prefix}(${vector.name})` : vector.name;
+        return `\t${index}\t${name}\t${vector.type ?? 'notype'}`;
+      }), 'Values:',
     ];
     for (let sample = 0; sample < scale.re.length; sample++) {
       for (let index = 0; index < vectors.length; index++) {

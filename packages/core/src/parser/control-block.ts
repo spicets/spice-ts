@@ -18,7 +18,7 @@ import type { ControlScript } from './control/script.js';
  * control commands and the dot cards, so one result field holds one analysis.
  */
 const LOWERED_OUTPUT_COMMANDS = new Set([
-  'asciiplot', 'display', 'echo', 'exit', 'listing', 'plot', 'print', 'quit', 'rusage', 'settype',
+  'asciiplot', 'display', 'echo', 'exit', 'listing', 'plot', 'print', 'quit', 'rusage',
 ]);
 
 const LOWERED_ANALYSIS_COMMANDS = new Map([

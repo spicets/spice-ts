@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { simulate } from '../../simulate.js';
+
+// Self-authored MIT deck, also suitable for ngspice-47.
+const deck = (commands: string) => `settype vectors
+V1 in 0 dc 1 ac 1
+R1 in 0 1k
+.control
+${commands}
+.endc
+.end`;
+
+describe('settype raw metadata', () => {
+  it('exports selected vectors with their assigned types and values', async () => {
+    const result = await simulate(deck(`let a = vector(3) + 1
+let b = vector(3) + 2
+settype voltage a
+settype current b
+write selected.raw a b`));
+    const raw = result.control!.files![0].contents;
+    const variables = raw.split('Variables:\n')[1].split('Values:')[0].trim().split('\n').map(line => line.trim().split(/\s+/).slice(1));
+    const values = raw.split('Values:\n')[1].trim().split('\n').map(line => Number(line.trim().split(/\s+/).at(-1)));
+    expect(variables).toEqual([['v(a)', 'voltage'], ['i(b)', 'current']]);
+    expect(values).toEqual([1, 2, 2, 3, 3, 4]);
+    expect(raw).toContain('Flags: real');
+  });
+
+  it('retypes multiple case-insensitive names without changing copied source vectors', async () => {
+    const result = await simulate(deck(`setplot new
+let a = vector(3) + 1
+let b = a
+let zed = a
+settype VOLTAGE A B
+settype CURRENT b
+settype NOTYPE a
+write all.raw all
+write selected.raw a b zed`));
+    const [all, selected] = result.control!.files!.map(file => file.contents);
+    for (const raw of [all, selected]) {
+      expect(raw).toContain('\ta\tnotype');
+      expect(raw).toContain('\ti(b)\tcurrent');
+      expect(raw).toContain('\tzed\tnotype');
+      expect(raw).toContain('Flags: real');
+    }
+    expect(selected).toMatch(/0\t1\n\t1\n\t1/);
+    expect(selected).toMatch(/2\t3\n\t3\n\t3/);
+  });
+
+  it('preserves complex samples and vector types through explicit export', async () => {
+    const result = await simulate(deck(`ac lin 3 100 300
+let custom = v(in) * (1,2)
+settype voltage custom
+write complex.raw custom`));
+    const raw = result.control!.files![0].contents;
+    expect(raw).toContain('Flags: complex');
+    expect(raw).toContain('\tv(custom)\tvoltage');
+    expect(raw).toContain('\t1,2');
+  });
+
+  it.each(['settype', 'settype voltage', 'settype voltage missing'])('rejects invalid input %s', async command => {
+    await expect(simulate(deck(`op\nlet probe = 1\n${command}`))).rejects.toMatchObject({ code: 'CONTROL_SCRIPT_ERROR' });
+  });
+
+  it('does not elide unsupported or malformed settype in simple scripts', async () => {
+    await expect(simulate(deck('op\nsettype temperature v(in)'))).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTROL_COMMAND', command: 'settype' });
+    await expect(simulate(deck('op\nsettype voltage'))).rejects.toMatchObject({ code: 'CONTROL_SCRIPT_ERROR' });
+  });
+
+  it('reports unsupported types instead of silently assigning notype', async () => {
+    await expect(simulate(deck('let a = 1\nsettype frequency a'))).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTROL_COMMAND' });
+  });
+});

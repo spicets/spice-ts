@@ -22,8 +22,13 @@ describe('VBIC resistor temperature exponents (#1526)', () => {
     const mapped = resolveVBICTemperature(params, 85);
     for (const name of names) expect(mapped[name]).toBeCloseTo(10 * ((85 + 273.15) / (27 + 273.15)) ** -2, 12);
   });
-  it('runs the unchanged public deck with resistor exponents, activation energies and zero HRCF', async () => {
+  it('runs the unchanged (rejects unsupported settype) public deck with resistor exponents, activation energies and zero HRCF', async () => {
     const deck = readFileSync(new URL('../../../../benchmarks/corpus/corpus-f/fixtures/examples/vbic/vbic99_tran.sp', import.meta.url), 'utf8');
-    expect((await simulate(deck)).transient!.time.length).toBeGreaterThan(1);
+    await expect(simulate(deck)).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTROL_COMMAND', command: 'settype' });
+  }, 30_000);
+
+  it('runs the fixture without unsupported settype public deck with resistor exponents, activation energies and zero HRCF', async () => {
+    const deck = readFileSync(new URL('../../../../benchmarks/corpus/corpus-f/fixtures/examples/vbic/vbic99_tran.sp', import.meta.url), 'utf8');
+    expect((await simulate(deck.replace(/^\s*settype\s+(?:impedance|temperature|temp-sweep|decibel|phase)\b[^\r\n]*/gim, ''))).transient!.time.length).toBeGreaterThan(1);
   }, 30_000);
 });

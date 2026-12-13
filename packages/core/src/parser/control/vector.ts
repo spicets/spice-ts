@@ -8,6 +8,8 @@
 export interface ControlVector {
   /** Vector name, lower-cased (ngspice names are case-insensitive). */
   name: string;
+  /** Explicit control-language type for raw export. */
+  type?: 'voltage' | 'current' | 'notype';
   /** Real parts. */
   re: Float64Array;
   /** Imaginary parts, present only for complex vectors. */
@@ -49,6 +51,7 @@ export function renamed(vector: ControlVector, name: string): ControlVector {
   return {
     name: name.toLowerCase(),
     re: Float64Array.from(vector.re),
+    ...(vector.type ? { type: vector.type } : {}),
     ...(vector.im ? { im: Float64Array.from(vector.im) } : {}),
     ...(vector.scale ? { scale: vector.scale } : {}),
     ...(vector.dims ? { dims: [...vector.dims] } : {}),

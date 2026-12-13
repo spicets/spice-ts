@@ -36,9 +36,14 @@ describe('alterparam and reset (#1180)', () => {
     expect(current[2]).toBeCloseTo(-(1 / 13 + 1 / 15 + 1 / 17), 14);
   });
 
-  it('runs all 19 operating points of unchanged loop-param.cir', async () => {
+  it('runs all 19 operating points of unchanged (rejects unsupported settype) loop-param.cir', async () => {
     const text = readFileSync(resolve('../../benchmarks/corpus/corpus-f/fixtures/examples/loops/loop-param.cir'), 'utf8');
-    const runs = (await simulate(text)).control!.runs;
+    await expect(simulate(text)).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTROL_COMMAND', command: 'settype' });
+  }, 30_000);
+
+  it('runs all 19 operating points of fixture without unsupported settype loop-param.cir', async () => {
+    const text = readFileSync(resolve('../../benchmarks/corpus/corpus-f/fixtures/examples/loops/loop-param.cir'), 'utf8');
+    const runs = (await simulate(text.replace(/^\s*settype\s+(?:impedance|temperature|temp-sweep|decibel|phase)\b[^\r\n]*/gim, ''))).control!.runs;
     expect(runs).toHaveLength(19);
     for (const [index, run] of runs.entries()) {
       expect(run.result.dc!.voltage('n1')).toBeCloseTo(1000 / (2000 - 50 * index), 14);
