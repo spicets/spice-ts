@@ -83,6 +83,38 @@ test('spice-ts workers never inherit parent loader arguments', () => {
   }
 });
 
+test('opt-in plain Node worker reports four phases without changing execution', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'release-phase-test-'));
+  try {
+    const adapter = prepareAdapter(dir);
+    const job = { input: Buffer.from('resistor\nV1 in 0 1\nR1 in 0 1k\n.op\n.end\n'), circuit: { analyses: ['op'] } as ClassicCircuit,
+      engine: 'candidate' as const, coreModule: pathToFileURL(resolve('packages/core/dist/index.js')).href };
+    const ordinary = bounded(job, dir, 30000, adapter);
+    const measured = bounded({ ...job, phases: true }, dir, 30000, adapter);
+    assert.deepEqual(measured.execution, ordinary.execution);
+    assert.equal(ordinary.phases, undefined);
+    assert.deepEqual(Object.keys(measured.phases!).sort(), ['importMs', 'mapMs', 'parseMs', 'simulateMs']);
+    for (const value of Object.values(measured.phases!)) assert.ok(Number.isFinite(value) && value >= 0);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('opt-in rejects missing or malformed phase receipts and preserves worker errors', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'release-invalid-phase-'));
+  try {
+    const job = { input: Buffer.from('deck'), circuit: { analyses: ['op'] } as ClassicCircuit,
+      engine: 'candidate' as const, coreModule: 'unused', phases: true };
+    for (const emitted of [[], [['importMs', -1], ['parseMs', 1], ['simulateMs', 1], ['mapMs', 1]],
+      [['importMs', null], ['parseMs', 1], ['simulateMs', 1], ['mapMs', 1]]]) {
+      const adapter = join(dir, 'fake.mjs');
+      writeFileSync(adapter, `export async function runNativeSpiceTs(a, b, options) { for (const [k,v] of ${JSON.stringify(emitted)}) options.phaseObserver(k,v); return {status: 'failed', convergence: 'not-run', analyses: [], error: 'original error'} }`);
+      const result = bounded(job, dir, 30000, adapter);
+      assert.equal(result.execution.status, 'failed');
+      assert.match(result.execution.error!, /invalid phase receipt/);
+      assert.match(result.execution.error!, /original error/);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('plain Node worker returns the existing adapter result and reports child failure', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'release-worker-test-'));
   try {

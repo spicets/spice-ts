@@ -57,8 +57,9 @@ type Engine = 'baseline' | 'candidate' | 'ngspice';
 export function roundOrder(round: number): Engine[] {
   return round % 2 ? ['ngspice', 'candidate', 'baseline'] : ['baseline', 'candidate', 'ngspice'];
 }
-interface Job { input: Buffer; circuit: ClassicCircuit; engine: Engine; coreModule?: string }
-interface Receipt { execution: EngineExecution; runtimeMs: number; wallMs: number }
+interface Job { input: Buffer; circuit: ClassicCircuit; engine: Engine; coreModule?: string; phases?: boolean }
+interface Phases { importMs: number; parseMs: number; simulateMs: number; mapMs: number }
+interface Receipt { execution: EngineExecution; runtimeMs: number; wallMs: number; phases?: Phases }
 type Summary = ReturnType<typeof summarize> & { runtimeMs: number; wallMs: number };
 interface ReferenceSummary { status: EngineExecution['status']; error?: string; runtimeMs: number; wallMs: number }
 interface Runs { baseline: Summary; candidate: Summary; ngspice: ReferenceSummary }
@@ -124,13 +125,14 @@ export function prepareAdapter(directory: string): string {
   return outfile;
 }
 
-export function bounded(job: Job, directory: string, timeoutMs: number, adapter: string): Receipt {
+export function bounded(job: Job, directory: string, timeoutMs: number, adapter: string, loader?: string): Receipt {
   const inputPath = join(directory, 'job.v8');
   const outputPath = join(directory, 'result.v8');
   writeFileSync(inputPath, serialize(job));
   rmSync(outputPath, { force: true });
   const start = performance.now();
-  const result = spawnSync(process.execPath, workerArguments(job.engine, inputPath, outputPath, adapter), {
+  const args = workerArguments(job.engine, inputPath, outputPath, adapter);
+  const result = spawnSync(process.execPath, loader ? ['--import', loader, ...args] : args, {
     cwd: root, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 1024 * 1024,
     env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=4096' },
   });
@@ -142,6 +144,10 @@ export function bounded(job: Job, directory: string, timeoutMs: number, adapter:
         || !['success', 'failed', 'unsupported'].includes(receipt.execution.status)
         || !['converged', 'failed', 'not-run'].includes(receipt.execution.convergence)
         || !Array.isArray(receipt.execution.analyses)) throw new Error('invalid worker receipt');
+      if (job.phases && (!receipt.phases || ['importMs', 'parseMs', 'simulateMs', 'mapMs'].some(key =>
+        !Number.isFinite(receipt.phases[key]) || receipt.phases[key] < 0))) {
+        throw new Error(`invalid phase receipt${receipt.execution.error ? `: ${receipt.execution.error}` : ''}`);
+      }
       return { ...receipt, wallMs };
     } catch (error) {
       return { runtimeMs: wallMs, wallMs, execution: { status: 'failed', convergence: 'failed', analyses: [],
