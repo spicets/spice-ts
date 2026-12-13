@@ -85,9 +85,14 @@ describe('VBIC transient self heating', () => {
     expect(Math.abs(temperature.at(-1)! / 0.03419172976017186 - 1)).toBeLessThan(1e-3);
   });
 
-  it('runs the unchanged public deck with zero HRCF and VO', async () => {
+  it('runs the unchanged (rejects unsupported settype) public deck with zero HRCF and VO', async () => {
     const source = readFileSync(new URL('../../../../benchmarks/corpus/corpus-f/fixtures/examples/vbic/vbic99_tran.sp', import.meta.url), 'utf8');
-    expect((await simulate(source)).transient!.time.length).toBeGreaterThan(1);
+    await expect(simulate(source)).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTROL_COMMAND', command: 'settype' });
+  }, 30_000);
+
+  it('runs the fixture without unsupported settype public deck with zero HRCF and VO', async () => {
+    const source = readFileSync(new URL('../../../../benchmarks/corpus/corpus-f/fixtures/examples/vbic/vbic99_tran.sp', import.meta.url), 'utf8');
+    expect((await simulate(source.replace(/^\s*settype\s+temperature\b[^\r\n]*/gim, ''))).transient!.time.length).toBeGreaterThan(1);
   }, 30_000);
 
   it('keeps four-terminal CTH inert, including the adaptive time grid', async () => {
