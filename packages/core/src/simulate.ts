@@ -6,7 +6,7 @@ import { parse, parseAsync, parseControlAnalysisCard, parseControlOptions } from
 import type { AnalysisDirective, PoleZeroAnalysis } from './types.js';
 import type { ControlScript } from './parser/control/script.js';
 import type { ControlSourceLine } from './parser/control/source.js';
-import { runControlScript, type ControlHost, type ControlHostRun } from './parser/control/interpreter.js';
+import type { ControlHost, ControlHostRun } from './parser/control/interpreter.js';
 import { ControlScriptError, UnsupportedControlCommandError } from './parser/control/errors.js';
 import { controlOperatingState, deviceOutputVector, savedCurrentVectors, type ControlOperatingState } from './control-device-output.js';
 import type { ConvergenceTelemetry, SimulationOptions, SimulationWarning, TransientStep, ACPoint } from './types.js';
@@ -379,13 +379,14 @@ const ANALYSIS_RESULT_FIELDS = [
  * field holds the latest run of its analysis type; `result.control.runs` keeps
  * every script run.
  */
-function simulateControlScript(
+async function simulateControlScript(
   circuit: Circuit,
   script: ControlScript,
   options: SimulationOptions | undefined,
   guard: ProtocolExecutionGuard | undefined,
   measures: readonly MeasureCard[],
-): SimulationResult {
+): Promise<SimulationResult> {
+  const { runControlScript } = await import('./parser/control/interpreter.js');
   const warnings: SimulationWarning[] = parseWarnings(circuit);
   const convergence = createConvergenceTelemetry();
   const measureValues = new Map<string, number>();
