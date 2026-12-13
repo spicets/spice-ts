@@ -184,9 +184,9 @@ export async function simulate(
   });
   const solvers: DeferredSolvers = {
     noise: compiled.analyses.some(analysis => analysis.type === 'noise')
-      ? await import('./analysis/noise.js') : undefined,
+      ? await loadNoise() : undefined,
     sp: compiled.analyses.some(analysis => analysis.type === 'sp')
-      ? await import('./analysis/s-parameter.js') : undefined,
+      ? await loadSP() : undefined,
     sensitivity: compiled.analyses.some(analysis => analysis.type === 'sens')
       ? (await import('./analysis/sensitivity.js')).solveSensitivity : undefined,
     poleZero: compiled.poleZeroAnalyses.length
@@ -211,11 +211,25 @@ function warnUnmeasuredAnalyses(
   }
 }
 
-/**
- * Solve every analysis of a compiled circuit into one result. `.meas` cards
- * are evaluated after each tran/ac/dc analysis, as ngspice's dosim() calls
- * do_measure(); `measureValues` is ngspice's dictionary of earlier results.
- */
+// Source runners may execute this module as CommonJS while import() uses a
+// separate ESM module graph. Prefer the same graph when an unbundled module is
+// resolvable; bundled artifacts have no analysis/*.js files and use import().
+function sourceRequire(path: string): unknown {
+  if (typeof require !== 'function' || typeof require.resolve !== 'function') return undefined;
+  try { require.resolve(path); } catch { return undefined; }
+  return require(path) as unknown;
+}
+
+async function loadNoise(): Promise<typeof import('./analysis/noise.js')> {
+  return sourceRequire('./analysis/noise.js') as typeof import('./analysis/noise.js') | undefined
+    ?? import('./analysis/noise.js');
+}
+
+async function loadSP(): Promise<typeof import('./analysis/s-parameter.js')> {
+  return sourceRequire('./analysis/s-parameter.js') as typeof import('./analysis/s-parameter.js') | undefined
+    ?? import('./analysis/s-parameter.js');
+}
+
 type DeferredSolvers = {
   noise?: typeof import('./analysis/noise.js');
   sp?: typeof import('./analysis/s-parameter.js');
@@ -223,6 +237,11 @@ type DeferredSolvers = {
   poleZero?: typeof import('./analysis/pole-zero.js').solvePoleZero;
 };
 
+/**
+ * Solve every analysis of a compiled circuit into one result. `.meas` cards
+ * are evaluated after each tran/ac/dc analysis, as ngspice's dosim() calls
+ * do_measure(); `measureValues` is ngspice's dictionary of earlier results.
+ */
 function solveCompiledAnalyses(
   circuit: Circuit,
   compiled: CompiledCircuit,
@@ -405,8 +424,8 @@ async function simulateControlScript(
   const { runControlScript } = await import('./parser/control/interpreter.js');
   // ControlHost callbacks are synchronous and can request either analysis dynamically.
   const solvers: DeferredSolvers = {
-    noise: await import('./analysis/noise.js'),
-    sp: await import('./analysis/s-parameter.js'),
+    noise: await loadNoise(),
+    sp: await loadSP(),
     sensitivity: (await import('./analysis/sensitivity.js')).solveSensitivity,
     poleZero: (await import('./analysis/pole-zero.js')).solvePoleZero,
   };
