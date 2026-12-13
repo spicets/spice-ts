@@ -95,6 +95,7 @@ export interface FixtureOutcome {
   id: string;
   sourcePath: string;
   sha256: string;
+  executionSha256?: string;
   analyses: string[];
   unmappedAnalyses: string[];
   /** Fixtures of other public corpora with the same file name (upstream variants, different bytes). */
@@ -408,7 +409,7 @@ export function referenceSelection(execution: Pick<EngineExecution, 'analyses'>)
 export async function runFixture(
   circuit: CorpusFCircuit,
   reference: (input: Buffer, circuit: CorpusFCircuit, select: ReferenceSelection) => Promise<ReferenceRun<EngineExecution | PackedExecution>> = runNgspicePacked,
-  options: { fineReference?: boolean } = {},
+  options: { fineReference?: boolean; stageInput?: (input: Buffer) => Buffer; simulate?: typeof runBoundedSimulatePacked } = {},
 ): Promise<FixtureOutcome> {
   // The ingestion manifest preserves the historical batch-only classification.
   // Promote SP at execution time now that both adapters compare complex vectors.
@@ -419,8 +420,9 @@ export async function runFixture(
       unmappedAnalyses: circuit.unmappedAnalyses.filter(type => type !== 'sp'),
     };
   }
-  const input = await readFile(resolve(circuit.localPath));
-  if (sha256(input) !== circuit.sha256) throw new Error(`${circuit.id}: fixture SHA-256 mismatch`);
+  const original = await readFile(resolve(circuit.localPath));
+  if (sha256(original) !== circuit.sha256) throw new Error(`${circuit.id}: fixture SHA-256 mismatch`);
+  const input = options.stageInput ? options.stageInput(original) : original;
   // Older manifests predate batch S-parameter/sensitivity support. Promote declarations without
   // rewriting the ingested corpus identity or changing the bytes sent to either engine.
   circuit = {
@@ -431,7 +433,7 @@ export async function runFixture(
   // spice-ts runs first so a reference reader may keep only the signals that can be compared
   // (#694): compareExecutions scores common signals only, so the outcome is the same either way.
   // Both engines stay packed; the metric sees per-sample objects one bounded batch at a time (#839).
-  const spiceTs = { execution: await runBoundedSimulatePacked(input, asClassic(circuit)) };
+  const spiceTs = { execution: await (options.simulate ?? runBoundedSimulatePacked)(input, asClassic(circuit)) };
   let spiceTsView = lazyExecution(spiceTs.execution);
   const ngspice = await reference(input, circuit, referenceSelection(spiceTsView));
   const ngspiceExecution = asPacked(ngspice.execution);
@@ -473,6 +475,7 @@ export async function runFixture(
     }),
     gapBucket: gapBucket(spiceTsError, spiceTsStatus) ?? null,
   };
+  if (options.stageInput) result.executionSha256 = sha256(input);
   if (ngspice.firstErrorLine) result.ngspice.firstErrorLine = ngspice.firstErrorLine;
   if (ngspice.note) result.ngspice.note = ngspice.note;
   if (spiceTsError) result.spiceTs.firstErrorLine = spiceTsError;
