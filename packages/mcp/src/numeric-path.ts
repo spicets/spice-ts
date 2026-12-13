@@ -10,6 +10,7 @@ export const numericPathKey = (path: string): string => {
 
 /** Canonicalize the field written by legacy component/source selectors. */
 export function legacyTargetKey(name: string, selector: string): string {
+  if (!/^[A-Za-z_][\w.:-]*$/.test(name)) return invalid(`Invalid legacy target name: ${name}`);
   const fields: Record<string, string> = {
     value: ({ r: 'resistance', c: 'capacitance', l: 'inductance', v: 'dc', i: 'dc' } as Record<string, string>)[name[0].toLowerCase()],
     component: ({ r: 'resistance', c: 'capacitance', l: 'inductance' } as Record<string, string>)[name[0].toLowerCase()],
@@ -30,6 +31,10 @@ export function numericPath(request: SimulationRequestV1, path: string, value?: 
   if (parts.length < 3 || parts.length > 8 || !/^[A-Za-z_][\w.:-]*$/.test(parts[0]) || forbidden.has(parts[0]) || parts[1] !== 'params' ||
       parts.slice(2).some(p => !/^(?:[A-Za-z_]\w*|0|[1-9]\d*)$/.test(p) || forbidden.has(p))) invalid(`Unsafe numeric parameter path: ${path}`);
   if (request.input.format !== 'spice-ts') return invalid('Numeric paths require native spice-ts JSON input');
+  const sourceSweep = request.input.document?.sourceSweep;
+  if (typeof sourceSweep?.source === 'string' && sourceSweep.source.toLowerCase() === parts[0].toLowerCase() && parts.length === 3 && parts[2] === 'dc') {
+    return invalid(`Numeric parameter path conflicts with source sweep: ${path}`);
+  }
   const components = request.input.document?.circuit?.components;
   if (!Array.isArray(components) || components.some(c => c === null || typeof c !== 'object' || Array.isArray(c))) return invalid('Expected native circuit components');
   const matches = components.filter(c => typeof c.name === 'string' && c.name.toLowerCase() === parts[0].toLowerCase());

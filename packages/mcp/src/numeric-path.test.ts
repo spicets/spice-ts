@@ -10,6 +10,19 @@ const request = { apiVersion: '1', input: { format: 'spice-ts', document: { form
 const measurement = { kind: 'at', signal: 'v(out)', analysis: 0, at: 0 };
 
 describe('native numeric parameter paths', () => {
+  it('rejects a Monte Carlo path overwritten by a source sweep but permits a disjoint path', async () => {
+    const swept = { ...request, input: { ...request.input, document: { ...request.input.document, sourceSweep: { source: 'V1', values: [10, 20] } } } };
+    const run = (element: string) => executeTool('spice_monte_carlo', { request: swept, runs: 2, seed: 1, tolerances: [{ element, quantity: 'path', sigma: 0.1, distribution: 'uniform' }], measurements: [{ ...measurement, step: 0 }] });
+    const conflict = await run('v1/params/dc');
+    expect(conflict).toMatchObject({ isError: true, structuredContent: { error: { code: 'INVALID_REQUEST', phase: 'validation' } } });
+    const distinct = await run('r2/params/resistance');
+    expect(distinct.isError, JSON.stringify(distinct.structuredContent)).not.toBe(true);
+    expect(distinct).toMatchObject({ structuredContent: { statistics: [{ count: 2 }] } });
+  });
+  it('reports an empty legacy component name as a validation error even with paths present', async () => {
+    const result = await executeTool('spice_corners', { request, measurement, corners: [{ name: 'invalid', paths: {}, components: { '': 1000 } }] });
+    expect(result).toMatchObject({ structuredContent: { corners: [{ status: 'failed', error: { code: 'INVALID_REQUEST', phase: 'validation' } }] } });
+  });
   it('rejects source aliases while permitting an unrelated override', async () => {
     const result = await executeTool('spice_corners', { request, measurement, corners: [
       { name: 'overlap', paths: { 'v1/params/dc': 8 }, sources: { V1: 9 } },
