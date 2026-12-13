@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import { SourceMap } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -8,9 +8,16 @@ export async function loadSourceMaps(pairs) {
   const maps = new Map();
   for (const [js, path] of pairs) {
     const key = pathToFileURL(resolve(js)).href;
-    if (maps.has(key)) throw Error(`duplicate map for ${js}`);
     try {
+      // Profiles normally use real paths, but callers may pass a symlink.
+      // Preserve the lexical URL too, including for not-yet-built scripts.
+      let canonical;
+      try { canonical = pathToFileURL(await realpath(resolve(js))).href; }
+      catch (error) { if (error.code !== 'ENOENT') throw error; }
+      const keys = new Set([key, ...(canonical ? [canonical] : [])]);
+      if ([...keys].some(alias => maps.has(alias))) throw Error(`duplicate map for ${js}`);
       const payload = JSON.parse(await readFile(path, 'utf8'));
+      if ('sections' in payload) throw Error('indexed source maps are unsupported');
       if (payload.version !== 3 || !Array.isArray(payload.sources) || !payload.sources.every(s => typeof s === 'string') || !Array.isArray(payload.names) || !payload.names.every(s => typeof s === 'string') || typeof payload.mappings !== 'string' || (payload.sourceRoot !== undefined && typeof payload.sourceRoot !== 'string')) throw Error('invalid source map fields');
       // Validate segment structure; Node's decoder silently accepts invalid characters.
       const vlq = '[g-z0-9+/]*[A-Za-f]';
@@ -27,11 +34,13 @@ export async function loadSourceMaps(pairs) {
           for (const char of part) {
             const digit = alphabet.indexOf(char);
             value += (digit % 32) * factor;
-            if (!Number.isSafeInteger(value)) throw Error('invalid mappings');
+            // Node's SourceMap uses 32-bit bitwise decoding, not JS safe integers.
+            if (value > 0x7fffffff || factor > 0x40000000) throw Error('invalid mappings');
             if (digit >= 32) {
               factor *= 32;
               if (!Number.isSafeInteger(factor)) throw Error('invalid mappings');
             } else {
+              if (value === 1) throw Error('invalid mappings'); // negative zero differs in Node
               values.push((value % 2 ? -1 : 1) * Math.floor(value / 2));
               value = 0; factor = 1;
             }
@@ -51,7 +60,8 @@ export async function loadSourceMaps(pairs) {
       // A trailing semicolon makes Node decode the final segment, including an
       // unmapped final segment. It does not add a generated mapping.
       const map = new SourceMap({ ...payload, mappings: payload.mappings + ';' });
-      maps.set(key, { map, base: pathToFileURL(resolve(path)).href, root: payload.sourceRoot || '' });
+      const entry = { map, base: pathToFileURL(resolve(path)).href, root: payload.sourceRoot || '' };
+      for (const alias of keys) maps.set(alias, entry);
     } catch (error) { throw Error(`source map ${path}: ${error.message}`); }
   }
   return maps;

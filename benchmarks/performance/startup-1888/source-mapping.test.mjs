@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, symlinkSync, realpathSync } from 'node:fs';
+import { loadSourceMaps, mapFrame } from './source-mapping.mjs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -75,6 +76,38 @@ test('CLI accepts valid cumulative source and name deltas across lines', () => {
     const summary = JSON.parse(result.stdout);
     assert.equal(summary.mappingCoverage.mappedSampleCount,2);
     assert.deepEqual(new Set(summary.mappedBuckets.map(b=>b.original.source)), new Set(['a.ts','b.ts'].map(s=>pathToFileURL(join(dir,s)).href)));
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+for (const [label, invalid] of [
+  ['overflow', { mappings: 'AAAggggggE' }],
+  ['negative zero', { mappings: 'ABAA' }],
+  ['indexed map', { sections: [{ offset: { line: 0, column: 0 }, map: { version:3, sources:['x.ts'], names:[], mappings:'ACAA' } }] }],
+]) test(`rejects ${label}`, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'source-map-invalid-'));
+  try {
+    const js = join(dir, 'out.js'), map = join(dir, 'out.js.map');
+    const base = { version: 3, sources: ['x.ts'], names: [], mappings: 'AAAA' };
+    writeFileSync(map, JSON.stringify({ ...base, ...invalid }));
+    await assert.rejects(loadSourceMaps([[js, map]]), /source map/);
+    writeFileSync(map, JSON.stringify(base));
+    const maps = await loadSourceMaps([[js, map]]);
+    assert.equal(mapFrame({url:pathToFileURL(js).href,lineNumber:0,columnNumber:0}, maps).columnNumber, 0);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+test('maps lexical and canonical script URLs and rejects alias collisions', async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'source-map-symlink-')));
+  try {
+    const real = join(dir, 'real.mjs'), link = join(dir, 'link.mjs'), map = join(dir, 'out.map');
+    writeFileSync(real, ''); symlinkSync(real, link);
+    writeFileSync(map, JSON.stringify({version:3,sources:['x.ts'],names:[],mappings:'AAAA'}));
+    const maps = await loadSourceMaps([[link,map]]);
+    for (const js of [real, link]) {
+      assert.equal(mapFrame({url:pathToFileURL(js).href,lineNumber:0,columnNumber:0}, maps).source, pathToFileURL(join(dir,'x.ts')).href);
+    }
+    await assert.rejects(loadSourceMaps([[link,map],[real,map]]), /duplicate map/);
+    await assert.rejects(loadSourceMaps([[real,map],[link,map]]), /duplicate map/);
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
 
