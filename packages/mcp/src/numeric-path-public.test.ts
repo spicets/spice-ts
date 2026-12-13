@@ -16,6 +16,13 @@ it('public corners applies a numeric native path', async () => {
   expect(result).toMatchObject({ structuredContent: { corners: [{ status: 'complete', value: expect.closeTo(2, 6) }] } });
 });
 
+it.each(['phase', 'bogus'])('rejects ignored DC source parameter %s in corners', async field => {
+  const input = structuredClone(request);
+  Object.assign(input.input.document.circuit.components[0].params, { phase: 20, bogus: 1 });
+  const result = await executeTool('spice_corners', { request: input, measurement, corners: [{ name: 'bad', paths: { [`i1/params/${field}`]: 2 } }] });
+  expect(result).toMatchObject({ structuredContent: { corners: [{ status: 'failed', error: { code: 'INVALID_REQUEST', phase: 'validation' } }] } });
+});
+
 it('public Monte Carlo applies a numeric native path', async () => {
   const result = await executeTool('spice_monte_carlo', { request, runs: 2, seed: 1, tolerances: [{ element: 'i1/params/dc', quantity: 'path', sigma: 0.1, distribution: 'uniform' }], measurements: [measurement] });
   expect(result.isError, JSON.stringify(result.structuredContent)).not.toBe(true);
