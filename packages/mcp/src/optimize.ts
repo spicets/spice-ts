@@ -3,7 +3,7 @@ import type { SimulationRequestV1, SimulationResultV1, SpiceApiErrorV1 } from '@
 import { measureResult, measurementListSchema } from './measure.js';
 import { overrideParameters } from './params.js';
 import { overrideComponent } from './sweep.js';
-import { numericPath, numericPathKey } from './numeric-path.js';
+import { legacyTargetKey, numericPath, numericPathKey } from './numeric-path.js';
 
 export type Evaluation = { params: Record<string, number>; value: number; error: number };
 type Parameter = { name: string; min: number; max: number; kind?: 'path' | 'param' | 'component' | 'source' | 'ac-source' | 'sin-source' | 'sffm-source' | 'sffm-carrier-frequency' | 'sffm-signal-frequency' | 'sffm-modulation-index' | 'sffm-delay' | 'pwl-delay' | 'am-source' | 'am-modulation' | 'am-delay' | 'am-carrier-frequency' | 'am-modulation-frequency' | 'am-carrier-phase' | 'am-modulation-phase' | 'sin-frequency' | 'sin-delay' | 'sin-damping' | 'sin-phase' | 'pulse-width' | 'pulse-period' | 'exp-tau1' | 'exp-tau2' };
@@ -100,6 +100,7 @@ export async function runOptimize(
   }
   const parameters = args.parameters as Parameter[];
   if (new Set(parameters.map(p => p.kind === 'path' ? numericPathKey(p.name) : p.name.toLowerCase())).size !== parameters.length) invalid('Parameter names must be unique');
+  if (new Set(parameters.map(p => p.kind === 'path' ? numericPathKey(p.name) : legacyTargetKey(p.name, p.kind ?? 'param'))).size !== parameters.length) invalid('Overlapping parameter targets');
   if (!finite(args.target)) invalid('target must be finite');
   const target = args.target;
   const tolerance = args.tolerance === undefined ? Math.max(Math.abs(target) * 0.001, 1e-9) : args.tolerance;

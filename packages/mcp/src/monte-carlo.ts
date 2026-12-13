@@ -2,7 +2,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { SimulationRequestV1, SpiceApiErrorV1 } from '@spice-ts/core/protocol';
 import { measurementListSchema } from './measure.js';
 import { overrideComponent } from './sweep.js';
-import { numericPath, numericPathKey } from './numeric-path.js';
+import { legacyTargetKey, numericPath, numericPathKey } from './numeric-path.js';
 
 export const MAX_MONTE_CARLO_RUNS = 1000;
 type Tolerance = { element: string; sigma: number; distribution: 'gaussian' | 'uniform'; quantity?: 'path' | 'value' | 'acMagnitude' | 'sinAmplitude' | 'sinFrequency' | 'sinDelay' | 'sinDamping' | 'pulseHigh' | 'pulseWidth' | 'pulsePeriod' | 'expHigh' | 'sffmAmplitude' | 'sffmSignalFrequency' | 'sffmCarrierFrequency' | 'amCarrierAmplitude' | 'amModulationAmplitude' };
@@ -208,6 +208,7 @@ export async function runMonteCarlo(
   if (!Array.isArray(tolerances) || !tolerances.length || tolerances.length > 128) invalid('Expected 1 through 128 tolerances');
   if (!Array.isArray(measurements) || !measurements.length || measurements.length > 128) invalid('Expected 1 through 128 measurements');
   const seen = new Set<string>();
+  const seenLegacy = new Set<string>();
   const targets = tolerances.map(raw => {
     if (!record(raw) || Object.keys(raw).some(k => !['element', 'sigma', 'distribution', 'quantity'].includes(k))
       || typeof raw.element !== 'string' || (raw.quantity !== 'path' && !/^[RCLVI][\w.:-]*$/i.test(raw.element))
@@ -215,8 +216,10 @@ export async function runMonteCarlo(
       || !['gaussian', 'uniform'].includes(raw.distribution as string)
       || (raw.quantity !== undefined && raw.quantity !== 'path' && raw.quantity !== 'value' && raw.quantity !== 'acMagnitude' && raw.quantity !== 'sinAmplitude' && raw.quantity !== 'sinFrequency' && raw.quantity !== 'sinDelay' && raw.quantity !== 'sinDamping' && raw.quantity !== 'pulseHigh' && raw.quantity !== 'pulseWidth' && raw.quantity !== 'pulsePeriod' && raw.quantity !== 'expHigh' && raw.quantity !== 'sffmAmplitude' && raw.quantity !== 'sffmSignalFrequency' && raw.quantity !== 'sffmCarrierFrequency' && raw.quantity !== 'amCarrierAmplitude' && raw.quantity !== 'amModulationAmplitude')) invalid('Invalid tolerance fields');
     const tolerance = raw as Tolerance;
-    const key = tolerance.quantity === 'path' ? numericPathKey(tolerance.element) : tolerance.element.toLowerCase();
-    if (seen.has(key)) invalid('Duplicate tolerance target');
+    const key = tolerance.quantity === 'path' ? numericPathKey(tolerance.element) : legacyTargetKey(tolerance.element, tolerance.quantity ?? 'value');
+    const legacy = tolerance.quantity === 'path' ? undefined : tolerance.element.toLowerCase();
+    if (seen.has(key) || (legacy !== undefined && seenLegacy.has(legacy))) invalid('Duplicate tolerance target');
+    if (legacy !== undefined) seenLegacy.add(legacy);
     seen.add(key);
     const base = tolerance.quantity === 'path' ? numericPath(request, tolerance.element).nominal : nominal(request, tolerance.element, tolerance.quantity);
     return { ...tolerance, nominal: base };

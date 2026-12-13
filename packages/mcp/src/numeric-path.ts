@@ -7,14 +7,30 @@ export const numericPathKey = (path: string): string => {
   return [name.toLowerCase(), ...rest].join('/');
 };
 
+/** Canonicalize the field written by legacy component/source selectors. */
+export function legacyTargetKey(name: string, selector: string): string {
+  const fields: Record<string, string> = {
+    value: ({ r: 'resistance', c: 'capacitance', l: 'inductance', v: 'dc', i: 'dc' } as Record<string, string>)[name[0].toLowerCase()],
+    component: ({ r: 'resistance', c: 'capacitance', l: 'inductance' } as Record<string, string>)[name[0].toLowerCase()],
+    source: 'dc', acMagnitude: 'magnitude', 'ac-source': 'magnitude', sinAmplitude: 'amplitude', sffmAmplitude: 'amplitude', 'sin-source': 'amplitude', 'sffm-source': 'amplitude',
+    sinFrequency: 'frequency', 'sin-frequency': 'frequency', sinDelay: 'delay', 'sin-delay': 'delay', sinDamping: 'damping', 'sin-damping': 'damping', 'sin-phase': 'phase',
+    pulseHigh: 'v2', expHigh: 'v2', pulseWidth: 'width', 'pulse-width': 'width', pulsePeriod: 'period', 'pulse-period': 'period',
+    sffmSignalFrequency: 'signalFrequency', 'sffm-signal-frequency': 'signalFrequency', sffmCarrierFrequency: 'carrierFrequency', 'sffm-carrier-frequency': 'carrierFrequency',
+    'sffm-modulation-index': 'modulationIndex', 'sffm-delay': 'delay', 'pwl-delay': 'delay', amCarrierAmplitude: 'carrierAmplitude', 'am-source': 'carrierAmplitude',
+    amModulationAmplitude: 'modulationAmplitude', 'am-modulation': 'modulationAmplitude', 'am-delay': 'delay', 'am-carrier-frequency': 'carrierFrequency', 'am-modulation-frequency': 'modulationFrequency',
+    'am-carrier-phase': 'carrierPhase', 'am-modulation-phase': 'modulationPhase', 'exp-tau1': 'tau1', 'exp-tau2': 'tau2',
+  };
+  return fields[selector] ? numericPathKey(`${name}/params/${fields[selector]}`) : name.toLowerCase();
+}
+
 /** A path is ELEMENT/params/FIELD[/INDEX/FIELD...]. Only own parameter data is traversed. */
 export function numericPath(request: SimulationRequestV1, path: string, value?: number): { nominal: number; request: SimulationRequestV1 } {
   const parts = path.split('/');
   if (parts.length < 3 || parts.length > 8 || !/^[A-Za-z_][\w.:-]*$/.test(parts[0]) || forbidden.has(parts[0]) || parts[1] !== 'params' ||
       parts.slice(2).some(p => !/^(?:[A-Za-z_]\w*|0|[1-9]\d*)$/.test(p) || forbidden.has(p))) invalid(`Unsafe numeric parameter path: ${path}`);
   if (request.input.format !== 'spice-ts') return invalid('Numeric paths require native spice-ts JSON input');
-  const components = request.input.document.circuit.components;
-  if (!Array.isArray(components)) return invalid('Expected native circuit components');
+  const components = request.input.document?.circuit?.components;
+  if (!Array.isArray(components) || components.some(c => c === null || typeof c !== 'object' || Array.isArray(c))) return invalid('Expected native circuit components');
   const matches = components.filter(c => typeof c.name === 'string' && c.name.toLowerCase() === parts[0].toLowerCase());
   if (matches.length !== 1) return invalid(`Unknown or ambiguous element in numeric path: ${path}`);
   let current: unknown = matches[0].params;
