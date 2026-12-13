@@ -1,4 +1,5 @@
 import type { SimulationRequestV1, SpiceApiErrorV1 } from '@spice-ts/core/protocol';
+import { nativeNumericParameterIsMapped } from '@spice-ts/core';
 
 const invalid = (message: string): never => { throw { code: 'INVALID_REQUEST', message, phase: 'validation', retryable: false, details: {} } satisfies SpiceApiErrorV1; };
 const forbidden = new Set(['__proto__', 'prototype', 'constructor']);
@@ -40,6 +41,9 @@ export function numericPath(request: SimulationRequestV1, path: string, value?: 
     current = (current as Record<string, unknown>)[key];
   }
   if (typeof current !== 'number' || !Number.isFinite(current)) return invalid(`Path must reference an existing finite numeric parameter: ${path}`);
+  let mapped = false;
+  try { mapped = nativeNumericParameterIsMapped(matches[0], parts.slice(2)); } catch { /* malformed native component */ }
+  if (!mapped) return invalid(`Unsupported native numeric parameter path: ${path}`);
   if (value === undefined) return { nominal: current, request };
   if (!Number.isFinite(value)) return invalid(`Non-finite value for numeric path: ${path}`);
   const input = request.input;

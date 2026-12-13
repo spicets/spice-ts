@@ -23,6 +23,17 @@ it.each(['phase', 'bogus'])('rejects ignored DC source parameter %s in corners',
   expect(result).toMatchObject({ structuredContent: { corners: [{ status: 'failed', error: { code: 'INVALID_REQUEST', phase: 'validation' } }] } });
 });
 
+it.each(['spice_monte_carlo', 'spice_optimize'] as const)('rejects ignored native source fields in %s before execution', async name => {
+  const input = structuredClone(request);
+  Object.assign(input.input.document.circuit.components[0].params, { phase: 20 });
+  const path = 'i1/params/phase';
+  const args = name === 'spice_monte_carlo'
+    ? { request: input, runs: 2, seed: 1, tolerances: [{ element: path, quantity: 'path', sigma: 0.1, distribution: 'uniform' }], measurements: [measurement] }
+    : { request: input, parameters: [{ kind: 'path', name: path, min: 1, max: 2 }], objective: measurement, target: 1 };
+  const result = await executeTool(name, args);
+  expect(result).toMatchObject({ isError: true, structuredContent: { error: { code: 'INVALID_REQUEST', phase: 'validation' } } });
+});
+
 it('public Monte Carlo applies a numeric native path', async () => {
   const result = await executeTool('spice_monte_carlo', { request, runs: 2, seed: 1, tolerances: [{ element: 'i1/params/dc', quantity: 'path', sigma: 0.1, distribution: 'uniform' }], measurements: [measurement] });
   expect(result.isError, JSON.stringify(result.structuredContent)).not.toBe(true);
