@@ -543,6 +543,7 @@ export interface NativeSpiceTsOptions {
   parseFirst?: boolean;
   coreModule?: string;
   resolveInclude?: (path: string) => Promise<string>;
+  phaseObserver?: (phase: 'importMs' | 'parseMs' | 'simulateMs' | 'mapMs', milliseconds: number) => void;
 }
 
 export async function runNativeSpiceTs(
@@ -571,9 +572,17 @@ export async function runNativeSpiceTsEncoded<S>(
   }
 
   try {
+    let phaseStart = options.phaseObserver ? performance.now() : 0;
     const core = await import(options.coreModule ?? pathToFileURL(resolve('packages/core/dist/index.js')).href);
+    options.phaseObserver?.('importMs', performance.now() - phaseStart);
+    phaseStart = options.phaseObserver ? performance.now() : 0;
     if (options.parseFirst ?? true) core.parse(text);
+    options.phaseObserver?.('parseMs', performance.now() - phaseStart);
+    phaseStart = options.phaseObserver ? performance.now() : 0;
     const simulated = await core.simulate(text, { sourcePath: circuit.sourcePath, resolveInclude: options.resolveInclude });
+    options.phaseObserver?.('simulateMs', performance.now() - phaseStart);
+    phaseStart = options.phaseObserver ? performance.now() : 0;
+    try {
     const analyses: EncodedAnalysis<S>[] = [];
     const runs = simulated.control?.runs ?? [];
     // The core also retains lowered straight-line .control runs in analyses[].
@@ -696,6 +705,9 @@ export async function runNativeSpiceTsEncoded<S>(
       };
     }
     return { status: 'success', convergence: 'converged', analyses };
+    } finally {
+      options.phaseObserver?.('mapMs', performance.now() - phaseStart);
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return {

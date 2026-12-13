@@ -11,5 +11,7 @@ if (!Buffer.isBuffer(job.input) || !job.circuit || !['baseline', 'candidate'].in
 }
 const { runNativeSpiceTs } = await import(pathToFileURL(adapterPath).href);
 const started = performance.now();
-const execution = await runNativeSpiceTs(job.input, job.circuit, { coreModule: job.coreModule });
-writeFileSync(outputPath, serialize({ execution, runtimeMs: performance.now() - started }));
+const phases = {};
+const execution = await runNativeSpiceTs(job.input, job.circuit, { coreModule: job.coreModule,
+  ...(job.phases ? { phaseObserver: (phase, value) => { phases[phase] = value; } } : {}) });
+writeFileSync(outputPath, serialize({ execution, runtimeMs: performance.now() - started, ...(job.phases ? { phases } : {}) }));
