@@ -390,7 +390,26 @@ function differentiateScalar(
     // Richardson extrapolation removes their leading truncation error.
     const halfHigh = evaluate(target.value + step / 2);
     const halfLow = evaluate(target.value - step / 2);
-    return (4 * (halfHigh - halfLow) / step - coarse) / 3;
+    let fine = (halfHigh - halfLow) / step;
+    if (target.parameter === 'jfet:vto') {
+      // A fixed VTO perturbation can straddle cutoff. Refine until successive
+      // central differences agree, or roundoff dominates the output difference.
+      let previous = coarse;
+      let width = step / 2;
+      let magnitude = Math.max(Math.abs(halfHigh), Math.abs(halfLow));
+      for (let i = 0; i < 16; i++) {
+        const noise = 32 * Number.EPSILON * magnitude / width;
+        if (Math.abs(fine - previous) <= Math.max(noise, Math.abs(fine) * 1e-6)) break;
+        previous = fine;
+        width /= 2;
+        const high = evaluate(target.value + width);
+        const low = evaluate(target.value - width);
+        magnitude = Math.max(Math.abs(high), Math.abs(low));
+        fine = (high - low) / (2 * width);
+      }
+      return (4 * fine - previous) / 3;
+    }
+    return (4 * fine - coarse) / 3;
   } finally {
     target.set(target.value);
   }
