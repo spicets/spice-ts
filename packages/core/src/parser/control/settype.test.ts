@@ -43,6 +43,22 @@ write untyped.raw all`));
     expect(untyped).toContain('\tv1#branch\tnotype');
   });
 
+  it('honors keep#branch when writing current vectors and restores default naming on unset', async () => {
+    const result = await simulate(deck(`op
+settype current v1#branch
+set filetype=ascii
+write default.raw all
+set keep#branch
+write kept.raw all
+unset keep#branch
+write unset.raw all`));
+    const [defaultRaw, kept, unset] = result.control!.files!.map(file => file.contents);
+    expect(defaultRaw).toContain('\ti(v1)\tcurrent');
+    expect(kept).toContain('\tv1#branch\tcurrent');
+    expect(kept).not.toContain('\ti(v1)\tcurrent');
+    expect(unset).toContain('\ti(v1)\tcurrent');
+  });
+
   it('exports selected vectors with their assigned types and values', async () => {
     const result = await simulate(deck(`let a = vector(3) + 1
 let b = vector(3) + 2

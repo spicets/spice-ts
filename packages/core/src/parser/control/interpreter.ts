@@ -541,8 +541,9 @@ class ControlInterpreter {
       `Flags: ${complex ? 'complex' : 'real'}`, `No. Variables: ${vectors.length}`,
       `No. Points: ${scale.re.length}`, 'Variables:',
       ...vectors.map((vector, index) => {
-        const prefix = vector.type === 'voltage' ? 'v' : vector.type === 'current' ? 'i' : undefined;
-        const baseName = vector.type === 'current' ? vector.name.replace(/#branch$/i, '') : vector.name;
+        const keepBranch = vector.type === 'current' && /#branch$/i.test(vector.name) && this.variables.has('keep#branch');
+        const prefix = keepBranch ? undefined : vector.type === 'voltage' ? 'v' : vector.type === 'current' ? 'i' : undefined;
+        const baseName = vector.type === 'current' && !keepBranch ? vector.name.replace(/#branch$/i, '') : vector.name;
         const name = prefix && !baseName.startsWith(`${prefix}(`) ? `${prefix}(${baseName})` : baseName;
         return `\t${index}\t${name}\t${vector.type ?? 'notype'}`;
       }), 'Values:',
