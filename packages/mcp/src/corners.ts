@@ -5,7 +5,7 @@ import { measurementListSchema } from './measure.js';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv';
 import { overrideParameters, ParameterOverrideError, paramsSchema } from './params.js';
 import { overrideComponent } from './sweep.js';
-import { numericPath, numericPathKey } from './numeric-path.js';
+import { legacyTargetKey, numericPath, numericPathKey } from './numeric-path.js';
 
 export const MAX_CORNERS = 64;
 type AcSourceOverride = { magnitude: number; phaseDegrees: number };
@@ -122,6 +122,17 @@ export async function runCorners(
         if (!record(corner.paths)) invalid('paths must be an object');
         const keys = Object.keys(corner.paths).map(numericPathKey);
         if (new Set(keys).size !== keys.length) invalid('Duplicate numeric path');
+        const targets = new Set<string>();
+        if (record(corner.components)) for (const name of Object.keys(corner.components)) targets.add(legacyTargetKey(name, 'component'));
+        if (record(corner.sources)) for (const name of Object.keys(corner.sources)) targets.add(legacyTargetKey(name, 'source'));
+        for (const overrides of [corner.acSources, corner.pulseSources, corner.sinSources, corner.expSources, corner.sffmSources, corner.amSources, corner.pwlSources]) {
+          if (!record(overrides)) continue;
+          for (const [name, fields] of Object.entries(overrides)) {
+            if (!record(fields)) continue;
+            for (const field of Object.keys(fields)) targets.add(numericPathKey(`${name}/params/${overrides === corner.acSources && field === 'phaseDegrees' ? 'phase' : field}`));
+          }
+        }
+        if (keys.some(key => [...targets].some(target => key === target || key.startsWith(`${target}/`)))) invalid('Overlapping numeric path and legacy corner override');
         for (const [path, value] of Object.entries(corner.paths)) {
           if (typeof value !== 'number' || !Number.isFinite(value)) invalid(`Invalid value for path ${path}`);
           changed = numericPath(changed, path, value).request;

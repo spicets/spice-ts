@@ -10,6 +10,28 @@ const request = { apiVersion: '1', input: { format: 'spice-ts', document: { form
 const measurement = { kind: 'at', signal: 'v(out)', analysis: 0, at: 0 };
 
 describe('native numeric parameter paths', () => {
+  it('rejects source aliases while permitting an unrelated override', async () => {
+    const result = await executeTool('spice_corners', { request, measurement, corners: [
+      { name: 'overlap', paths: { 'v1/params/dc': 8 }, sources: { V1: 9 } },
+      { name: 'distinct', paths: { 'r2/params/resistance': 3000 }, sources: { V1: 8 } },
+    ] });
+    expect(result.structuredContent).toMatchObject({ corners: [
+      { status: 'failed', error: { code: 'INVALID_REQUEST', phase: 'validation' } },
+      { status: 'complete', value: expect.closeTo(6, 8) },
+    ] });
+  });
+  it('rejects an AC phase alias and allows a different source field', async () => {
+    const ac = structuredClone(request);
+    ac.input.document.circuit.components[0].params = { waveform: 'ac', dc: 10, magnitude: 1, phase: 0 } as typeof ac.input.document.circuit.components[0]['params'];
+    const result = await executeTool('spice_corners', { request: ac, measurement, corners: [
+      { name: 'overlap', paths: { 'v1/params/phase': 20 }, acSources: { V1: { magnitude: 2, phaseDegrees: 30 } } },
+      { name: 'distinct', paths: { 'v1/params/dc': 8 }, acSources: { V1: { magnitude: 2, phaseDegrees: 30 } } },
+    ] });
+    expect(result.structuredContent).toMatchObject({ corners: [
+      { status: 'failed', error: { code: 'INVALID_REQUEST', phase: 'validation' } },
+      { status: 'complete', value: expect.closeTo(4, 8) },
+    ] });
+  });
   it('rejects overlapping legacy component overrides but permits distinct targets', async () => {
     const result = await executeTool('spice_corners', { request, measurement, corners: [
       { name: 'overlap', paths: { 'r2/params/resistance': 3000 }, components: { R2: 4000 } },
