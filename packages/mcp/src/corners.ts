@@ -5,6 +5,7 @@ import { measurementListSchema } from './measure.js';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv';
 import { overrideParameters, ParameterOverrideError, paramsSchema } from './params.js';
 import { overrideComponent } from './sweep.js';
+import { numericPath, numericPathKey } from './numeric-path.js';
 
 export const MAX_CORNERS = 64;
 type AcSourceOverride = { magnitude: number; phaseDegrees: number };
@@ -14,7 +15,7 @@ type SinSourceOverride = { offset: number; amplitude: number; frequency: number;
 type SffmSourceOverride = { offset: number; amplitude: number; carrierFrequency?: number; signalFrequency?: number; modulationIndex?: number; delay?: number; signalPhase?: number; carrierPhase?: number };
 type AmSourceOverride = { offset: number; carrierAmplitude: number; modulationAmplitude?: number; modulationFrequency?: number; carrierFrequency?: number; delay?: number; modulationPhase?: number; carrierPhase?: number };
 type PwlSourceOverride = { points?: { time: number; value: number }[]; delay?: number };
-type Corner = { name: string; params?: Record<string, number>; temp?: number; components?: Record<string, number>; sources?: Record<string, number>; acSources?: Record<string, AcSourceOverride>; pulseSources?: Record<string, PulseSourceOverride>; sinSources?: Record<string, SinSourceOverride>; expSources?: Record<string, ExpSourceOverride>; sffmSources?: Record<string, SffmSourceOverride>; amSources?: Record<string, AmSourceOverride>; pwlSources?: Record<string, PwlSourceOverride> };
+type Corner = { name: string; paths?: Record<string, number>; params?: Record<string, number>; temp?: number; components?: Record<string, number>; sources?: Record<string, number>; acSources?: Record<string, AcSourceOverride>; pulseSources?: Record<string, PulseSourceOverride>; sinSources?: Record<string, SinSourceOverride>; expSources?: Record<string, ExpSourceOverride>; sffmSources?: Record<string, SffmSourceOverride>; amSources?: Record<string, AmSourceOverride>; pwlSources?: Record<string, PwlSourceOverride> };
 type CornerResult = { name: string; status: 'complete'; value: number; unit: string }
   | { name: string; status: 'failed'; error: unknown };
 type CornerSummary = { min: { name: string; value: number }; max: { name: string; value: number }; spread: number; unit: string };
@@ -55,6 +56,7 @@ export const cornersProperties = {
   corners: { type: 'array', minItems: 1, maxItems: MAX_CORNERS, items: {
     type: 'object', required: ['name'], additionalProperties: false, properties: {
       name: { type: 'string', minLength: 1, maxLength: 128 }, params: paramsSchema,
+      paths: { type: 'object', description: 'Native numeric overrides keyed by ELEMENT/params/FIELD[/INDEX/FIELD]; element names are case-insensitive, fields exact.', additionalProperties: { type: 'number' } },
       components: { type: 'object', description: 'Case-insensitive top-level R/C/L component value overrides. Names must match ^[A-Za-z_][\\w.:-]*$; values must be finite and positive. Invalid names fail their corner.', additionalProperties: { type: 'number', exclusiveMinimum: 0 } },
       sources: { type: 'object', description: 'Case-insensitive top-level native spice-ts DC voltage or current source overrides. Values must be finite; invalid targets fail their corner.', additionalProperties: { type: 'number' } },
       pwlSources: { type: 'object', description: 'Case-insensitive top-level native V/I PWL point-list and delay overrides. Supply at least one; omitted fields and repeat are preserved. Times must be finite, nonnegative, and nondecreasing.', additionalProperties: { type: 'object', minProperties: 1, additionalProperties: false, properties: { delay: { type: 'number', minimum: 0 }, points: { type: 'array', minItems: 1, maxItems: 1024, items: { type: 'object', required: ['time', 'value'], additionalProperties: false, properties: { time: { type: 'number', minimum: 0 }, value: { type: 'number' } } } } } } },
@@ -102,7 +104,7 @@ export async function runCorners(
   const names = new Set<string>();
   for (const c of args.corners) {
     if (!record(c) || typeof c.name !== 'string' || !c.name.trim() || c.name.length > 128 || names.has(c.name)
-      || Object.keys(c).some(k => !['name', 'params', 'temp', 'components', 'sources', 'acSources', 'pulseSources', 'sinSources', 'expSources', 'sffmSources', 'amSources', 'pwlSources'].includes(k))
+      || Object.keys(c).some(k => !['name', 'paths', 'params', 'temp', 'components', 'sources', 'acSources', 'pulseSources', 'sinSources', 'expSources', 'sffmSources', 'amSources', 'pwlSources'].includes(k))
       || (c.temp !== undefined && (typeof c.temp !== 'number' || !Number.isFinite(c.temp) || c.temp <= -273.15))) invalid('Invalid or duplicate corner name or temperature');
     names.add(c.name);
   }
@@ -116,6 +118,15 @@ export async function runCorners(
     let checkingLimits = false;
     try {
       let changed = overrideParameters(request, corner.params);
+      if (corner.paths !== undefined) {
+        if (!record(corner.paths)) invalid('paths must be an object');
+        const keys = Object.keys(corner.paths).map(numericPathKey);
+        if (new Set(keys).size !== keys.length) invalid('Duplicate numeric path');
+        for (const [path, value] of Object.entries(corner.paths)) {
+          if (typeof value !== 'number' || !Number.isFinite(value)) invalid(`Invalid value for path ${path}`);
+          changed = numericPath(changed, path, value).request;
+        }
+      }
       if (corner.pwlSources !== undefined) {
         if (originalFormat !== 'spice-ts' || changed.input.format !== 'spice-ts') invalid('PWL source overrides require native spice-ts JSON input');
         if (!record(corner.pwlSources)) invalid('pwlSources must be a record of point lists');
