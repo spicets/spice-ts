@@ -28,6 +28,18 @@ function rows(raw: string): number[][][] {
 }
 
 describe('two-tone control distortion', () => {
+  it('rejects an oversized two-tone sweep with a structured resource limit', async () => {
+    for (const command of ['disto dec 100000 1k 10k 0.9', 'disto dec 1000000000 1k 10k 0.9']) {
+      await expect(simulate(deck('linear', command))).rejects.toMatchObject({
+        apiError: { code: 'RESOURCE_LIMIT', phase: 'solve', details: { limit: 'maxResultPoints', configured: 100000, observed: 100001 } },
+      });
+    }
+    await expect(simulate(`${circuit('linear')}.disto dec 1000000000 1k 10k 0.9\n.end`)).rejects.toMatchObject({
+      apiError: { code: 'RESOURCE_LIMIT', details: { limit: 'maxResultPoints' } },
+    });
+  });
+
+
   it.each(['diode', 'linear'])('retains three %s product plots with matching dot-card and ngspice vectors', async name => {
     const dot = (await simulate(`${circuit(name)}.disto dec 2 1k 10k 0.9\n.end`)).distortion!;
     const control = await simulate(deck(name, `disto dec 2 1k 10k 0.9
