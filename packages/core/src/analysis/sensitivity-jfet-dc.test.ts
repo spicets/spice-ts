@@ -31,6 +31,22 @@ ${analysis}
 }
 
 describe('JFET DC sensitivity', () => {
+  it('matches ngspice at a cutoff just inside the original VTO perturbation', async () => {
+    // ngspice-47: j1:vt0 = 0 on this identical deck.
+    const deck = `JFET cutoff sensitivity
+Vg gate 0 -2.001
+Vdd supply 0 5
+R1 supply out 1k
+J1 out gate 0 test
+.model test njf(beta=1m vto=-2)
+.options reltol=1e-12 abstol=1e-18 vntol=1e-12
+.sens v(out)
+.end`;
+    const entry = (await simulate(deck)).sensitivity!.entries.find(e => e.device === 'J1' && e.parameter === 'jfet:vto');
+    expect(entry).toBeDefined();
+    expect(Math.abs(entry!.dc!)).toBeLessThanOrEqual(1e-8);
+  });
+
   it('matches paired per-instance ngspice derivatives at both polarities and bias points', async () => {
     const errors: Record<'vto' | 'beta', number[]> = { vto: [], beta: [] };
     for (const kind of ['njf', 'pjf'] as const) {
