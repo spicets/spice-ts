@@ -7,17 +7,31 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { measureImportFootprint } from '../../benchmarks/performance/issue-1204/import-footprint.mjs';
+import { m2Netlist } from '../../benchmarks/performance/scaling-m2-fixture.mjs';
 
 const root = resolve('packages/core');
 
 test('built ESM import and RC1000 parse defer analysis solvers', async () => {
-  const footprint = await measureImportFootprint(resolve(root, 'dist/index.js'), root);
-  const sources = footprint.files.flatMap(({ path }) =>
-    JSON.parse(readFileSync(resolve(root, `${path}.map`), 'utf8')).sources);
-  for (const solver of ['sensitivity', 'pole-zero']) {
-    assert.ok(!sources.some(source => source.endsWith(`/analysis/${solver}.ts`)), `${solver} runtime loaded eagerly`);
-  }
+  const generated = m2Netlist('rc-ladder-tran', 1000);
+  const input = generated.netlist.replace(/\.end\s*$/, `.save v(${generated.probe})\n.end\n`);
+  assert.equal(createHash('sha256').update(input).digest('hex'), 'fba1bc892ddc98276eb21c68ecca41582c07ddf05dcd56ccbebcbc22294d786b');
+  const dir = mkdtempSync(resolve(tmpdir(), 'lazy-analysis-parse-'));
+  try {
+    const log = resolve(dir, 'loaded');
+    const hook = pathToFileURL(resolve('benchmarks/performance/issue-1204/import-footprint-hook.mjs')).href;
+    const entry = pathToFileURL(resolve(root, 'dist/index.js')).href;
+    const script = `import { register } from 'node:module'; register(${JSON.stringify(hook)});
+      const { parse } = await import(${JSON.stringify(entry)}); parse(${JSON.stringify(input)});`;
+    const child = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      encoding: 'utf8', env: { ...process.env, SPICE_FOOTPRINT_LOG: log, NODE_OPTIONS: '' },
+    });
+    assert.equal(child.status, 0, child.stderr);
+    const sources = readFileSync(log, 'utf8').trim().split(/\r?\n/).map(fileURLToPath)
+      .filter(path => path.startsWith(`${root}/dist/`)).flatMap(path => JSON.parse(readFileSync(`${path}.map`, 'utf8')).sources);
+    for (const solver of ['sensitivity', 'pole-zero']) {
+      assert.ok(!sources.some(source => source.endsWith(`/analysis/${solver}.ts`)), `${solver} runtime loaded eagerly`);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 const cases = [
