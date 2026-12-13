@@ -4,6 +4,7 @@ import { realpathSync } from 'node:fs';
 import { resolve, dirname, basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import { loadSourceMaps, mappedSummary } from './source-mapping.mjs';
 
 // CDP Profiler.Profile: each timeDelta is the microseconds since the previous
 // sample (or startTime for the first), paired with samples at the same index.
@@ -44,23 +45,28 @@ export function summarizeProfiles(profiles) {
   return { sourceMapping: 'unavailable', totalSampledMicroseconds, sampleCount, buckets: sorted, top15: sorted.slice(0, 15) };
 }
 
-const help = `Usage: node profile-summary.mjs [--output FILE] PROFILE [PROFILE ...]
+const help = `Usage: node profile-summary.mjs [--output FILE] [--map JS MAP] PROFILE [PROFILE ...]
 
 Summarize raw V8 CPU-profile self time in microseconds as JSON. Each sample
 receives its corresponding timeDelta, including the first delta from startTime.
 Profiles are combined by raw function name, URL, zero-based line and column.
-Source mapping is unavailable. Idle, GC, native and anonymous frames are kept.
+Source mapping is unavailable unless explicit local JS/map pairs are supplied.
+Idle, GC, native and anonymous frames are kept.
 Without --output, JSON is written to stdout. No phases or speed claims are inferred.
 `;
 
 async function main(args) {
   if (args.length === 1 && args[0] === '--help') { process.stdout.write(help); return; }
   const paths = [];
+  const mapPairs = [];
   let output;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--output') {
       if (output !== undefined || !args[i + 1] || args[i + 1].startsWith('--')) throw new Error('--output requires one file');
       output = args[++i];
+    } else if (args[i] === '--map') {
+      if (!args[i + 1] || !args[i + 2] || args[i + 1].startsWith('--') || args[i + 2].startsWith('--')) throw new Error('--map requires JS and MAP files');
+      mapPairs.push([args[++i], args[++i]]);
     } else if (args[i].startsWith('--')) throw new Error(`unknown option: ${args[i]}`);
     else paths.push(args[i]);
   }
@@ -68,11 +74,12 @@ async function main(args) {
   if (output) {
     const entry = async path => resolve(await realpath(dirname(path)), basename(path));
     const outputEntry = await entry(output);
-    const inputEntries = await Promise.all(paths.flatMap(path => [entry(path), realpath(path)]));
+    const inputEntries = await Promise.all([...paths, ...mapPairs.flat()].flatMap(path => [entry(path), realpath(path)]));
     if (inputEntries.includes(outputEntry)) throw new Error('output must differ from input');
   }
   const profiles = await Promise.all(paths.map(async path => JSON.parse(await readFile(path, 'utf8'))));
-  const json = JSON.stringify(summarizeProfiles(profiles), null, 2) + '\n';
+  const summary = summarizeProfiles(profiles);
+  const json = JSON.stringify(mapPairs.length ? mappedSummary(summary, await loadSourceMaps(mapPairs)) : summary, null, 2) + '\n';
   if (!output) { process.stdout.write(json); return; }
   const temp = resolve(dirname(output), `.${basename(output)}.${randomUUID()}.tmp`);
   try { await writeFile(temp, json, { flag: 'wx' }); await rename(temp, output); }
