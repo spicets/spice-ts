@@ -155,8 +155,8 @@ function constantPlot(): Plot {
  * {@link ControlScriptError}; unsupported forms with an
  * {@link UnsupportedControlCommandError}.
  */
-export function runControlScript(script: ControlScript, host: ControlHost): ControlScriptOutcome {
-  return new ControlInterpreter(host).run(script);
+export function runControlScript(script: ControlScript, host: ControlHost, maxLoopIterations = MAX_LOOP_ITERATIONS): ControlScriptOutcome {
+  return new ControlInterpreter(host, maxLoopIterations).run(script);
 }
 
 class ControlInterpreter {
@@ -186,7 +186,7 @@ class ControlInterpreter {
    */
   private transientTask: TransientAnalysis | undefined;
 
-  constructor(private readonly host: ControlHost) {
+  constructor(private readonly host: ControlHost, private readonly maxLoopIterations: number) {
     if (host.inputDirectory !== undefined) this.variables.set('inputdir', host.inputDirectory);
   }
 
@@ -275,12 +275,7 @@ class ControlInterpreter {
       }
       case 'repeat': {
         const text = this.substitute(statement.count, statement.line).trim();
-        if (text === '') {
-          throw new UnsupportedControlCommandError(
-            'repeat', 'an unbounded repeat loop is not executed', statement.line.lineNumber, statement.line.text,
-          );
-        }
-        const count = this.evaluate(text, statement.line).re[0];
+        const count = statement.count.trim() === '' ? Infinity : this.evaluate(text, statement.line).re[0];
         for (let iteration = 0; iteration < count; iteration++) {
           this.countIteration(iteration + 1, statement.line);
           const flow = this.block(statement.body);
@@ -303,8 +298,8 @@ class ControlInterpreter {
   }
 
   private countIteration(iteration: number, line: ControlSourceLine): void {
-    if (iteration > MAX_LOOP_ITERATIONS) {
-      throw new ControlScriptError(`loop exceeded ${MAX_LOOP_ITERATIONS} iterations`, line.lineNumber, line.text);
+    if (iteration > this.maxLoopIterations) {
+      throw new ControlScriptError(`loop exceeded ${this.maxLoopIterations} iterations`, line.lineNumber, line.text);
     }
   }
 
