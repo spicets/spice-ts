@@ -4,9 +4,11 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { median, summarize, renderHeadline, POLICY, SCALING_SIZES, roundOrder } from './then-vs-now.js';
-import type { EngineExecution } from '../corpus/classic/report.js';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { serialize } from 'node:v8';
+import { median, summarize, renderHeadline, POLICY, SCALING_SIZES, roundOrder, workerArguments, bounded, prepareAdapter } from './then-vs-now.js';
+import { runNativeSpiceTs, type ClassicCircuit, type EngineExecution } from '../corpus/classic/report.js';
 
 // Use the CLI's read-only planner, not `status`: status also checks changed files
 // against the base branch and rejects a valid empty post-release plan.
@@ -71,6 +73,49 @@ function execution(value: number): EngineExecution {
   return { status: 'success', convergence: 'converged', analyses: [{ type: 'op', plotName: 'Operating Point',
     series: { grid: [0], signals: { 'v(out)': [{ re: value, im: 0 }] } } }] };
 }
+
+test('spice-ts workers never inherit parent loader arguments', () => {
+  for (const engine of ['baseline', 'candidate'] as const) {
+    const args = workerArguments(engine, 'job', 'result', 'adapter');
+    assert.match(args[0], /release-worker\.mjs$/);
+    assert.deepEqual(args.slice(1), ['job', 'result', 'adapter']);
+    assert.ok(args.every(arg => !arg.includes('tsx') && !arg.startsWith('--import') && !arg.startsWith('--loader')));
+  }
+});
+
+test('plain Node worker returns the existing adapter result and reports child failure', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'release-worker-test-'));
+  try {
+    const adapter = prepareAdapter(dir);
+    const circuit = { analyses: ['op'] } as ClassicCircuit;
+    const job = { input: Buffer.from('resistor\nV1 in 0 1\nR1 in 0 1k\n.op\n.end\n'), circuit,
+      engine: 'candidate' as const, coreModule: pathToFileURL(resolve('packages/core/dist/index.js')).href };
+    const result = bounded(job, dir, 30000, adapter);
+    assert.equal(result.execution.status, 'success');
+    assert.equal(result.execution.analyses[0].series.signals['v(in)'][0].re, 1);
+    assert.deepEqual(result.execution, await runNativeSpiceTs(job.input, circuit, { coreModule: job.coreModule }));
+    assert.deepEqual(bounded({ ...job, engine: 'baseline' }, dir, 30000, adapter).execution, result.execution);
+    const failure = bounded(job, dir, 30000, join(dir, 'missing.mjs'));
+    assert.equal(failure.execution.status, 'failed');
+    assert.match(failure.execution.error!, /child exit=/);
+    const malformed = join(dir, 'malformed.mjs');
+    writeFileSync(malformed, 'export async function runNativeSpiceTs() { return null; }');
+    const invalid = bounded(job, dir, 30000, malformed);
+    assert.equal(invalid.execution.status, 'failed');
+    assert.match(invalid.execution.error!, /invalid worker receipt/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('worker rejects malformed jobs', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'release-worker-invalid-'));
+  try {
+    const input = join(dir, 'job');
+    writeFileSync(input, serialize({ engine: 'candidate' }));
+    const child = spawnSync(process.execPath, workerArguments('candidate', input, join(dir, 'result'), 'unused'), { encoding: 'utf8' });
+    assert.notEqual(child.status, 0);
+    assert.match(child.stderr, /invalid release worker job/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
 
 test('scaling uses small sizes and alternates execution order every round', () => {
   assert.deepEqual(SCALING_SIZES.slice(0, 3), [10, 100, 1000]);
