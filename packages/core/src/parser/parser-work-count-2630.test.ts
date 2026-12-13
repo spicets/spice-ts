@@ -1,5 +1,11 @@
 import { expect, it, vi } from 'vitest';
 import { parse } from './index.js';
+import { preprocessDeckSync } from './preprocessor.js';
+
+it('substitutes root parameters when every recorded frame is an empty child', () => {
+  const deck = '.subckt\tcell p q\n.param rv=1k\nR1 p q rv\n.ends cell';
+  expect(preprocessDeckSync(deck, undefined, 1).text).toContain('R1 p q 1.000000000000000e+3');
+});
 
 it('avoids auto-bracing token scans when no parameter names exist', () => {
   const cards = Array.from({ length: 1000 }, (_, i) => `R${i + 1} n${i} n${i + 1} 1k`);
