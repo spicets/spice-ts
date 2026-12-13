@@ -288,10 +288,10 @@ describe('.noise analysis', () => {
     const deck = mosfetFixture
       .replace('Vgate gate 0 DC 2 AC 1', 'Vgate gate 0 DC 2 AC 1\n    Vbody bulk 0 DC -1')
       .replace('M1 out gate 0 0 NMOD', `M1 out gate 0 ${bulkNode} NMOD`)
-      .replace('KF=1e-25 AF=1', `KF=1e-25 AF=1${modelSuffix}`);
+      .replace('KF=1e-25 AF=1', `KF=1e-25 AF=1 NLEV=1${modelSuffix}`);
 
     await expect(simulate(deck)).rejects.toThrow(
-      new InvalidCircuitError(".noise only supports MOSFET bulk/body-effect form with KF=0 and NLEV=2 for 'M1'"),
+      new InvalidCircuitError(".noise only supports MOSFET bulk/body-effect form with NLEV=2 for 'M1'"),
     );
   });
 

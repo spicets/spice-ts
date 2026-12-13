@@ -51,7 +51,7 @@ describe('MOS1 reverse-body thermal noise', () => {
       expect(Math.abs(result.noise!.outputNoiseDensity[0] - expectedOutput) / expectedOutput).toBeLessThan(0.01);
     });
   }
-  it.each(['RD=10', 'RS=10', 'LEVEL=7', 'KF=1e-25', 'NLEV=1'])('rejects unsupported body form %s', async parameter => {
+  it.each(['RD=10', 'RS=10', 'LEVEL=7', 'NLEV=1'])('rejects unsupported body form %s', async parameter => {
     const model = parameter.startsWith('LEVEL=') ? parameter : `LEVEL=1 ${parameter}`;
     const input = deck(1, 0.5, false, '.noise v(out) Vin dec 2 10 10000')
       .replace('LEVEL=1', model)

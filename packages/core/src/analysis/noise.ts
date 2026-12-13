@@ -125,10 +125,10 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
         (bulkNode !== sourceNode
         || device.suppliedParams.GAMMA !== undefined
         || device.suppliedParams.PHI !== undefined)
-        && (device.params.KF !== 0 || device.params.NLEV !== 2)
+        && device.params.NLEV !== 2
       ) {
         throw new InvalidCircuitError(
-          `.noise only supports MOSFET bulk/body-effect form with KF=0 and NLEV=2 for '${device.name}'`,
+          `.noise only supports MOSFET bulk/body-effect form with NLEV=2 for '${device.name}'`,
         );
       }
       const { W, L, KF, AF, NLEV, TOX } = device.params;
