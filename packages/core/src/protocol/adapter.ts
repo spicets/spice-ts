@@ -1417,6 +1417,24 @@ function addAnalysis(circuit: Circuit, analysis: NativeAnalysisV1): void {
   }
 }
 
+/** Test whether the native conversion forwards a numeric field to the circuit builder. */
+export function nativeNumericParameterIsMapped(component: CircuitComponentV1, keys: string[]): boolean {
+  if (component.type.toUpperCase() === 'K') return keys.length === 1 && keys[0] === 'coupling';
+  const copy = structuredClone(component);
+  let parent: unknown = copy.params;
+  for (const key of keys.slice(0, -1)) parent = (parent as Record<string, unknown>)[key];
+  // Avoid mistaking an equal value elsewhere in the component for the marker.
+  const contains = (value: unknown, marker: number): boolean => value === marker ||
+    (value !== null && typeof value === 'object' && Object.values(value).some(item => contains(item, marker)));
+  let marker = Number.MAX_VALUE;
+  while (contains(copy, marker)) marker /= 2;
+  (parent as Record<string, unknown>)[keys[keys.length - 1]] = marker;
+  let mapped = false;
+  const sink = new Proxy({}, { get: () => (...args: unknown[]) => { if (contains(args, marker)) mapped = true; } }) as Circuit;
+  addComponent(sink, copy);
+  return mapped;
+}
+
 function addComponent(circuit: Circuit, component: CircuitComponentV1, path?: string): void {
   if (component.type.toUpperCase() === 'B' && path) {
     if (!Array.isArray(component.ports) || component.ports.length !== 2
