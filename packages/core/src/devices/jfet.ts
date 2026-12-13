@@ -150,6 +150,8 @@ export class JFET implements DeviceModel {
   /** {@link truncateTransientStep} is the complete ngspice-47 step bound (JFETtrunc: qgs, qgd). */
   readonly truncationCoversCharges = true;
   readonly params: JFETParams;
+  private readonly sensitivityCard: Record<string, number>;
+  private readonly sensitivityEnvironment: JFETTemperatureEnvironment;
   private readonly multiplicity: number;
   private readonly thermalVoltage: number;
   private readonly temperatureC: number;
@@ -173,6 +175,8 @@ export class JFET implements DeviceModel {
     private readonly instance: JFETInstanceParams = {},
     environment: JFETTemperatureEnvironment = {},
   ) {
+    this.sensitivityCard = { ...params };
+    this.sensitivityEnvironment = { ...environment };
     this.params = resolveNJFETParams(params);
     this.params.TNOM = params.TNOM ?? environment.nominalTemperatureC ?? 27;
     const temperatureC = instance.TEMP ?? ((environment.temperatureC ?? 27) + (instance.DTEMP ?? 0));
@@ -194,6 +198,16 @@ export class JFET implements DeviceModel {
     this.params.DELTA /= scale;
     this.storesCharge = this.params.CGS !== 0 || this.params.CGD !== 0;
     this.integratesTransientCharge = this.storesCharge;
+  }
+
+  /** Reconstruct one instance from its nominal model and original environment. */
+  sensitivityModel(): Readonly<Record<string, number>> {
+    return { ...this.sensitivityCard };
+  }
+
+  withSensitivityParameter(parameter: 'VTO' | 'BETA', value: number): JFET {
+    return new JFET(this.name, this.nodes, { ...this.sensitivityCard, [parameter]: value },
+      this.polarity, this.instance, this.sensitivityEnvironment);
   }
 
   /** Read-only ngspice jfetload operating point, before the parallel multiplier. */
