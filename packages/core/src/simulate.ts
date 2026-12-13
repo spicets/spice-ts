@@ -134,7 +134,14 @@ export async function simulate(
   if (circuit.controlScript) {
     return simulateControlScript(circuit, circuit.controlScript, options, guard, measures);
   }
-  const compiled = circuit.compile(guard);
+  const compiledCircuit = circuit.compile(guard);
+  // Deferred solver imports yield to callers, so keep dispatch and solver
+  // selection on the same invocation-time directive lists.
+  const compiled = {
+    ...compiledCircuit,
+    analyses: [...compiledCircuit.analyses],
+    poleZeroAnalyses: [...compiledCircuit.poleZeroAnalyses],
+  };
   options = withNetlistOptions(compiled.simulationOptions, options);
   const warnings: SimulationWarning[] = parseWarnings(circuit);
   const convergence = createConvergenceTelemetry();
