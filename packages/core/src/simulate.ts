@@ -20,8 +20,6 @@ import { buildACRHS, solveAC } from './analysis/ac.js';
 import { assertNoiseDevicesSupported, solveNoise } from './analysis/noise.js';
 import { assertSPNoiseDevicesSupported, solveSParameters } from './analysis/s-parameter.js';
 import { solveTransferFunction } from './analysis/transfer-function.js';
-import { solvePoleZero } from './analysis/pole-zero.js';
-import { solveSensitivity } from './analysis/sensitivity.js';
 import {
   assertDistortionSupported, solveDistortion,
 } from './analysis/distortion.js';
@@ -186,7 +184,13 @@ export async function simulate(
     }
     return [name.toLowerCase()];
   });
-  const result = solveCompiledAnalyses(circuit, compiled, options, warnings, convergence, guard, measures, new Map(), true, saves);
+  const solvers: DeferredSolvers = {
+    sensitivity: compiled.analyses.some(analysis => analysis.type === 'sens')
+      ? (await import('./analysis/sensitivity.js')).solveSensitivity : undefined,
+    poleZero: compiled.poleZeroAnalyses.length
+      ? (await import('./analysis/pole-zero.js')).solvePoleZero : undefined,
+  };
+  const result = solveCompiledAnalyses(circuit, compiled, options, warnings, convergence, guard, measures, new Map(), true, solvers, saves);
   warnUnmeasuredAnalyses(measures, compiled.analyses, warnings);
   return result;
 }
@@ -210,6 +214,11 @@ function warnUnmeasuredAnalyses(
  * are evaluated after each tran/ac/dc analysis, as ngspice's dosim() calls
  * do_measure(); `measureValues` is ngspice's dictionary of earlier results.
  */
+type DeferredSolvers = {
+  sensitivity?: typeof import('./analysis/sensitivity.js').solveSensitivity;
+  poleZero?: typeof import('./analysis/pole-zero.js').solvePoleZero;
+};
+
 function solveCompiledAnalyses(
   circuit: Circuit,
   compiled: CompiledCircuit,
@@ -220,6 +229,7 @@ function solveCompiledAnalyses(
   measures: readonly MeasureCard[],
   measureValues: Map<string, number>,
   retainRuns: boolean,
+  solvers: DeferredSolvers,
   savedDeviceVectors: readonly string[] = [],
 ): SimulationResult {
   const result: SimulationResult = { warnings, convergence };
@@ -345,7 +355,7 @@ function solveCompiledAnalyses(
       }
       case 'sens': {
         const opts = resolveOptions(options);
-        result.sensitivity = run.sensitivity = solveSensitivity(
+        result.sensitivity = run.sensitivity = solvers.sensitivity!(
           compiled, analysis, opts, convergence,
         );
         break;
@@ -356,7 +366,7 @@ function solveCompiledAnalyses(
 
   for (const analysis of compiled.poleZeroAnalyses) {
     const opts = resolveOptions(options);
-    result.poleZero = solvePoleZero(compiled, analysis, opts, convergence);
+    result.poleZero = solvers.poleZero!(compiled, analysis, opts, convergence);
     result.analyses?.push({
       index: result.analyses.length, analysis: 'pz', result: { poleZero: result.poleZero, warnings: [] },
     });
@@ -387,6 +397,11 @@ async function simulateControlScript(
   measures: readonly MeasureCard[],
 ): Promise<SimulationResult> {
   const { runControlScript } = await import('./parser/control/interpreter.js');
+  // ControlHost callbacks are synchronous and can request either analysis dynamically.
+  const solvers: DeferredSolvers = {
+    sensitivity: (await import('./analysis/sensitivity.js')).solveSensitivity,
+    poleZero: (await import('./analysis/pole-zero.js')).solvePoleZero,
+  };
   const warnings: SimulationWarning[] = parseWarnings(circuit);
   const convergence = createConvergenceTelemetry();
   const measureValues = new Map<string, number>();
@@ -426,7 +441,7 @@ async function simulateControlScript(
     const resolved = withNetlistOptions(compiled.simulationOptions, options);
     // Cleared first: a failed analysis leaves no state to read out.
     operatingState = undefined;
-    const result = solveCompiledAnalyses(circuit, compiled, resolved, warnings, convergence, guard, measures, measureValues, false, saves);
+    const result = solveCompiledAnalyses(circuit, compiled, resolved, warnings, convergence, guard, measures, measureValues, false, solvers, saves);
     operatingState = analyses.length === 1 && poleZero.length === 0
       ? controlOperatingState(compiled, analyses[0], result)
       : undefined;
