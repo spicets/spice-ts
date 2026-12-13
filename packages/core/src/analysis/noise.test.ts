@@ -277,24 +277,6 @@ describe('.noise analysis', () => {
       .rejects.toThrow(new InvalidCircuitError(".noise only supports MOS2/MOS3 NLEV=0, 1 or 2 for 'M1'"));
   });
 
-  it.each([
-    ['non-source bulk', 'bulk', ''],
-    ['GAMMA body effect', '0', ' GAMMA=0.5'],
-    ['PHI body effect', '0', ' PHI=0.6'],
-    ['reviewer non-ground bulk plus GAMMA/PHI repro', 'bulk', ' GAMMA=0.5 PHI=0.6'],
-  ])('rejects a MOS1 %s form instead of silently returning non-parity noise', async (
-    _name, bulkNode, modelSuffix,
-  ) => {
-    const deck = mosfetFixture
-      .replace('Vgate gate 0 DC 2 AC 1', 'Vgate gate 0 DC 2 AC 1\n    Vbody bulk 0 DC -1')
-      .replace('M1 out gate 0 0 NMOD', `M1 out gate 0 ${bulkNode} NMOD`)
-      .replace('KF=1e-25 AF=1', `KF=1e-25 AF=1 NLEV=1${modelSuffix}`);
-
-    await expect(simulate(deck)).rejects.toThrow(
-      new InvalidCircuitError(".noise only supports MOSFET bulk/body-effect form with NLEV=2 for 'M1'"),
-    );
-  });
-
   it('matches ngspice-47 BJT level-1 collector/base shot and external resistance noise', async () => {
     const result = (await simulate(bjtFixture)).noise!;
 

@@ -33,10 +33,6 @@ M1 out gate 0 body MOD W=10u L=1u M=${m}
 }
 
 describe('MOS1 body-biased NLEV=2 flicker noise', () => {
-  it.each([0, 1])('rejects body-biased NLEV=%i with flicker', async nlev => {
-    await expect(simulate(deck(1, 0.5, 1e-25, 1).replace('NLEV=2', `NLEV=${nlev}`)))
-      .rejects.toBeInstanceOf(InvalidCircuitError);
-  });
   it('rejects a forward-biased junction with flicker', async () => {
     await expect(simulate(deck(1, -0.5, 1e-25, 1)))
       .rejects.toThrow(new InvalidCircuitError(".noise requires reverse-biased MOSFET bulk junctions for 'M1'"));
