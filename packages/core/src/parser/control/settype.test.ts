@@ -11,6 +11,38 @@ ${commands}
 .end`;
 
 describe('settype raw metadata', () => {
+  it('resolves voltage and current probe names to stored vectors', async () => {
+    const result = await simulate(deck(`op
+settype voltage v(in)
+settype current i(v1)
+write probes.raw all`));
+    const raw = result.control!.files![0].contents;
+    expect(raw).toContain('\tv(in)\tvoltage');
+    expect(raw).toContain('\ti(v1)\tcurrent');
+  });
+
+  it('prefers a literal probe-named vector over the underlying node', async () => {
+    const result = await simulate(deck(`op
+let v(in) = 2
+settype current v(in)
+write literal.raw all`));
+    const raw = result.control!.files![0].contents;
+    expect(raw).toContain('\ti(v(in))\tcurrent');
+    expect(raw).toContain('\tin\tnotype');
+  });
+
+  it('exports branch-current names without the branch suffix or mutating the vector', async () => {
+    const result = await simulate(deck(`op
+settype current v1#branch
+write branch.raw all
+settype notype v1#branch
+write untyped.raw all`));
+    const [branch, untyped] = result.control!.files!.map(file => file.contents);
+    expect(branch).toContain('\ti(v1)\tcurrent');
+    expect(branch).not.toContain('i(v1#branch)');
+    expect(untyped).toContain('\tv1#branch\tnotype');
+  });
+
   it('exports selected vectors with their assigned types and values', async () => {
     const result = await simulate(deck(`let a = vector(3) + 1
 let b = vector(3) + 2

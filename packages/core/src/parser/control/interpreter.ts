@@ -495,7 +495,7 @@ class ControlInterpreter {
     if (type !== 'voltage' && type !== 'current' && type !== 'notype') {
       throw new UnsupportedControlCommandError('settype', `vector type '${rawType}' is not supported`, line.lineNumber, line.text);
     }
-    const vectors = names.map(name => this.vector(name, line));
+    const vectors = names.map(name => this.measureVector(name) ?? this.vector(name, line));
     for (const vector of vectors) vector.type = type;
   }
 
@@ -542,7 +542,8 @@ class ControlInterpreter {
       `No. Points: ${scale.re.length}`, 'Variables:',
       ...vectors.map((vector, index) => {
         const prefix = vector.type === 'voltage' ? 'v' : vector.type === 'current' ? 'i' : undefined;
-        const name = prefix && !vector.name.startsWith(`${prefix}(`) ? `${prefix}(${vector.name})` : vector.name;
+        const baseName = vector.type === 'current' ? vector.name.replace(/#branch$/i, '') : vector.name;
+        const name = prefix && !baseName.startsWith(`${prefix}(`) ? `${prefix}(${baseName})` : baseName;
         return `\t${index}\t${name}\t${vector.type ?? 'notype'}`;
       }), 'Values:',
     ];
