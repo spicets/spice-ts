@@ -351,10 +351,17 @@ class ControlInterpreter {
         return;
       case 'op': case 'dc': case 'ac': case 'tran': case 'noise': case 'sp': case 'sens': case 'pz': case 'disto': {
         const tokens = tokenizeNetlist(text)[0]?.tokens ?? [];
-        if (name === 'disto' && tokens.length === 6) {
-          throw new UnsupportedControlCommandError('disto', 'two-tone control distortion is not implemented', line.lineNumber, line.text);
+        let run: ControlHostRun;
+        try {
+          run = this.host.runAnalysis([`.${name.toUpperCase()}`, ...tokens.slice(1)], line, [...this.savedDeviceVectors]);
+        } catch (error) {
+          // Preserve the established control error type for a missing second tone.
+          if (name === 'disto' && error instanceof Error
+            && error.message === '.disto two-tone requires exactly one non-zero DISTOF2 excitation; found 0') {
+            throw new UnsupportedControlCommandError('disto', error.message, line.lineNumber, line.text);
+          }
+          throw error;
         }
-        const run = this.host.runAnalysis([`.${name.toUpperCase()}`, ...tokens.slice(1)], line, [...this.savedDeviceVectors]);
         this.recordRun(run);
         this.transientTask = run.directive.type === 'tran' ? run.directive : undefined;
         return;
@@ -1363,12 +1370,15 @@ class ControlInterpreter {
     const saves = new Set(this.savedDeviceVectors);
     const type = run.directive.type;
     const { result } = run;
-    if (type === 'disto' && result.distortion && result.distortion.f2OverF1 === undefined) {
+    if (type === 'disto' && result.distortion) {
       const distortion = result.distortion;
-      for (const product of [2, 3] as const) {
-        // ngspice-47 stores the swept fundamental, not the harmonic frequency.
+      for (const product of distortion.products) {
+        // ngspice-47 stores the swept fundamental, not the product frequency.
         const scale = complexVector('frequency', distortion.frequencies, distortion.frequencies.map(() => 0));
-        const plot = this.newPlot('disto', `DISTORTION - ${product === 2 ? '2nd' : '3rd'} harmonic`, scale, saves);
+        const title = typeof product === 'number'
+          ? `DISTORTION - ${product === 2 ? '2nd' : '3rd'} harmonic`
+          : `DISTORTION - IM: ${product}`;
+        const plot = this.newPlot('disto', title, scale, saves);
         for (const node of distortion.voltageNames(product)) {
           const values = distortion.voltage(node, product);
           plot.vectors.set(node.toLowerCase(), complexVector(node, values.map(v => v.real), values.map(v => v.imaginary), scale));
@@ -1378,7 +1388,7 @@ class ControlInterpreter {
           const values = distortion.current(branch, product);
           plot.vectors.set(name, complexVector(name, values.map(v => v.real), values.map(v => v.imaginary), scale));
         }
-        if (product === 2) this.runs.push({ plot: plot.name, analysis: type, result });
+        if (product === distortion.products[0]) this.runs.push({ plot: plot.name, analysis: type, result });
         this.current = plot;
       }
       return;
