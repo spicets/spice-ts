@@ -10,6 +10,16 @@ const request = { apiVersion: '1', input: { format: 'spice-ts', document: { form
 const measurement = { kind: 'at', signal: 'v(out)', analysis: 0, at: 0 };
 
 describe('native numeric parameter paths', () => {
+  it('rejects overlapping legacy component overrides but permits distinct targets', async () => {
+    const result = await executeTool('spice_corners', { request, measurement, corners: [
+      { name: 'overlap', paths: { 'r2/params/resistance': 3000 }, components: { R2: 4000 } },
+      { name: 'distinct', paths: { 'r2/params/resistance': 3000 }, components: { R1: 2000 } },
+    ] });
+    expect(result.structuredContent).toMatchObject({ corners: [
+      { status: 'failed', error: { code: 'INVALID_REQUEST', phase: 'validation' } },
+      { status: 'complete', value: expect.closeTo(6, 8) },
+    ] });
+  });
   it('accepts the same resistor path through all three public tools', async () => {
     const before = structuredClone(request);
     const optimization = await executeTool('spice_optimize', { request, parameters: [{ kind: 'path', name: 'r2/params/resistance', min: 1000, max: 9000 }], objective: measurement, target: 7.5, tolerance: 0.001 });

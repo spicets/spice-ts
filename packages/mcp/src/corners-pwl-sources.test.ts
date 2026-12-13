@@ -18,6 +18,16 @@ const request = () => ({ apiVersion: '1', input: { format: 'spice-ts', document:
 const measurement = { kind: 'at', signal: 'v(out)', analysis: 0, at: 0.001 };
 
 describe('PWL source corners', () => {
+  it('rejects a path into a replaced point array while allowing a separate target', async () => {
+    const result = await executeTool('spice_corners', { request: request(), measurement, corners: [
+      { name: 'overlap', paths: { 'drive/params/points/1/value': 2 }, pwlSources: { DRIVE: { points } } },
+      { name: 'distinct', paths: { 'r1/params/resistance': 2000 }, pwlSources: { drive: { points } } },
+    ] });
+    expect(result.structuredContent).toMatchObject({ corners: [
+      { status: 'failed', error: { code: 'INVALID_REQUEST', phase: 'validation' } },
+      { status: 'complete', value: expect.closeTo(1, 6) },
+    ] });
+  });
   it('replaces native source points case-insensitively', async () => {
     const result = await executeTool('spice_corners', { request: request(), measurement, corners: [{ name: 'high', pwlSources: { drive: { points: [{ time: 0, value: 0 }, { time: 0.001, value: 3 }] } } }] });
     expect(result.structuredContent, JSON.stringify(result)).toMatchObject({ corners: [{ status: 'complete', value: expect.closeTo(3, 6) }] });
