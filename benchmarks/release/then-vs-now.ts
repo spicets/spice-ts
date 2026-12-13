@@ -12,6 +12,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { cpus, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
 import { deserialize, serialize } from 'node:v8';
 import { compareExecutions } from '../aggregate-report.js';
 import { runNativeNgspice, runNativeSpiceTs, type ClassicCircuit, type EngineExecution } from '../corpus/classic/report.js';
@@ -106,18 +107,47 @@ async function worker(inputPath: string, outputPath: string) {
   writeFileSync(outputPath, serialize({ execution, runtimeMs: performance.now() - started }));
 }
 
-function bounded(job: Job, directory: string, timeoutMs: number): Receipt {
+export function workerArguments(engine: Engine, input: string, output: string, adapter: string): string[] {
+  return engine === 'ngspice'
+    ? [...process.execArgv, script, '--worker', input, '--result', output]
+    : [resolve(root, 'benchmarks/release/release-worker.mjs'), input, output, adapter];
+}
+
+// Compile the existing typed adapter once, outside the measured child process.
+export function prepareAdapter(directory: string): string {
+  const require = createRequire(import.meta.url);
+  const tsxRequire = createRequire(require.resolve('tsx/package.json'));
+  const esbuild: { buildSync(options: Record<string, unknown>): void } = tsxRequire('esbuild');
+  const outfile = join(directory, 'release-adapter.mjs');
+  esbuild.buildSync({ entryPoints: [resolve(root, 'benchmarks/corpus/classic/report.ts')],
+    outfile, bundle: true, platform: 'node', format: 'esm', logLevel: 'silent' });
+  return outfile;
+}
+
+export function bounded(job: Job, directory: string, timeoutMs: number, adapter: string): Receipt {
   const inputPath = join(directory, 'job.v8');
   const outputPath = join(directory, 'result.v8');
   writeFileSync(inputPath, serialize(job));
   rmSync(outputPath, { force: true });
   const start = performance.now();
-  const result = spawnSync(process.execPath, [...process.execArgv, script, '--worker', inputPath, '--result', outputPath], {
+  const result = spawnSync(process.execPath, workerArguments(job.engine, inputPath, outputPath, adapter), {
     cwd: root, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 1024 * 1024,
     env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=4096' },
   });
   const wallMs = performance.now() - start;
-  if (result.status === 0 && !result.error) return { ...deserialize(readFileSync(outputPath)), wallMs };
+  if (result.status === 0 && !result.error) {
+    try {
+      const receipt = deserialize(readFileSync(outputPath));
+      if (!receipt || !Number.isFinite(receipt.runtimeMs) || receipt.runtimeMs < 0 || !receipt.execution
+        || !['success', 'failed', 'unsupported'].includes(receipt.execution.status)
+        || !['converged', 'failed', 'not-run'].includes(receipt.execution.convergence)
+        || !Array.isArray(receipt.execution.analyses)) throw new Error('invalid worker receipt');
+      return { ...receipt, wallMs };
+    } catch (error) {
+      return { runtimeMs: wallMs, wallMs, execution: { status: 'failed', convergence: 'failed', analyses: [],
+        error: `invalid worker receipt: ${error instanceof Error ? error.message : String(error)}` } };
+    }
+  }
   return { runtimeMs: wallMs, wallMs, execution: { status: 'failed', convergence: 'failed', analyses: [],
     error: result.error?.message ?? `child exit=${result.status} signal=${result.signal}: ${result.stderr.slice(-1000)}` } };
 }
@@ -138,6 +168,7 @@ async function main() {
   const modules = { baseline: pathToFileURL(baselineEntry).href, candidate: pathToFileURL(resolve(root, 'packages/core/dist/index.js')).href };
   mkdirSync(resolve(output), { recursive: true });
   const directory = mkdtempSync(join(tmpdir(), 'release-compare-'));
+  const adapter = prepareAdapter(directory);
   const fixtures: Array<{ name: string; circuit: ClassicCircuit; input: Buffer }> = [];
   for (const corpus of CORPORA) {
     const manifest = JSON.parse(readFileSync(resolve(root, `benchmarks/corpus/${corpus}/manifest.json`), 'utf8'));
@@ -165,7 +196,7 @@ async function main() {
     for (const [index, fixture] of fixtures.entries()) {
       const runs = {} as Record<Engine, Receipt>;
       const order: Engine[] = index % 2 ? ['candidate', 'baseline', 'ngspice'] : ['baseline', 'candidate', 'ngspice'];
-      for (const engine of order) runs[engine] = bounded({ ...fixture, engine, coreModule: engine === 'ngspice' ? undefined : modules[engine] }, directory, timeoutMs);
+      for (const engine of order) runs[engine] = bounded({ ...fixture, engine, coreModule: engine === 'ngspice' ? undefined : modules[engine] }, directory, timeoutMs, adapter);
       rows.push({ name: fixture.name, sha256: hash(fixture.input),
         baseline: { ...summarize(runs.baseline.execution, runs.ngspice.execution), runtimeMs: runs.baseline.runtimeMs, wallMs: runs.baseline.wallMs },
         candidate: { ...summarize(runs.candidate.execution, runs.ngspice.execution), runtimeMs: runs.candidate.runtimeMs, wallMs: runs.candidate.wallMs },
@@ -183,7 +214,7 @@ async function main() {
         const order = roundOrder(repeat);
         const runs = {} as Record<Engine, Receipt>;
         for (const engine of order) {
-          runs[engine] = bounded({ input, circuit, engine, coreModule: engine === 'ngspice' ? undefined : modules[engine] }, directory, timeoutMs);
+          runs[engine] = bounded({ input, circuit, engine, coreModule: engine === 'ngspice' ? undefined : modules[engine] }, directory, timeoutMs, adapter);
           console.log(`scaling ${circuit.id} repeat=${repeat + 1} ${engine}: ${runs[engine].execution.status} ${runs[engine].runtimeMs.toFixed(1)}ms`);
         }
         samples.push({ repeat, order, baseline: { ...summarize(runs.baseline.execution, runs.ngspice.execution), runtimeMs: runs.baseline.runtimeMs, wallMs: runs.baseline.wallMs },
