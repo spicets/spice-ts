@@ -10,66 +10,66 @@
   "manifestSha256": "38c278c822177e4d3e1d16f9e447c6b7d19364acb46d4345beed3c1999d0051c",
   "tools": {
     "ngspice": "ngspice-47",
-    "spiceTs": "0.4.0",
+    "spiceTs": "0.5.0",
     "node": "v22.23.4"
   },
   "environment": {
     "platform": "darwin",
-    "release": "27.0.0",
+    "release": "27.2.0",
     "arch": "arm64",
     "cpu": "Apple M5 Pro",
     "perFixtureRuntimeMs": {
       "r-1": {
-        "ngspice": 81.64212499999849,
-        "spiceTs": 1093.9179579999982
+        "ngspice": 15.128584000000046,
+        "spiceTs": 166.62104100000033
       },
       "r-2": {
-        "ngspice": 71.86770800000522,
-        "spiceTs": 1044.8168749999968
+        "ngspice": 13.133124999999382,
+        "spiceTs": 161.8734169999998
       },
       "r-3": {
-        "ngspice": 160.47062500000175,
-        "spiceTs": 2485.5023750000037
+        "ngspice": 12.880709000000024,
+        "spiceTs": 167.77129100000002
       },
       "r-4": {
-        "ngspice": 150.3434169999964,
-        "spiceTs": 3289.5705000000016
+        "ngspice": 14.366083999999319,
+        "spiceTs": 206.18620800000008
       },
       "r-5": {
-        "ngspice": 84.39829199999804,
-        "spiceTs": 2317.815042000002
+        "ngspice": 15.54358400000001,
+        "spiceTs": 188.085916
       },
       "r-6": {
-        "ngspice": 95.3714159999945,
-        "spiceTs": 2710.5376670000114
+        "ngspice": 12.96916599999986,
+        "spiceTs": 182.04604199999994
       },
       "r-7": {
-        "ngspice": 733.3276250000054,
-        "spiceTs": 2697.904542000004
+        "ngspice": 19.02783400000044,
+        "spiceTs": 190.42641600000024
       },
       "r-8": {
-        "ngspice": 1320.752084000007,
-        "spiceTs": 4603.684708000001
+        "ngspice": 94.23270799999955,
+        "spiceTs": 295.78241700000035
       },
       "r-9": {
-        "ngspice": 93.11770899999829,
-        "spiceTs": 3423.3895829999965
+        "ngspice": 12.552082999999584,
+        "spiceTs": 180.34620900000027
       },
       "r-10": {
-        "ngspice": 85.99633300000278,
-        "spiceTs": 2302.9025420000107
+        "ngspice": 15.804959000000053,
+        "spiceTs": 182.44245799999953
       },
       "r-11": {
-        "ngspice": 214.8742920000077,
-        "spiceTs": 2987.240875000003
+        "ngspice": 12.269540999999663,
+        "spiceTs": 163.93662500000028
       },
       "r-12": {
-        "ngspice": 468.4769579999993,
-        "spiceTs": 2641.4366670000018
+        "ngspice": 15.314374999999927,
+        "spiceTs": 216.27550000000156
       },
       "r-13": {
-        "ngspice": 120.66533300001174,
-        "spiceTs": 3095.5237919999927
+        "ngspice": 12.054000000000087,
+        "spiceTs": 178.17666699999972
       }
     }
   },
@@ -80,8 +80,8 @@
     "spiceTs": "@spice-ts/core simulate(<identical-fixture>) in a bounded child process (no parse() pre-check)"
   },
   "policy": {
-    "input": "byte-identical fixture for both engines",
-    "fixtureAdaptation": "none",
+    "input": "byte-identical staged execution deck for both engines",
+    "fixtureAdaptation": "preserve explicit .options seed; otherwise insert .options seed=1 after title",
     "perCircuitToleranceTuning": false,
     "matchThreshold": 0.01,
     "matchRule": "matched = both engines succeed, every spice-ts analysis has an ngspice counterpart, and for every common signal max|spice-ts - ngspice| <= 0.01 x max(peak |ngspice signal|, floor), with the corpus-f floor: 0.0001 V for node voltages, 1e-10 A for branch currents, 1e-12 otherwise. Errors are taken at spice-ts points with ngspice interpolated (transient breakpoint alignment as in the aggregate report).",
@@ -106,8 +106,8 @@
       "unsupported": 7
     },
     "outcomes": {
-      "matched": 1,
-      "mismatch": 2,
+      "matched": 2,
+      "mismatch": 1,
       "not-compared": 0,
       "spice-ts-loss": 0,
       "ngspice-failed": 1,
@@ -115,8 +115,8 @@
     },
     "bySource": {
       "xyce": {
-        "matched": 1,
-        "mismatch": 2,
+        "matched": 2,
+        "mismatch": 1,
         "not-compared": 0,
         "spice-ts-loss": 0,
         "ngspice-failed": 1,
@@ -188,12 +188,12 @@
       "ngspice": {
         "status": "unsupported",
         "analyses": [],
-        "firstErrorLine": "Error on line 14 or its substitute:"
+        "firstErrorLine": "Error on line 15 or its substitute:"
       },
       "spiceTs": {
         "status": "unsupported",
         "analyses": [],
-        "firstErrorLine": "Parse error at line 14: Unsupported BJT Q-card form: 'Q 2 1 0 0 cprime bprime eprime QN2222' Q 2 1 0 0 cprime bprime eprime QN2222"
+        "firstErrorLine": "Parse error at line 15: Unsupported BJT Q-card form: 'Q 2 1 0 0 cprime bprime eprime QN2222' Q 2 1 0 0 cprime bprime eprime QN2222"
       },
       "comparedAnalyses": 0,
       "comparedSignals": 0,
@@ -201,7 +201,8 @@
       "worstSignal": null,
       "outcome": "both-failed",
       "gapBucket": "device: Q/D instance forms (AREA=/M= keywords, thermal nodes, VBIC PNP)",
-      "comparisons": []
+      "comparisons": [],
+      "executionSha256": "c8cdf19901f83e4c3ab6e8cca4fcf1338cfbaceca63cf18522f06b63a9f67180"
     },
     {
       "id": "r-2",
@@ -215,12 +216,12 @@
       "ngspice": {
         "status": "unsupported",
         "analyses": [],
-        "firstErrorLine": "Error on line 14 or its substitute:"
+        "firstErrorLine": "Error on line 15 or its substitute:"
       },
       "spiceTs": {
         "status": "unsupported",
         "analyses": [],
-        "firstErrorLine": "Parse error at line 14: Unsupported BJT Q-card form: 'Q 2 1 0 0 cprime eprime bfs17a' Q 2 1 0 0 cprime eprime bfs17a"
+        "firstErrorLine": "Parse error at line 15: Unsupported BJT Q-card form: 'Q 2 1 0 0 cprime eprime bfs17a' Q 2 1 0 0 cprime eprime bfs17a"
       },
       "comparedAnalyses": 0,
       "comparedSignals": 0,
@@ -228,7 +229,8 @@
       "worstSignal": null,
       "outcome": "both-failed",
       "gapBucket": "device: Q/D instance forms (AREA=/M= keywords, thermal nodes, VBIC PNP)",
-      "comparisons": []
+      "comparisons": [],
+      "executionSha256": "d1fdb298ccc1d268aa4166dc10f967b763e0bf1460ce465c0ea286b7b46b664c"
     },
     {
       "id": "r-3",
@@ -242,12 +244,12 @@
       "ngspice": {
         "status": "unsupported",
         "analyses": [],
-        "firstErrorLine": "Error on line 13 or its substitute:"
+        "firstErrorLine": "Error on line 14 or its substitute:"
       },
       "spiceTs": {
         "status": "unsupported",
         "analyses": [],
-        "firstErrorLine": "Parse error at line 9: Unsupported BJT instance parameter: 'TEMP=30' in 'Q1 1 1 0 Qmod TEMP=30' Q1 1 1 0 Qmod TEMP=30"
+        "firstErrorLine": "Parse error at line 14: Cannot parse number: 'Q1:TEMP' .step lin Q1:TEMP 30 35 1"
       },
       "comparedAnalyses": 0,
       "comparedSignals": 0,
@@ -255,7 +257,8 @@
       "worstSignal": null,
       "outcome": "both-failed",
       "gapBucket": "parse: other unsupported syntax",
-      "comparisons": []
+      "comparisons": [],
+      "executionSha256": "4db73702ce143b49fd994b721e30e3bc5380de33f43a48de8ef46a4fa3ab9e96"
     },
     {
       "id": "r-4",
@@ -269,12 +272,12 @@
       "ngspice": {
         "status": "unsupported",
         "analyses": [],
-        "firstErrorLine": "Error on line 13 or its substitute:"
+        "firstErrorLine": "Error on line 14 or its substitute:"
       },
       "spiceTs": {
         "status": "unsupported",
         "analyses": [],
-        "firstErrorLine": "Parse error at line 13: Cannot parse number: 'TEMP' .step lin TEMP 30 35 1"
+        "firstErrorLine": "Parse error at line 14: Cannot parse number: 'TEMP' .step lin TEMP 30 35 1"
       },
       "comparedAnalyses": 0,
       "comparedSignals": 0,
@@ -282,7 +285,8 @@
       "worstSignal": null,
       "outcome": "both-failed",
       "gapBucket": "expression: bare parameter names as values (X-card R=R1, M = 10)",
-      "comparisons": []
+      "comparisons": [],
+      "executionSha256": "a111fee2bc3e9123360094b01a32fc2d361151e83ec2cf6a3de2d5cd8070c8a9"
     },
     {
       "id": "r-5",
@@ -296,7 +300,7 @@
       "ngspice": {
         "status": "unsupported",
         "analyses": [],
-        "firstErrorLine": "Error on line 7 or its substitute:"
+        "firstErrorLine": "Error on line 8 or its substitute:"
       },
       "spiceTs": {
         "status": "failed",
@@ -309,7 +313,8 @@
       "worstSignal": null,
       "outcome": "both-failed",
       "gapBucket": "execution: other failure",
-      "comparisons": []
+      "comparisons": [],
+      "executionSha256": "1121fe95764e8f7bfe22e57c07bac2950b3a40f4f09464879905c77ad6309973"
     },
     {
       "id": "r-6",
@@ -323,7 +328,7 @@
       "ngspice": {
         "status": "failed",
         "analyses": [],
-        "firstErrorLine": "Error on line 12 or its substitute:"
+        "firstErrorLine": "Error on line 13 or its substitute:"
       },
       "spiceTs": {
         "status": "success",
@@ -337,7 +342,8 @@
       "worstSignal": null,
       "outcome": "ngspice-failed",
       "gapBucket": null,
-      "comparisons": []
+      "comparisons": [],
+      "executionSha256": "ad5fc4618942a17f23f2039badba44226da025c5b82afd00789472f03e3fbb21"
     },
     {
       "id": "r-7",
@@ -545,7 +551,8 @@
             }
           }
         }
-      ]
+      ],
+      "executionSha256": "2899c79df78b019e5210804e27448dcc13992f005b72bb47edff4c4941ccf216"
     },
     {
       "id": "r-8",
@@ -862,6 +869,7 @@
           }
         }
       ],
+      "executionSha256": "5ff4aa90f9c99c361b71d7150ee793caf0471d1475403f656c1f2e543e60b4df",
       "fineReference": {
         "status": "compared",
         "tmax": [
@@ -893,12 +901,12 @@
       "ngspice": {
         "status": "unsupported",
         "analyses": [],
-        "firstErrorLine": "Error on line 9 or its substitute:"
+        "firstErrorLine": "Error on line 10 or its substitute:"
       },
       "spiceTs": {
         "status": "unsupported",
         "analyses": [],
-        "firstErrorLine": "Parse error at line 9: Cannot parse number: 'M1:TEMP' .step lin M1:TEMP 25 27 1"
+        "firstErrorLine": "Parse error at line 10: Cannot parse number: 'M1:TEMP' .step lin M1:TEMP 25 27 1"
       },
       "comparedAnalyses": 0,
       "comparedSignals": 0,
@@ -906,7 +914,8 @@
       "worstSignal": null,
       "outcome": "both-failed",
       "gapBucket": "parse: other unsupported syntax",
-      "comparisons": []
+      "comparisons": [],
+      "executionSha256": "d29adb81c753a0195e638b3b74f0cf7be7ad417c595ef2ce636e7ddd0375aa6b"
     },
     {
       "id": "r-10",
@@ -920,12 +929,12 @@
       "ngspice": {
         "status": "unsupported",
         "analyses": [],
-        "firstErrorLine": "Error on line 9 or its substitute:"
+        "firstErrorLine": "Error on line 10 or its substitute:"
       },
       "spiceTs": {
         "status": "unsupported",
         "analyses": [],
-        "firstErrorLine": "Parse error at line 9: Cannot parse number: 'TEMP' .step lin TEMP 25 27 1"
+        "firstErrorLine": "Parse error at line 10: Cannot parse number: 'TEMP' .step lin TEMP 25 27 1"
       },
       "comparedAnalyses": 0,
       "comparedSignals": 0,
@@ -933,7 +942,8 @@
       "worstSignal": null,
       "outcome": "both-failed",
       "gapBucket": "expression: bare parameter names as values (X-card R=R1, M = 10)",
-      "comparisons": []
+      "comparisons": [],
+      "executionSha256": "f902091dc31a3c9a4a0a9187b9b870c6e6a47e8674053b02d7545c2024529d00"
     },
     {
       "id": "r-11",
@@ -947,7 +957,7 @@
       "ngspice": {
         "status": "unsupported",
         "analyses": [],
-        "firstErrorLine": "Error on line 22 or its substitute:"
+        "firstErrorLine": "Error on line 23 or its substitute:"
       },
       "spiceTs": {
         "status": "failed",
@@ -960,7 +970,8 @@
       "worstSignal": null,
       "outcome": "both-failed",
       "gapBucket": "execution: other failure",
-      "comparisons": []
+      "comparisons": [],
+      "executionSha256": "3a1cc52f8340ae0805a712bf92b54c1bcf4744ffb857937122d9853be73572fc"
     },
     {
       "id": "r-12",
@@ -974,7 +985,7 @@
       "ngspice": {
         "status": "success",
         "analyses": [
-          "tran:381"
+          "tran:380"
         ]
       },
       "spiceTs": {
@@ -985,9 +996,9 @@
       },
       "comparedAnalyses": 1,
       "comparedSignals": 6,
-      "worstNormalizedError": 0.183,
-      "worstSignal": "tran v(vout)",
-      "outcome": "mismatch",
+      "worstNormalizedError": 0.00741,
+      "worstSignal": "tran i(vin1)",
+      "outcome": "matched",
       "gapBucket": null,
       "comparisons": [
         {
@@ -1003,7 +1014,7 @@
           "metrics": {
             "grid": {
               "spiceTsPoints": 380,
-              "ngspicePoints": 381,
+              "ngspicePoints": 380,
               "alignedPoints": 380,
               "excludedOutOfRange": 0
             },
@@ -1012,12 +1023,12 @@
                 "status": "compared",
                 "sampleCount": 380,
                 "absoluteError": {
-                  "max": 0.00024104157186121276,
-                  "rms": 0.00002956806407325952
+                  "max": 0.000012367175450084473,
+                  "rms": 0.0000011377870764800714
                 },
                 "relativeError": {
-                  "max": 4.635879172018221,
-                  "rms": 0.36347934338245436,
+                  "max": 0.011901368268913153,
+                  "rms": 0.0027387141476731477,
                   "sampleCount": 380,
                   "excludedZeroReferences": 0
                 }
@@ -1026,12 +1037,12 @@
                 "status": "compared",
                 "sampleCount": 380,
                 "absoluteError": {
-                  "max": 0.00015592519817844144,
-                  "rms": 0.000019626537685339007
+                  "max": 0.000008518772938140252,
+                  "rms": 7.051095193090306e-7
                 },
                 "relativeError": {
-                  "max": 50.18377115080552,
-                  "rms": 11.58302642318767,
+                  "max": 0.4899482606865284,
+                  "rms": 0.14737643770449707,
                   "sampleCount": 297,
                   "excludedZeroReferences": 83
                 }
@@ -1040,12 +1051,12 @@
                 "status": "compared",
                 "sampleCount": 380,
                 "absoluteError": {
-                  "max": 7.610856389561604e-13,
-                  "rms": 9.094833075257993e-14
+                  "max": 4.2366110619695974e-13,
+                  "rms": 6.140186922381032e-14
                 },
                 "relativeError": {
-                  "max": 3.598809303598528e-12,
-                  "rms": 2.6487415802849465e-13,
+                  "max": 9.791209120942965e-13,
+                  "rms": 7.565727677428425e-14,
                   "sampleCount": 210,
                   "excludedZeroReferences": 170
                 }
@@ -1054,12 +1065,12 @@
                 "status": "compared",
                 "sampleCount": 380,
                 "absoluteError": {
-                  "max": 0.1559251981780183,
-                  "rms": 0.01962653768533914
+                  "max": 0.00851877293814024,
+                  "rms": 0.0007051095193089735
                 },
                 "relativeError": {
-                  "max": 5.598614230332468,
-                  "rms": 1.8513131049196005,
+                  "max": 0.48994826068652847,
+                  "rms": 0.1302790097242176,
                   "sampleCount": 380,
                   "excludedZeroReferences": 0
                 }
@@ -1082,12 +1093,12 @@
                 "status": "compared",
                 "sampleCount": 380,
                 "absoluteError": {
-                  "max": 0.8943855490480428,
-                  "rms": 0.08592028071508669
+                  "max": 0.01902872765004293,
+                  "rms": 0.0014855731748633276
                 },
                 "relativeError": {
-                  "max": 70.66826541495641,
-                  "rms": 13.032549206487406,
+                  "max": 0.0122972864426614,
+                  "rms": 0.001960324160001625,
                   "sampleCount": 380,
                   "excludedZeroReferences": 0
                 }
@@ -1097,7 +1108,7 @@
           "linearMetrics": {
             "grid": {
               "spiceTsPoints": 380,
-              "ngspicePoints": 381,
+              "ngspicePoints": 380,
               "alignedPoints": 380,
               "excludedOutOfRange": 0
             },
@@ -1106,12 +1117,12 @@
                 "status": "compared",
                 "sampleCount": 380,
                 "absoluteError": {
-                  "max": 0.00024104157186121276,
-                  "rms": 0.000029569211448109924
+                  "max": 0.000012367175450084473,
+                  "rms": 0.0000011377899336353109
                 },
                 "relativeError": {
-                  "max": 4.635879172018221,
-                  "rms": 0.3634908141268239,
+                  "max": 0.011901368268913153,
+                  "rms": 0.0027387171555369083,
                   "sampleCount": 380,
                   "excludedZeroReferences": 0
                 }
@@ -1120,12 +1131,12 @@
                 "status": "compared",
                 "sampleCount": 380,
                 "absoluteError": {
-                  "max": 0.00015592519817844144,
-                  "rms": 0.000019632836033927394
+                  "max": 0.000008518772938140252,
+                  "rms": 7.051095546645404e-7
                 },
                 "relativeError": {
-                  "max": 50.18377115080552,
-                  "rms": 11.583027037521209,
+                  "max": 0.4899482606865284,
+                  "rms": 0.14737643770473272,
                   "sampleCount": 297,
                   "excludedZeroReferences": 83
                 }
@@ -1134,26 +1145,26 @@
                 "status": "compared",
                 "sampleCount": 380,
                 "absoluteError": {
-                  "max": 7.610856389561604e-13,
-                  "rms": 9.094838223975012e-14
+                  "max": 4.2366110619695974e-13,
+                  "rms": 6.140186922381032e-14
                 },
                 "relativeError": {
-                  "max": 1,
-                  "rms": 0.06884283908215143,
-                  "sampleCount": 211,
-                  "excludedZeroReferences": 169
+                  "max": 9.791209120942965e-13,
+                  "rms": 7.565727677428425e-14,
+                  "sampleCount": 210,
+                  "excludedZeroReferences": 170
                 }
               },
               "v(in)": {
                 "status": "compared",
                 "sampleCount": 380,
                 "absoluteError": {
-                  "max": 0.1559251981780183,
-                  "rms": 0.019632836033927535
+                  "max": 0.00851877293814024,
+                  "rms": 0.0007051095546644833
                 },
                 "relativeError": {
-                  "max": 5.598614230332468,
-                  "rms": 1.851313113022396,
+                  "max": 0.48994826068652847,
+                  "rms": 0.1302790097242293,
                   "sampleCount": 380,
                   "excludedZeroReferences": 0
                 }
@@ -1176,12 +1187,12 @@
                 "status": "compared",
                 "sampleCount": 380,
                 "absoluteError": {
-                  "max": 0.8943855490480428,
-                  "rms": 0.08592281847135183
+                  "max": 0.01902872765004293,
+                  "rms": 0.0014855731748633276
                 },
                 "relativeError": {
-                  "max": 70.66826541495641,
-                  "rms": 13.032549207448186,
+                  "max": 0.0122972864426614,
+                  "rms": 0.001960324160001625,
                   "sampleCount": 380,
                   "excludedZeroReferences": 0
                 }
@@ -1190,22 +1201,23 @@
           }
         }
       ],
+      "executionSha256": "cf294141fa671350473a271493392b4c125d7fb634719aaffac0a1ce5f331c6b",
       "fineReference": {
         "status": "compared",
         "tmax": [
           "2e-9"
         ],
         "headline": {
-          "worst": 0.261,
-          "signal": "v(vout)"
+          "worst": 0.00741,
+          "signal": "i(vin1)"
         },
         "spiceTsVsFine": {
-          "worst": 0.156,
-          "signal": "v(vout)"
+          "worst": 0.127,
+          "signal": "i(vdddev)"
         },
         "ngspiceDefaultVsFine": {
-          "worst": 0.325,
-          "signal": "v(vout)"
+          "worst": 0.129,
+          "signal": "i(vdddev)"
         }
       }
     },
@@ -1234,21 +1246,22 @@
       "worstSignal": null,
       "outcome": "both-failed",
       "gapBucket": "output: expressions and output variables in .print lines",
-      "comparisons": []
+      "comparisons": [],
+      "executionSha256": "b929ff7e4758749b11796b6a3f5d9ccf4c23359dc21e573fd86167cdbd4c5edb"
     }
   ],
-  "outcomeSha256": "a5e25921484529b092a4e947474efefca3d60c8da164376a08583f8cdac1e676",
+  "outcomeSha256": "3763a360d7fe07771284e39e80eacffbca9974163a397aac82a093894948f37a",
   "classCounts": {
     "unsupported": 7,
     "failed": 2,
     "ngspice-failed": 1,
-    "matched": 1,
-    "mismatch": 2
+    "matched": 2,
+    "mismatch": 1
   },
   "gapLinks": {
     "r-8": "https://github.com/spicets/spice-ts/issues/1698",
     "r-12": "https://github.com/spicets/spice-ts/issues/1780"
   },
-  "coreTree": "5ff5419c12cca937df06056f0276c51d783b0c8c",
-  "sourceAdaptation": "13 verbatim decks; identical original and committed hashes, no runtime adaptation."
+  "coreTree": "4833f3087394ad7e1654c0830e2b0413d3633532",
+  "sourceAdaptation": "13 verbatim committed decks; same opt-in execution seed policy for both engines; original and execution SHA-256 recorded per fixture."
 }
