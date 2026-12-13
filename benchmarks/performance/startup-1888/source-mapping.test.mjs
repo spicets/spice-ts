@@ -1,0 +1,65 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+
+const cli = fileURLToPath(new URL('./profile-summary.mjs', import.meta.url));
+test('CLI maps self time without losing raw frames or samples', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'source-map-'));
+  try {
+    const js = join(dir, 'out.js'), map = join(dir, 'out.js.map'), input = join(dir, 'profile.json');
+    writeFileSync(map, JSON.stringify({version: 3, sources: ['src.ts'], names: [], mappings: 'AAAA,K,CAAC'}));
+    const url = pathToFileURL(js).href;
+    const frames = [['a',url,0,0],['b',url,0,1],['gap',url,0,5],['native','node:internal/x',0,0],['idle','',-1,-1]];
+    writeFileSync(input, JSON.stringify({nodes: frames.map(([functionName,url,lineNumber,columnNumber],i)=>({id:i+1,callFrame:{functionName,url,lineNumber,columnNumber}})), samples:[1,2,3,4,5], timeDeltas:[3,0,4,5,6]}));
+    const run = spawnSync(process.execPath,[cli,'--map',js,map,input],{encoding:'utf8'});
+    assert.equal(run.status,0,run.stderr);
+    const result = JSON.parse(run.stdout);
+    assert.equal(result.sourceMapping, 'available');
+    assert.equal(result.sampleCount,5); assert.equal(result.totalSampledMicroseconds,18);
+    assert.deepEqual(result.mappingCoverage, {mappedSampleCount:2,unmappedSampleCount:3,mappedSelfTimeMicroseconds:3,unmappedSelfTimeMicroseconds:15,selfTimeFraction:3/18});
+    const mapped = result.mappedBuckets.find(b=>b.original);
+    assert.equal(mapped.original.source, pathToFileURL(join(dir,'src.ts')).href);
+    assert.equal(mapped.original.lineNumber,0); assert.equal(mapped.original.columnNumber,0);
+    assert.equal(mapped.sampleCount,2); assert.equal(mapped.rawFrames.length,2);
+    assert.equal(result.mappedBuckets.reduce((s,b)=>s+b.sampleCount,0),5);
+    assert.equal(result.mappedBuckets.reduce((s,b)=>s+b.selfTimeMicroseconds,0),18);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+test('missing and malformed explicit maps fail clearly; zero time has null coverage', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'source-map-errors-'));
+  try {
+    const js = join(dir, 'out.js'), map = join(dir, 'out.js.map'), input = join(dir, 'profile.json');
+    writeFileSync(input, JSON.stringify({nodes:[{id:1,callFrame:{functionName:'f',url:pathToFileURL(js).href,lineNumber:0,columnNumber:0}}],samples:[1],timeDeltas:[0]}));
+    const run = () => spawnSync(process.execPath,[cli,'--map',js,map,input],{encoding:'utf8'});
+    assert.match(run().stderr, /source map .*ENOENT/);
+    for (const bad of ['{', JSON.stringify({version:3,sources:['x'],names:[],mappings:'AAAA,!'})]) {
+      writeFileSync(map,bad); const result = run();
+      assert.notEqual(result.status,0); assert.match(result.stderr,/source map/);
+    }
+    writeFileSync(map,JSON.stringify({version:3,sources:['x'],names:[],mappings:'AAAA'}));
+    const result = run(); assert.equal(result.status,0,result.stderr);
+    const summary = JSON.parse(result.stdout);
+    assert.equal(summary.mappingCoverage.selfTimeFraction,null);
+    assert.equal(summary.mappingCoverage.mappedSampleCount,1);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+test('mapped ordering is deterministic and unmapped final segments stay unmapped', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'source-map-last-'));
+  try {
+    const js = join(dir,'out.js'), map = join(dir,'out.js.map'), input = join(dir,'in.json');
+    writeFileSync(map,JSON.stringify({version:3,sources:['x'],names:[],mappings:'AAAA,K'}));
+    const url = pathToFileURL(js).href;
+    const nodes = Array.from({length:18},(_,i)=>({id:i+1,callFrame:{functionName:`f${i}`,url,lineNumber:0,columnNumber:i+5}}));
+    writeFileSync(input,JSON.stringify({nodes,samples:nodes.map(n=>n.id),timeDeltas:nodes.map(()=>1)}));
+    const run = () => spawnSync(process.execPath,[cli,'--map',js,map,input],{encoding:'utf8'});
+    const a=run(), b=run(); assert.equal(a.status,0,a.stderr); assert.equal(a.stdout,b.stdout);
+    const result=JSON.parse(a.stdout); assert.equal(result.mappingCoverage.mappedSampleCount,0);
+    assert.equal(result.mappedTop15.length,15); assert.equal(result.mappedBuckets.length,18);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
