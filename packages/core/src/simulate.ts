@@ -18,9 +18,7 @@ import { transientStepCap } from './analysis/max-timestep.js';
 import { TransientOutputGrid, interpolateOutputValue } from './analysis/transient-output.js';
 import { buildACRHS, solveAC } from './analysis/ac.js';
 import { solveTransferFunction } from './analysis/transfer-function.js';
-import {
-  assertDistortionSupported, solveDistortion,
-} from './analysis/distortion.js';
+
 import { Diode } from './devices/diode.js';
 import { solveDCSweep } from './analysis/dc-sweep.js';
 import { solveStep, generateStepValues, resolveStepTarget } from './analysis/step.js';
@@ -139,8 +137,8 @@ export async function simulate(
   // selection on the same invocation-time directive lists.
   const compiled = {
     ...compiledCircuit,
-    analyses: [...compiledCircuit.analyses],
-    poleZeroAnalyses: [...compiledCircuit.poleZeroAnalyses],
+    analyses: compiledCircuit.analyses.map(analysis => ({ ...analysis })),
+    poleZeroAnalyses: compiledCircuit.poleZeroAnalyses.map(analysis => ({ ...analysis })),
   };
   options = withNetlistOptions(compiled.simulationOptions, options);
   const warnings: SimulationWarning[] = parseWarnings(circuit);
@@ -194,6 +192,8 @@ export async function simulate(
       ? await loadNoise() : undefined,
     sp: compiled.analyses.some(analysis => analysis.type === 'sp')
       ? await loadSP() : undefined,
+    distortion: compiled.analyses.some(analysis => analysis.type === 'disto')
+      ? await loadDistortion() : undefined,
     sensitivity: compiled.analyses.some(analysis => analysis.type === 'sens')
       ? (await import('./analysis/sensitivity.js')).solveSensitivity : undefined,
     poleZero: compiled.poleZeroAnalyses.length
@@ -237,9 +237,15 @@ async function loadSP(): Promise<typeof import('./analysis/s-parameter.js')> {
     ?? import('./analysis/s-parameter.js');
 }
 
+async function loadDistortion(): Promise<typeof import('./analysis/distortion.js')> {
+  return sourceRequire('./analysis/distortion.js') as typeof import('./analysis/distortion.js') | undefined
+    ?? import('./analysis/distortion.js');
+}
+
 type DeferredSolvers = {
   noise?: typeof import('./analysis/noise.js');
   sp?: typeof import('./analysis/s-parameter.js');
+  distortion?: typeof import('./analysis/distortion.js');
   sensitivity?: typeof import('./analysis/sensitivity.js').solveSensitivity;
   poleZero?: typeof import('./analysis/pole-zero.js').solvePoleZero;
 };
@@ -362,6 +368,7 @@ function solveCompiledAnalyses(
         break;
       }
       case 'disto': {
+        const { assertDistortionSupported, solveDistortion } = solvers.distortion!;
         assertDistortionSupported(compiled, analysis);
         const opts = resolveOptions(options);
         const diodes = compiled.devices.filter((device): device is Diode => device instanceof Diode);
@@ -428,11 +435,14 @@ async function simulateControlScript(
   guard: ProtocolExecutionGuard | undefined,
   measures: readonly MeasureCard[],
 ): Promise<SimulationResult> {
+  let deckAnalyses = circuit.analyses.map(analysis => ({ ...analysis }));
+  let deckPoleZero = circuit.poleZeroAnalyses.map(analysis => ({ ...analysis }));
   const { runControlScript } = await import('./parser/control/interpreter.js');
   // ControlHost callbacks are synchronous and can request either analysis dynamically.
   const solvers: DeferredSolvers = {
     noise: await loadNoise(),
     sp: await loadSP(),
+    distortion: await loadDistortion(),
     sensitivity: (await import('./analysis/sensitivity.js')).solveSensitivity,
     poleZero: (await import('./analysis/pole-zero.js')).solvePoleZero,
   };
@@ -443,8 +453,6 @@ async function simulateControlScript(
   const parameterChanges: import('./parser/preprocessor.js').ParameterAlteration[] = [];
 
   const runtimeAlterations: ((evaluated: Circuit) => void)[] = [];
-  let deckAnalyses = [...circuit.analyses];
-  let deckPoleZero = [...circuit.poleZeroAnalyses];
 
   // ngspice reads `@device[i]` from the circuit's present state: the last analysis's last solution.
   let operatingState: ControlOperatingState | undefined;
