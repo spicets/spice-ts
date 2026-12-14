@@ -32,6 +32,9 @@ export interface JFETParams {
   KF: number;
   AF: number;
   DELTA: number;
+  XI: number;
+  XC: number;
+  ACGAM: number;
   /** ngspice-47 warns that THETA is unrecognized and ignores it. */
   THETA: number;
 }
@@ -43,7 +46,7 @@ export const NJF_LEVEL1_PARAMETERS = new Set<keyof JFETParams>([
 
 export const NJF_LEVEL2_PARAMETERS = new Set<keyof JFETParams>([
   'LEVEL', 'VTO', 'BETA', 'LAMBDA', 'DELTA', 'THETA', 'RD', 'RS',
-  'CGS', 'CGD', 'PB', 'IS', 'FC', 'KF', 'AF', 'TNOM', 'N',
+  'CGS', 'CGD', 'PB', 'IS', 'FC', 'KF', 'AF', 'TNOM', 'N', 'XI', 'XC', 'ACGAM',
 ]);
 
 const K_OVER_Q = 1.38064852e-23 / 1.6021766208e-19;
@@ -126,6 +129,9 @@ export function resolveNJFETParams(params: Record<string, number>): JFETParams {
     KF: params.KF ?? 0,
     AF: params.AF ?? 1,
     DELTA: params.DELTA ?? 0,
+    XI: params.XI ?? 1000,
+    XC: params.XC ?? 0,
+    ACGAM: params.ACGAM ?? 0,
     THETA: params.THETA ?? 0,
   };
 
@@ -134,6 +140,8 @@ export function resolveNJFETParams(params: Record<string, number>): JFETParams {
     ['CGS', resolved.CGS < 0], ['CGD', resolved.CGD < 0], ['PB', resolved.PB <= 0],
     ['IS', resolved.IS <= 0], ['FC', resolved.FC <= 0 || resolved.FC >= 1],
     ['DELTA', resolved.DELTA < 0], ['N', !Number.isFinite(resolved.N) || resolved.N <= 0],
+    ['XI', !Number.isFinite(resolved.XI) || resolved.XI <= 0],
+    ['XC', !Number.isFinite(resolved.XC)], ['ACGAM', !Number.isFinite(resolved.ACGAM)],
   ] as const;
   for (const [parameter, isInvalid] of invalid) {
     if (isInvalid) {
@@ -372,17 +380,16 @@ export class JFET implements DeviceModel {
     };
   }
 
-  /** Statz Qgg as used by PScharge, for the supported LEVEL=2 parameter
-   * subset (ngspice defaults XI=1000, XC=0, ACGAM=0). CGS/CGD and PB
+  /** Statz Qgg as used by PScharge. CGS/CGD and PB
    * already carry instance temperature, AREA and M corrections.
    */
   private psTotalGateCharge(vgs: number, vgd: number): { q: number; cgs: number; cgd: number } {
-    const { PB, VTO, FC, CGS, CGD } = this.params;
-    const alpha = (1000 * (PB - VTO) / 1001 / 2) ** 2;
+    const { PB, VTO, FC, CGS, CGD, XI, XC, ACGAM } = this.params;
+    const alpha = (XI * (PB - VTO) / (XI + 1) / 2) ** 2;
     const vds = vgs - vgd;
     const vert = Math.sqrt(vds * vds + alpha);
-    const veff = 0.5 * (vgs + vgd + vert);
-    const vnr = veff - VTO;
+    const veff = 0.5 * (vgs + vgd + vert) + ACGAM * vds;
+    const vnr = (1 - XC) * (veff - VTO);
     const vnrt = Math.sqrt(vnr * vnr + 0.04);
     const vnew = veff + 0.5 * (vnrt - vnr);
     const vmax = FC * PB;
@@ -394,14 +401,14 @@ export class JFET implements DeviceModel {
       par += vx / (PB - vmax);
       ext = vx * (1 + par) / qrt;
     }
-    const cgso = 0.5 * CGS / qrt * (1 + vnr / vnrt) * par;
+    const cgso = 0.5 * CGS / qrt * (1 + XC + (1 - XC) * vnr / vnrt) * par;
     const cpm = vds / vert;
     const cplus = 0.5 * (1 + cpm);
     const cminus = cplus - cpm;
     return {
       q: CGS * (2 * PB * (1 - qrt) + ext) + CGD * (veff - vert),
-      cgs: cgso * cplus + CGD * cminus,
-      cgd: cgso * cminus + CGD * cplus,
+      cgs: cgso * (cplus + ACGAM) + CGD * (cminus + ACGAM),
+      cgd: cgso * (cminus - ACGAM) + CGD * (cplus - ACGAM),
     };
   }
 
@@ -537,7 +544,7 @@ function channelCurrent(
  * Bounded DC subset of the Parker-Skellern model used by ngspice JFET2.
  *
  * This is the PSids Q-law path with the ngspice-47 defaults P=Q=2,
- * XI=1000, Z=1, MXI=VST=LFGAM=HFETA=HFGAM=0, followed by LAMBDA/BETA
+ * Z=1, MXI=VST=LFGAM=HFETA=HFGAM=0, followed by LAMBDA/BETA
  * scaling and DELTA self-heating reduction. THETA is deliberately absent:
  * ngspice-47 reports it as unrecognized and ignores it.
  *
@@ -551,7 +558,7 @@ function parkerSkellernCurrent(
   const vGT = vGS - params.VTO;
   if (vGT <= 0) return { current: 0, gm: 0, gds: 0 };
 
-  const xi = 1000;
+  const xi = params.XI;
   const z = 1;
   const xiWoo = xi * (params.PB - params.VTO);
   const za = Math.sqrt(1 + z) / 2;
