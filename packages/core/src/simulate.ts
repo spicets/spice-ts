@@ -34,7 +34,6 @@ import { WasmNgspiceSimulator } from './simulators/ngspice-wasm.js';
 import { computeUICInitialSolution } from './analysis/uic.js';
 import { frequencyGrid } from './analysis/frequency-grid.js';
 import { createConvergenceTelemetry } from './convergence-telemetry.js';
-import { solveStepInWorkers } from './analysis/step-parallel.js';
 import type { ProtocolExecutionGuard } from './protocol/execution-guard.js';
 import { evaluateMeasureCards, gettokWords, measuredAnalyses, measurePlot, type MeasureCard } from './measure/dot-measure.js';
 import { measureCards } from './measure/registry.js';
@@ -166,8 +165,11 @@ export async function simulate(
         'Multiple .step directives are not supported; nested or multi-dimensional stepping is unsupported',
       );
     }
-    const parallelResults = typeof input === 'string'
-      ? await solveStepInWorkers(input, compiled.steps[0], options, warnings, convergence)
+    const parallelResults = typeof input === 'string' && options.stepWorkers
+      && !options.resolveInclude && (!options.simulator || options.simulator === 'spice-ts')
+      ? await (await import('./analysis/step-parallel.js')).solveStepInWorkers(
+        input, compiled.steps[0], options, warnings, convergence,
+      )
       : null;
     const stepResults = parallelResults
       ?? solveStep(compiled, compiled.steps[0], options, warnings, convergence, guard);
