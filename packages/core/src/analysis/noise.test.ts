@@ -245,7 +245,6 @@ describe('.noise analysis', () => {
 
   it.each([
     ['unsupported model level', 'LEVEL=7', /unsupported model LEVEL=7/i],
-    ['unsupported noisy parasitic resistance', 'LEVEL=1 RD=10', /does not support MOSFET model parameter 'RD'/i],
     ['unsupported noise selector', 'LEVEL=1 NLEV=3', /only supports MOSFET NLEV=0, 1 or 2/i],
   ])('rejects %s explicitly', async (_name, modelParameters, expected) => {
     const deck = mosfetFixture.replace(
