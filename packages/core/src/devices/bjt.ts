@@ -143,11 +143,10 @@ const INERT_MODEL_PARAMETERS = [
 
 /**
  * Every Gummel-Poon model parameter spice-ts accepts. Anything else on the
- * card (the IBE/IBC split saturation currents, unknown
- * names) is rejected whatever else the card sets (#633).
+ * card with unknown names is rejected whatever else the card sets (#633).
  */
 const SUPPORTED_MODEL_PARAMETERS = new Set<string>([
-  'LEVEL', 'BF', 'BR', 'IS', 'NF', 'NR', 'VAF', 'IKF', 'ISE', 'NE', 'VAR', 'IKR', 'ISC', 'NC',
+  'LEVEL', 'BF', 'BR', 'IS', 'IBE', 'IBC', 'NF', 'NR', 'VAF', 'IKF', 'ISE', 'NE', 'VAR', 'IKR', 'ISC', 'NC',
   'NKF', 'RB', 'RBM', 'IRB', 'RC', 'RE', 'KF', 'AF', 'ISS', 'NS', 'TNOM', 'EG', 'XTI', 'XTB',
   'RCO', 'VO', 'GAMMA', 'QCO', 'QUASIMOD', 'VG', 'CN', 'D',
   'TRE1', 'TRE2', 'TRC1', 'TRC2', 'TRB1', 'TRB2', 'TRM1', 'TRM2',
@@ -526,7 +525,7 @@ function bjtSubstrateArea(subs: number, instance: BJTInstanceScaling | undefined
  * applied by the device on top of the scaled IS, see
  * {@link bjtBaseCollectorArea}. Flicker noise is the exception:
  * bjtnoise.c uses M*KF*|Ib/M|^AF, so KF absorbs M^(1-AF). (ngspice also scales
- * its gmin by M; spice-ts keeps its fixed 1e-12 S gmin.)
+ * its junction gmin by M.)
  */
 export function scaleBJTInstance(
   params: BJTParams,
@@ -600,6 +599,8 @@ export class BJT implements DeviceModel {
   private readonly baseCollectorArea: number;
   /** B-C saturation current at the device temperature (bjttemp.c BCtSatCur, times M). */
   private baseCollectorSatCur: number;
+  /** Intrinsic B-E current, distinct from IS used for limiting. */
+  private baseEmitterSatCur = 0;
   /** Thermal voltage kT/q at the device temperature (bjttemp.c vt). */
   private vt = CONSTKOVERQ * (NOMINAL_TEMPERATURE_C + CONSTCTOK);
   /**
@@ -766,9 +767,18 @@ export class BJT implements DeviceModel {
     const kelvin = this.temperature + CONSTCTOK;
     const nominalKelvin = nominal.TNOM + CONSTCTOK;
     this.vt = CONSTKOVERQ * kelvin;
+    const split = this.suppliedParams.IBE !== undefined && this.suppliedParams.IBC !== undefined;
+    const factlog = (kelvin / nominalKelvin - 1) * nominal.EG / this.vt
+      + nominal.XTI * Math.log(kelvin / nominalKelvin);
+    const area = this.instance?.AREA ?? 1;
+    this.baseEmitterSatCur = split
+      ? this.suppliedParams.IBE * area * this.multiplier * Math.exp(factlog / nominal.NF)
+      : nominal.IS * Math.exp(factlog);
+    this.baseCollectorSatCur = split
+      ? this.suppliedParams.IBC * this.baseCollectorArea * this.multiplier * Math.exp(factlog / nominal.NR)
+      : nominal.IS * Math.exp(factlog) * this.baseCollectorArea;
     if (kelvin === nominalKelvin) {
       Object.assign(params, nominal);
-      this.baseCollectorSatCur = params.IS * this.baseCollectorArea;
       this.updateCriticalVoltages();
       return;
     }
@@ -778,11 +788,9 @@ export class BJT implements DeviceModel {
     params.RBM = nominal.RBM * (1 + nominal.TRM1 * dt + nominal.TRM2 * dt * dt);
     params.RC = nominal.RC * (1 + nominal.TRC1 * dt + nominal.TRC2 * dt * dt);
     params.RE = nominal.RE * (1 + nominal.TRE1 * dt + nominal.TRE2 * dt * dt);
-    const factlog = (kelvin / nominalKelvin - 1) * nominal.EG / this.vt + nominal.XTI * ratlog;
     const bfactor = Math.exp(ratlog * nominal.XTB);
     params.IS = nominal.IS * Math.exp(factlog);
-    this.baseCollectorSatCur = params.IS * this.baseCollectorArea;
-    params.ISS = nominal.ISS * Math.exp(factlog);
+    params.ISS = nominal.ISS * Math.exp(split ? factlog / nominal.NR : factlog);
     params.ISE = nominal.ISE * Math.exp(factlog / nominal.NE) / bfactor;
     params.ISC = nominal.ISC * Math.exp(factlog / nominal.NC) / bfactor;
     params.BF = nominal.BF * bfactor;
@@ -910,7 +918,7 @@ export class BJT implements DeviceModel {
         const vbe = this.acceptedJunctions[BASE_EMITTER];
         const vbc = this.acceptedJunctions[BASE_COLLECTOR];
         const { qb } = this.evaluateDC(vbe, vbc, ctx.gmin ?? DEVICE_GMIN);
-        const cbe = junctionLaw(this.junction, vbe, this.params.IS, this.params.NF * this.vt).current;
+        const cbe = junctionLaw(this.junction, vbe, this.baseEmitterSatCur, this.params.NF * this.vt).current;
         this.delayCurrent = this.acceptedDelayCurrent = this.priorDelayCurrent = cbe / qb;
         this.acceptCharges(ctx);
         return;
@@ -1116,8 +1124,9 @@ export class BJT implements DeviceModel {
    * {@link baseCharge}. Writes into a reused object.
    */
   private evaluateDC(vBE: number, vBC: number, gmin: number, dt = 0): BJTDCPoint {
-    const { BF, BR, IS, NF, NR, ISE, NE, ISC, NC } = this.params;
-    const { current: cbe, conductance: gbe } = junctionLaw(this.junction, vBE, IS, NF * this.vt);
+    gmin *= this.multiplier;
+    const { BF, BR, NF, NR, ISE, NE, ISC, NC } = this.params;
+    const { current: cbe, conductance: gbe } = junctionLaw(this.junction, vBE, this.baseEmitterSatCur, NF * this.vt);
     const { current: cbc, conductance: gbc } = junctionLaw(
       this.junction, vBC, this.baseCollectorSatCur, NR * this.vt,
     );
@@ -1391,7 +1400,9 @@ export class BJT implements DeviceModel {
     const terminalVoltage = this.chargesAtLimitedJunctions
       ? sign * this.limitedJunctions[SUBSTRATE]
       : contextVoltage(ctx, substrate) - contextVoltage(ctx, substrateConnect);
-    const { current, conductance } = substrateJunction(sign * terminalVoltage, ISS, NS * this.vt, ctx.gmin ?? DEVICE_GMIN);
+    const { current, conductance } = substrateJunction(
+      sign * terminalVoltage, ISS, NS * this.vt, (ctx.gmin ?? DEVICE_GMIN) * this.multiplier,
+    );
     // Physical current from the substrate into the substrate-connect node.
     stampChargeBranch(ctx, substrate, substrateConnect, sign * current, conductance, terminalVoltage);
   }
@@ -1449,7 +1460,7 @@ export class BJT implements DeviceModel {
    */
   private evaluateCharges(ctx: StampContext, atLimitedJunctions = false): BJTChargePoint {
     const {
-      IS, NF, NR, polarity,
+      NF, NR, polarity,
       CJE, VJE, MJE, TF, XTF, VTF, ITF, CJC, VJC, MJC, XCJC, TR, CJS, VJS, MJS, FC, SUBS,
     } = this.params;
     const [nC, nB, nE] = this.nodes;
@@ -1465,7 +1476,7 @@ export class BJT implements DeviceModel {
 
     // ngspice bjtload.c builds the diffusion charges from cbe/gbe and cbc/gbc
     // (the junction law without gmin, reverse law included).
-    const forward = junctionLaw(this.junction, vBE, IS, vtF);
+    const forward = junctionLaw(this.junction, vBE, this.baseEmitterSatCur, vtF);
     const forwardCurrent = forward.current;
     const forwardConductance = forward.conductance;
     const reverse = junctionLaw(this.junction, vBC, this.baseCollectorSatCur, vtR);
