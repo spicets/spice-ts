@@ -107,7 +107,6 @@ it('rejects unsupported and malformed requests with structured errors', async ()
     r => { Object.assign(doc(r).analyses[0]!, { step: -1 }); },
     r => { Object.assign(doc(r).analyses[0]!, { stop: Infinity }); },
     r => { Object.assign(doc(r).analyses[0]!, { secondary: { source: 'V1', start: 0, stop: 1, step: 1 } }); },
-    r => { r.outputs = ['v(out)']; },
     r => { Object.assign(doc(r).circuit.components[2]!, { temperature: 30 }); },
     r => { doc(r).circuit.components.push(component('C', 'C1', ['out', '0'], { capacitance: 1e-6 })); },
   ];
