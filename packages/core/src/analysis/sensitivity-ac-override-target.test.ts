@@ -25,6 +25,16 @@ describe('.sens AC explicit resistance target', () => {
     expect(entry!.ac!.some(v => v.real !== 0 || v.imaginary !== 0)).toBe(true);
   });
 
+  it.each([1e-12, -1e-12])('returns a finite derivative for a tiny AC override %s', async resistance => {
+    const result = (await simulate(deck.replace('ac=2k', `ac=${resistance}`))).sensitivity!;
+    const value = result.entries.find(e => e.device === 'R1' && e.parameter === 'acResistance')!.ac![0];
+    const omegaC = 2 * Math.PI * 100 * 100e-9;
+    expect(Number.isFinite(value.real)).toBe(true);
+    expect(Number.isFinite(value.imaginary)).toBe(true);
+    expect(Math.abs(value.real)).toBeLessThan(1e-12);
+    expect(Math.abs(value.imaginary + omegaC)).toBeLessThan(omegaC * 1e-5);
+  });
+
   // ngspice-47 raw header: v(r1_ac), type voltage; physically V/ohm.
   // Each byte-identical input was run twice with ngspice -b -r; binary vectors matched.
   it.each([

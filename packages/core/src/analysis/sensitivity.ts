@@ -423,7 +423,10 @@ function differentiateComplex(
   target: ParameterTarget,
   evaluate: (value: number) => ComplexSensitivityValue[],
 ): ComplexSensitivityValue[] {
-  const step = perturbation(target.value);
+  // AC resistance must not be perturbed through zero: its stamp uses 1/R.
+  const step = target.parameter === 'acResistance'
+    ? Math.max(Math.abs(target.value) * 1e-5, Number.MIN_VALUE)
+    : perturbation(target.value);
   try {
     const high = evaluate(target.value + step);
     const low = evaluate(target.value - step);
