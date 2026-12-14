@@ -42,6 +42,8 @@ const cases = [
   [sp(1), 'sParameters', '9dc0e2752619030d6800c1387de94e3059d6fddc8f778b674c0bf14e145196e4'],
 ];
 const digest = value => createHash('sha256').update(JSON.stringify(value, (_key, v) => v instanceof Map ? [...v] : v)).digest('hex');
+// Baseline exports must remain present, but independent main-branch additions are allowed.
+const baselineExports = `ACResult CCCS CCVS Circuit ControlScriptError ControlScriptExitError ConvergenceError CycleError DCResult DCSweepResult DEVICE_MODEL_TYPES DistortionResult InvalidCircuitError ModelTypeMismatchError NoiseResult ParseError PoleZeroResult SParameterResult SUPPORTED_MODEL_TYPES SensitivityResult SingularMatrixError SpiceError TimestepTooSmallError TopologyPreflightError TransferFunctionResult TransientResult UnsupportedCircuitModelTypeError UnsupportedCodeModelError UnsupportedControlCommandError UnsupportedMeasureError UnsupportedModelFlagError UnsupportedModelLevelError UnsupportedModelParameterError UnsupportedModelTypeError UnsupportedModelVersionError UnsupportedMultiplicityError UnsupportedResistorParameterError UnsupportedSourceWaveformError UnsupportedTemperatureError VCCS VCVS WasmNgspiceSimulator circuitFromDocument createSimulator createTransientSim estimateProtocolResultPointsV1 evaluateMeasureCards executeProtocolV1 frequencyGrid frequencyPointCount mapProtocolErrorV1 measureCard measurePlot ngspiceFourier operatingPointReport operatingPointReportProtocolV1 parse parseAsync parseTitleless parseTitlelessAsync preflightTopology preprocess protocolCapabilitiesV1 simulate simulateNoiseProtocolV1 simulatePoleZeroProtocolV1 simulateProtocolV1 simulateStepStream simulateStream validateProtocolV1`.split(' ');
 
 for (const [deck, solver] of [[noise, 'noise'], [sp(0), 's-parameter']]) {
   test(`built ESM loads ${solver} on execution`, () => {
@@ -66,8 +68,9 @@ for (const [deck, solver] of [[noise, 'noise'], [sp(0), 's-parameter']]) {
 test('built ESM and CJS preserve same-base exports, results, errors and repeated-call isolation', async () => {
   const esm = await import(pathToFileURL(resolve(root, 'dist/index.js')).href);
   const cjs = createRequire(import.meta.url)(resolve(root, 'dist/index.cjs'));
+  assert.deepEqual(Object.keys(esm).sort(), Object.keys(cjs).sort());
   for (const engine of [esm, cjs]) {
-    assert.equal(digest(Object.keys(engine).sort()), 'e2b8d3a846eacdab0c5637c0672dee931472881bddea65bf1fcf6deb8b990ae5');
+    assert.deepEqual(baselineExports.filter(name => !(name in engine)), []);
     for (const [deck, key, expected] of cases) {
       for (let i = 0; i < 2; i++) assert.equal(digest((await engine.simulate(deck))[key]), expected);
     }
