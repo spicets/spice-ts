@@ -272,6 +272,10 @@ class TransientSimImpl implements TransientSim {
   private historyWorkspace: Float64Array | undefined;
   private secondPrevSol: Float64Array | undefined;
   private thirdPrevSol: Float64Array | undefined;
+  private rollbackWorkspace: Float64Array | undefined;
+  private secondHistoryWorkspace: Float64Array | undefined;
+  private thirdHistoryWorkspace: Float64Array | undefined;
+  private advancing = false;
   private olderDt = 0;
   private prevDt: number;
   /** Accepted step before {@link prevDt} (ngspice CKTdeltaOld[2]). */
@@ -414,8 +418,15 @@ class TransientSimImpl implements TransientSim {
    */
   advanceSolution(): Float64Array {
     if (this.disposed) throw new InvalidCircuitError('TransientSim has been disposed');
+    // A callback may re-enter the driver while the outer snapshot is live.
+    if (this.advancing) return this.advanceWithSnapshot(new Float64Array(this.assembler.solution));
+    const prevSol = this.rollbackWorkspace ??= new Float64Array(this.assembler.solution.length);
+    prevSol.set(this.assembler.solution);
+    this.advancing = true;
+    try { return this.advanceWithSnapshot(prevSol); } finally { this.advancing = false; }
+  }
 
-    const prevSol = new Float64Array(this.assembler.solution);
+  private advanceWithSnapshot(prevSol: Float64Array): Float64Array {
     let discontinuityRecoveryAttempted = false;
     this.selectStep();
     if (this.advanceTarget !== undefined) {
@@ -593,8 +604,20 @@ class TransientSimImpl implements TransientSim {
       }
       // A UIC seed is no predictor point: the next step gets no LTE check and,
       // under Gear-2, integrates at order 1, as after a breakpoint.
-      this.thirdPrevSol = this.useGear3 && !this.startsFromUICSeed ? this.secondPrevSol : undefined;
-      this.secondPrevSol = this.startsFromUICSeed ? undefined : prevSol;
+      if (this.useGear3 && !this.startsFromUICSeed && this.secondPrevSol) {
+        const third = this.thirdHistoryWorkspace ??= new Float64Array(prevSol.length);
+        third.set(this.secondPrevSol);
+        this.thirdPrevSol = third;
+      } else {
+        this.thirdPrevSol = undefined;
+      }
+      if (this.startsFromUICSeed) {
+        this.secondPrevSol = undefined;
+      } else {
+        const second = this.secondHistoryWorkspace ??= new Float64Array(prevSol.length);
+        second.set(prevSol);
+        this.secondPrevSol = second;
+      }
       this.startsFromUICSeed = false;
       this.olderDt = this.prevPrevDt;
       this.prevPrevDt = this.prevDt;
@@ -619,7 +642,7 @@ class TransientSimImpl implements TransientSim {
         const error = new ConvergenceError(
           `Transient step loop stopped advancing: dt=${actualDt}`
             + ' after a window of accepted steps without timestep growth',
-          this.time, [], sol, prevSol, 'lte-cascade', actualDt, this.options.gmin,
+          this.time, [], sol, new Float64Array(prevSol), 'lte-cascade', actualDt, this.options.gmin,
         );
         error.convergence = snapshotConvergenceTelemetry(this.convergenceTelemetry);
         throw error;
