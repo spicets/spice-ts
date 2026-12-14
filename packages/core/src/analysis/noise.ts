@@ -112,12 +112,21 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
           `.noise only supports MOSFET level 1 for '${device.name}'`,
         );
       }
+      const hasSeriesResistance = (['RD', 'RS'] as const).some(parameter => device.suppliedParams[parameter] !== undefined);
       for (const parameter of ['RD', 'RS'] as const) {
-        if (device.suppliedParams[parameter] !== undefined) {
+        const value = device.suppliedParams[parameter];
+        if (value !== undefined && (!(value > 0) || !Number.isFinite(value))) {
           throw new InvalidCircuitError(
             `.noise does not support MOSFET model parameter '${parameter}' for '${device.name}'`,
           );
         }
+      }
+      if (hasSeriesResistance && (device.getTemperature() !== 27 || (device.suppliedParams.RSH ?? 0) !== 0
+        || device.suppliedParams.GAMMA !== undefined || device.suppliedParams.PHI !== undefined
+        || compiled.devices.some(part => part instanceof Resistor
+          && (part.name === `${device.name}.RD` || part.name === `${device.name}.RS`)
+          && part.getTemperature() !== 27))) {
+        throw new InvalidCircuitError(`.noise only supports MOSFET RD/RS at 27 C without RSH or explicit body model parameters for '${device.name}'`);
       }
       const { W, L, KF, AF, NLEV, TOX } = device.params;
       if (!(W > 0) || !Number.isFinite(W) || !(L > 0) || !Number.isFinite(L)) {
