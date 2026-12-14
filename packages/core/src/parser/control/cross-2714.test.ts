@@ -27,11 +27,26 @@ compose b values 7
 let x = 42
 cross x bogus a b
 cross x -1 a b
+ echo $&x
 cross x 1.9 a b
  echo $&x
 cross x 2 a b
  echo $&x`));
-    expect(result.control!.output).toEqual(['42', '3 0']);
+    expect(result.control!.output).toEqual(['42', '2 0', '3 0']);
+  });
+
+  it('accepts native numeric index forms and evaluates real expressions', async () => {
+    // ngspice-47, identical self-authored deck: exp 20; suffix 0; decimal 20; expr 11.
+    const result = await simulate(deck(`compose a values 10 20 30
+cross x 1e0 a
+ echo $&x
+cross x 1k a
+ echo $&x
+cross x 1.0 a
+ echo $&x
+cross x 0 a+1
+ echo $&x`));
+    expect(result.control!.output).toEqual(['20', '0', '20', '11']);
   });
 
   it('handles missing inputs like ngspice without producing partial samples', async () => {
