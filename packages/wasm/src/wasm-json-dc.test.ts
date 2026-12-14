@@ -106,11 +106,11 @@ describe('bounded native JSON DC sweeps', () => {
     try { const result = await wasm.simulate(request(base, { limits }), { requestId: 'limit' }); expect(result).toMatchObject({ ok: false, error: { code: 'RESOURCE_LIMIT', details: { limit } } }); } finally { await wasm.close(); }
   });
 
-  it('rejects unsupported native DC output selection rather than silently ignoring it', async () => {
+  it('selects native DC output voltage', async () => {
     const wasm = await createSpiceEngine({ backend: 'spice-ts-wasm' });
     try {
       const result = await wasm.simulate({ ...request(base), outputs: ['v(out)'] }, { requestId: 'outputs' });
-      expect(result).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED_FEATURE' } });
+      expect(result).toMatchObject({ ok: true, data: { analyses: [{ type: 'dc', voltagesV: { out: expect.any(Array) }, currentsA: {} }] } });
     } finally { await wasm.close(); }
   });
 
