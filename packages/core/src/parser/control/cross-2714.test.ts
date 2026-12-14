@@ -64,6 +64,18 @@ cross only
     ]));
   });
 
+  it('does not emit partial samples for a zero-length input', async () => {
+    // ngspice-47: a failed cross makes emptyvec empty; the following cross also yields empty.
+    const result = await simulate(deck(`compose a values 10 20
+cross emptyvec 0 missing
+cross z 0 a emptyvec
+ echo EMPTY $&z`));
+    expect(result.control!.output).toEqual(['EMPTY']);
+    expect(result.warnings.map(warning => warning.message)).toEqual(expect.arrayContaining([
+      expect.stringMatching(/emptyvec/),
+    ]));
+  });
+
   it('does not leak vectors into another simulation', async () => {
     await simulate(deck('compose a values 1 2\ncross x 0 a'));
     await expect(simulate(deck('let z = x'))).rejects.toThrow();
