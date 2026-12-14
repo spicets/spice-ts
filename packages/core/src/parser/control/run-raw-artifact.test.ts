@@ -31,12 +31,34 @@ describe('run raw artifacts', () => {
     expect(names).toEqual(['time', 'in', 'out', 'v1#branch']);
     expect(rows).toHaveLength(ordinary.time.length * names.length);
     vectors.forEach((vector, j) => Array.from(vector).forEach((value, i) => expect(rows[i * names.length + j]).toBe(value)));
+    // ngspice-47 on this exact deck, last point at 3 ms.
+    const last = rows.slice(-4);
+    [0.003, 1, 0.7176707883159792, -0.0002823292116840208].forEach((value, i) => expect(last[i]).toBeCloseTo(value, 12));
   });
 
   it.each(['.op', '.dc V1 0 1 0.25'])('exports %s', async analysis => {
     const result = await simulate(deck('run out.raw', analysis));
     expect(result.control!.runs).toHaveLength(1);
     expect(result.control!.files![0].contents).toContain('Values:');
+  });
+
+  it('exports the analytic OP and DC values of an unloaded divider', async () => {
+    const divider = (analysis: string) => `divider\nV1 in 0 1\nR1 in out 1k\nR2 out 0 1k\n${analysis}\n.control\nrun out.raw\n.endc\n.end`;
+    for (const analysis of ['.op', '.dc V1 0 1 0.25']) {
+      const contents = (await simulate(divider(analysis))).control!.files![0].contents;
+      const [header, values] = contents.split('Values:\n');
+      const names = [...header.matchAll(/^\s*\d+\s+(\S+)\s+\S+$/gm)].map(match => match[1]);
+      const data = values.trim().split('\n').map(line => Number(line.trim().split(/\s+/).at(-1)));
+      const input = names.indexOf('in'), output = names.indexOf('out'), current = names.indexOf('v1#branch');
+      expect(Math.min(input, output, current)).toBeGreaterThanOrEqual(0);
+      const sweep = analysis === '.op' ? [1] : [0, 0.25, 0.5, 0.75, 1];
+      expect(data).toHaveLength(sweep.length * names.length);
+      sweep.forEach((v, i) => {
+        expect(data[i * names.length + input]).toBeCloseTo(v, 12);
+        expect(data[i * names.length + output]).toBeCloseTo(v / 2, 12);
+        expect(data[i * names.length + current]).toBeCloseTo(-v / 2000, 12);
+      });
+    }
   });
 
   it.each([[`'single space.raw'`, 'single space.raw'], ['"with space.raw"', '"with space.raw"'], ['""', '""']])('matches native filename quoting %s', async (word, path) => {
