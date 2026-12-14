@@ -97,14 +97,14 @@ export function parseTransmissionLine(
     if (key === 'IC') {
       const values = [token.slice(separator + 1)];
       while (index + 1 < tokens.length && !tokens[index + 1].includes('=')) values.push(tokens[++index]);
-      if (initialConditions || values.length !== 4 || values.some(value => value === '')) {
-        throw new ParseError('Lossless transmission line IC requires exactly four values V1,I1,V2,I2', lineNumber, tokens.join(' '));
+      if (initialConditions || values.length > 4 || values.some(value => value === '')) {
+        throw new ParseError('Lossless transmission line IC requires one to four values V1,I1,V2,I2', lineNumber, tokens.join(' '));
       }
       const parsed = values.map(value => parseNumber(value));
       if (parsed.some(value => !Number.isFinite(value))) {
         throw new ParseError('Lossless transmission line IC values must be finite', lineNumber, tokens.join(' '));
       }
-      initialConditions = [parsed[0], parsed[1], parsed[2], parsed[3]];
+      initialConditions = [parsed[0], parsed[1] ?? 0, parsed[2] ?? 0, parsed[3] ?? 0];
       continue;
     }
     if (!['Z0', 'TD', 'F', 'NL', 'REL', 'ABS'].includes(key) || params.has(key)) {
