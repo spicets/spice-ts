@@ -2,9 +2,11 @@
 
 Releases are driven by [Changesets](https://github.com/changesets/changesets) and `.github/workflows/release.yml`.
 
-1. Every user-facing PR adds a changeset (`pnpm changeset`).
-2. On each push to `main`, the Release workflow opens or updates the **"chore(release): version packages"** PR.
-3. Merging that PR (owner only) runs the workflow again, which publishes the bumped packages to npm and creates the git tags.
+1. Every user-facing PR adds a changeset (`pnpm changeset`). Pushes to `main` do **not** run the Release workflow.
+2. After the biweekly release gate, obtain Mattia's explicit GO before dispatching. Verify that pending changesets exist: with pending changesets, the dispatch opens or updates the **"chore(release): version packages"** PR. **Without pending changesets, this same dispatch may publish to npm and create tags instead.**
+3. Only Mattia may merge the version PR. Merging it does **not** trigger publication. After the merge, Mattia must explicitly authorize publication before a second manual dispatch on `main`; this run publishes the bumped packages to npm and creates git tags.
+
+For each authorized dispatch, run `gh workflow run release.yml -R spicets/spice-ts --ref main`. Neither dispatch is automatic. Do not merge the version PR, publish packages, create tags or releases, or run a dispatch that could publish without Mattia's explicit authorization.
 
 ## npm authentication: trusted publishing
 
