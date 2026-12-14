@@ -2434,6 +2434,12 @@ export class Circuit {
       return { type: 'dc', value: 0, ...distortion };
     };
 
+    const sourceWaveform = (wf: typeof expandedDescriptors[number]['waveform']): SourceWaveform => {
+      const source = resolveWaveform(wf);
+      if (source.type !== 'pulse' || !this._simulationOptions.ngbehavior?.flags.xs || source.pulses === undefined) return source;
+      const { pulses, ...rest } = source;
+      return { ...rest, phase: pulses };
+    };
     const devices: DeviceModel[] = [];
     // Element names fold case as in ngspice: K, F/H, W and i() references (#754).
     const deviceMap = new CaseInsensitiveMap<DeviceModel>();
@@ -2474,13 +2480,13 @@ export class Circuit {
           const bi = branchIndex++;
           branchNames.push(desc.name);
           devices.push(new VoltageSource(
-            desc.name, nodeIndices, bi, resolveWaveform(desc.waveform), desc.port, noiseContext,
+            desc.name, nodeIndices, bi, sourceWaveform(desc.waveform), desc.port, noiseContext,
           ));
           break;
         }
         case 'I':
           devices.push(new CurrentSource(
-            desc.name, nodeIndices, resolveWaveform(desc.waveform), noiseContext, desc.multiplier,
+            desc.name, nodeIndices, sourceWaveform(desc.waveform), noiseContext, desc.multiplier,
           ));
           break;
         case 'C': {

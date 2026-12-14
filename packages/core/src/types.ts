@@ -498,6 +498,8 @@ export interface PulseSource {
    * non-positive means the pulse train repeats indefinitely.
    */
   pulses?: number;
+  /** XS compatibility: eighth PULSE field as phase in degrees. */
+  phase?: number;
 }
 
 /** Sinusoidal source waveform (SIN). */
