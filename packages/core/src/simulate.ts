@@ -17,8 +17,6 @@ import { isSavedTransientPoint, runnableTransient, solveTransient } from './anal
 import { transientStepCap } from './analysis/max-timestep.js';
 import { TransientOutputGrid, interpolateOutputValue } from './analysis/transient-output.js';
 import { buildACRHS, solveAC } from './analysis/ac.js';
-import { assertNoiseDevicesSupported, solveNoise } from './analysis/noise.js';
-import { assertSPNoiseDevicesSupported, solveSParameters } from './analysis/s-parameter.js';
 import { solveTransferFunction } from './analysis/transfer-function.js';
 import {
   assertDistortionSupported, solveDistortion,
@@ -136,7 +134,14 @@ export async function simulate(
   if (circuit.controlScript) {
     return simulateControlScript(circuit, circuit.controlScript, options, guard, measures);
   }
-  const compiled = circuit.compile(guard);
+  const compiledCircuit = circuit.compile(guard);
+  // Deferred solver imports yield to callers, so keep dispatch and solver
+  // selection on the same invocation-time directive lists.
+  const compiled = {
+    ...compiledCircuit,
+    analyses: [...compiledCircuit.analyses],
+    poleZeroAnalyses: [...compiledCircuit.poleZeroAnalyses],
+  };
   options = withNetlistOptions(compiled.simulationOptions, options);
   const warnings: SimulationWarning[] = parseWarnings(circuit);
   const convergence = createConvergenceTelemetry();
@@ -185,6 +190,10 @@ export async function simulate(
     return [name.toLowerCase()];
   });
   const solvers: DeferredSolvers = {
+    noise: compiled.analyses.some(analysis => analysis.type === 'noise')
+      ? await loadNoise() : undefined,
+    sp: compiled.analyses.some(analysis => analysis.type === 'sp')
+      ? await loadSP() : undefined,
     sensitivity: compiled.analyses.some(analysis => analysis.type === 'sens')
       ? (await import('./analysis/sensitivity.js')).solveSensitivity : undefined,
     poleZero: compiled.poleZeroAnalyses.length
@@ -209,16 +218,37 @@ function warnUnmeasuredAnalyses(
   }
 }
 
+// Source runners may execute this module as CommonJS while import() uses a
+// separate ESM module graph. Prefer the same graph when an unbundled module is
+// resolvable; bundled artifacts have no analysis/*.js files and use import().
+function sourceRequire(path: string): unknown {
+  if (typeof require !== 'function' || typeof require.resolve !== 'function') return undefined;
+  try { require.resolve(path); } catch { return undefined; }
+  return require(path) as unknown;
+}
+
+async function loadNoise(): Promise<typeof import('./analysis/noise.js')> {
+  return sourceRequire('./analysis/noise.js') as typeof import('./analysis/noise.js') | undefined
+    ?? import('./analysis/noise.js');
+}
+
+async function loadSP(): Promise<typeof import('./analysis/s-parameter.js')> {
+  return sourceRequire('./analysis/s-parameter.js') as typeof import('./analysis/s-parameter.js') | undefined
+    ?? import('./analysis/s-parameter.js');
+}
+
+type DeferredSolvers = {
+  noise?: typeof import('./analysis/noise.js');
+  sp?: typeof import('./analysis/s-parameter.js');
+  sensitivity?: typeof import('./analysis/sensitivity.js').solveSensitivity;
+  poleZero?: typeof import('./analysis/pole-zero.js').solvePoleZero;
+};
+
 /**
  * Solve every analysis of a compiled circuit into one result. `.meas` cards
  * are evaluated after each tran/ac/dc analysis, as ngspice's dosim() calls
  * do_measure(); `measureValues` is ngspice's dictionary of earlier results.
  */
-type DeferredSolvers = {
-  sensitivity?: typeof import('./analysis/sensitivity.js').solveSensitivity;
-  poleZero?: typeof import('./analysis/pole-zero.js').solvePoleZero;
-};
-
 function solveCompiledAnalyses(
   circuit: Circuit,
   compiled: CompiledCircuit,
@@ -301,6 +331,7 @@ function solveCompiledAnalyses(
         break;
       }
       case 'noise': {
+        const { assertNoiseDevicesSupported, solveNoise } = solvers.noise!;
         assertNoiseDevicesSupported(compiled);
         const opts = resolveOptions(options);
         const { assembler: dcAsm } = solveDCOperatingPoint(
@@ -321,6 +352,7 @@ function solveCompiledAnalyses(
         break;
       }
       case 'sp': {
+        const { assertSPNoiseDevicesSupported, solveSParameters } = solvers.sp!;
         if (analysis.noise) assertSPNoiseDevicesSupported(compiled.devices);
         const opts = resolveOptions(options);
         const { assembler: dcAsm } = solveDCOperatingPoint(
@@ -399,6 +431,8 @@ async function simulateControlScript(
   const { runControlScript } = await import('./parser/control/interpreter.js');
   // ControlHost callbacks are synchronous and can request either analysis dynamically.
   const solvers: DeferredSolvers = {
+    noise: await loadNoise(),
+    sp: await loadSP(),
     sensitivity: (await import('./analysis/sensitivity.js')).solveSensitivity,
     poleZero: (await import('./analysis/pole-zero.js')).solvePoleZero,
   };

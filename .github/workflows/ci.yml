@@ -43,6 +43,11 @@ jobs:
 
       - run: pnpm -C packages/core build && pnpm -C packages/circuit-json build
 
+      - name: Lazy noise and SP source and built artifact regressions
+        run: |
+          pnpm exec tsx --test benchmarks/differential-noise/lazy-source-regression.test.cts
+          node --test packages/core/lazy-noise-sp-artifact.test.mjs
+
       - name: Offline VDMOS comparison/export regression
         run: pnpm exec tsx --test benchmarks/vdmos-1106/comparison.test.ts
 
