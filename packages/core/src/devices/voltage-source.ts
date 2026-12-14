@@ -50,7 +50,7 @@ export class VoltageSource implements DeviceModel {
       this.storesCharge = false;
       this.acceptTransientStep = (ctx, breakpoints) => {
         if (this.waveform.type !== 'pulse') return;
-        const next = schedule.next(effectivePulse(this.waveform, this.transientTimestep), ctx.time,
+        const next = schedule.next(effectivePulse(this.waveform, this.transientTimestep, this.transientStopTime), ctx.time,
           this.transientStopTime ?? Infinity, this.transientTimestep);
         if (next !== undefined) breakpoints?.schedule(next);
       };
@@ -108,7 +108,7 @@ export class VoltageSource implements DeviceModel {
       case 'dc':
         return this.waveform.value;
       case 'pulse':
-        return evaluatePulse(this.waveform, time, this.transientTimestep);
+        return evaluatePulse(this.waveform, time, this.transientTimestep, this.transientStopTime);
       case 'sin':
         return evaluateSin(this.waveform, time);
       case 'pwl':
@@ -181,7 +181,7 @@ export class VoltageSource implements DeviceModel {
 
   getBreakpoints(stopTime: number): number[] {
     if (this.waveform.type === 'pulse') {
-      return initialPulseBreakpoints(effectivePulse(this.waveform, this.transientTimestep), stopTime, this.transientTimestep);
+      return initialPulseBreakpoints(effectivePulse(this.waveform, this.transientTimestep, stopTime), stopTime, this.transientTimestep);
     }
     if (this.waveform.type === 'pwl') {
       return pwlBreakpoints(this.waveform, stopTime, this.transientTimestep);
@@ -393,12 +393,16 @@ export function evaluatePwl(pwl: PWLSource, time: number): number {
  * Resolve ngspice's zero-edge rule: a PULSE TR or TF of zero uses the
  * transient TSTEP. Without a transient timestep (`0`) the edge stays ideal.
  */
-export function effectivePulse(p: PulseSource, transientTimestep: number): PulseSource {
-  if (transientTimestep <= 0 || (p.rise !== 0 && p.fall !== 0)) return p;
+export function effectivePulse(p: PulseSource, transientTimestep: number, stopTime?: number): PulseSource {
+  const period = Number.isFinite(p.period) && p.period > 0 ? p.period : stopTime;
+  const cycle = (p.phase ?? 0) / 360 % 1;
+  const shift = period !== undefined && Number.isFinite(period) ? (cycle > 0 ? cycle - 1 : cycle) * period : 0;
+  if ((transientTimestep <= 0 || (p.rise !== 0 && p.fall !== 0)) && shift === 0) return p;
   return {
     ...p,
-    rise: p.rise === 0 ? transientTimestep : p.rise,
-    fall: p.fall === 0 ? transientTimestep : p.fall,
+    delay: p.delay - shift,
+    rise: p.rise === 0 && transientTimestep > 0 ? transientTimestep : p.rise,
+    fall: p.fall === 0 && transientTimestep > 0 ? transientTimestep : p.fall,
   };
 }
 
@@ -407,9 +411,9 @@ export function effectivePulse(p: PulseSource, transientTimestep: number): Pulse
  * delay, periods repeat from the delay, and a zero TR/TF uses the transient
  * TSTEP (`transientTimestep`, `0` outside transient analysis).
  */
-export function evaluatePulse(pulse: PulseSource, time: number, transientTimestep = 0): number {
-  const { v1, v2, rise, width, fall, period } = effectivePulse(pulse, transientTimestep);
-  let t = time - pulse.delay;
+export function evaluatePulse(pulse: PulseSource, time: number, transientTimestep = 0, stopTime?: number): number {
+  const { v1, v2, rise, width, fall, period, delay } = effectivePulse(pulse, transientTimestep, stopTime);
+  let t = time - delay;
   if (t > pulseTrainEnd(pulse)) return v1;
   if (period > 0 && t > period) t -= period * Math.floor(t / period);
   if (t <= 0 || t >= rise + width + fall) return v1;

@@ -3166,3 +3166,8 @@ deck bytes. See the fixture README for commands, fixed tolerances and errors.
 - Original MIT-authored identical decks `packages/core/src/parser/control/fixtures/vector-builtins-{parity,boundaries}.cir`; reference `ngspice -b <deck>`, ngspice-47, `numdgt=15`. Tests pin printed components and dimensions.
 - Semantic sources: ngspice-47 [`parse.c`](https://github.com/ngspice/ngspice/blob/ngspice-47/src/frontend/parse.c), [`cmath1.c`](https://github.com/ngspice/ngspice/blob/ngspice-47/src/maths/cmaths/cmath1.c), [`cmath2.c`](https://github.com/ngspice/ngspice/blob/ngspice-47/src/maths/cmaths/cmath2.c), BSD-3-Clause.
 - Singleton `vecd` is deliberately rejected: ngspice-47 reads outside the input array and its result is undefined. No speed claim.
+
+## XS PULSE phase (#2741)
+
+- Self-authored ideal V/I source and one-ohm load decks are generated in `packages/core/src/parser/pulse-xs-2741.test.ts`, MIT under the repository licence. No third-party netlists are copied.
+- Reference is ngspice-47, BSD-3-Clause: [`vsrcload.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/vsrc/vsrcload.c), [`isrcload.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/isrc/isrcload.c), and [`vsrcacct.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/vsrc/vsrcacct.c). Decks are identical; native XS is set in `.spiceinit`, not by a netlist `.options` card, and spice-ts is configured separately. These are correctness probes, not speed or hardware claims.

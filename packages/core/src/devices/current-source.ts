@@ -50,7 +50,7 @@ export class CurrentSource implements DeviceModel {
       this.storesCharge = false;
       this.acceptTransientStep = (ctx, breakpoints) => {
         if (this.waveform.type !== 'pulse') return;
-        const next = schedule.next(effectivePulse(this.waveform, this.transientTimestep), ctx.time,
+        const next = schedule.next(effectivePulse(this.waveform, this.transientTimestep, this.transientStopTime), ctx.time,
           this.transientStopTime ?? Infinity, this.transientTimestep);
         if (next !== undefined) breakpoints?.schedule(next);
       };
@@ -80,7 +80,7 @@ export class CurrentSource implements DeviceModel {
       case 'dc':
         return this.waveform.value;
       case 'pulse':
-        return evaluatePulse(this.waveform, time, this.transientTimestep);
+        return evaluatePulse(this.waveform, time, this.transientTimestep, this.transientStopTime);
       case 'sin':
         return evaluateSin(this.waveform, time);
       case 'pwl':
@@ -128,7 +128,7 @@ export class CurrentSource implements DeviceModel {
 
   getBreakpoints(stopTime: number): number[] {
     if (this.waveform.type === 'pulse') {
-      return initialPulseBreakpoints(effectivePulse(this.waveform, this.transientTimestep), stopTime, this.transientTimestep);
+      return initialPulseBreakpoints(effectivePulse(this.waveform, this.transientTimestep, stopTime), stopTime, this.transientTimestep);
     }
     if (this.waveform.type === 'pwl') {
       return pwlBreakpoints(this.waveform, stopTime, this.transientTimestep);
