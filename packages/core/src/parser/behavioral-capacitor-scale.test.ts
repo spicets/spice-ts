@@ -54,6 +54,18 @@ describe('ngspice-47 behavioral capacitor ignored SCALE', () => {
     },
   );
 
+  it.each(['scale={ }', "scale=' '", 'scale={1+}', "scale='factor*'", 'scale={1 2}'])(
+    'rejects malformed ignored SCALE expressions: %s', async parameter => {
+      await expect(preprocess(`Cbad a 0 C={1u*(1+v(a))} ${parameter}`)).rejects.toBeInstanceOf(ParseError);
+    },
+  );
+
+  it.each(['scale={unknown+2}', "scale='unknown*2'", 'scale={1/0}', 'scale={unknown**2}', 'scale={custom(unknown,2)}'])(
+    'does not evaluate ignored SCALE expressions: %s', async parameter => {
+      await expect(preprocess(`C1 a 0 C={1u*(1+v(a))} ${parameter}`)).resolves.toBeDefined();
+    },
+  );
+
   it('does not change ordinary capacitor SCALE', async () => {
     const tran = (await simulate(deck('C1 a 0 1u scale=2'))).transient!;
     const current = tran.current('V1');

@@ -234,6 +234,14 @@ export function parseBehavioralExpression(text: string): BehavioralExpression {
   return expression;
 }
 
+/** Check expression grammar without resolving names or evaluating functions. */
+export function validateBehavioralExpressionSyntax(text: string): void {
+  const parser = new Parser(text, true);
+  parser.parseExpression();
+  const rest = parser.rest();
+  if (rest !== '') throw unexpectedTail(rest);
+}
+
 /**
  * Recursive-descent form of the ngspice bison grammar. Precedence, lowest
  * first: `?:` (right), `||` / `|`, `&&`, `== !=`, `< <= > >=`, `+ -`, `* /`, unary
@@ -242,7 +250,7 @@ export function parseBehavioralExpression(text: string): BehavioralExpression {
 class Parser {
   private position = 0;
 
-  constructor(private readonly source: string) {}
+  constructor(private readonly source: string, private readonly syntaxOnly = false) {}
 
   /** Unparsed remainder (instance parameters such as `tc1=`). */
   rest(): string {
@@ -369,6 +377,7 @@ class Parser {
   }
 
   private parseName(original: string, name: string): BehavioralExpression {
+    if (this.syntaxOnly) return { kind: 'number', value: 0 };
     switch (name) {
       case 'time':
       case 'temper':
@@ -387,6 +396,7 @@ class Parser {
     const args = [this.parseExpression()];
     while (this.accept(',')) args.push(this.parseExpression());
     this.expect(')');
+    if (this.syntaxOnly) return { kind: 'number', value: 0 };
     if (name === 'pwl') {
       if (args.length < 5 || args.length % 2 !== 1) {
         throw new ExpressionError('pwl() needs at least two pairs of literal points');
