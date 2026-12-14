@@ -80,8 +80,12 @@ export function lowerBehavioralCapacitors<T extends { text: string; line: number
     const params: Record<string, string> = {};
     let rest = value[3].trim();
     while (rest) {
-      const param = /^(m|tc1|tc2)\s*=\s*(\{[^{}]+\}|'[^']+'|[^\s]+)\s*/i.exec(rest);
-      if (!param) return fail(`unsupported parameter '${rest}' (supported: m, tc1, tc2)`);
+      // inpcom.c's behavioral C= lowering consumes m/tc but ignores SCALE.
+      const param = /^(m|tc1|tc2|scale)\s*=\s*(\{[^{}]+\}|'[^']+'|[^\s]+)\s*/i.exec(rest);
+      if (!param) return fail(`unsupported parameter '${rest}' (supported: m, tc1, tc2, scale)`);
+      if (param[1].toLowerCase() === 'scale' && !/^(?:\{[^{}]+\}|'[^']+'|[^\s={}'"]+)$/.test(param[2])) {
+        return fail('malformed scale parameter');
+      }
       params[param[1].toLowerCase()] = param[2];
       rest = rest.slice(param[0].length);
     }
