@@ -142,9 +142,13 @@ function collectTargets(compiled: CompiledCircuit, mode: 'dc' | 'ac'): Parameter
     }
     const target = parameterTarget(device, mode, zeroACResponse);
     if (target && (target.value !== 0 || target.parameter === 'acMagnitude')) targets.push(target);
+    if (mode === 'ac' && device instanceof Resistor && device.acResistance !== undefined
+      && Number.isFinite(device.acResistance) && device.acResistance !== 0) {
+      targets.push(mutable(device, 'acResistance', device.acResistance, value => device.setAcResistance(value)));
+    }
     targets.push(...scalingTargets(device));
   }
-  // Stable sort: within a device the primary value precedes `m` and `scale`.
+  // Stable sort: within a device the primary value and AC override precede `m` and `scale`.
   return targets.sort((left, right) =>
     left.device.localeCompare(right.device, 'en', { sensitivity: 'base' }),
   );
@@ -419,7 +423,10 @@ function differentiateComplex(
   target: ParameterTarget,
   evaluate: (value: number) => ComplexSensitivityValue[],
 ): ComplexSensitivityValue[] {
-  const step = perturbation(target.value);
+  // AC resistance must not be perturbed through zero: its stamp uses 1/R.
+  const step = target.parameter === 'acResistance'
+    ? Math.max(Math.abs(target.value) * 1e-5, Number.MIN_VALUE)
+    : perturbation(target.value);
   try {
     const high = evaluate(target.value + step);
     const low = evaluate(target.value - step);
