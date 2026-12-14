@@ -882,16 +882,18 @@ class ControlInterpreter {
       this.warnings.push('cross: too few args');
       return;
     }
-    if (!/^\+?\d+$/.test(rawIndex) || !Number.isSafeInteger(Number(rawIndex))) {
+    const numericIndex = parseControlNumber(rawIndex);
+    // ngspice converts the parsed double to int before checking its sign.
+    if (numericIndex === undefined || !Number.isFinite(numericIndex) || numericIndex < -2147483648 || numericIndex > 2147483647 || Math.trunc(numericIndex) < 0) {
       this.warnings.push(`cross: bad index value ${rawIndex}`);
       return;
     }
-    const index = Number(rawIndex);
+    const index = Math.trunc(numericIndex);
     const values: number[] = [];
     for (const name of names) {
       let vector: ControlVector;
       try {
-        vector = this.vector(name, line);
+        vector = this.evaluate(name, line);
       } catch (error) {
         if (!(error instanceof ControlScriptError)) throw error;
         this.warnings.push(`cross: vector ${name} is not available`);
