@@ -51,6 +51,13 @@ export function interpolateTransientOutput(result: TransientResult, analysis: Tr
     new Map([...result.voltages].map(([name, values]) => [name, resample(values)])),
     new Map([...result.currents].map(([name, values]) => [name, resample(values)])),
     result.digitalNodes,
-    new Map([...result.deviceVectors].map(([name, values]) => [name, Float64Array.from(resample(values))])),
+    new Map([...result.deviceVectors].map(([name, values]) => {
+      const output = new Float64Array(points.length);
+      for (let i = 0; i < points.length; i++) {
+        const { index, fraction } = points[i];
+        output[i] = interpolateOutputValue(index === 0 ? 0 : values[index - 1], values[index], fraction);
+      }
+      return [name, output];
+    })),
   );
 }
