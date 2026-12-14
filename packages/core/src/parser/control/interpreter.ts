@@ -901,6 +901,11 @@ class ControlInterpreter {
         return;
       }
       if (vector.im) throw new UnsupportedControlCommandError('cross', 'complex vectors are not supported', line.lineNumber, line.text);
+      if (vector.re.length === 0) {
+        this.warnings.push(`cross: vector ${name} has zero length`);
+        this.current.vectors.set(target.toLowerCase(), realVector(target, []));
+        return;
+      }
       values.push(vector.re[index] ?? 0);
     }
     this.current.vectors.set(target.toLowerCase(), realVector(target, values));
