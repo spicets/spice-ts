@@ -81,7 +81,11 @@ J1 d g 0 JM ${scale}
         const error = Math.hypot(real - expected[0]!, imag - expected[1]!);
         const magnitude = Math.hypot(expected[0]!, expected[1]!);
         maxRelative = Math.max(maxRelative, error / magnitude);
-        expect(error, JSON.stringify({ row, source, real, imag })).toBeLessThanOrEqual(magnitude > 1e-12 ? 1e-5 * magnitude : 1e-12);
+        const context = JSON.stringify({ row, source, real, imag });
+        expect(error, context).toBeLessThanOrEqual(magnitude > 1e-12 ? 1e-5 * magnitude : 1e-12);
+        for (const [actual, reference] of [[real, expected[0]!], [imag, expected[1]!]] as const) {
+          expect(Math.abs(actual - reference), context).toBeLessThanOrEqual(Math.max(1e-5 * Math.abs(reference), 1e-12));
+        }
       }
     }
     console.info(`JFET2 AC oracle: ${oracle.rows.length * 2} currents, maximum relative error ${maxRelative}`);
