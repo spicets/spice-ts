@@ -451,6 +451,7 @@ class ControlInterpreter {
         }
         return;
       case 'compose': return this.compose(rest, line);
+      case 'cross': return this.cross(rest, line);
       case 'strcmp': return this.strcmp(rest, line);
       case 'meas': return this.meas(rest, line);
       case 'linearize': return this.linearize(rest, line);
@@ -872,6 +873,35 @@ class ControlInterpreter {
       this.plots.splice(this.plots.indexOf(plot), 1);
     }
     if (!this.plots.includes(this.current)) this.current = this.plots.at(-1)!;
+  }
+
+  /** ngspice-47 frontend/postcoms.c com_cross, bounded real-vector form. */
+  private cross(rest: string, line: ControlSourceLine): void {
+    const [target, rawIndex, ...names] = splitWords(rest);
+    if (!target || !rawIndex) {
+      this.warnings.push('cross: too few args');
+      return;
+    }
+    if (!/^\+?\d+$/.test(rawIndex) || !Number.isSafeInteger(Number(rawIndex))) {
+      this.warnings.push(`cross: bad index value ${rawIndex}`);
+      return;
+    }
+    const index = Number(rawIndex);
+    const values: number[] = [];
+    for (const name of names) {
+      let vector: ControlVector;
+      try {
+        vector = this.vector(name, line);
+      } catch (error) {
+        if (!(error instanceof ControlScriptError)) throw error;
+        this.warnings.push(`cross: vector ${name} is not available`);
+        this.current.vectors.set(target.toLowerCase(), realVector(target, []));
+        return;
+      }
+      if (vector.im) throw new UnsupportedControlCommandError('cross', 'complex vectors are not supported', line.lineNumber, line.text);
+      values.push(vector.re[index] ?? 0);
+    }
+    this.current.vectors.set(target.toLowerCase(), realVector(target, values));
   }
 
   private compose(rest: string, line: ControlSourceLine): void {
