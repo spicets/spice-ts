@@ -137,8 +137,8 @@ export async function simulate(
   // selection on the same invocation-time directive lists.
   const compiled = {
     ...compiledCircuit,
-    analyses: [...compiledCircuit.analyses],
-    poleZeroAnalyses: [...compiledCircuit.poleZeroAnalyses],
+    analyses: compiledCircuit.analyses.map(analysis => ({ ...analysis })),
+    poleZeroAnalyses: compiledCircuit.poleZeroAnalyses.map(analysis => ({ ...analysis })),
   };
   options = withNetlistOptions(compiled.simulationOptions, options);
   const warnings: SimulationWarning[] = parseWarnings(circuit);
@@ -435,8 +435,8 @@ async function simulateControlScript(
   guard: ProtocolExecutionGuard | undefined,
   measures: readonly MeasureCard[],
 ): Promise<SimulationResult> {
-  let deckAnalyses = [...circuit.analyses];
-  let deckPoleZero = [...circuit.poleZeroAnalyses];
+  let deckAnalyses = circuit.analyses.map(analysis => ({ ...analysis }));
+  let deckPoleZero = circuit.poleZeroAnalyses.map(analysis => ({ ...analysis }));
   const { runControlScript } = await import('./parser/control/interpreter.js');
   // ControlHost callbacks are synchronous and can request either analysis dynamically.
   const solvers: DeferredSolvers = {
