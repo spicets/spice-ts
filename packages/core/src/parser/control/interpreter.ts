@@ -50,6 +50,8 @@ export interface ControlHost {
   runAnalysis(dotCardTokens: string[], line: ControlSourceLine, saves: readonly string[]): ControlHostRun;
   /** Solve the deck's own dot-card analyses (ngspice `run`). */
   runDeck(line: ControlSourceLine, saves: readonly string[]): ControlHostRun[];
+  /** Deck analysis types, before executing any of them. */
+  deckAnalysisTypes(): readonly string[];
   /** `alter`: set an instance parameter (`undefined` = the device's primary value). */
   alterInstance(device: string, parameter: string | undefined, values: number[], line: ControlSourceLine): void;
   /** `altermod`: set a `.model` parameter. */
@@ -368,7 +370,19 @@ class ControlInterpreter {
       }
       case 'run':
         if (rest !== '') {
-          throw new UnsupportedControlCommandError('run', 'writing a raw file from run is not supported', line.lineNumber, line.text);
+          const match = /^(?:'([^']*)'|("[^"]*")|([^\s'"<>]+))$/.exec(rest);
+          const path = match && (match[1] ?? match[2] ?? match[3]);
+          if (!path) throw new ControlScriptError('run needs one output filename', line.lineNumber, line.text);
+          rejectRedirection('run', rest, line);
+          const types = this.host.deckAnalysisTypes();
+          if (types.length !== 1 || !['op', 'dc', 'tran', 'ac'].includes(types[0])) {
+            throw new UnsupportedControlCommandError('run', 'raw file output requires one supported single-plot deck analysis', line.lineNumber, line.text);
+          }
+          const runs = this.host.runDeck(line, [...this.savedDeviceVectors]);
+          for (const run of runs) this.recordRun(run);
+          this.transientTask = runs[0].directive.type === 'tran' ? runs[0].directive : undefined;
+          this.writeRaw('', line, path);
+          return;
         }
         {
           const runs = this.host.runDeck(line, [...this.savedDeviceVectors]);
@@ -523,8 +537,9 @@ class ControlInterpreter {
   }
 
   /** Export constructed vectors as ASCII raw without launching any external process. */
-  private writeRaw(rest: string, line: ControlSourceLine): void {
-    const [path, ...names] = splitWords(rest).map(unquote);
+  private writeRaw(rest: string, line: ControlSourceLine, virtualPath?: string): void {
+    const [parsedPath, ...names] = splitWords(rest).map(unquote);
+    const path = virtualPath ?? parsedPath;
     if (!path) throw new ControlScriptError('write needs an output filename', line.lineNumber, line.text);
     const selected = names.length === 0 || names[0].toLowerCase() === 'all'
       ? [...this.current.vectors.values()].filter(vector => vector !== this.current.scale)
@@ -556,7 +571,7 @@ class ControlInterpreter {
     }
     const file = { path, contents: `${lines.join('\n')}\n` };
     try {
-      this.host.writeFile?.(path, file.contents);
+      if (virtualPath === undefined) this.host.writeFile?.(path, file.contents);
     } catch (error) {
       throw new ControlScriptError(`write: ${error instanceof Error ? error.message : String(error)}`, line.lineNumber, line.text);
     }

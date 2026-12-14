@@ -494,6 +494,7 @@ async function simulateControlScript(
     inputDirectory: options?.sourcePath === undefined ? undefined
       : options.sourcePath.replace(/\\/g, '/').replace(/[^/]*$/, '').replace(/\/$/, '') || (options.sourcePath.startsWith('/') ? '/' : '.'),
     writeFile: options?.writeControlFile,
+    deckAnalysisTypes: () => [...deckAnalyses.map(analysis => analysis.type), ...deckPoleZero.map(() => 'pz')],
     runAnalysis(tokens, line, saves) {
       const directive = parseControlAnalysisCard(tokens, line.lineNumber, line.text);
       if (directive.type === 'pz') return { directive, result: solve([], [directive], saves) };
