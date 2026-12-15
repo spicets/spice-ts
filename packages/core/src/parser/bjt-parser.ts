@@ -133,11 +133,17 @@ export function parseBJTInstance(
     if (params[name] !== undefined) {
       fail(`Duplicate BJT instance parameter: '${key}' in '${line}'`);
     }
-    if (!STRICT_NUMBER.test(value!)) {
+    // INPevaluate gobbles the token after applying the first scale suffix;
+    // unlike the generic parser, 1k5 is 1k, not RKM 1.5k.
+    const embedded = (name === 'AREA' || name === 'M')
+      ? /^([+-]?(?:\d+\.?\d*|\.\d+)(?:meg|mil|[tgkmunpfa]))\d+[a-z]*$/i.exec(value!)
+      : null;
+    const numeric = embedded ? embedded[1] : value!;
+    if (!STRICT_NUMBER.test(numeric)) {
       fail(`Invalid BJT instance parameter value: '${token}' in '${line}'`);
     }
     try {
-      params[name] = parseNumber(value!);
+      params[name] = parseNumber(numeric);
     } catch {
       fail(`Invalid BJT instance parameter value: '${token}' in '${line}'`);
     }
