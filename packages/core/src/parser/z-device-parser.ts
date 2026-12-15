@@ -24,9 +24,12 @@ export function parseZInstance(
   if (tokens.length < 5) {
     throw new ParseError('Z-card requires drain, gate, source, and model', lineNumber, context);
   }
+  let firstParameter = true;
   for (let i = 5; i < tokens.length; i++) {
     const token = tokens[i];
     if (token === '(' || token === ')') continue;
+    const isFirstParameter = firstParameter;
+    firstParameter = false;
     const eq = token.indexOf('=');
     if (eq > 0) {
       const name = token.slice(0, eq).toUpperCase();
@@ -40,7 +43,7 @@ export function parseZInstance(
       }
     } else {
       // ngspice accepts and ignores one leading positional number on Z cards.
-      if (i === 5) {
+      if (isFirstParameter) {
         try {
           parseNumber(token);
           continue;
