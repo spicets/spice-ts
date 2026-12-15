@@ -1,6 +1,18 @@
-import { parseNumber } from './tokenizer.js';
-import { parseInstanceParams } from './waveform-parser.js';
+import { accumulateDigits, parseNumber } from './tokenizer.js';
 import { ParseError } from '../errors.js';
+
+// INPdevParse uses INPevaluate for instance fields, not passive-value RKM.
+function parsePassiveInstanceNumber(token: string): number {
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?(meg|mil|[tgkmunpfa])?(?:\d+[a-z]*|[a-z\u0080-\uffff]*)$/i.exec(token);
+  if (!match || (!match[2] && !match[3])) return parseNumber(token);
+  const [, sign, integer, fraction = '', exponent, scale] = match;
+  let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
+  const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
+  const suffix = scale?.toLowerCase();
+  if (suffix === 'mil') mantissa *= 25.4;
+  const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
+  return (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+}
 
 export interface ParsedPassiveElement {
   value?: number;
@@ -138,9 +150,15 @@ export function parsePassiveElement(
       throw new ParseError(`Unknown ${kind} parameter '${token}' on ${tokens[0]}`, lineNumber, raw ?? tokens.join(' '));
     }
   }
-  return {
-    value,
-    modelName,
-    params: parseInstanceParams(tokens, idx),
-  };
+  const params: Record<string, number> = {};
+  for (const token of tokens.slice(idx)) {
+    const eq = token.indexOf('=');
+    if (eq <= 0) continue;
+    const key = token.slice(0, eq).toUpperCase();
+    const rawValue = token.slice(eq + 1);
+    params[key] = key === 'M' || key === 'IC'
+      ? parsePassiveInstanceNumber(rawValue)
+      : parseNumber(rawValue);
+  }
+  return { value, modelName, params };
 }
