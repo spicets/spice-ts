@@ -73,6 +73,9 @@ import { DEFAULT_OPTIONS, GROUND_NODE } from './types.js';
 import { evaluateExpression } from './parser/expression.js';
 import { bindParameterRandom, parameterRandom } from './parser/statistical-functions.js';
 import { parseNumber, tokenizeLine, tokenizeNetlist } from './parser/tokenizer.js';
+// Reuse the native INPevaluate reader for controlled-source gains; it ignores
+// digits after the scale suffix rather than treating them as embedded RKM.
+import { parseMOSInstanceParams } from './parser/mos-instance-parser.js';
 import { formatNumber } from './netlist-number.js';
 import { evaluateSubcircuitParams } from './subcircuit-params.js';
 import { behavioralCardAsBSource, formatNumber as formatNumparamNumber, selectSubcircuitConditionals, substituteExpressions, toParseError } from './parser/preprocessor.js';
@@ -4163,7 +4166,7 @@ export class Circuit {
           result.push({
             type: 'E', name: devName,
             nodes: [mapNode(fields[1]), mapNode(fields[2]), mapNode(fields[3]), mapNode(fields[4])],
-            value: parseNumber(valStr),
+            value: parseMOSInstanceParams([`gain=${valStr}`], 0).GAIN,
           });
           break;
         }
@@ -4174,7 +4177,7 @@ export class Circuit {
           result.push({
             type: 'G', name: devName,
             nodes: [mapNode(fields[1]), mapNode(fields[2]), mapNode(fields[3]), mapNode(fields[4])],
-            value: parseNumber(valStr),
+            value: parseMOSInstanceParams([`gain=${valStr}`], 0).GAIN,
           });
           break;
         }
@@ -4215,7 +4218,7 @@ export class Circuit {
             type: 'H', name: devName,
             nodes: [mapNode(fields[1]), mapNode(fields[2])],
             controlSource: `${instanceName}.${fields[3]}`,
-            value: parseNumber(valStr),
+            value: parseMOSInstanceParams([`gain=${valStr}`], 0).GAIN,
           });
           break;
         }
@@ -4227,7 +4230,7 @@ export class Circuit {
             type: 'F', name: devName,
             nodes: [mapNode(fields[1]), mapNode(fields[2])],
             controlSource: `${instanceName}.${fields[3]}`,
-            value: parseNumber(valStr),
+            value: parseMOSInstanceParams([`gain=${valStr}`], 0).GAIN,
           });
           break;
         }
