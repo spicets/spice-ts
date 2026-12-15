@@ -1,7 +1,7 @@
 import { ParseError } from '../errors.js';
 import { parseUrcParams } from '../devices/urc.js';
 import type { ModelParams } from '../types.js';
-import { parseNumber } from './tokenizer.js';
+import { accumulateDigits, parseNumber } from './tokenizer.js';
 import type { TransmissionLineInitialConditions } from '../devices/transmission-line.js';
 
 export interface ParsedTransmissionLine {
@@ -49,6 +49,20 @@ export function parseLossyTransmissionLine(
 /** Parse and validate the benchmark-bounded RLC LTRA model card. */
 export function parseLtraModelCard(tokens: string[], lineNumber: number): ModelParams {
   const params: Record<string, number> = {};
+  // LTRA model IF_REAL values use INPevaluate, not passive-value RKM.
+  const modelNumber = (token: string): number => {
+    const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[ed]([+-]?\d*))?(meg|mil|[tgkmunpfa])?/i.exec(token);
+    if (!match || (!match[2] && !match[3]) || !/^[a-z0-9\u0080-\uffff]*$/i.test(token.slice(match[0].length))) {
+      return parseNumber(token);
+    }
+    const [, sign, integer, fraction = '', exponent, scale] = match;
+    let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
+    const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
+    const suffix = scale?.toLowerCase();
+    if (suffix === 'mil') mantissa *= 25.4;
+    const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
+    return (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+  };
   for (const token of tokens.slice(3)) {
     if (token === '(' || token === ')') continue;
     const separator = token.indexOf('=');
@@ -70,7 +84,7 @@ export function parseLtraModelCard(tokens: string[], lineNumber: number): ModelP
     if (params[key] !== undefined) {
       throw new ParseError(`Duplicate LTRA model parameter: '${key}'`, lineNumber, tokens.join(' '));
     }
-    params[key] = parseNumber(token.slice(separator + 1));
+    params[key] = modelNumber(token.slice(separator + 1));
   }
   return { name: tokens[1], type: 'LTRA', params };
 }
