@@ -88,6 +88,10 @@ export function parseTransmissionLine(
     );
   }
 
+  // TRA instance values use INPevaluate, not the tokenizer's embedded RKM form.
+  const parseValue = (text: string): number => parseNumber(
+    text.replace(/^([+-]?\d+)(meg|[tgkmunpfa])\d+([a-z]*)$/i, '$1$2$3'),
+  );
   const params = new Map<string, number>();
   let initialConditions: TransmissionLineInitialConditions | undefined;
   for (let index = 5; index < tokens.length; index++) {
@@ -101,7 +105,7 @@ export function parseTransmissionLine(
       if (initialConditions || values.length > 4 || values.some(value => value === '')) {
         throw new ParseError('Lossless transmission line IC requires one to four values V1,I1,V2,I2', lineNumber, tokens.join(' '));
       }
-      const parsed = values.map(value => parseNumber(value));
+      const parsed = values.map(value => parseValue(value));
       if (parsed.some(value => !Number.isFinite(value))) {
         throw new ParseError('Lossless transmission line IC values must be finite', lineNumber, tokens.join(' '));
       }
@@ -116,7 +120,7 @@ export function parseTransmissionLine(
         tokens.join(' '),
       );
     }
-    const value = parseNumber(token.slice(separator + 1));
+    const value = parseValue(token.slice(separator + 1));
     if (!Number.isFinite(value)) {
       throw new ParseError('Lossless transmission line parameters must be finite', lineNumber, tokens.join(' '));
     }
