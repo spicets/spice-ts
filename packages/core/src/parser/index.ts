@@ -494,14 +494,15 @@ function parseDotCommand(
         );
       }
       const source = tokens[1];
-      const start = parseNumber(tokens[2]);
-      const stop = parseNumber(tokens[3]);
-      const step = parseNumber(tokens[4]);
+      // DC sweep fields use INPevaluate, not the RKM passive-value extension.
+      const start = parseControlledGain(tokens[2]);
+      const stop = parseControlledGain(tokens[3]);
+      const step = parseControlledGain(tokens[4]);
       const secondary = tokens.length === 9 ? {
         source: tokens[5],
-        start: parseNumber(tokens[6]),
-        stop: parseNumber(tokens[7]),
-        step: parseNumber(tokens[8]),
+        start: parseControlledGain(tokens[6]),
+        stop: parseControlledGain(tokens[7]),
+        step: parseControlledGain(tokens[8]),
       } : undefined;
       circuit.addAnalysis('dc', { source, start, stop, step, secondary });
       break;
