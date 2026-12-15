@@ -93,7 +93,8 @@ export function parseTransmissionLine(
   for (let index = 5; index < tokens.length; index++) {
     const token = tokens[index];
     const separator = token.indexOf('=');
-    const key = separator > 0 ? token.slice(0, separator).toUpperCase() : '';
+    const spelling = separator > 0 ? token.slice(0, separator).toUpperCase() : '';
+    const key = spelling === 'ZO' ? 'Z0' : spelling;
     if (key === 'IC') {
       const values = [token.slice(separator + 1)];
       while (index + 1 < tokens.length && !tokens[index + 1].includes('=')) values.push(tokens[++index]);
@@ -107,9 +108,10 @@ export function parseTransmissionLine(
       initialConditions = [parsed[0], parsed[1] ?? 0, parsed[2] ?? 0, parsed[3] ?? 0];
       continue;
     }
-    if (!['Z0', 'TD', 'F', 'NL', 'REL', 'ABS'].includes(key) || params.has(key)) {
+    // ngspice-47 accepts repeated Z0/ZO assignments, with the last one winning.
+    if (!['Z0', 'TD', 'F', 'NL', 'REL', 'ABS'].includes(key) || (key !== 'Z0' && params.has(key))) {
       throw new ParseError(
-        'Unsupported lossless transmission line parameter; only Z0, TD, F, NL, IC, REL and ABS are supported',
+        'Unsupported lossless transmission line parameter; only Z0/ZO, TD, F, NL, IC, REL and ABS are supported',
         lineNumber,
         tokens.join(' '),
       );
