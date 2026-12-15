@@ -1185,7 +1185,12 @@ function parseNodeInitialState(
     if (!node || !valueToken) {
       throw new ParseError(`Invalid .${kind} node-voltage assignment`, lineNumber, tokens.join(' '));
     }
-    circuit.addInitialState(kind, { node, value: parseNumber(valueToken) });
+    // Initial-state voltages use INPevaluate, not the RKM passive-value extension.
+    const value = parseControlledGain(valueToken);
+    if (!Number.isFinite(value)) {
+      throw new ParseError(`Invalid .${kind} node-voltage value '${valueToken}'`, lineNumber, tokens.join(' '));
+    }
+    circuit.addInitialState(kind, { node, value });
   }
 }
 
