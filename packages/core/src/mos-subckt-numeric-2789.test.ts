@@ -46,4 +46,16 @@ describe('MOS numeric literals inside subcircuits (#2789)', () => {
     near(await current(expression), -1.2);
     expect(() => parse(expression).compile()).not.toThrow();
   });
+
+  it.each(['d g 0', 'd g 0 0'])('retains the %s terminal form and THERMAL', nodes => {
+    const text = `MOS terminals\n.subckt cell d g\nM1 ${nodes} nm W=10u L=1u M=1k5 THERMAL\n.model nm NMOS(LEVEL=1)\n.ends\nX1 d g cell\n.end`;
+    expect(() => parse(text).compile()).not.toThrow();
+  });
+
+  it('retains the five-terminal SOI model selection', () => {
+    const text = `MOS SOI\n.subckt cell d g\nM1 d g 0 0 0 nm M=1k5 THERMAL\n.model nm NMOS(LEVEL=10)\n.ends\nX1 d g cell\n.end`;
+    expect(() => parse(text).compile()).toThrow(expect.objectContaining({
+      code: 'UNSUPPORTED_MODEL_LEVEL', deviceName: 'X1.M1', modelName: 'X1:nm', level: 10,
+    }));
+  });
 });

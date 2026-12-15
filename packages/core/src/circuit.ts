@@ -78,9 +78,10 @@ import { evaluateSubcircuitParams } from './subcircuit-params.js';
 import { behavioralCardAsBSource, formatNumber as formatNumparamNumber, selectSubcircuitConditionals, substituteExpressions, toParseError } from './parser/preprocessor.js';
 import { isPspiceSwitchModel, translatePspiceSwitchModel } from './parser/pspice-switch.js';
 import { parseModelCard } from './parser/model-parser.js';
+import { parseMOSInstanceParams } from './parser/mos-instance-parser.js';
 import { assertDeviceModelType, normalizeModelType } from './parser/model-type.js';
 import {
-  extractRFPort, extractSourceMultiplier, hasSourceMultiplier, parseSourceWaveform, parseInstanceParams,
+  extractRFPort, extractSourceMultiplier, hasSourceMultiplier, parseSourceWaveform,
   transientNoiseWaveform, transientRandomWaveform, VOLTAGE_SOURCE_MULTIPLIER_ERROR,
 } from './parser/waveform-parser.js';
 import { invalidPassiveInstanceLine, parsePassiveElement } from './parser/passive-parser.js';
@@ -4142,7 +4143,7 @@ export class Circuit {
           }
           // Evaluate {expr} in instance params
           const evaluatedTokens = tokens.map(t => evalToken(t));
-          const mParams = parseInstanceParams(evaluatedTokens, instanceParamStart);
+          const mParams = parseMOSInstanceParams(evaluatedTokens, instanceParamStart);
           if (evaluatedTokens.slice(instanceParamStart).some(token => token.toUpperCase() === 'THERMAL')) {
             mParams.THERMAL = 1;
           }
