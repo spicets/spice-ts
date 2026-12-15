@@ -28,6 +28,13 @@ export class UnsupportedWaveformKeyword extends Error {
   }
 }
 
+/** An unconsumed token in the DC/AC part of a source card. */
+class TrailingSourceToken extends Error {
+  constructor(token: string) {
+    super(`Cannot parse number or unsupported source parameter: '${token}'`);
+  }
+}
+
 /** A V/I card uses a source waveform keyword (`EXTERNAL`) spice-ts does not implement. */
 export class UnsupportedSourceWaveformError extends ParseError {
   /** Stable machine-readable error code. */
@@ -54,6 +61,9 @@ export function parseSourceCardWaveform(
   } catch (error) {
     if (error instanceof UnsupportedWaveformKeyword) {
       throw new UnsupportedSourceWaveformError(error.keyword, error.message, line, context);
+    }
+    if (error instanceof TrailingSourceToken) {
+      throw new ParseError(`${tokens[0]}: ${error.message}`, line, context);
     }
     throw error;
   }
@@ -180,6 +190,8 @@ function parseBaseSourceWaveform(cardTokens: string[], startIdx: number): Source
     ? extractPwlOptions(cardTokens, pwlIdx)
     : { tokens: cardTokens, delay: undefined, repeat: undefined };
 
+  validateSourcePrefix(tokens, startIdx);
+
   // Scan for AC keyword anywhere in the remaining tokens (e.g. "DC 1.5 AC 1").
   // In SPICE syntax the DC operating-point value and AC small-signal
   // excitation coexist; the DC bias must still be used for .op/.tran and as
@@ -297,6 +309,35 @@ function parseBaseSourceWaveform(cardTokens: string[], startIdx: number): Source
   }
 
   return { type: 'dc', value: parseNumber(tokens[startIdx]) };
+}
+
+/** Consume DC, bare DC, and AC clauses before the transient waveform. */
+function validateSourcePrefix(tokens: string[], startIdx: number): void {
+  let index = startIdx;
+  let bareAllowed = true;
+  const isNumber = (token: string | undefined): boolean => {
+    if (token === undefined) return false;
+    try { parseNumber(token); return true; } catch { return false; }
+  };
+  while (index < tokens.length) {
+    const token = tokens[index];
+    const keyword = token.toUpperCase();
+    if (TRANSIENT_WAVEFORMS.has(keyword)) return;
+    if (keyword === 'DC') {
+      index++;
+      if (isNumber(tokens[index])) index++;
+      bareAllowed = false;
+    } else if (keyword === 'AC') {
+      index++;
+      for (let count = 0; count < 2 && isNumber(tokens[index]); count++) index++;
+      bareAllowed = false;
+    } else if (bareAllowed && isNumber(token)) {
+      index++;
+      bareAllowed = false;
+    } else {
+      throw new TrailingSourceToken(token);
+    }
+  }
 }
 
 /** Assign the given coefficients to their fields, leaving omitted ones undefined. */
