@@ -73,6 +73,9 @@ import { DEFAULT_OPTIONS, GROUND_NODE } from './types.js';
 import { evaluateExpression } from './parser/expression.js';
 import { bindParameterRandom, parameterRandom } from './parser/statistical-functions.js';
 import { parseNumber, tokenizeLine, tokenizeNetlist } from './parser/tokenizer.js';
+// Reuse the native INPevaluate reader for controlled-source gains; it ignores
+// digits after the scale suffix rather than treating them as embedded RKM.
+import { parseMOSInstanceParams } from './parser/mos-instance-parser.js';
 import { formatNumber } from './netlist-number.js';
 import { evaluateSubcircuitParams } from './subcircuit-params.js';
 import { behavioralCardAsBSource, formatNumber as formatNumparamNumber, selectSubcircuitConditionals, substituteExpressions, toParseError } from './parser/preprocessor.js';
@@ -80,7 +83,7 @@ import { isPspiceSwitchModel, translatePspiceSwitchModel } from './parser/pspice
 import { parseModelCard } from './parser/model-parser.js';
 import { assertDeviceModelType, normalizeModelType } from './parser/model-type.js';
 import {
-  extractRFPort, extractSourceMultiplier, hasSourceMultiplier, parseSourceWaveform, parseInstanceParams,
+  extractRFPort, extractSourceMultiplier, hasSourceMultiplier, parseSourceWaveform,
   transientNoiseWaveform, transientRandomWaveform, VOLTAGE_SOURCE_MULTIPLIER_ERROR,
 } from './parser/waveform-parser.js';
 import { invalidPassiveInstanceLine, parsePassiveElement } from './parser/passive-parser.js';
@@ -4142,7 +4145,7 @@ export class Circuit {
           }
           // Evaluate {expr} in instance params
           const evaluatedTokens = tokens.map(t => evalToken(t));
-          const mParams = parseInstanceParams(evaluatedTokens, instanceParamStart);
+          const mParams = parseMOSInstanceParams(evaluatedTokens, instanceParamStart);
           if (evaluatedTokens.slice(instanceParamStart).some(token => token.toUpperCase() === 'THERMAL')) {
             mParams.THERMAL = 1;
           }
@@ -4162,7 +4165,7 @@ export class Circuit {
           result.push({
             type: 'E', name: devName,
             nodes: [mapNode(fields[1]), mapNode(fields[2]), mapNode(fields[3]), mapNode(fields[4])],
-            value: parseNumber(valStr),
+            value: parseMOSInstanceParams([`gain=${valStr}`], 0).GAIN,
           });
           break;
         }
@@ -4173,7 +4176,7 @@ export class Circuit {
           result.push({
             type: 'G', name: devName,
             nodes: [mapNode(fields[1]), mapNode(fields[2]), mapNode(fields[3]), mapNode(fields[4])],
-            value: parseNumber(valStr),
+            value: parseMOSInstanceParams([`gain=${valStr}`], 0).GAIN,
           });
           break;
         }
@@ -4214,7 +4217,7 @@ export class Circuit {
             type: 'H', name: devName,
             nodes: [mapNode(fields[1]), mapNode(fields[2])],
             controlSource: `${instanceName}.${fields[3]}`,
-            value: parseNumber(valStr),
+            value: parseMOSInstanceParams([`gain=${valStr}`], 0).GAIN,
           });
           break;
         }
@@ -4226,7 +4229,7 @@ export class Circuit {
             type: 'F', name: devName,
             nodes: [mapNode(fields[1]), mapNode(fields[2])],
             controlSource: `${instanceName}.${fields[3]}`,
-            value: parseNumber(valStr),
+            value: parseMOSInstanceParams([`gain=${valStr}`], 0).GAIN,
           });
           break;
         }
