@@ -16,6 +16,9 @@ describe('passive instance native numeric semantics (#2779)', () => {
     expect(netlist).toMatch(/IC=-0\.002/i);
     expect(netlist).toMatch(/L1 n 0 1500/i);
     expect(parseNumber('1k5')).toBe(1500);
+    expect(parsePassiveElement(['C1', 'n', '0', 'C=1k5'], 3, 'C').value).toBe(1500);
+    expect(parsePassiveElement(['L1', 'n', '0', '1uH', 'coil', 'M=1k5'], 3, 'L'))
+      .toMatchObject({ value: 1e-6, modelName: 'coil', params: { M: 1000 } });
   });
 
   it.each(['C', 'L'] as const)('reads native instance numeric values for %s', kind => {
@@ -33,9 +36,9 @@ describe('passive instance native numeric semantics (#2779)', () => {
   });
 
   it('matches ngspice inductor multiplier AC', async () => {
-    const read = async (m: string) => (await simulate(acDeck(`L1 n 0 1 M=${m} IC=-2m5`))).ac!.current('V1')[0].magnitude;
+    const read = async (m: string) => (await simulate(`inductor AC\nV1 in 0 AC 1\nR1 in n 1\nL1 n 0 1 M=${m} IC=-2m5\n.ac lin 1 1 1\n.end`)).ac!.current('V1')[0].magnitude;
     const actual = await read('1k5');
-    near(actual, 1.591549e2);
+    near(actual, Math.hypot(-9.99961e-1, 6.282937e-3));
     expect(actual).toBe(await read('1k'));
     expect(actual).not.toBe(await read('1500'));
   });
@@ -44,6 +47,7 @@ describe('passive instance native numeric semantics (#2779)', () => {
     const deck = (ic: string) => `inductor IC\nL1 n 0 1 IC=${ic}\nR1 n 0 1\n.tran 1u 2u UIC\n.end`;
     const actual = (await simulate(deck('-2m5'))).transient!.voltage('n');
     const expected = (await simulate(deck('-2m'))).transient!.voltage('n');
+    near(actual[0], 0.002); // ngspice-47 at t=2e-10 s
     expect(actual).toEqual(expected);
   });
 });
