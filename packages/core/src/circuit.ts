@@ -81,7 +81,6 @@ import { evaluateSubcircuitParams } from './subcircuit-params.js';
 import { behavioralCardAsBSource, formatNumber as formatNumparamNumber, selectSubcircuitConditionals, substituteExpressions, toParseError } from './parser/preprocessor.js';
 import { isPspiceSwitchModel, translatePspiceSwitchModel } from './parser/pspice-switch.js';
 import { parseModelCard } from './parser/model-parser.js';
-import { parseMOSInstanceParams } from './parser/mos-instance-parser.js';
 import { assertDeviceModelType, normalizeModelType } from './parser/model-type.js';
 import {
   extractRFPort, extractSourceMultiplier, hasSourceMultiplier, parseSourceWaveform,
