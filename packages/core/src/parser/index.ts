@@ -1219,7 +1219,8 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
       break;
     }
     case 'K': {
-      circuit.addInductorCoupling(name, tokens[1], tokens[2], parseNumber(tokens[3]));
+      // K coefficients use INPevaluate, not the generic RKM extension.
+      circuit.addInductorCoupling(name, tokens[1], tokens[2], parseControlledGain(tokens[3]));
       break;
     }
     case 'T': {
