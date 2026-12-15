@@ -14,6 +14,8 @@ export interface ParsedZInstance {
  * family rejects the ones it does not define when the circuit is compiled.
  */
 const Z_INSTANCE_PARAMETERS = new Set(['L', 'W', 'AREA', 'M', 'TS', 'TD', 'TEMP', 'DTEMP']);
+/** Parse-only provenance stays outside the numeric instance parameter record. */
+export const zInstanceSources = new WeakMap<Record<string, number>, { line: number; context: string }>();
 
 /** Parse `Zname drain gate source model [name=value ...]`. */
 export function parseZInstance(
@@ -38,6 +40,7 @@ export function parseZInstance(
     }
   }
   const params = parseInstanceParams(tokens, 5);
+  zInstanceSources.set(params, { line: lineNumber, context });
   for (const name of Object.keys(params)) {
     if (!Z_INSTANCE_PARAMETERS.has(name)) {
       throw new ParseError(`Unsupported Z-card instance parameter: '${name}'`, lineNumber, context);

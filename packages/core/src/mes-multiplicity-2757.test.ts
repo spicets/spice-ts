@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { simulate } from './simulate.js';
+import { parse } from './parser/index.js';
+import { MES } from './devices/mes.js';
+import { resolveMESInstance, resolveMESModel } from './devices/mes-model.js';
+import type { StampContext } from './devices/device.js';
 const references: Record<string, { dc: number[]; ac: number[][] }> = JSON.parse(readFileSync(new URL('./mes-multiplicity-2757-ref.json', import.meta.url), 'utf8'));
 const transients: Record<string, number[][]> = JSON.parse(readFileSync(new URL('./mes-multiplicity-2757-tran-ref.json', import.meta.url), 'utf8'));
 
@@ -86,13 +90,51 @@ describe('MES multiplicity #2757', () => {
     for (const source of ['vd', 'vg']) {
       check(omitted.dc!.current(source), one.dc!.current(source));
       check(two.dc!.current(source), parallel.dc!.current(source));
+      for (let i = 0; i < two.ac!.current(source).length; i++) {
+        check(two.ac!.current(source)[i].magnitude, parallel.ac!.current(source)[i].magnitude);
+        check(omitted.ac!.current(source)[i].magnitude, one.ac!.current(source)[i].magnitude);
+      }
     }
+  });
+  it('preserves independent instance parameters through netlist serialization', async () => {
+    const original = deck('area=2 m=2');
+    const serialized = parse(original).toNetlist();
+    expect(serialized).toMatch(/Z1\s+d\s+g\s+0\s+mod\s+.*AREA=2.*M=2/i);
+    const [before, after] = await Promise.all([simulate(original), simulate(serialized)]);
+    check(after.dc!.current('vd'), before.dc!.current('vd'));
+  });
+  it('resets non-UIC charge history to the same state as a fresh device', () => {
+    const model = resolveMESModel({ name: 'mod', type: 'NMF', params: { CGS: 1e-12, CGD: 0.3e-12 } });
+    const instance = resolveMESInstance({ AREA: 2, M: 0.5 });
+    const device = new MES('Z1', [0, 1, 2], model, instance);
+    const fresh = new MES('Z2', [0, 1, 2], model, instance);
+    const values = [1, -0.5, 0];
+    let stamps: number[] = [];
+    const ctx: StampContext = { stampG: (_r, _c, v) => { stamps.push(v); }, stampB: (_r, v) => { stamps.push(v); },
+      stampC: () => {}, getVoltage: n => values[n], getCurrent: () => 0, time: 0, dt: 1e-9, numNodes: 3,
+      sourceScale: 1, useDcSourceValue: false };
+    const integrate = (target: MES) => { target.stamp(ctx); target.stampTransientCharge(ctx, { method: 'trapezoidal', dt: 1e-9 }); };
+    device.acceptTransientStep(ctx);
+    values[1] = -0.4;
+    integrate(device);
+    device.acceptTransientStep(ctx);
+    device.resetTransient();
+    values[1] = -0.5;
+    device.acceptTransientStep(ctx);
+    fresh.acceptTransientStep(ctx);
+    values[1] = -0.45;
+    stamps = []; integrate(device); const resetStamps = stamps;
+    stamps = []; integrate(fresh);
+    expect(stamps).toEqual(resetStamps);
+    const tolerance = { reltol: 1e-3, abstol: 1e-12, vntol: 1e-6 };
+    expect(device.convergenceTest(Float64Array.from(values), tolerance)).toBe(true);
+    expect(device.convergenceTest(Float64Array.from([1, -0.44, 0]), tolerance)).toBe(false);
   });
   it.each(['m=0', 'm=-1', 'm=1e999', 'm=NaN', 'm=1 m=2'])('rejects invalid %s with line context', async instance => {
     await expect(simulate(deck(instance))).rejects.toMatchObject({ code: 'PARSE_ERROR', line: 4, context: `Z1 d g 0 mod ${instance}` });
   });
   it.each(['NMF level=2', 'NMF level=3', 'NHFET level=5'])('does not allow M for %s', async model => {
     const input = deck('m=2').replace('NMF (level=1 vto=-2 beta=2.5m rd=10 rs=10 cgs=1p cgd=0.3p)', model);
-    await expect(simulate(input)).rejects.toThrow(/instance parameter.*M/);
+    await expect(simulate(input)).rejects.toMatchObject({ code: 'PARSE_ERROR', line: 4, context: 'Z1 d g 0 mod m=2', message: expect.stringMatching(/instance parameter.*M/) });
   });
 });
