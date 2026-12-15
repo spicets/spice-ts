@@ -90,7 +90,7 @@ export function parseTransmissionLine(
 
   // TRA instance values use INPevaluate, not the tokenizer's embedded RKM form.
   const parseValue = (text: string): number => parseNumber(
-    text.replace(/^([+-]?\d+)(meg|[tgkmunpfa])\d+([a-z]*)$/i, '$1$2$3'),
+    text.replace(/^([+-]?\d+)(meg|[tgkmunpfa])\d+[a-z]*$/i, '$1$2'),
   );
   const params = new Map<string, number>();
   let initialConditions: TransmissionLineInitialConditions | undefined;

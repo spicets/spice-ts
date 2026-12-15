@@ -35,6 +35,19 @@ describe('lossless T numeric fields (#2785)', () => {
     expect(Math.abs(vectors[0][0][0] - vectors[2][0][0])).toBeGreaterThan(1e-5);
   });
 
+  it('matches ngspice when trailing letters would manufacture a mil suffix', async () => {
+    const netlist = deck('5m5il').replace('R1 out 0 5k', 'R1 out 0 0.005');
+    expect(parse(netlist).compile().devices.find(d => d.name === 'T1')).toMatchObject({ impedance: 0.005 });
+    const ac = (await simulate(netlist)).ac!;
+    const components = [ac.current('Vin')[0], ac.voltage('out')[0]].map(({ magnitude, phase }) => [
+      magnitude * Math.cos(phase * Math.PI / 180), magnitude * Math.sin(phase * Math.PI / 180),
+    ]);
+    closeComponent(components[0][0], -200);
+    closeComponent(components[0][1], 0);
+    closeComponent(components[1][0], 0);
+    closeComponent(components[1][1], -1);
+  });
+
   it('reads delay, electrical length, tolerances and IC using native numeric prefixes', () => {
     const line = (fields: string) => parse(`T fields\nT1 in 0 out 0 Z0=5k5 ${fields}\n.end`).compile().devices[0];
     expect(line('TD=2n5 REL=1m5 ABS=2u5 IC=1k5,-2m5')).toMatchObject({
