@@ -1,0 +1,6 @@
+Source RF numeric oracle
+V1 x 0 DC 0 AC 1 portnum=1 z0=2k2 freq=1k5 phase=3k3 pwr=2m5
+R1 x 0 2k
+.ac lin 1 1k 1k
+.print ac v(x) @v1[z0] @v1[freq] @v1[phase] @v1[pwr]
+.end

@@ -1,0 +1,6 @@
+Source multiplier numeric oracle
+I1 x 0 DC 1m m=2k2
+Rx x 0 1
+.op
+.print op v(x) @i1[m] @i1[current]
+.end

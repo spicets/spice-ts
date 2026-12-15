@@ -101,7 +101,7 @@ export function extractRFPort(tokens: string[], startIdx: number): { tokens: str
     const raw = assignment ? assignment[2] : tokens[++index];
     if (raw === undefined || raw === '') throw new Error(`RF port parameter '${key.toLowerCase()}' requires a value`);
     if (values.has(key)) throw new Error(`Duplicate RF port parameter '${key.toLowerCase()}'`);
-    values.set(key, parseNumber(raw));
+    values.set(key, parseSourceNumber(raw));
   }
   if (values.size === 0) return { tokens: rest };
 
@@ -151,7 +151,7 @@ export function extractSourceMultiplier(
     const raw = assignment ? assignment[1] : tokens[++index];
     // ngspice-47 reads a bare trailing `m` as m=0; reject it rather than zero the source.
     if (raw === undefined || raw === '') throw new Error("Source parameter 'm' requires a value");
-    multiplier = parseNumber(raw);
+    multiplier = parseSourceNumber(raw);
   }
   return multiplier === undefined ? { tokens: rest } : { tokens: rest, multiplier };
 }
