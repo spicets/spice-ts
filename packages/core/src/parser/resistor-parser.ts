@@ -149,9 +149,11 @@ export function parseResistorElement(
       continue;
     }
     const key = INSTANCE_ALIASES[rawKey] ?? rawKey;
-    params[key] = key === 'TNOM'
+    const parsed = key === 'TNOM'
       ? parseNumber(token.slice(eq + 1))
       : parseInstanceReal(token.slice(eq + 1));
+    // IF_INTEGER uses floor(value + 0.5), including for negative ties.
+    params[key] = key === 'NOISY' ? Math.floor(parsed + 0.5) : parsed;
     // ngspice inp2r.c rewrites `tc=a b` to `tc=a tc2=b`.
     const next = rest[index + 1];
     if (rawKey === 'TC' && next !== undefined && !next.includes('=') && /^[+\-\d]/.test(next)) {
@@ -164,7 +166,8 @@ export function parseResistorElement(
     throw new UnsupportedResistorParameterError(name, unsupported, lineNumber, context);
   }
   if (params.R !== undefined) {
-    value = params.R;
+    // RES_RESIST clamps an explicitly assigned zero, unlike a positional zero.
+    value = params.R === 0 ? 1e-12 : params.R;
     delete params.R;
   }
   // ngspice-47 inp2r.c ignores a bare `Rname n1 n2` line; a card with keyword

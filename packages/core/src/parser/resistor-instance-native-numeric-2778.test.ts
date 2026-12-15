@@ -40,6 +40,23 @@ describe('resistor native instance numeric values (#2778)', () => {
     expect(result.params).toMatchObject({ TC1: 0.001, TC2: 0.000002 });
   });
 
+  it.each(['R', 'RESISTANCE'])('clamps assigned %s=0k5 to native minimum in OP', async key => {
+    const result = await simulate(`zero assigned\nV1 n 0 1\nR1 n 0 ${key}=0k5\n.op\n.end`);
+    expect(Math.abs(result.dc!.current('V1') / -1e12 - 1)).toBeLessThan(1e-10);
+  });
+
+  it.each(['NOISY', 'NOISE'])('disables resistor noise for %s=1e-4k', async key => {
+    const result = await simulate(`fractional noise\nI1 0 out DC 10m AC 1\nR1 out 0 100 ${key}=1e-4k\n.noise v(out) I1 dec 1 1k 100k\n.end`);
+    expect([...result.noise!.outputNoiseDensity]).toEqual([0, 0, 0]);
+  });
+
+  it.each([
+    ['NOISY=0.9', 1], ['NOISE=-0.9', -1], ['NOISY=0.5', 1], ['NOISE=-0.5', 0],
+  ] as const)('rounds native integer field %s', (field, expected) => {
+    const result = parseResistorElement(['R1', 'n', '0', '100', field], 2, '', () => {})!;
+    expect(result.params.NOISY).toBe(expected);
+  });
+
   it('public OP matches ngspice and M=1k, not M=1500', async () => {
     const embedded = (await simulate(deck('1k5'))).dc!.current('V1');
     const plain = (await simulate(deck('1k'))).dc!.current('V1');
