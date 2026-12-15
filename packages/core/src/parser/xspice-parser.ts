@@ -1,5 +1,6 @@
 import { ParseError } from '../errors.js';
 import { parseNumber } from './tokenizer.js';
+import { parseControlledGain } from './controlled-gain.js';
 import {
   NGSPICE_XSPICE_CODE_MODELS,
   XSPICE_CODE_MODEL_SPECS,
@@ -240,8 +241,12 @@ function convertValue(
       return value === undefined ? fail('Bad integer, octal, or hex value') : Math.floor(value + 0.5);
     }
     case 'real': {
-      const value = tryNumber(text);
-      return value === undefined ? fail('Bad real value') : value;
+      // ngspice-47 mifgetvalue.c MIFget_real delegates to INPevaluate.
+      try {
+        return parseControlledGain(text);
+      } catch {
+        return fail('Bad real value');
+      }
     }
     case 'string':
       return token.text;
