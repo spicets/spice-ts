@@ -51,6 +51,13 @@ describe('initial-state native literals (#2811)', () => {
     expect(result.dc!.voltage('x')).toBeCloseTo(1, 8);
   });
 
+  it.each(['ic', 'nodeset'].flatMap(kind =>
+    ['1d-3', '1d+3', '1D-3', '1D+3'].map(literal => [kind, literal]),
+  ))('rejects .%s signed D exponent %s with a line-aware error', (kind, literal) => {
+    expect(() => parse(`test\nR1 x 0 1k\n.${kind} V(x)=${literal}\n.op\n.end`))
+      .toThrow(expect.objectContaining({ code: 'PARSE_ERROR', line: 3 }));
+  });
+
   it.each(['ic', 'nodeset'])('rejects malformed or nonfinite %s values with line-aware errors', kind => {
     for (const literal of ['bad', '1e999']) {
       expect(() => parse(`test\nR1 x 0 1k\n.${kind} V(x)=${literal}\n.op\n.end`))
