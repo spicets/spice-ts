@@ -676,8 +676,11 @@ function formatDevice(desc: DeviceDescriptor): string {
       const ic = ICVDS === undefined ? '' : ` IC=${formatNumber(ICVDS)},${formatNumber(ICVGS ?? 0)}`;
       return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${instance ? ` ${instance}` : ''}${OFF ? ' OFF' : ''}${ic}`.trim();
     }
-    case 'Z':
-      return `${desc.name} ${desc.nodes[0]} ${desc.nodes[1]} ${desc.nodes[2]} ${desc.modelName ?? ''}`.trim();
+    case 'Z': {
+      const { AREA, M } = desc.params ?? {};
+      const instance = formatParams({ ...(AREA === undefined ? {} : { AREA }), ...(M === undefined ? {} : { M }) });
+      return `${desc.name} ${desc.nodes[0]} ${desc.nodes[1]} ${desc.nodes[2]} ${desc.modelName ?? ''}${instance ? ` ${instance}` : ''}`.trim();
+    }
     case 'M':
       return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${tail}`.trim();
     case 'E':
