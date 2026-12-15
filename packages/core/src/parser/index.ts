@@ -9,13 +9,14 @@ import { parseModelCard } from './model-parser.js';
 import { assertSupportedModelType } from './model-type.js';
 import { assertSupportedResistorModel, parseResistorElement } from './resistor-parser.js';
 import {
-  extractRFPort, extractSourceMultiplier, hasSourceMultiplier, parseSourceCardWaveform, parseInstanceParams,
+  extractRFPort, extractSourceMultiplier, hasSourceMultiplier, parseSourceCardWaveform,
   VOLTAGE_SOURCE_MULTIPLIER_ERROR,
 } from './waveform-parser.js';
 import { invalidPassiveInstanceLine, parsePassiveElement } from './passive-parser.js';
 import { diodeModelIndex, parseDiodeInstanceParams } from './diode-parser.js';
 import { parseBJTInstance } from './bjt-parser.js';
 import { parseJFETInstance } from './jfet-parser.js';
+import { parseMOSInstanceParams } from './mos-instance-parser.js';
 import { parsePoleZero } from './pole-zero-parser.js';
 import { parseSensitivity } from './sensitivity-parser.js';
 import {
@@ -1326,7 +1327,7 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
         modelName = tokens[4];       // 3-terminal form: D G S model
         instanceParamStart = 5;
       }
-      const mosfetParams = parseInstanceParams(tokens, instanceParamStart);
+      const mosfetParams = parseMOSInstanceParams(tokens, instanceParamStart);
       if (tokens.slice(instanceParamStart).some(token => token.toUpperCase() === 'THERMAL')) {
         mosfetParams.THERMAL = 1;
       }
