@@ -45,7 +45,9 @@ export function parseZInstance(
       // ngspice accepts and ignores one leading positional number on Z cards.
       if (isFirstParameter) {
         try {
-          parseNumber(token);
+          // The value is ignored: remove an exponent before validating a following
+          // scale, which parseNumber intentionally rejects for evaluated values.
+          parseNumber(token.replace(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))[eE][+-]?\d+(?=[a-z\u0080-\uffff])/i, '$1'));
           continue;
         } catch { /* not a numeric positional argument */ }
       }
