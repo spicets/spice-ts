@@ -12,6 +12,7 @@ ${source} in 0 DC ${value} AC ${value} 0
 R1 in 0 1
 .op
 .ac lin 1 1k 1k
+.print ac vm(in)
 .end`;
 
 const close = (actual: number, expected: number) => {
@@ -26,10 +27,21 @@ describe('native independent source numbers (#2794)', () => {
       .toEqual({ type: 'ac', dc: 0.005, magnitude: 100000, phase: -1000 });
   });
 
-  it.each(['V1', 'I1'])('matches native OP and AC for %s', async source => {
-    const result = await simulate(deck(source, '1k5'));
-    close(result.dc!.voltage('in'), source === 'V1' ? 1000 : -1000);
-    close(result.ac!.voltage('in')[0].magnitude, 1000);
+  it.each(['V1', 'I1'].flatMap(source => [
+    ['1k5', 1000], ['5m5il', 0.005], ['+2.5e1', 25], ['-2m5', -0.002], ['1e2k', 100000],
+  ].map(([literal, value]) => [source, literal as string, value as number] as const)))(
+    'matches native OP and AC for %s %s', async (source, literal, value) => {
+      const result = await simulate(deck(source, literal));
+      close(result.dc!.voltage('in'), source === 'V1' ? value : -value);
+      close(result.ac!.voltage('in')[0].magnitude, Math.abs(value));
+    },
+  );
+
+  it.each(['V1', 'I1'])('keeps standalone and leading DC values for %s', source => {
+    expect(parseSourceWaveform([source, 'in', '0', '1k5'], 3)).toEqual({ type: 'dc', value: 1000 });
+    expect(parseSourceWaveform([source, 'in', '0', 'DC', '5m5il'], 3)).toEqual({ type: 'dc', value: 0.005 });
+    expect(parseSourceWaveform([source, 'in', '0', '1k5', 'SIN', '0', '1', '1'], 3))
+      .toMatchObject({ type: 'sin', dc: 1000 });
   });
 
   it('preserves generic RKM and transient argument parsing', () => {
