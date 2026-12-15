@@ -40,6 +40,10 @@ export interface ParsedBJTInstance {
  */
 const STRICT_NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?[a-z]*$/i;
 
+// INPevaluate consumes the tail after the first scale suffix, unlike RKM.
+const instanceNumber = (value: string): string =>
+  /^([+-]?(?:\d+\.?\d*|\.\d+)(?:meg|mil|[tgkmunpfa]))\d+[a-z]*$/i.exec(value)?.[1] ?? value;
+
 const INSTANCE_KEYWORDS: readonly (keyof BJTInstanceParams)[] = ['AREA', 'AREAB', 'AREAC', 'M', 'TEMP', 'DTEMP'];
 
 const isKeywordOrFlag = (token: string): boolean =>
@@ -116,9 +120,10 @@ export function parseBJTInstance(
       if (params.ICVBE !== undefined) fail(`Duplicate BJT instance parameter: 'IC' in '${line}'`);
       const values = value!.split(',');
       // The netlist tokenizer splits commas; direct parser callers may not.
-      if (values.length === 1 && STRICT_NUMBER.test(trailing[index + 1] ?? '')) {
+      if (values.length === 1 && STRICT_NUMBER.test(instanceNumber(trailing[index + 1] ?? ''))) {
         values.push(trailing[++index]);
       }
+      for (let i = 0; i < values.length; i++) values[i] = instanceNumber(values[i]);
       if (values.length > 2 || values.some(v => !STRICT_NUMBER.test(v) || !Number.isFinite(parseNumber(v)))) {
         fail(`Invalid BJT instance IC: '${line}'`);
       }
@@ -133,12 +138,8 @@ export function parseBJTInstance(
     if (params[name] !== undefined) {
       fail(`Duplicate BJT instance parameter: '${key}' in '${line}'`);
     }
-    // INPevaluate gobbles the token after applying the first scale suffix;
-    // unlike the generic parser, 1k5 is 1k, not RKM 1.5k.
-    const embedded = (name === 'AREA' || name === 'M')
-      ? /^([+-]?(?:\d+\.?\d*|\.\d+)(?:meg|mil|[tgkmunpfa]))\d+[a-z]*$/i.exec(value!)
-      : null;
-    const numeric = embedded ? embedded[1] : value!;
+    const numeric = (name === 'AREA' || name === 'M' || name === 'TEMP' || name === 'DTEMP')
+      ? instanceNumber(value!) : value!;
     if (!STRICT_NUMBER.test(numeric)) {
       fail(`Invalid BJT instance parameter value: '${token}' in '${line}'`);
     }
