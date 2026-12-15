@@ -1,7 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../simulate.js';
+import { parse } from './index.js';
+import { Capacitor } from '../devices/capacitor.js';
+import { Inductor } from '../devices/inductor.js';
 
 describe('passive trailing tokens', () => {
+  it.each(['C1 a gnd 1n IC=0 garbage', 'L1 a GND 1m IC=0 garbage'])(
+    'preserves the original ground alias in error context: %s', async card => {
+      const deck = `ground context\nV1 in 0 1\nR1 in a 1k\n${card}\n.op\n.end\n`;
+      await expect(simulate(deck)).rejects.toMatchObject({ code: 'PARSE_ERROR', line: 4, context: card });
+    },
+  );
+
+  it.each([
+    ['C1 a 0 CMOD 1n (IC=0.25)', 'C', 1e-9, 0.25],
+    ['L1 a 0 LMOD 1m (IC=0.002)', 'L', 1e-3, 0.002],
+  ])('retains parenthesized instance values: %s', async (card, kind, value, ic) => {
+    const deck = `passive valid\nV1 in 0 1\nR1 in a 1k\n${card}\n.model CMOD C(CAP=1n)\n.model LMOD L(IND=1m)\n.op\n.end\n`;
+    await expect(simulate(deck)).resolves.toBeDefined();
+    const device = parse(deck).compile().devices.find(d => d.name === `${kind}1`);
+    expect(device).toBeInstanceOf(kind === 'C' ? Capacitor : Inductor);
+    expect((device as Capacitor | Inductor).getParameter()).toBeCloseTo(value as number, 12);
+    expect((device as Capacitor | Inductor).ic).toBe(ic);
+  });
+
+  it.each(['C1 a 0 CMOD 1n (IC=0 garbage)', 'L1 a 0 LMOD 1m (IC=0) garbage'])(
+    'rejects extra words around parenthesized parameters: %s', async card => {
+      const deck = `passive trailing\nV1 in 0 1\nR1 in a 1k\n${card}\n.model CMOD C(CAP=1n)\n.model LMOD L(IND=1m)\n.op\n.end\n`;
+      await expect(simulate(deck)).rejects.toMatchObject({ code: 'PARSE_ERROR', line: 4, context: card });
+    },
+  );
   it('rejects the original capacitor false success with line context', async () => {
     const card = 'C1 a 0 1n IC=0 garbage';
     const deck = `passive trailing\nV1 a 0 1\nR1 a 0 1k\n${card}\n.op\n.end\n`;
