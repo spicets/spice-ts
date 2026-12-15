@@ -87,7 +87,7 @@ import { invalidPassiveInstanceLine, parsePassiveElement } from './parser/passiv
 import { locateSubcircuitCall, parseSubcircuitCallParams, splitNestedSubcircuits, validateSubcircuitCallCommas, subcircuitStringActuals } from './parser/subcircuit-syntax.js';
 import { stringParameter, substituteStringAssignments, type ParameterScope } from './parser/string-param.js';
 import { assertSupportedResistorModel, parseResistorElement } from './parser/resistor-parser.js';
-import { parseZInstance } from './parser/z-device-parser.js';
+import { parseZInstance, zInstanceSources } from './parser/z-device-parser.js';
 import { parseSwitchInstance } from './parser/switch-parser.js';
 import { DEVICE_GMIN } from './devices/device.js';
 import { parseBJTInstance, type BJTInstanceParams } from './parser/bjt-parser.js';
@@ -676,8 +676,11 @@ function formatDevice(desc: DeviceDescriptor): string {
       const ic = ICVDS === undefined ? '' : ` IC=${formatNumber(ICVDS)},${formatNumber(ICVGS ?? 0)}`;
       return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${instance ? ` ${instance}` : ''}${OFF ? ' OFF' : ''}${ic}`.trim();
     }
-    case 'Z':
-      return `${desc.name} ${desc.nodes[0]} ${desc.nodes[1]} ${desc.nodes[2]} ${desc.modelName ?? ''}`.trim();
+    case 'Z': {
+      const { AREA, M } = desc.params ?? {};
+      const instance = formatParams({ ...(AREA === undefined ? {} : { AREA }), ...(M === undefined ? {} : { M }) });
+      return `${desc.name} ${desc.nodes[0]} ${desc.nodes[1]} ${desc.nodes[2]} ${desc.modelName ?? ''}${instance ? ` ${instance}` : ''}`.trim();
+    }
     case 'M':
       return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${tail}`.trim();
     case 'E':
@@ -3483,11 +3486,14 @@ export class Circuit {
         const modelName = desc.modelName!;
         const model = this._models.get(modelName);
         if (!model) throw new InvalidCircuitError(`Z-card '${desc.name}' references unknown model '${modelName}'`);
+        const resolved = resolveZModel(model, this._temperature, this._nominalTemperature);
+        const source = desc.params && zInstanceSources.get(desc.params);
+        if (resolved.kind !== 'mes' && desc.params?.M !== undefined && source) {
+          throw new ParseError(`Unsupported Z-card instance parameter: 'M' for ${resolved.kind}`, source.line, source.context);
+        }
         const expansion = expandZDevice(
           desc.name, [desc.nodes[0], desc.nodes[1], desc.nodes[2]],
-          resolveZModel(model, this._temperature, this._nominalTemperature), desc.params,
-          suffix => internalNodeName(desc.name, suffix),
-          this._temperature,
+          resolved, desc.params, suffix => internalNodeName(desc.name, suffix), this._temperature,
         );
         for (const resistor of expansion.resistors) result.push({ type: 'R', ...resistor });
         result.push({ ...desc, nodes: expansion.nodes });
