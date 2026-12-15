@@ -1,5 +1,6 @@
 import { parseNumber } from './tokenizer.js';
 import { parseInstanceParams } from './waveform-parser.js';
+import { ParseError } from '../errors.js';
 
 export interface ParsedPassiveElement {
   value?: number;
@@ -92,6 +93,8 @@ export function parsePassiveElement(
   tokens: string[],
   startIdx: number,
   kind: 'C' | 'L',
+  lineNumber?: number,
+  raw?: string,
 ): ParsedPassiveElement {
   let idx = startIdx;
   let value: number | undefined;
@@ -130,6 +133,11 @@ export function parsePassiveElement(
     }
   }
 
+  for (const token of tokens.slice(idx)) {
+    if (lineNumber !== undefined && !token.includes('=')) {
+      throw new ParseError(`Unknown ${kind} parameter '${token}' on ${tokens[0]}`, lineNumber, raw ?? tokens.join(' '));
+    }
+  }
   return {
     value,
     modelName,

@@ -1205,7 +1205,7 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
         circuit.addParseWarning(`${invalid} (line ${lineNumber})`);
         break;
       }
-      const parsed = parsePassiveElement(tokens, 3, kind);
+      const parsed = parsePassiveElement(tokens, 3, kind, lineNumber, raw);
       const { IC: ic, ...params } = parsed.params;
       if (kind === 'C') {
         circuit.addCapacitor(name, tokens[1], tokens[2], parsed.value, parsed.modelName, params, ic);
