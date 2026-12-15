@@ -35,6 +35,7 @@ export interface JFETParams {
   XI: number;
   XC: number;
   ACGAM: number;
+  VST: number;
   /** ngspice-47 warns that THETA is unrecognized and ignores it. */
   THETA: number;
 }
@@ -46,7 +47,7 @@ export const NJF_LEVEL1_PARAMETERS = new Set<keyof JFETParams>([
 
 export const NJF_LEVEL2_PARAMETERS = new Set<keyof JFETParams>([
   'LEVEL', 'VTO', 'BETA', 'LAMBDA', 'DELTA', 'THETA', 'RD', 'RS',
-  'CGS', 'CGD', 'PB', 'IS', 'FC', 'KF', 'AF', 'TNOM', 'N', 'XI', 'XC', 'ACGAM',
+  'CGS', 'CGD', 'PB', 'IS', 'FC', 'KF', 'AF', 'TNOM', 'N', 'XI', 'XC', 'ACGAM', 'VST',
 ]);
 
 const K_OVER_Q = 1.38064852e-23 / 1.6021766208e-19;
@@ -132,6 +133,7 @@ export function resolveNJFETParams(params: Record<string, number>): JFETParams {
     XI: params.XI ?? 1000,
     XC: params.XC ?? 0,
     ACGAM: params.ACGAM ?? 0,
+    VST: params.VST ?? 0,
     THETA: params.THETA ?? 0,
   };
 
@@ -142,6 +144,7 @@ export function resolveNJFETParams(params: Record<string, number>): JFETParams {
     ['DELTA', resolved.DELTA < 0], ['N', !Number.isFinite(resolved.N) || resolved.N <= 0],
     ['XI', !Number.isFinite(resolved.XI) || resolved.XI <= 0],
     ['XC', !Number.isFinite(resolved.XC)], ['ACGAM', !Number.isFinite(resolved.ACGAM)],
+    ['VST', !Number.isFinite(resolved.VST) || resolved.VST < 0],
   ] as const;
   for (const [parameter, isInvalid] of invalid) {
     if (isInvalid) {
@@ -544,7 +547,7 @@ function channelCurrent(
  * Bounded DC subset of the Parker-Skellern model used by ngspice JFET2.
  *
  * This is the PSids Q-law path with the ngspice-47 defaults P=Q=2,
- * Z=1, MXI=VST=LFGAM=HFETA=HFGAM=0, followed by LAMBDA/BETA
+ * Z=1, MXI=MVST=LFGAM=HFETA=HFGAM=0, followed by LAMBDA/BETA
  * scaling and DELTA self-heating reduction. THETA is deliberately absent:
  * ngspice-47 reports it as unrecognized and ignores it.
  *
@@ -555,8 +558,15 @@ function parkerSkellernCurrent(
   vDS: number,
   params: JFETParams,
 ): { current: number; gm: number; gds: number } {
-  const vGT = vGS - params.VTO;
-  if (vGT <= 0) return { current: 0, gm: 0, gds: 0 };
+  const vGST = vGS - params.VTO;
+  if (vGST <= -10 * params.VST) return { current: 0, gm: 0, gds: 0 };
+  let vGT = vGST;
+  let subthresholdSlope = 1;
+  if (params.VST > 0 && vGST <= 40 * params.VST) {
+    const subfac = 1 + Math.exp(vGST / params.VST);
+    vGT = params.VST * Math.log(subfac);
+    subthresholdSlope = 1 - 1 / subfac;
+  }
 
   const xi = params.XI;
   const z = 1;
@@ -580,6 +590,7 @@ function parkerSkellernCurrent(
   let gm = 2 * vDT;
   gm += gds * dvdtDvgt;
   gds *= dvdtDvds;
+  gm *= subthresholdSlope;
 
   const betaScale = params.BETA * (1 + params.LAMBDA * vDS);
   gm *= betaScale;
