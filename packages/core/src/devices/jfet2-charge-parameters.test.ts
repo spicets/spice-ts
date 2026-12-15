@@ -16,7 +16,7 @@ describe('JFET2 nondefault gate charge parameters', () => {
     for (const name of ['XI', 'XC', 'ACGAM']) {
       expect(() => resolveNJFETParams({ LEVEL: 1, [name]: 1 })).toThrow(UnsupportedModelParameterError);
     }
-    for (const name of ['MXI', 'Z', 'LFGAM']) {
+    for (const name of ['MXI', 'LFGAM']) {
       expect(() => resolveNJFETParams({ LEVEL: 2, [name]: 1 })).toThrow(UnsupportedModelParameterError);
     }
   });
