@@ -1,6 +1,9 @@
 import { parseNumber } from './tokenizer.js';
 
 export interface DiodeInstanceParams {
+  /** ngspice-47 stores IC but diogetic overwrites it from the terminal seed:
+   * dioparam does not set DIOinitCondGiven. Do not impose it as a node voltage. */
+  IC?: number;
   AREA?: number;
   PJ?: number;
   M?: number;
@@ -23,7 +26,7 @@ export function diodeModelIndex(tokens: string[]): number {
     && !isArea ? 4 : 3;
 }
 
-const INSTANCE_PARAMETERS = new Set(['AREA', 'PJ', 'M', 'TEMP', 'DTEMP']);
+const INSTANCE_PARAMETERS = new Set(['AREA', 'PJ', 'M', 'TEMP', 'DTEMP', 'IC']);
 
 /** Parse supported ngspice diode instance fields without ignoring tokens. */
 export function parseDiodeInstanceParams(
@@ -64,7 +67,10 @@ export function parseDiodeInstanceParams(
     if (!INSTANCE_PARAMETERS.has(key)) {
       throw new Error(`Unsupported diode parameter: '${token}'`);
     }
-    params[key as keyof DiodeInstanceParams] = parseNumber(token.slice(eqIdx + 1));
+    if (key === 'IC' && params.IC !== undefined) throw new Error('Duplicate diode IC');
+    const value = parseNumber(token.slice(eqIdx + 1));
+    if (key === 'IC' && !Number.isFinite(value)) throw new Error('Diode IC must be finite');
+    params[key as keyof DiodeInstanceParams] = value;
   }
 
   if (params.AREA !== undefined && params.AREA <= 0) {
