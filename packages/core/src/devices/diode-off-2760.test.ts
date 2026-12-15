@@ -1,3 +1,8 @@
+// Self-authored test decks, MIT licensed. Reference: ngspice-47 (BSD-3-Clause),
+// https://github.com/ngspice/ngspice/blob/ngspice-47/src/spicelib/devices/dio/dioparam.c
+// https://github.com/ngspice/ngspice/blob/ngspice-47/src/spicelib/devices/dio/dioload.c
+// OFF affects INITJCT/INITFIX; MODETRANOP+MODEUIC takes precedence in dioload.
+// ngspice-47 rejects positional `D1 a 0 dm 2 OFF`; named AREA=2 is accepted.
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../simulate.js';
 import { parse } from '../parser/index.js';
@@ -44,9 +49,45 @@ describe('diode OFF initialization (#2760)', () => {
     }
   });
 
-  it('keeps positional AREA and named parameters after OFF', () => {
-    expect(parseDiodeInstanceParams(['D1', 'a', '0', 'dm', '2', 'OFF', 'M=3', 'TEMP=30', 'IC=0.1'], 4))
+  it('retains named AREA and parameters following OFF through serialization and simulation', async () => {
+    const fields = 'AREA=2 OFF M=3 TEMP=30 IC=0.1';
+    expect(parseDiodeInstanceParams(['D1', 'a', '0', 'dm', ...fields.split(' ')], 4))
       .toEqual({ AREA: 2, OFF: 1, M: 3, TEMP: 30, IC: 0.1 });
+    const serialized = parse(deck(fields)).toNetlist();
+    expect(parse(serialized).toNetlist()).toBe(serialized);
+    const actual = (await simulate(deck(fields))).dc!.current('V1');
+    expect(Math.abs(actual - -8.92021021767635e-4)).toBeLessThan(8.92021021767635e-9);
+  });
+
+  it.each(['', 'OFF'])('matches ngspice-47 DC sweep for %s', async fields => {
+    const expected = [8.319744539810298e-13, 3.099973078463452e-13, 0, -1.08987537512536e-9, -1.18719629558707e-4];
+    const values = (await simulate(deck(fields, '.dc V1 -0.6 0.6 0.3'))).dcSweep!.current('V1');
+    expect(values.length).toBe(expected.length);
+    expected.forEach((value, i) => expect(Math.abs(values[i] - value)).toBeLessThanOrEqual(Math.max(1e-12, 1e-5 * Math.abs(value))));
+  });
+
+  it('preserves self-heating operating point with OFF', async () => {
+    const input = `self authored diode thermal\nV1 a 0 0.5\nD1 a 0 tj dm thermal OFF\nRt tj 0 100\n.model dm D(IS=1e-14 N=1 RTH0=100)\n.op\n.end`;
+    const current = (await simulate(input)).dc!.current('V1');
+    expect(Math.abs(current - -2.48563821954329e-6)).toBeLessThan(2.48563821954329e-11);
+  });
+
+  it.each(['', ' uic'])('preserves the no-OFF waveform and matches bounded ngspice-47 samples%s', async uic => {
+    const transientDeck = (off: string) => `diode OFF waveform MIT self-authored\nV1 in 0 PULSE(0 0.6 1u 0.1u 0.1u 3u 8u)\nR1 in out 1k\nD1 out 0 dm${off}\nC1 out 0 10p\n.model dm D(IS=1e-14 N=1)\n.tran 0.1u 5u 0 0.02u${uic}\n.end`;
+    const plain = (await simulate(transientDeck(''))).transient!;
+    const result = (await simulate(transientDeck(' OFF'))).transient!;
+    expect(Array.from(result.time)).toEqual(Array.from(plain.time));
+    expect(Array.from(result.voltage('out'))).toEqual(Array.from(plain.voltage('out')));
+    const times = Array.from(result.time);
+    const voltages = result.voltage('out');
+    const samples = uic ? [0, 0, 0.24021112563315922, 0.5669362074921085, 0.05999999939710285, 0]
+      : [0, 0, 0.24018680993835162, 0.5669362074921162, 0.05999999939710288, 0];
+    [0, 1e-6, 1.05e-6, 1.5e-6, 4.2e-6, 5e-6].forEach((time, j) => {
+      const i = times.findIndex(t => t >= time);
+      const actual = i <= 0 ? voltages[i < 0 ? voltages.length - 1 : 0]
+        : voltages[i - 1] + (voltages[i] - voltages[i - 1]) * (time - times[i - 1]) / (times[i] - times[i - 1]);
+      expect(Math.abs(actual - samples[j])).toBeLessThan(1e-4);
+    });
   });
 
   it('round-trips the OFF hint through the public netlist serializer', () => {
