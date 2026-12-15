@@ -21,4 +21,35 @@ describe('Z-card trailing tokens (#2767)', () => {
       });
     },
   );
+
+  it.each([
+    ['garbage', 'garbage'], ['BAD=2', 'BAD=2'], ['AREA=oops', 'AREA=oops'],
+    ['AREA=', 'AREA='], ['OFF', 'OFF'], ['IC=1,2', 'IC=1'], ['AREA=2 3', '3'],
+  ])(
+    'reports %s at the public parser boundary', (tail, offending) => {
+      try {
+        parse(deck(tail));
+        throw new Error('expected parse failure');
+      } catch (error) {
+        expect(error).toMatchObject({ name: 'ParseError', code: 'PARSE_ERROR', line: 4, context: `Z1 d g 0 zm ${tail}` });
+        expect((error as Error).message).toContain('Z1');
+        expect((error as Error).message.toLowerCase()).toContain(offending.toLowerCase());
+      }
+    },
+  );
+
+  it('keeps the native ignored leading numeric positional value, not AREA', async () => {
+    const base = (await simulate(deck(''))).dc!.current('vd');
+    const positional = (await simulate(deck('2'))).dc!.current('vd');
+    const area = (await simulate(deck('AREA=2'))).dc!.current('vd');
+    expect(positional).toBe(base);
+    expect(area).toBe(-0.012037037038057037);
+  });
+
+  it.each(['AREA=2', 'AREA = 2', '( AREA=2 )', '2 AREA=2'])(
+    'preserves numeric spelling %s', async tail => {
+      const expected = (await simulate(deck('AREA=2'))).dc!.current('vd');
+      expect((await simulate(deck(tail))).dc!.current('vd')).toBe(expected);
+    },
+  );
 });

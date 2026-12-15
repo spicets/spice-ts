@@ -1,5 +1,6 @@
 import { ParseError } from '../errors.js';
 import { parseInstanceParams } from './waveform-parser.js';
+import { parseNumber } from './tokenizer.js';
 
 export interface ParsedZInstance {
   nodes: [string, string, string];
@@ -23,12 +24,32 @@ export function parseZInstance(
   if (tokens.length < 5) {
     throw new ParseError('Z-card requires drain, gate, source, and model', lineNumber, context);
   }
-  const params = parseInstanceParams(tokens, 5);
-  for (const name of Object.keys(params)) {
-    if (!Z_INSTANCE_PARAMETERS.has(name)) {
-      throw new ParseError(`Unsupported Z-card instance parameter: '${name}'`, lineNumber, context);
+  for (let i = 5; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token === '(' || token === ')') continue;
+    const eq = token.indexOf('=');
+    if (eq > 0) {
+      const name = token.slice(0, eq).toUpperCase();
+      if (!Z_INSTANCE_PARAMETERS.has(name)) {
+        throw new ParseError(`Unsupported Z-card instance parameter: '${name}' on ${tokens[0]} (${token})`, lineNumber, context);
+      }
+      try {
+        parseNumber(token.slice(eq + 1));
+      } catch {
+        throw new ParseError(`Invalid Z-card parameter '${token}' on ${tokens[0]}`, lineNumber, context);
+      }
+    } else {
+      // ngspice accepts and ignores one leading positional number on Z cards.
+      if (i === 5) {
+        try {
+          parseNumber(token);
+          continue;
+        } catch { /* not a numeric positional argument */ }
+      }
+      throw new ParseError(`Z-card ${tokens[0]} has unsupported token '${token}'`, lineNumber, context);
     }
   }
+  const params = parseInstanceParams(tokens, 5);
   return {
     nodes: [tokens[1], tokens[2], tokens[3]],
     modelName: tokens[4],
