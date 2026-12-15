@@ -30,4 +30,9 @@ describe('linear controlled-source gains against ngspice-47', () => {
     }
   }
   it('keeps generic RKM parsing', () => expect(parseNumber('1k5')).toBe(1500));
+  for (const type of Object.keys(cards)) {
+    it(`${type} rejects a separate trailing token`, () => {
+      expect(() => parse(deck(type, '1k5 extra'))).toThrow();
+    });
+  }
 });

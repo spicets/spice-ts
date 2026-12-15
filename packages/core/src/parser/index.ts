@@ -2,6 +2,7 @@ import { Circuit } from '../circuit.js';
 import { addFourierCard, takeFourierOptions } from './dot-four.js';
 import { parseUrcParams } from '../devices/urc.js';
 import { assertControlledSourceCard, withoutNodePairParentheses } from './controlled-source.js';
+import { parseControlledGain } from './controlled-gain.js';
 import { ParseError } from '../errors.js';
 import { tokenizeNetlist, tokenizeLine, parseNumber, type ParsedLine } from './tokenizer.js';
 import { fixGndName, hasGndToken } from './gnd-alias.js';
@@ -1349,10 +1350,14 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
     case 'F': {
       const fields = withoutNodePairParentheses(tokens);
       assertControlledSourceCard(fields, lineNumber, raw);
-      if (type === 'E') circuit.addVCVS(name, fields[1], fields[2], fields[3], fields[4], parseNumber(fields[5]));
-      else if (type === 'G') circuit.addVCCS(name, fields[1], fields[2], fields[3], fields[4], parseNumber(fields[5]));
-      else if (type === 'H') circuit.addCCVS(name, fields[1], fields[2], fields[3], parseNumber(fields[4]));
-      else circuit.addCCCS(name, fields[1], fields[2], fields[3], parseNumber(fields[4]));
+      const expectedFields = type === 'E' || type === 'G' ? 6 : 5;
+      if (fields.length > expectedFields) {
+        throw new ParseError(`Unexpected trailing token '${fields[expectedFields]}' on controlled source '${name}'`, lineNumber, raw);
+      }
+      if (type === 'E') circuit.addVCVS(name, fields[1], fields[2], fields[3], fields[4], parseControlledGain(fields[5]));
+      else if (type === 'G') circuit.addVCCS(name, fields[1], fields[2], fields[3], fields[4], parseControlledGain(fields[5]));
+      else if (type === 'H') circuit.addCCVS(name, fields[1], fields[2], fields[3], parseControlledGain(fields[4]));
+      else circuit.addCCCS(name, fields[1], fields[2], fields[3], parseControlledGain(fields[4]));
       break;
     }
     case 'B': {
