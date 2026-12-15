@@ -78,13 +78,13 @@ export function parseDiodeInstanceParams(
     params[key as keyof DiodeInstanceParams] = value;
   }
 
-  if (params.AREA !== undefined && params.AREA <= 0) {
+  if (params.AREA !== undefined && Number.isFinite(params.AREA) && params.AREA <= 0) {
     throw new Error('Diode AREA must be greater than zero');
   }
   if (params.PJ !== undefined && params.PJ < 0) {
     throw new Error('Diode PJ must be non-negative');
   }
-  if (params.M !== undefined && params.M <= 0) {
+  if (params.M !== undefined && Number.isFinite(params.M) && params.M <= 0) {
     throw new Error('Diode M must be greater than zero');
   }
 

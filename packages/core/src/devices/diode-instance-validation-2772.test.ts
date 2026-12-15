@@ -10,9 +10,11 @@ D1 x 0 dm ${instance}
 .end`;
 
 describe('diode instance finite validation (#2772)', () => {
-  it.each(['AREA', 'M', 'TEMP', 'DTEMP'])(
-    'rejects nonfinite named %s in public simulation with element context', async field => {
-      await expect(simulate(deck(`${field}=1e999`))).rejects.toMatchObject({
+  it.each(['AREA', 'M', 'TEMP', 'DTEMP'].flatMap(field => [
+    [field, '1e999'], [field, '-1e999'],
+  ]))(
+    'rejects nonfinite named %s=%s in public simulation with element context', async (field, value) => {
+      await expect(simulate(deck(`${field}=${value}`))).rejects.toMatchObject({
         code: 'INVALID_CIRCUIT', message: expect.stringMatching(new RegExp(`D1.*${field}`, 'i')),
       });
     },

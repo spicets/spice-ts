@@ -328,6 +328,12 @@ export class Diode implements DeviceModel {
     private readonly currentControlNode?: number,
     seriesResistanceParams?: Readonly<{ RS?: number; RSW?: number }>,
   ) {
+    for (const field of ['AREA', 'M', 'TEMP', 'DTEMP'] as const) {
+      const value = instanceParams[field];
+      if (value !== undefined && !Number.isFinite(value)) {
+        throw new InvalidCircuitError(`Diode '${name}' ${field} must be finite`);
+      }
+    }
     this.#seriesResistanceParams = Object.freeze({ ...(seriesResistanceParams ?? {
       ...(modelParams.RS === undefined ? {} : { RS: modelParams.RS }),
       ...(modelParams.RSW === undefined ? {} : { RSW: modelParams.RSW }),
