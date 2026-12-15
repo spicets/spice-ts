@@ -241,9 +241,10 @@ function convertValue(
       return value === undefined ? fail('Bad integer, octal, or hex value') : Math.floor(value + 0.5);
     }
     case 'real': {
-      // ngspice-47 mifgetvalue.c MIFget_real delegates to INPevaluate.
+      // ngspice-47 XSPICE reals ignore a signed D exponent; controlled gains do not.
+      const nativeText = text.replace(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))d(?=[+-])/, '$1');
       try {
-        return parseControlledGain(text);
+        return parseControlledGain(nativeText);
       } catch {
         return fail('Bad real value');
       }
