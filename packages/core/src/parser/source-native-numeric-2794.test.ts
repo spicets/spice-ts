@@ -44,6 +44,13 @@ describe('native independent source numbers (#2794)', () => {
       .toMatchObject({ type: 'sin', dc: 1000 });
   });
 
+  it('rejects a long malformed DC number without quadratic backtracking', () => {
+    const token = `${'1'.repeat(64000)}!`;
+    const start = performance.now();
+    expect(() => parseSourceWaveform(['V1', 'in', '0', 'DC', token], 3)).toThrow('Cannot parse number');
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it('preserves generic RKM and transient argument parsing', () => {
     expect(parseNumber('1k5')).toBe(1500);
     expect(parseSourceWaveform(['V1', 'in', '0', 'SIN', '(', '1k5', '0', '1', ')'], 3))

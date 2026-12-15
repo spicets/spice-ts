@@ -61,8 +61,10 @@ export function parseSourceCardWaveform(
 const RF_PORT_KEYWORDS = new Set(['PORTNUM', 'Z0', 'PWR', 'FREQ', 'PHASE']);
 
 // DC/AC source values use INPevaluate, not the generic RKM extension.
+// A digit tail must follow a scale: otherwise it competes with the mantissa
+// on malformed long literals and regex backtracking becomes quadratic.
 function parseSourceNumber(token: string): number {
-  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?(meg|mil|[tgkmunpfa])?(?:\d+[a-z]*|[a-z\u0080-\uffff]*)$/i.exec(token);
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?(?:(meg|mil|[tgkmunpfa])(?:\d+[a-z]*|[a-z\u0080-\uffff]*)|[a-z\u0080-\uffff]*)$/i.exec(token);
   if (!match || (!match[2] && !match[3])) return parseNumber(token);
   const [, sign, integer, fraction = '', exponent, scale] = match;
   let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
