@@ -1,6 +1,8 @@
 import { parseNumber } from './tokenizer.js';
 
 export interface DiodeInstanceParams {
+  /** Initial junction-off hint, active only during operating-point initialization. */
+  OFF?: number;
   /** ngspice-47 stores IC but diogetic overwrites it from the terminal seed:
    * dioparam does not set DIOinitCondGiven. Do not impose it as a node voltage. */
   IC?: number;
@@ -40,6 +42,11 @@ export function parseDiodeInstanceParams(
     const eqIdx = token.indexOf('=');
 
     if (eqIdx < 0) {
+      if (token.toUpperCase() === 'OFF') {
+        if (params.OFF !== undefined) throw new Error('Duplicate diode OFF');
+        params.OFF = 1;
+        continue;
+      }
       if (token.toUpperCase() === 'THERMAL') {
         params.THERMAL = 1;
         continue;
