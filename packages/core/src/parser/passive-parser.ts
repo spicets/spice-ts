@@ -134,7 +134,7 @@ export function parsePassiveElement(
   }
 
   for (const token of tokens.slice(idx)) {
-    if (lineNumber !== undefined && !token.includes('=')) {
+    if (lineNumber !== undefined && token !== '(' && token !== ')' && !token.includes('=')) {
       throw new ParseError(`Unknown ${kind} parameter '${token}' on ${tokens[0]}`, lineNumber, raw ?? tokens.join(' '));
     }
   }

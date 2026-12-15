@@ -12,6 +12,8 @@ describe('passive trailing tokens', () => {
     },
   );
 
+  // ngspice-47: show c1/l1 reports 1e-9 F and 1e-3 H; print @c1[ic] @l1[ic]
+  // reports 0.25 V and 0.002 A for these model-first cards.
   it.each([
     ['C1 a 0 CMOD 1n (IC=0.25)', 'C', 1e-9, 0.25],
     ['L1 a 0 LMOD 1m (IC=0.002)', 'L', 1e-3, 0.002],

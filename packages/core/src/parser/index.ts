@@ -140,7 +140,8 @@ function parseNetlist(
     for (const line of block.lines) if (commandName(line.text) === 'pre_set') validatePreSet(line);
   }
   const controlStartLine = controlBlocks[0]?.startLine;
-  const lines = tokenizeNetlist(extracted.netlist, { firstLineIsTitle }).map(withGndAsGround);
+  const lines = tokenizeNetlist(extracted.netlist, { firstLineIsTitle })
+    .map(line => ({ ...withGndAsGround(line), originalRaw: line.raw }));
   const circuit = new Circuit();
   circuit.setParameters(parameters);
   // ngspice-47 inserts `.global gnd`; it only matters for a `gnd` that
@@ -158,7 +159,7 @@ function parseNetlist(
   // Index in circuit.analyses where the control block sits among the dot cards.
   let controlAnalysisIndex: number | undefined;
 
-  for (const { tokens, lineNumber, raw } of lines) {
+  for (const { tokens, lineNumber, raw, originalRaw } of lines) {
     guard?.checkpoint('parse:line');
     if (tokens.length === 0) continue;
     const first = tokens[0].toUpperCase();
@@ -267,7 +268,7 @@ function parseNetlist(
         if (first === '.STEP') hasStepAnalysis = true;
         parseDotCommand(circuit, tokens, lineNumber, raw);
       } else {
-        parseDevice(circuit, tokens, lineNumber, raw);
+        parseDevice(circuit, tokens, lineNumber, raw, originalRaw);
       }
     } catch (e) {
       if (e instanceof ParseError) throw e;
@@ -1185,7 +1186,7 @@ function parseNodeInitialState(
   }
 }
 
-function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw: string): void {
+function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw: string, originalRaw: string): void {
   const name = tokens[0];
   const type = name[0].toUpperCase();
 
@@ -1205,7 +1206,7 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
         circuit.addParseWarning(`${invalid} (line ${lineNumber})`);
         break;
       }
-      const parsed = parsePassiveElement(tokens, 3, kind, lineNumber, raw);
+      const parsed = parsePassiveElement(tokens, 3, kind, lineNumber, originalRaw);
       const { IC: ic, ...params } = parsed.params;
       if (kind === 'C') {
         circuit.addCapacitor(name, tokens[1], tokens[2], parsed.value, parsed.modelName, params, ic);
