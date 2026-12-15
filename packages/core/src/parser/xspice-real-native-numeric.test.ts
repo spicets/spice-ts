@@ -30,6 +30,18 @@ describe('XSPICE native real literals (#2817)', () => {
     close(await voltage(deck), expected);
   });
 
+  it.each([
+    ['1d-3', 1], ['1d+3', 1], ['1d3', 1000], ['1e-3', 0.001],
+  ])('matches ngspice-47 for scalar literal %s', async (literal, expected) => {
+    close(await voltage(gainDeck.replace('1k5', literal)), expected);
+  });
+
+  it.each([
+    ['1d-3', 0.5], ['1d+3', 0.5], ['1d3', 500],
+  ])('matches ngspice-47 for vector literal %s', async (literal, expected) => {
+    close(await voltage(fixture('vector').replace('1k5', literal)), expected);
+  });
+
   it('uses the same real conversion for vectors', async () => {
     const deck = fixture('vector');
     close(await voltage(deck), 500);
