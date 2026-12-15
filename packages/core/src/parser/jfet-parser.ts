@@ -1,5 +1,19 @@
 import { ParseError } from '../errors.js';
-import { parseNumber } from './tokenizer.js';
+import { accumulateDigits } from './tokenizer.js';
+
+// JFET values use INPevaluate, not the RKM variant used for passive values.
+// INPevaluate consumes the numeric prefix and scale, then ignores the token tail.
+function parseJFETNumber(token: string): number {
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[ed]([+-]?\d*))?(meg|mil|[tgkmunpfa])?/i.exec(token);
+  if (!match || (!match[2] && !match[3])) return NaN;
+  const [, sign, integer, fraction = '', exponent, scale] = match;
+  let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
+  const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
+  const suffix = scale?.toLowerCase();
+  if (suffix === 'mil') mantissa *= 25.4;
+  const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
+  return (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+}
 
 /** Per-instance JFET parameters spice-ts accepts. */
 export interface JFETInstanceParams {
@@ -57,8 +71,8 @@ export function parseJFETInstance(tokens: string[], lineNumber: number): ParsedJ
       if (params.ICVDS !== undefined || index + 1 >= tokens.length) unsupported();
       // The shared tokenizer separates commas, so consume the second value
       // here; any third value is rejected as an unknown token below.
-      const vds = parseNumber(token.slice(3));
-      const vgs = parseNumber(tokens[++index]);
+      const vds = parseJFETNumber(token.slice(3));
+      const vgs = parseJFETNumber(tokens[++index]);
       if (!Number.isFinite(vds) || !Number.isFinite(vgs)) unsupported();
       params.ICVDS = vds;
       params.ICVGS = vgs;
@@ -69,7 +83,7 @@ export function parseJFETInstance(tokens: string[], lineNumber: number): ParsedJ
     if (!match && !positional) unsupported();
     const key = (match ? match[1].toUpperCase() : 'AREA') as 'TEMP' | 'DTEMP' | 'AREA' | 'M';
     if (params[key] !== undefined) unsupported();
-    const value = parseNumber(match ? match[2] : token);
+    const value = parseJFETNumber(match ? match[2] : token);
     if (!Number.isFinite(value) || ((key === 'AREA' || key === 'M') && value <= 0)) unsupported();
     params[key] = value;
   }
