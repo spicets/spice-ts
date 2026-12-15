@@ -60,6 +60,7 @@ export function parseDiodeInstanceParams(
         throw new Error(`Unsupported diode parameter: '${token}'`);
       }
       params.AREA = parseNumber(token);
+      if (!Number.isFinite(params.AREA)) throw new Error('Diode AREA must be finite');
       continue;
     }
 
@@ -68,8 +69,12 @@ export function parseDiodeInstanceParams(
       throw new Error(`Unsupported diode parameter: '${token}'`);
     }
     if (key === 'IC' && params.IC !== undefined) throw new Error('Duplicate diode IC');
-    const value = parseNumber(token.slice(eqIdx + 1));
-    if (key === 'IC' && !Number.isFinite(value)) throw new Error('Diode IC must be finite');
+    // Diode instance values use INPevaluate, not the generic RKM extension:
+    // after a scale suffix ngspice consumes the remaining digits as units.
+    const literal = token.slice(eqIdx + 1);
+    const embedded = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:meg|mil|[tgkmunpfa]))\d+[a-z]*$/i.exec(literal);
+    const value = parseNumber(embedded ? embedded[1] : literal);
+    if ((key === 'IC' || key === 'PJ') && !Number.isFinite(value)) throw new Error(`Diode ${key} must be finite`);
     params[key as keyof DiodeInstanceParams] = value;
   }
 
