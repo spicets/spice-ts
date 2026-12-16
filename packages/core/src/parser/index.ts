@@ -545,7 +545,16 @@ function parseDotCommand(
         );
       }
       const variation = tokens[1].toLowerCase() as 'dec' | 'oct' | 'lin';
-      const points = parseInt(tokens[2], 10);
+      const pointToken = tokens[2];
+      const pointPrefix = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?/i.exec(pointToken);
+      const pointTail = pointPrefix ? pointToken.slice(pointPrefix[0].length) : '';
+      if (!pointPrefix || pointTail.startsWith('.') || /[+\-*/^]/.test(pointTail)) {
+        throw new ParseError(`Invalid .ac point count '${pointToken}'`, lineNumber, context);
+      }
+      const points = Math.floor(0.5 + parseControlledGain(pointToken));
+      if (!Number.isSafeInteger(points) || points < 1) {
+        throw new ParseError(`Invalid .ac point count '${pointToken}'`, lineNumber, context);
+      }
       for (const token of tokens.slice(3, 5)) {
         const tail = token.replace(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/i, '');
         if (tail.startsWith('.') || /[+\-*/^]/.test(tail)) {

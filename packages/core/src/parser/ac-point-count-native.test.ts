@@ -15,11 +15,20 @@ describe('AC point-count native numeric literals', () => {
     expect([...ac.frequencies]).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     const voltage = ac.voltage('in');
     expect(voltage).toHaveLength(20);
-    for (const { magnitude, phase } of voltage) {
+    const errors = voltage.map(({ magnitude, phase }) => {
       const radians = phase * Math.PI / 180;
-      expect(Math.abs(magnitude * Math.cos(radians) - 1)).toBeLessThanOrEqual(1e-12);
-      expect(Math.abs(magnitude * Math.sin(radians))).toBeLessThanOrEqual(1e-12);
-    }
+      return Math.hypot(magnitude * Math.cos(radians) - 1, magnitude * Math.sin(radians));
+    });
+    console.info(count, 'complex max', Math.max(...errors), 'rms', Math.sqrt(errors.reduce((sum, error) => sum + error ** 2, 0) / errors.length));
+    for (const error of errors) expect(error).toBeLessThanOrEqual(1e-12);
+  });
+
+  it.each([['2.1', 2], ['2.5', 3], ['2.9', 3]])('coerces %s to %i as ngspice IF_INTEGER', (count, points) => {
+    expect(parse(deck(count)).compile().analyses[0]).toMatchObject({ points });
+  });
+
+  it.each(['bad', '1e999', '0', '-1', '1+2', '1.2.3'])('rejects invalid count %s with location', count => {
+    expect(() => parse(deck(count))).toThrow(expect.objectContaining({ code: 'PARSE_ERROR', line: 4, context: `.ac lin ${count} 1 20` }));
   });
 
   it.each(['lin', 'dec', 'oct'])('parses native literals for %s', variation => {
