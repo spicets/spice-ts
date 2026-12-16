@@ -108,7 +108,7 @@ export function solveDCSweep(
         for (const name of savedDeviceVectors) {
           const match = /^@([^[]+)\[([^\]]+)\]$/.exec(name);
           const values = match && deviceOutputVector({ devices: compiled.devices,
-            solution: assembler.solution, nodeCount, deviceGmin: options.deviceGmin }, match[1], match[2]);
+            solution: assembler.solution, nodeCount, deviceGmin: options.deviceGmin, jfetDc: true }, match[1], match[2]);
           if (!values) continue;
           if (!deviceVectors.has(name)) deviceVectors.set(name, new Float64Array(numPoints));
           deviceVectors.get(name)![i] = values[0];
