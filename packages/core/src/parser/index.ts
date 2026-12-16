@@ -607,14 +607,21 @@ function parseDotCommand(
           lineNumber, tokens.join(' '),
         );
       }
-      const points = parseInt(tokens[variationIndex + 1], 10);
+      const pointToken = tokens[variationIndex + 1];
+      const pointPrefix = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?/i.exec(pointToken);
+      const pointTail = pointPrefix ? pointToken.slice(pointPrefix[0].length) : '';
+      if (!pointPrefix || pointTail.startsWith('.') || /[+\-*/^]/.test(pointTail)) {
+        throw new ParseError(`Invalid .noise point count '${pointToken}'`, lineNumber, tokens.join(' '));
+      }
+      // ngspice INPgetValue(IF_INTEGER) rounds INPevaluate with floor(0.5 + value).
+      const points = Math.floor(0.5 + parseControlledGain(pointToken));
       const startFreq = parseNumber(tokens[variationIndex + 2]);
       const stopFreq = parseNumber(tokens[variationIndex + 3]);
       const pointsPerSummary = tokens[variationIndex + 4] === undefined
         ? undefined
         : parseNumber(tokens[variationIndex + 4]);
       const minimumPoints = variation === 'lin' ? 2 : 1;
-      if (!Number.isInteger(points) || points < minimumPoints || startFreq <= 0 || stopFreq < startFreq) {
+      if (!Number.isSafeInteger(points) || points < minimumPoints || startFreq <= 0 || stopFreq < startFreq) {
         throw new ParseError(`Invalid .noise ${variation} sweep`, lineNumber, tokens.join(' '));
       }
       if (pointsPerSummary !== undefined

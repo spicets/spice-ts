@@ -15,7 +15,7 @@ const deck = (variation: string, points: string) => [
 
 describe('.noise native point counts', () => {
   it('matches ngspice-47 resistor noise with an exponent point count', async () => {
-    const result = (await simulate(deck('lin', '1e1'))).noise!;
+    const result = (await simulate(`resistor noise self-authored MIT\n${deck('lin', '1e1')}`)).noise!;
     expect(result.frequencies).toEqual([100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]);
     for (const value of result.outputNoiseDensity) {
       expect(Math.abs(value / 4.071371529487330e-8 - 1)).toBeLessThan(2e-6);
