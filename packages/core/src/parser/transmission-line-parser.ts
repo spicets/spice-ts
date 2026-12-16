@@ -192,6 +192,21 @@ function isLengthKeyword(token: string, keywords: readonly string[]): boolean {
   return keywords.some(keyword => lower === keyword || lower.startsWith(`${keyword}=`));
 }
 
+// TXL/CPL instance lengths and CPL model values use INPevaluate, not RKM.
+function parseSwecNumber(token: string): number {
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[ed]([+-]?\d+))?(meg|mil|[tgkmunpfa])?/i.exec(token);
+  if (!match || (!match[2] && !match[3]) || !/^[a-z0-9\u0080-\uffff]*$/i.test(token.slice(match[0].length))) {
+    return parseNumber(token);
+  }
+  const [, sign, integer, fraction = '', exponent, scale] = match;
+  let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
+  const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
+  const suffix = scale?.toLowerCase();
+  if (suffix === 'mil') mantissa *= 25.4;
+  const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
+  return (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+}
+
 /**
  * ngspice reads an instance length as `len value` or `len=value` directly
  * after the model name and ignores anything else on the card.
@@ -209,7 +224,7 @@ function parseInstanceLength(
   if (text === undefined || text === '') {
     throw new ParseError('Transmission-line length keyword has no value', lineNumber, tokens.join(' '));
   }
-  const value = parseNumber(text);
+  const value = parseSwecNumber(text);
   if (!Number.isFinite(value)) {
     throw new ParseError(`Transmission-line length must be finite, got '${text}'`, lineNumber, tokens.join(' '));
   }
@@ -325,7 +340,7 @@ export function parseCplModelCard(tokens: string[], lineNumber: number): ModelPa
 
 function parseCplNumber(text: string, lineNumber: number, tokens: string[]): number {
   try {
-    return parseNumber(text);
+    return parseSwecNumber(text);
   } catch {
     throw new ParseError(`Invalid CPL model value: '${text}'`, lineNumber, tokens.join(' '));
   }
