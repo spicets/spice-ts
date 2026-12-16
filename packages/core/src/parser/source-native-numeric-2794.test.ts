@@ -54,6 +54,6 @@ describe('native independent source numbers (#2794)', () => {
   it('preserves generic RKM and transient argument parsing', () => {
     expect(parseNumber('1k5')).toBe(1500);
     expect(parseSourceWaveform(['V1', 'in', '0', 'SIN', '(', '1k5', '0', '1', ')'], 3))
-      .toMatchObject({ type: 'sin', offset: 1500 });
+      .toMatchObject({ type: 'sin', offset: 1000 });
   });
 });

@@ -455,7 +455,7 @@ function parseWaveformArguments(
     const trailing = args.length > maximum ? args.slice(maximum) : tokens.slice(end);
     throw new Error(`Unsupported ${keyword} source parameters: '${trailing.join(' ')}'`);
   }
-  return args.map(parseNumber);
+  return args.map(parseSourceNumber);
 }
 
 function parseACExcitation(tokens: string[], acIdx: number): ACExcitation {
