@@ -44,6 +44,11 @@ describe('native POLY coefficient literals', () => {
     expect(parseControlledGain('12e-310')).not.toBe(0);
   });
 
+  it('preserves coefficient expressions with unit tails', async () => {
+    const result = await simulate('poly unit expression\nv1 in 0 1\ne1 out 0 poly(1) in 0 0 2volts*3\nr1 out 0 1k\n.op\n.end');
+    expect(result.dc!.voltage('out')).toBeCloseTo(6, 12);
+  });
+
   it('preserves ordinary coefficient expressions', async () => {
     const result = await simulate('poly expression\nv1 in 0 1\ne1 out 0 poly(1) in 0 0 2*3\nr1 out 0 1k\n.op\n.end');
     expect(result.dc!.voltage('out')).toBeCloseTo(6, 12);
