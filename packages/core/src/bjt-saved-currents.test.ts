@@ -93,6 +93,20 @@ describe('saved BJT currents', () => {
     await expect(simulate(transient)).rejects.toThrow(/transient.*@q1\[i[ceb]\]/i);
   });
 
+  it.each([
+    [1, -2.65, [-8.315528090080824e-5, -8.204756635663119e-7, -8.196366070071555e-2]],
+    [-1, 0, [-8.315528090080824e-5, 8.204681598161667e-2, 8.397575656437455e-5]],
+  ] as const)('matches ngspice PNP SUBS=%i substrate current readouts', async (subs, vs, expected) => {
+    const netlist = deck('PNP', 1)
+      .replace('Q1 c b e QM m=1', `VS s 0 ${vs}\nQ1 c b e s QM m=1`)
+      .replace('VAF=100)', `VAF=100 ISS=1e-12 SUBS=${subs})`)
+      .replace('dc VB -0.65 -0.7 -0.05', () => 'op\nlet a = @q1[ic]\nlet b = @q1[ib]\nlet c = @q1[ie]\necho substrate_values $&a $&b $&c');
+    const result = await simulate(netlist);
+    const values = result.control!.output.find(line => line.startsWith('substrate_values '))!.trim().split(/\s+/).slice(1).map(Number);
+    expect(values).toHaveLength(3);
+    for (let i = 0; i < 3; i++) expect(Math.abs(values[i] - expected[i])).toBeLessThan(0.01 * Math.abs(expected[i]));
+  });
+
   it('keeps a run OP current when a later DC sweep changes the device state', async () => {
     const result = await simulate(deck('NPN', 1)
       .replace('dc VB 0.65 0.7 0.05', () => 'run\nlet a = op1.@q1[ic]\necho op_value $&a')
