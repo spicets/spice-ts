@@ -81,10 +81,10 @@ export function translatePolySource(tokens: readonly string[], lineNumber: numbe
     : controls.map(source => `i(${source})`);
   const coefficients = fields.slice(5 + controls.length).map(token => {
     if (!/^[+-]?(?:\d|\.\d)/.test(token)) return token;
-    // Only an operator immediately following the numeric prefix starts an expression.
-    // Once an ignored literal tail begins, punctuation within it is also ignored.
-    const prefix = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d*)?(?:meg|mil|[tgkmunpfa])?/i.exec(token)?.[0] ?? '';
-    if (/^[+*/^?<>=!&|~-]/.test(token.slice(prefix.length))) return token;
+    // Match the behavioral parser's numeric token, including alphabetic unit tails.
+    // Digits or punctuation in a native literal tail must not start an expression.
+    const behavioralNumber = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?[a-z]*/i.exec(token)?.[0] ?? '';
+    if (/^[+*/^?<>=!&|~-]/.test(token.slice(behavioralNumber.length))) return token;
     const nativeText = token.replace(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))d(?=[+-])/i, '$1');
     const value = parseControlledGain(nativeText);
     if (!Number.isFinite(value)) return fail(`invalid coefficient '${token}'`);

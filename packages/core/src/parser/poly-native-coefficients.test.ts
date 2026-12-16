@@ -4,7 +4,6 @@ import { parse } from './index.js';
 import { ParseError } from '../errors.js';
 import { translatePolySource } from './controlled-source.js';
 import { compileBehavioralExpression, parseBehavioralExpression } from './behavioral-expression.js';
-import { parseControlledGain } from './controlled-gain.js';
 
 // Self-authored MIT test. ngspice-47 provenance and license: benchmarks/SOURCES.md.
 describe('native POLY coefficient literals', () => {
@@ -40,13 +39,16 @@ describe('native POLY coefficient literals', () => {
     const card = translatePolySource(['e1', 'out', '0', 'poly', '1', 'in', '0', '0', '12e-310'], 1, '');
     const expression = card!.split(' = ')[1].replace(/ spice2poly=1$/, '');
     const compiled = compileBehavioralExpression(parseBehavioralExpression(expression));
-    expect(compiled.evaluate([1], new Float64Array(compiled.nodes.length))).toBe(parseControlledGain('12e-310'));
-    expect(parseControlledGain('12e-310')).not.toBe(0);
+    // INPevaluate multiplies the integer mantissa by the rounded power of ten.
+    expect(compiled.evaluate([1], new Float64Array(compiled.nodes.length))).toBe(12 * 1e-310);
   });
 
-  it('preserves coefficient expressions with unit tails', async () => {
-    const result = await simulate('poly unit expression\nv1 in 0 1\ne1 out 0 poly(1) in 0 0 2volts*3\nr1 out 0 1k\n.op\n.end');
-    expect(result.dc!.voltage('out')).toBeCloseTo(6, 12);
+  it.each([
+    ['2volts*3', 6], ['2kvolts+3', 2003], ['1e-3volts*2', 0.002],
+    ['2volts>=2', 1], ['-2volts*3', -6],
+  ])('preserves the coefficient expression %s with a unit tail', async (coefficient, expected) => {
+    const result = await simulate(`poly unit expression\nv1 in 0 1\ne1 out 0 poly(1) in 0 0 ${coefficient}\nr1 out 0 1k\n.op\n.end`);
+    expect(result.dc!.voltage('out')).toBeCloseTo(expected, 12);
   });
 
   it('preserves ordinary coefficient expressions', async () => {
