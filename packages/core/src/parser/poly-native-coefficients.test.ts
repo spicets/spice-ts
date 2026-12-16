@@ -35,6 +35,11 @@ describe('native POLY coefficient literals', () => {
     expect(result.dc!.voltage('out')).toBeCloseTo(4000, 9);
   });
 
+  it('ignores punctuation after a native scale suffix', async () => {
+    const result = await simulate('poly tail\nv1 in 0 1\ne1 out 0 poly(1) in 0 0 4k!\nr1 out 0 1k\n.op\n.end');
+    expect(result.dc!.voltage('out')).toBeCloseTo(4000, 9);
+  });
+
   it('preserves a nonzero subnormal coefficient through behavioral lowering', () => {
     const card = translatePolySource(['e1', 'out', '0', 'poly', '1', 'in', '0', '0', '12e-310'], 1, '');
     const expression = card!.split(' = ')[1].replace(/ spice2poly=1$/, '');
