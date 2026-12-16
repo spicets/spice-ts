@@ -80,8 +80,8 @@ export function translatePolySource(tokens: readonly string[], lineNumber: numbe
     : controls.map(source => `i(${source})`);
   const coefficients = fields.slice(5 + controls.length).map(token => {
     if (!/^[+-]?(?:\d|\.\d)/.test(token)) return token;
-    // Arithmetic coefficients remain behavioral expressions, not card literals.
-    if (/[+*/^?-]/.test(token.replace(/^[+-]/, '').replace(/[ed][+-]?\d+/i, ''))) return token;
+    // Operator-bearing coefficients remain behavioral expressions, not card literals.
+    if (/[+*/^?<>=!&|~-]/.test(token.replace(/^[+-]/, '').replace(/[ed][+-]?\d+/i, ''))) return token;
     const nativeText = token.replace(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))d(?=[+-])/i, '$1');
     const value = parseControlledGain(nativeText);
     if (!Number.isFinite(value)) return fail(`invalid coefficient '${token}'`);
