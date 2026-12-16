@@ -630,11 +630,18 @@ export class BJT implements DeviceModel {
     vBE: 0, vBC: 0, collectorCurrent: 0, baseCurrent: 0,
     gmForward: 0, gmReverse: 0, gpi: 0, gmu: 0,
   };
-  /** Terminal currents from the last load, in the external polarity convention. */
+  private lastSubstrateCurrent = 0;
+  /** ngspice BJTask readouts in the external polarity convention. */
   outputTerminalCurrents(): { ic: number; ib: number; ie: number } {
-    const ic = this.params.polarity * this.lastLoad.collectorCurrent;
-    const ib = this.params.polarity * this.lastLoad.baseCurrent;
-    return { ic, ib, ie: -ic - ib };
+    const { polarity, SUBS } = this.params;
+    const ic = polarity * this.lastLoad.collectorCurrent;
+    const intrinsicIb = polarity * this.lastLoad.baseCurrent;
+    const substrate = polarity * this.lastSubstrateCurrent;
+    return {
+      ic,
+      ib: intrinsicIb - (SUBS === -1 ? substrate : 0),
+      ie: -ic - intrinsicIb + (SUBS === 1 ? substrate : 0),
+    };
   }
   /**
    * Bias-dependent base resistance (RBM != RB, see
@@ -1409,6 +1416,7 @@ export class BJT implements DeviceModel {
     const { current, conductance } = substrateJunction(
       sign * terminalVoltage, ISS, NS * this.vt, (ctx.gmin ?? DEVICE_GMIN) * this.multiplier,
     );
+    this.lastSubstrateCurrent = current;
     // Physical current from the substrate into the substrate-connect node.
     stampChargeBranch(ctx, substrate, substrateConnect, sign * current, conductance, terminalVoltage);
   }

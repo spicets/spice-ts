@@ -148,7 +148,14 @@ describe('saved BJT currents', () => {
   it('supports compiled subcircuit names', async () => {
     const nested = deck('NPN', 1).replace('Q1 c b e QM m=1', '.subckt stage c b e\nQ1 c b e QM m=1\n.ends stage\nX1 c b e stage').replaceAll('@q1[', '@q.x1.q1[');
     const vectors = (await simulate(nested)).dcSweep!.deviceVectors;
-    for (const name of names) expect(vectors.get(`@q.x1.q1[${name}]`)).toHaveLength(2);
+    for (let terminal = 0; terminal < names.length; terminal++) {
+      const values = vectors.get(`@q.x1.q1[${names[terminal]}]`)!;
+      expect(values).toHaveLength(2);
+      for (let point = 0; point < 2; point++) {
+        const reference = references['NPN-1'][point][terminal];
+        expect(Math.abs(values[point] - reference)).toBeLessThan(0.01 * Math.abs(reference));
+      }
+    }
   });
 
   it('rejects unknown BJT output parameters with a structured control error', async () => {
