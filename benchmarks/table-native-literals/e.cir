@@ -1,0 +1,6 @@
+Self-authored MIT E TABLE native literals
+Vinput in 0 1100
+Elookup out 0 TABLE {v(in)} = (1k5,1) (1.2k,2)
+Rload out 0 1k
+.op
+.end
