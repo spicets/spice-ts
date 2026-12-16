@@ -233,7 +233,9 @@ export class JFET implements DeviceModel {
     const csat = this.params.IS / this.multiplicity;
     const junction = vgd <= -3 * this.thermalVoltage
       ? -csat * (1 + Math.pow(3 * this.thermalVoltage / (vgd * Math.E), 3)) + gmin * vgd
-      : csat * (Math.exp(Math.min(vgd / this.thermalVoltage, 40)) - 1) + gmin * vgd;
+      : csat * (this.params.LEVEL === 2 && vgd / this.thermalVoltage > 40
+        ? Math.exp(40) * (vgd / this.thermalVoltage - 39) - 1
+        : Math.exp(vgd / this.thermalVoltage) - 1) + gmin * vgd;
     return {
       gm: channel.gm,
       cd: (vds < 0 ? -channel.current : channel.current) / this.multiplicity - junction,
@@ -483,11 +485,16 @@ export class JFET implements DeviceModel {
     cathode: number,
     voltage: number,
   ): void {
-    const exponential = Math.exp(Math.min(voltage / this.thermalVoltage, 40));
+    const arg = voltage / this.thermalVoltage;
+    const exponential = Math.exp(this.params.LEVEL === 2 ? Math.min(arg, 40) : arg);
     const gmin = (ctx.gmin ?? DEVICE_GMIN) * this.multiplicity;
-    const current = this.params.IS * (exponential - 1) + gmin * voltage;
+    const current = this.params.IS * (this.params.LEVEL === 2 && arg > 40
+      ? exponential * (arg - 39) - 1 : exponential - 1) + gmin * voltage;
     const conductance = this.params.IS * exponential / this.thermalVoltage + gmin;
     const ieq = this.polarity * (current - conductance * voltage);
+    if (!Number.isFinite(conductance) || !Number.isFinite(ieq)) {
+      throw new InvalidCircuitError('JFET gate junction exceeds finite numeric range');
+    }
     stampTwoTerminal(ctx, anode, cathode, conductance, ieq);
   }
 
