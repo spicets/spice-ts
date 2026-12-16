@@ -138,8 +138,7 @@ export function parseBJTInstance(
     if (params[name] !== undefined) {
       fail(`Duplicate BJT instance parameter: '${key}' in '${line}'`);
     }
-    const numeric = (name === 'AREA' || name === 'M' || name === 'TEMP' || name === 'DTEMP')
-      ? instanceNumber(value!) : value!;
+    const numeric = instanceNumber(value!);
     if (!STRICT_NUMBER.test(numeric)) {
       fail(`Invalid BJT instance parameter value: '${token}' in '${line}'`);
     }

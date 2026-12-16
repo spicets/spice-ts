@@ -4,6 +4,9 @@ import { parse } from './index.js';
 import { ParseError } from '../errors.js';
 
 // Self-authored MIT deck, using forced B-E and B-C biases.
+// ngspice-47 source (BSD-3-Clause):
+// https://github.com/imr/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bjt/bjt.c
+// https://github.com/imr/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/parser/inpeval.c
 const deck = (param: string, type = 'NPN', sweep = false) => `BJT area numeric
 VC c 0 ${type === 'NPN' ? 0.1 : -0.1}
 VB b 0 ${type === 'NPN' ? 0.6 : -0.6}
