@@ -514,8 +514,8 @@ function parseDotCommand(
           lineNumber, context,
         );
       }
-      const timestep = parseNumber(tokens[1]);
-      const stopTime = parseNumber(tokens[2]);
+      const timestep = parseControlledGain(tokens[1]);
+      const stopTime = parseControlledGain(tokens[2]);
       const args = stripGnucapTraceSuffix(
         tokens.slice(3), '.tran', ['ALL', 'REJECTED'], lineNumber, context,
       );
@@ -525,8 +525,8 @@ function parseDotCommand(
       if (args.length > 2) {
         throw new ParseError(`Unsupported .tran arguments: '${args.slice(2).join(' ')}'`, lineNumber, context);
       }
-      const startTime = args[0] ? parseNumber(args[0]) : undefined;
-      const maxTimestep = args[1] ? parseNumber(args[1]) : undefined;
+      const startTime = args[0] ? parseControlledGain(args[0]) : undefined;
+      const maxTimestep = args[1] ? parseControlledGain(args[1]) : undefined;
       circuit.addAnalysis('tran', {
         timestep, stopTime, startTime, maxTimestep, useInitialConditions,
       });
