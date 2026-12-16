@@ -58,6 +58,13 @@ describe('initial-state native literals (#2811)', () => {
       .toThrow(expect.objectContaining({ code: 'PARSE_ERROR', line: 3 }));
   });
 
+  it.each(['ic', 'nodeset'].flatMap(kind =>
+    ['1+2', '1-2', '1*2', '1/2', '1k+2', '1e-3+2'].map(literal => [kind, literal]),
+  ))('rejects .%s operator tail %s with a line-aware error', (kind, literal) => {
+    expect(() => parse(`test\nR1 x 0 1k\n.${kind} V(x)=${literal}\n.op\n.end`).compile())
+      .toThrow(expect.objectContaining({ code: 'PARSE_ERROR', line: 3 }));
+  });
+
   it.each(['ic', 'nodeset'])('rejects malformed or nonfinite %s values with line-aware errors', kind => {
     for (const literal of ['bad', '1e999']) {
       expect(() => parse(`test\nR1 x 0 1k\n.${kind} V(x)=${literal}\n.op\n.end`))
