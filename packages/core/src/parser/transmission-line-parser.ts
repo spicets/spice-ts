@@ -1,7 +1,7 @@
 import { ParseError } from '../errors.js';
 import { parseUrcParams } from '../devices/urc.js';
 import type { ModelParams } from '../types.js';
-import { parseNumber } from './tokenizer.js';
+import { accumulateDigits, parseNumber } from './tokenizer.js';
 import type { TransmissionLineInitialConditions } from '../devices/transmission-line.js';
 
 export interface ParsedTransmissionLine {
@@ -49,6 +49,20 @@ export function parseLossyTransmissionLine(
 /** Parse and validate the benchmark-bounded RLC LTRA model card. */
 export function parseLtraModelCard(tokens: string[], lineNumber: number): ModelParams {
   const params: Record<string, number> = {};
+  // LTRA model IF_REAL values use INPevaluate, not passive-value RKM.
+  const modelNumber = (token: string): number => {
+    const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[ed]([+-]?\d*))?(meg|mil|[tgkmunpfa])?/i.exec(token);
+    if (!match || (!match[2] && !match[3]) || !/^[a-z0-9\u0080-\uffff]*$/i.test(token.slice(match[0].length))) {
+      return parseNumber(token);
+    }
+    const [, sign, integer, fraction = '', exponent, scale] = match;
+    let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
+    const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
+    const suffix = scale?.toLowerCase();
+    if (suffix === 'mil') mantissa *= 25.4;
+    const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
+    return (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+  };
   for (const token of tokens.slice(3)) {
     if (token === '(' || token === ')') continue;
     const separator = token.indexOf('=');
@@ -70,7 +84,7 @@ export function parseLtraModelCard(tokens: string[], lineNumber: number): ModelP
     if (params[key] !== undefined) {
       throw new ParseError(`Duplicate LTRA model parameter: '${key}'`, lineNumber, tokens.join(' '));
     }
-    params[key] = parseNumber(token.slice(separator + 1));
+    params[key] = modelNumber(token.slice(separator + 1));
   }
   return { name: tokens[1], type: 'LTRA', params };
 }
@@ -88,33 +102,39 @@ export function parseTransmissionLine(
     );
   }
 
+  // TRA instance values use INPevaluate, not the tokenizer's embedded RKM form.
+  const parseValue = (text: string): number => parseNumber(
+    text.replace(/^([+-]?\d+)(meg|[tgkmunpfa])\d+[a-z]*$/i, '$1$2'),
+  );
   const params = new Map<string, number>();
   let initialConditions: TransmissionLineInitialConditions | undefined;
   for (let index = 5; index < tokens.length; index++) {
     const token = tokens[index];
     const separator = token.indexOf('=');
-    const key = separator > 0 ? token.slice(0, separator).toUpperCase() : '';
+    const spelling = separator > 0 ? token.slice(0, separator).toUpperCase() : '';
+    const key = spelling === 'ZO' ? 'Z0' : spelling;
     if (key === 'IC') {
       const values = [token.slice(separator + 1)];
       while (index + 1 < tokens.length && !tokens[index + 1].includes('=')) values.push(tokens[++index]);
-      if (initialConditions || values.length !== 4 || values.some(value => value === '')) {
-        throw new ParseError('Lossless transmission line IC requires exactly four values V1,I1,V2,I2', lineNumber, tokens.join(' '));
+      if (initialConditions || values.length > 4 || values.some(value => value === '')) {
+        throw new ParseError('Lossless transmission line IC requires one to four values V1,I1,V2,I2', lineNumber, tokens.join(' '));
       }
-      const parsed = values.map(value => parseNumber(value));
+      const parsed = values.map(value => parseValue(value));
       if (parsed.some(value => !Number.isFinite(value))) {
         throw new ParseError('Lossless transmission line IC values must be finite', lineNumber, tokens.join(' '));
       }
-      initialConditions = [parsed[0], parsed[1], parsed[2], parsed[3]];
+      initialConditions = [parsed[0], parsed[1] ?? 0, parsed[2] ?? 0, parsed[3] ?? 0];
       continue;
     }
-    if (!['Z0', 'TD', 'F', 'NL', 'REL', 'ABS'].includes(key) || params.has(key)) {
+    // ngspice-47 accepts repeated Z0/ZO assignments, with the last one winning.
+    if (!['Z0', 'TD', 'F', 'NL', 'REL', 'ABS'].includes(key) || (key !== 'Z0' && params.has(key))) {
       throw new ParseError(
-        'Unsupported lossless transmission line parameter; only Z0, TD, F, NL, IC, REL and ABS are supported',
+        'Unsupported lossless transmission line parameter; only Z0/ZO, TD, F, NL, IC, REL and ABS are supported',
         lineNumber,
         tokens.join(' '),
       );
     }
-    const value = parseNumber(token.slice(separator + 1));
+    const value = parseValue(token.slice(separator + 1));
     if (!Number.isFinite(value)) {
       throw new ParseError('Lossless transmission line parameters must be finite', lineNumber, tokens.join(' '));
     }
@@ -172,6 +192,21 @@ function isLengthKeyword(token: string, keywords: readonly string[]): boolean {
   return keywords.some(keyword => lower === keyword || lower.startsWith(`${keyword}=`));
 }
 
+// TXL/CPL instance lengths and CPL model values use INPevaluate, not RKM.
+function parseSwecNumber(token: string): number {
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[ed]([+-]?\d+))?(meg|mil|[tgkmunpfa])?/i.exec(token);
+  if (!match || (!match[2] && !match[3]) || !/^[a-z0-9\u0080-\uffff]*$/i.test(token.slice(match[0].length))) {
+    return parseNumber(token);
+  }
+  const [, sign, integer, fraction = '', exponent, scale] = match;
+  let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
+  const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
+  const suffix = scale?.toLowerCase();
+  if (suffix === 'mil') mantissa *= 25.4;
+  const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
+  return (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+}
+
 /**
  * ngspice reads an instance length as `len value` or `len=value` directly
  * after the model name and ignores anything else on the card.
@@ -189,7 +224,7 @@ function parseInstanceLength(
   if (text === undefined || text === '') {
     throw new ParseError('Transmission-line length keyword has no value', lineNumber, tokens.join(' '));
   }
-  const value = parseNumber(text);
+  const value = parseSwecNumber(text);
   if (!Number.isFinite(value)) {
     throw new ParseError(`Transmission-line length must be finite, got '${text}'`, lineNumber, tokens.join(' '));
   }
@@ -305,7 +340,7 @@ export function parseCplModelCard(tokens: string[], lineNumber: number): ModelPa
 
 function parseCplNumber(text: string, lineNumber: number, tokens: string[]): number {
   try {
-    return parseNumber(text);
+    return parseSwecNumber(text);
   } catch {
     throw new ParseError(`Invalid CPL model value: '${text}'`, lineNumber, tokens.join(' '));
   }

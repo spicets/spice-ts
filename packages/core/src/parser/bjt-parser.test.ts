@@ -74,18 +74,18 @@ describe('BJT Q-card parser', () => {
     `).compile()).toThrow("BJT 'Q1' references unknown model 'missing'");
   });
 
-  it('exposes the next unsupported model fields after classic Q-card parsing', () => {
+  it('accepts split saturation fields after classic Q-card parsing', () => {
     expect(() => parse(`classic OFF form
       Q1 c b e QSTD OFF
       .model QSTD NPN(BF=50 VAF=50 IBE=1f)
       .op
-    `).compile()).toThrow("Unsupported bounded BJT model parameter: 'IBE'");
+    `).compile()).not.toThrow();
 
     expect(() => parse(`classic substrate form
       Q1 c b e substrate QMOD
       .model QMOD NPN(BF=100 VAF=50 IBC=1f)
       .op
-    `).compile()).toThrow("Unsupported bounded BJT model parameter: 'IBC'");
+    `).compile()).not.toThrow();
   });
 
   it.each([
@@ -155,11 +155,9 @@ describe('BJT Q-card parser', () => {
     expect((error as Error).message).toContain(`Invalid BJT instance parameter value: '${keyword}=1e3k'`);
   });
 
-  // Instance AREA/M is exactly the model with IS/ISE/IKF scaled and RB/RC/RE
-  // divided by AREA*M once AREAB=1: bjttemp.c BCtSatCur = tSatCur*AREAB, and
-  // AREAB defaults to AREA (IS*AREA^2*M, #641). ngspice-47 .op on the AREAB=1
-  // instance deck: v(2)=7.217898051124e-01, v(3)=4.308499040406e+00.
-  it('scales a Gummel-Poon instance by AREA*M exactly like the equivalent scaled model', async () => {
+  // AREA*M scales device parameters, but ngspice also scales junction gmin by M,
+  // so a scaled model at M=1 is not exactly equivalent to the instance at M=2.
+  it('matches ngspice for AREA*M and a separately scaled model', async () => {
     const model = 'BF=100 IS=1e-15 VAF=50 IKF=10m ISE=1e-14 NE=1.5 RB=20 RC=5 RE=2';
     const scaled = 'BF=100 IS=6e-15 VAF=50 IKF=60m ISE=6e-14 NE=1.5 RB=3.3333333333333335 RC=0.8333333333333334 RE=0.3333333333333333';
     const deck = (card: string, params: string) => `area scaling
@@ -173,11 +171,11 @@ describe('BJT Q-card parser', () => {
       .end`;
     const instance = await simulate(deck('Q1 3 2 0 QMOD AREA=3 AREAB=1 M=2', model));
     const reference = await simulate(deck('Q1 3 2 0 QMOD', scaled));
-    for (const node of ['2', '3']) {
-      expect(instance.dc!.voltage(node)).toBeCloseTo(reference.dc!.voltage(node), 12);
-    }
-    expect(instance.dc!.voltage('2')).toBeCloseTo(7.217898051124e-01, 8);
-    expect(instance.dc!.voltage('3')).toBeCloseTo(4.308499040406e+00, 7);
+    // Independent ngspice-47 operating points for each deck (M differs).
+    expect(instance.dc!.voltage('2')).toBeCloseTo(7.217898051124116e-1, 8);
+    expect(instance.dc!.voltage('3')).toBeCloseTo(4.308499040406050, 7);
+    expect(reference.dc!.voltage('2')).toBeCloseTo(7.217898051576445e-1, 8);
+    expect(reference.dc!.voltage('3')).toBeCloseTo(4.308499060538862, 7);
   });
 
   it('matches ngspice-47 for a VBIC card with area= and m= (#490)', async () => {

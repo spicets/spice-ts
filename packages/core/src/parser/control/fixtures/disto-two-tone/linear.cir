@@ -1,0 +1,18 @@
+Self-authored linear RLC mixer, MIT
+V1 in 0 DC 0 DISTOF1 0.01 DISTOF2 0.01
+R1 in x 1k
+L1 x out 1m
+C1 out 0 2n
+R2 out 0 10k
+.control
+set numdgt=16
+disto dec 2 1k 10k 0.9
+setplot
+print frequency v(out) i(v1)
+setplot previous
+print frequency v(out) i(v1)
+setplot previous
+print frequency v(out) i(v1)
+quit
+.endc
+.end

@@ -872,6 +872,25 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
     }
     return im ? complexVector('result', re, im, arg.scale) : realVector('result', re, arg.scale);
   }
+  if (node.name === 'm3avg') {
+    // ngspice-47 cmath2.c cx_m3avg (BSD-3-Clause): weighted interior, unchanged endpoints.
+    // Its complex first imaginary component is zero except for length one,
+    // where the final endpoint assignment overwrites it.
+    // https://github.com/ngspice/ngspice/blob/ngspice-47/src/maths/cmaths/cmath2.c#L370-L418
+    const length = arg.re.length;
+    if (!length) throw new ExpressionError('m3avg() needs at least one element');
+    const smooth = (input: Float64Array): Float64Array => {
+      const output = Float64Array.from(input);
+      for (let i = 1; i < length - 1; i++) output[i] = (input[i - 1] + input[i + 1]) / 4 + input[i] / 2;
+      return output;
+    };
+    const re = smooth(arg.re);
+    const im = arg.im && smooth(arg.im);
+    if (im && length > 1) im[0] = 0;
+    const result = im ? complexVector('result', re, im, arg.scale) : realVector('result', re, arg.scale);
+    if (arg.dims) result.dims = [...arg.dims];
+    return result;
+  }
   if (node.name === 'avg' || node.name === 'stddev') return vectorStatistic(node.name, arg);
   if (node.name === 'cph' || node.name === 'cphase' || node.name === 'unwrap') {
     return continuousPhase(arg, node.name === 'unwrap', env.degrees());
@@ -935,6 +954,31 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
       return combine(arg, arg, value => multiply(I, value), true);
     case 'length':
       return scalar(arg.re.length);
+    case 'pos':
+      return realElementwise(arg, Array.from(arg.re, value => value > 0 ? 1 : 0));
+    case 'vecd': {
+      // ngspice-47 cmath2.c cx_d: endpoints use adjacent differences,
+      // interior points use the difference between their two neighbours.
+      // The reference reads out of bounds for singletons, so reject them.
+      const length = arg.re.length;
+      if (length < 2) throw new ExpressionError('vecd() needs at least two elements');
+      const difference = (values: Float64Array): Float64Array =>
+        Float64Array.from(values, (_, i) => values[Math.min(i + 1, length - 1)] - values[Math.max(i - 1, 0)]);
+      const re = difference(arg.re);
+      const im = arg.im && difference(arg.im);
+      const result = im ? complexVector('result', re, im, arg.scale) : realVector('result', re, arg.scale);
+      if (arg.dims) result.dims = [...arg.dims];
+      return result;
+    }
+    case 'cvector': {
+      // ngspice-47 cx_cvector uses the magnitude of the first element.
+      const value = Math.hypot(arg.re[0], arg.im?.[0] ?? 0);
+      if (!Number.isFinite(value) || value >= 2147483648) throw new ExpressionError('cvector() needs a finite length');
+      const length = Math.max(1, Math.trunc(value));
+      const result = complexVector('result', Float64Array.from({ length }, (_, i) => i), new Float64Array(length));
+      if (arg.dims && arg.dims.reduce((product, dim) => product * dim, 1) === length) result.dims = [...arg.dims];
+      return result;
+    }
     case 'vector':
       return realVector('result', Array.from({ length: count(arg, 'vector') }, (_, index) => index));
     case 'unitvec':
@@ -963,12 +1007,16 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
     case 'vecmin': {
       const values = arg.im ? magnitudes(arg) : arg.re;
       if (values.length === 0) throw new ExpressionError(`${node.name}() of an empty vector`);
-      return scalar(node.name === 'vecmax' ? Math.max(...values) : Math.min(...values));
+      return scalar(node.name === 'vecmax'
+        ? values.reduce((result, value) => Math.max(result, value), -Infinity)
+        : values.reduce((result, value) => Math.min(result, value), Infinity));
     }
     case 'norm': {
-      const largest = Math.max(...magnitudes(arg));
+      const largest = magnitudes(arg).reduce((result, value) => Math.max(result, value), -Infinity);
       if (largest === 0) throw new ExpressionError('norm() of a zero vector');
-      return binary('/', arg, scalar(largest));
+      // Preserve the existing empty and nonfinite behavior of complex division.
+      if (!Number.isFinite(largest) || arg.re.length === 0) return binary('/', arg, scalar(largest));
+      return combine(arg, scalar(largest), a => ({ re: a.re / largest, im: a.im / largest }));
     }
     case 'floor': return mapComplex(arg, value => ({ re: Math.floor(value.re), im: Math.floor(value.im) }));
     case 'ceil': return mapComplex(arg, value => ({ re: Math.ceil(value.re), im: Math.ceil(value.im) }));

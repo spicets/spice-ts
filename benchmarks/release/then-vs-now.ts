@@ -12,6 +12,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { cpus, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
 import { deserialize, serialize } from 'node:v8';
 import { compareExecutions } from '../aggregate-report.js';
 import { runNativeNgspice, runNativeSpiceTs, type ClassicCircuit, type EngineExecution } from '../corpus/classic/report.js';
@@ -21,6 +22,7 @@ const script = fileURLToPath(import.meta.url);
 const root = resolve(dirname(script), '../..');
 export const CORPORA = ['ngspice', 'classic', 'xyce', 'corpus-d', 'corpus-e'];
 export const POLICY = { absoluteMax: 1e-6, relativeMax: 0.01, minimumGridCoverage: 0.95 };
+export const SCALING_SIZES = [10, 100, 1000, 10000, 50000];
 const hash = (value: Buffer | string) => createHash('sha256').update(value).digest('hex');
 const flag = (name: string) => { const i = process.argv.indexOf(name); return i < 0 ? undefined : process.argv[i + 1]; };
 export function median(values: number[]): number | null {
@@ -52,10 +54,14 @@ export function summarize(execution: EngineExecution, reference: EngineExecution
 }
 
 type Engine = 'baseline' | 'candidate' | 'ngspice';
-interface Job { input: Buffer; circuit: ClassicCircuit; engine: Engine; coreModule?: string }
-interface Receipt { execution: EngineExecution; runtimeMs: number; wallMs?: number }
-type Summary = ReturnType<typeof summarize> & { runtimeMs: number };
-interface ReferenceSummary { status: EngineExecution['status']; error?: string; runtimeMs: number }
+export function roundOrder(round: number): Engine[] {
+  return round % 2 ? ['ngspice', 'candidate', 'baseline'] : ['baseline', 'candidate', 'ngspice'];
+}
+interface Job { input: Buffer; circuit: ClassicCircuit; engine: Engine; coreModule?: string; phases?: boolean }
+interface Phases { importMs: number; parseMs: number; simulateMs: number; mapMs: number }
+interface Receipt { execution: EngineExecution; runtimeMs: number; wallMs: number; phases?: Phases }
+type Summary = ReturnType<typeof summarize> & { runtimeMs: number; wallMs: number };
+interface ReferenceSummary { status: EngineExecution['status']; error?: string; runtimeMs: number; wallMs: number }
 interface Runs { baseline: Summary; candidate: Summary; ngspice: ReferenceSummary }
 interface Row extends Runs { name: string; sha256: string }
 interface ScalingSample extends Runs { repeat: number; order: Engine[] }
@@ -77,14 +83,17 @@ export function renderHeadline(report: Report): string {
     };
     lines.push(`| Worst matched-point absolute max (${unit}) | ${worst('baseline')} | ${worst('candidate')} | — |`);
   }
-  lines.push('', '| Scaling workload (requested nodes) | baseline median ms | candidate median ms | ngspice median ms | baseline / candidate | ngspice / candidate |', '|---|---:|---:|---:|---:|---:|');
+  lines.push('', '| Scaling workload (requested nodes) | baseline median wallMs | candidate median wallMs | ngspice median wallMs | baseline / candidate | ngspice / candidate | baseline median runtimeMs | candidate median runtimeMs | ngspice median runtimeMs |', '|---|---:|---:|---:|---:|---:|---:|---:|---:|');
   for (const row of report.scaling) {
-    const value = (engine: Engine) => row.samples.length === 3 && row.samples.every(sample => sample[engine].status === 'success')
-      ? median(row.samples.map(sample => sample[engine].runtimeMs)) : null;
+    const value = (engine: Engine, metric: 'wallMs' | 'runtimeMs' = 'wallMs') => {
+      if (row.samples.length !== (report.environment.rounds ?? 3) || row.samples.some(sample => sample[engine].status !== 'success')) return 'failed/timeout';
+      if (row.samples.some(sample => !Number.isFinite(sample[engine][metric]))) return 'unavailable';
+      return median(row.samples.map(sample => sample[engine][metric]));
+    };
     const a = value('baseline'), b = value('candidate'), n = value('ngspice');
-    const format = (value: number | null) => value === null ? 'failed/timeout' : value.toFixed(2);
-    const ratio = (left: number | null, right: number | null) => left === null || right === null ? '—' : `${(left / right).toFixed(2)}×`;
-    lines.push(`| ${row.name} | ${format(a)} | ${format(b)} | ${format(n)} | ${ratio(a, b)} | ${ratio(n, b)} |`);
+    const format = (value: number | string | null) => typeof value === 'number' ? value.toFixed(2) : value ?? 'unavailable';
+    const ratio = (left: number | string | null, right: number | string | null) => typeof left !== 'number' || typeof right !== 'number' ? '—' : `${(left / right).toFixed(2)}×`;
+    lines.push(`| ${row.name} | ${format(a)} | ${format(b)} | ${format(n)} | ${ratio(a, b)} | ${ratio(n, b)} | ${format(value('baseline', 'runtimeMs'))} | ${format(value('candidate', 'runtimeMs'))} | ${format(value('ngspice', 'runtimeMs'))} |`);
   }
   lines.push('', 'Ratios >1 favour the candidate. Timings are not correctness wins. Failed/timeout cells have no speed ratio.');
   return lines.join('\n') + '\n';
@@ -99,18 +108,52 @@ async function worker(inputPath: string, outputPath: string) {
   writeFileSync(outputPath, serialize({ execution, runtimeMs: performance.now() - started }));
 }
 
-function bounded(job: Job, directory: string, timeoutMs: number): Receipt {
+export function workerArguments(engine: Engine, input: string, output: string, adapter: string): string[] {
+  return engine === 'ngspice'
+    ? [...process.execArgv, script, '--worker', input, '--result', output]
+    : [resolve(root, 'benchmarks/release/release-worker.mjs'), input, output, adapter];
+}
+
+// Compile the existing typed adapter once, outside the measured child process.
+export function prepareAdapter(directory: string): string {
+  const require = createRequire(import.meta.url);
+  const tsxRequire = createRequire(require.resolve('tsx/package.json'));
+  const esbuild: { buildSync(options: Record<string, unknown>): void } = tsxRequire('esbuild');
+  const outfile = join(directory, 'release-adapter.mjs');
+  esbuild.buildSync({ entryPoints: [resolve(root, 'benchmarks/corpus/classic/report.ts')],
+    outfile, bundle: true, platform: 'node', format: 'esm', logLevel: 'silent' });
+  return outfile;
+}
+
+export function bounded(job: Job, directory: string, timeoutMs: number, adapter: string, loader?: string): Receipt {
   const inputPath = join(directory, 'job.v8');
   const outputPath = join(directory, 'result.v8');
   writeFileSync(inputPath, serialize(job));
   rmSync(outputPath, { force: true });
   const start = performance.now();
-  const result = spawnSync(process.execPath, [...process.execArgv, script, '--worker', inputPath, '--result', outputPath], {
+  const args = workerArguments(job.engine, inputPath, outputPath, adapter);
+  const result = spawnSync(process.execPath, loader ? ['--import', loader, ...args] : args, {
     cwd: root, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 1024 * 1024,
     env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=4096' },
   });
   const wallMs = performance.now() - start;
-  if (result.status === 0 && !result.error) return { ...deserialize(readFileSync(outputPath)), wallMs };
+  if (result.status === 0 && !result.error) {
+    try {
+      const receipt = deserialize(readFileSync(outputPath));
+      if (!receipt || !Number.isFinite(receipt.runtimeMs) || receipt.runtimeMs < 0 || !receipt.execution
+        || !['success', 'failed', 'unsupported'].includes(receipt.execution.status)
+        || !['converged', 'failed', 'not-run'].includes(receipt.execution.convergence)
+        || !Array.isArray(receipt.execution.analyses)) throw new Error('invalid worker receipt');
+      if (job.phases && (!receipt.phases || ['importMs', 'parseMs', 'simulateMs', 'mapMs'].some(key =>
+        !Number.isFinite(receipt.phases[key]) || receipt.phases[key] < 0))) {
+        throw new Error(`invalid phase receipt${receipt.execution.error ? `: ${receipt.execution.error}` : ''}`);
+      }
+      return { ...receipt, wallMs };
+    } catch (error) {
+      return { runtimeMs: wallMs, wallMs, execution: { status: 'failed', convergence: 'failed', analyses: [],
+        error: `invalid worker receipt: ${error instanceof Error ? error.message : String(error)}` } };
+    }
+  }
   return { runtimeMs: wallMs, wallMs, execution: { status: 'failed', convergence: 'failed', analyses: [],
     error: result.error?.message ?? `child exit=${result.status} signal=${result.signal}: ${result.stderr.slice(-1000)}` } };
 }
@@ -121,12 +164,17 @@ async function main() {
   if (!baseline || !output) throw new Error('--baseline <installed core entry> and --output <directory> are required');
   const timeoutMs = Number(flag('--timeout-ms') ?? 120000);
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1000) throw new Error('invalid --timeout-ms');
+  const roundsArgument = flag('--rounds');
+  if (process.argv.includes('--rounds') && roundsArgument === undefined) throw new Error('invalid --rounds');
+  const rounds = Number(roundsArgument ?? 7);
+  if (!Number.isInteger(rounds) || rounds < 1) throw new Error('invalid --rounds');
   const baselineEntry = resolve(baseline);
   const baselinePackage = JSON.parse(readFileSync(resolve(dirname(baselineEntry), '../package.json'), 'utf8'));
   if (baselinePackage.name !== '@spice-ts/core') throw new Error('baseline must be an installed @spice-ts/core package');
   const modules = { baseline: pathToFileURL(baselineEntry).href, candidate: pathToFileURL(resolve(root, 'packages/core/dist/index.js')).href };
   mkdirSync(resolve(output), { recursive: true });
   const directory = mkdtempSync(join(tmpdir(), 'release-compare-'));
+  const adapter = prepareAdapter(directory);
   const fixtures: Array<{ name: string; circuit: ClassicCircuit; input: Buffer }> = [];
   for (const corpus of CORPORA) {
     const manifest = JSON.parse(readFileSync(resolve(root, `benchmarks/corpus/${corpus}/manifest.json`), 'utf8'));
@@ -145,7 +193,7 @@ async function main() {
     candidateEntrySha256: hash(readFileSync(resolve(root, 'packages/core/dist/index.js'))),
     sourcesSha256: hash(readFileSync(resolve(root, 'benchmarks/SOURCES.md'))),
     ngspice: spawnSync('ngspice', ['--version'], { encoding: 'utf8' }).stdout.trim(),
-    generatedAt: new Date().toISOString(), timeoutMs, policy: POLICY,
+    generatedAt: new Date().toISOString(), timeoutMs, rounds, policy: POLICY,
   };
   const rows: Row[] = [];
   const scaling: ScalingRow[] = [];
@@ -154,31 +202,30 @@ async function main() {
     for (const [index, fixture] of fixtures.entries()) {
       const runs = {} as Record<Engine, Receipt>;
       const order: Engine[] = index % 2 ? ['candidate', 'baseline', 'ngspice'] : ['baseline', 'candidate', 'ngspice'];
-      for (const engine of order) runs[engine] = bounded({ ...fixture, engine, coreModule: engine === 'ngspice' ? undefined : modules[engine] }, directory, timeoutMs);
+      for (const engine of order) runs[engine] = bounded({ ...fixture, engine, coreModule: engine === 'ngspice' ? undefined : modules[engine] }, directory, timeoutMs, adapter);
       rows.push({ name: fixture.name, sha256: hash(fixture.input),
-        baseline: { ...summarize(runs.baseline.execution, runs.ngspice.execution), runtimeMs: runs.baseline.runtimeMs },
-        candidate: { ...summarize(runs.candidate.execution, runs.ngspice.execution), runtimeMs: runs.candidate.runtimeMs },
-        ngspice: { status: runs.ngspice.execution.status, error: runs.ngspice.execution.error, runtimeMs: runs.ngspice.runtimeMs } });
+        baseline: { ...summarize(runs.baseline.execution, runs.ngspice.execution), runtimeMs: runs.baseline.runtimeMs, wallMs: runs.baseline.wallMs },
+        candidate: { ...summarize(runs.candidate.execution, runs.ngspice.execution), runtimeMs: runs.candidate.runtimeMs, wallMs: runs.candidate.wallMs },
+        ngspice: { status: runs.ngspice.execution.status, error: runs.ngspice.execution.error, runtimeMs: runs.ngspice.runtimeMs, wallMs: runs.ngspice.wallMs } });
       checkpoint();
       console.log(`fixture ${index + 1}/100 ${fixture.name}: ${runs.baseline.execution.status}/${runs.candidate.execution.status}/${runs.ngspice.execution.status}`);
     }
-    for (const circuitName of M2_CIRCUITS) for (const nodes of [1000, 10000, 50000]) {
+    for (const circuitName of M2_CIRCUITS) for (const nodes of SCALING_SIZES) {
       const generated = m2Netlist(circuitName, nodes);
       // All engines get the same save directive, bounding raw-file IO to the measured probe.
       const input = Buffer.from(generated.netlist.replace(/\.end\s*$/, `.save v(${generated.probe})\n.end\n`));
       const circuit = { id: `${circuitName}-${nodes}`, localPath: `${circuitName}-${nodes}.cir`, analyses: [circuitName === 'resistor-mesh-op' ? 'op' : 'tran'] } as ClassicCircuit;
       const samples: ScalingSample[] = [];
-      for (let repeat = 0; repeat < 3; repeat++) {
-        const engines: Engine[] = ['baseline', 'candidate', 'ngspice'];
-        const order = [...engines.slice(repeat), ...engines.slice(0, repeat)];
+      for (let repeat = 0; repeat < rounds; repeat++) {
+        const order = roundOrder(repeat);
         const runs = {} as Record<Engine, Receipt>;
         for (const engine of order) {
-          runs[engine] = bounded({ input, circuit, engine, coreModule: engine === 'ngspice' ? undefined : modules[engine] }, directory, timeoutMs);
+          runs[engine] = bounded({ input, circuit, engine, coreModule: engine === 'ngspice' ? undefined : modules[engine] }, directory, timeoutMs, adapter);
           console.log(`scaling ${circuit.id} repeat=${repeat + 1} ${engine}: ${runs[engine].execution.status} ${runs[engine].runtimeMs.toFixed(1)}ms`);
         }
-        samples.push({ repeat, order, baseline: { ...summarize(runs.baseline.execution, runs.ngspice.execution), runtimeMs: runs.baseline.runtimeMs },
-          candidate: { ...summarize(runs.candidate.execution, runs.ngspice.execution), runtimeMs: runs.candidate.runtimeMs },
-          ngspice: { status: runs.ngspice.execution.status, error: runs.ngspice.execution.error, runtimeMs: runs.ngspice.runtimeMs } });
+        samples.push({ repeat, order, baseline: { ...summarize(runs.baseline.execution, runs.ngspice.execution), runtimeMs: runs.baseline.runtimeMs, wallMs: runs.baseline.wallMs },
+          candidate: { ...summarize(runs.candidate.execution, runs.ngspice.execution), runtimeMs: runs.candidate.runtimeMs, wallMs: runs.candidate.wallMs },
+          ngspice: { status: runs.ngspice.execution.status, error: runs.ngspice.execution.error, runtimeMs: runs.ngspice.runtimeMs, wallMs: runs.ngspice.wallMs } });
         scaling.splice(scaling.findIndex(row => row.name === circuit.id) < 0 ? scaling.length : scaling.findIndex(row => row.name === circuit.id), 1,
           { name: circuit.id, requestedNodes: nodes, actualNodes: generated.actualNodes, sha256: hash(input), samples: [...samples] });
         checkpoint();

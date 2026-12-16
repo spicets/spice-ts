@@ -45,6 +45,7 @@ export interface ParityCorpus {
   gapIssues: Record<string, string>;
   followUpIssues: ReadonlyArray<{ url: string; scope: string }>;
   gapBucket: (error: string | undefined, status: EngineStatus) => string | undefined;
+  stageInput?: (input: Buffer) => Buffer;
 }
 
 export interface CorpusHReport {
@@ -56,8 +57,8 @@ export interface CorpusHReport {
   environment: { platform: string; release: string; arch: string; cpu: string };
   commands: { generate: string; verify: string; ngspice: string; spiceTs: string };
   policy: {
-    input: 'byte-identical fixture for both engines';
-    fixtureAdaptation: 'none';
+    input: string;
+    fixtureAdaptation: string;
     perCircuitToleranceTuning: false;
     matchThreshold: number;
     matchRule: string;
@@ -384,7 +385,7 @@ export function parityReport(corpus: ParityCorpus) {
     const manifest = JSON.parse(await readFile(MANIFEST_PATH, 'utf8')) as CorpusHManifest;
     const circuit = manifest.circuits.find(candidate => candidate.id === process.argv[3]);
     if (!circuit) throw new Error(`unknown fixture ${process.argv[3]}`);
-    const result = await runFixture(asRunnerCircuit(circuit));
+    const result = await runFixture(asRunnerCircuit(circuit), undefined, { stageInput: corpus.stageInput });
     result.gapBucket = corpus.gapBucket(result.spiceTs.firstErrorLine, result.spiceTs.status) ?? null;
     process.stdout.write(`${JSON.stringify(result)}\n`);
   }

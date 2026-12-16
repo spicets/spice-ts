@@ -1,5 +1,5 @@
 import { ParseError } from '../errors.js';
-import { parseInstanceParams } from './waveform-parser.js';
+import { parseMOSInstanceParams } from './mos-instance-parser.js';
 
 export interface ParsedZInstance {
   nodes: [string, string, string];
@@ -23,7 +23,7 @@ export function parseZInstance(
   if (tokens.length < 5) {
     throw new ParseError('Z-card requires drain, gate, source, and model', lineNumber, context);
   }
-  const params = parseInstanceParams(tokens, 5);
+  const params = parseMOSInstanceParams(tokens, 5);
   for (const name of Object.keys(params)) {
     if (!Z_INSTANCE_PARAMETERS.has(name)) {
       throw new ParseError(`Unsupported Z-card instance parameter: '${name}'`, lineNumber, context);

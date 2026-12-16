@@ -2753,6 +2753,15 @@ Preserves ngspice's non-derivative tanh partials and its unlimited smoothed-knee
 discontinuities. No upstream circuit deck is copied. Before implementation,
 spice-ts rejected both fixtures as unsupported; no baseline waveform exists.
 
+## Control m3avg (#2621)
+
+The `packages/core/src/parser/control/fixtures/m3avg-{real,complex,transient}.cir`
+netlists are original spice-ts fixtures, MIT licensed. Their test references were
+printed by `ngspice -b` using ngspice-47 and `numdgt=15`. The weighting and complex
+endpoint behavior follow BSD-3-Clause ngspice-47
+[`cx_m3avg`](https://github.com/ngspice/ngspice/blob/ngspice-47/src/maths/cmaths/cmath2.c#L370-L418).
+No third-party circuit deck is copied.
+
 ## Control random vectors (#1597)
 
 `packages/core/src/parser/control/fixtures/random-1597.cir` is an original MIT
@@ -3016,7 +3025,7 @@ ngspice-47 baseline: 3 matched (one DC, two transient), 0 mismatch, 0 not-compar
 
 13 verbatim Xyce_Regression decks, statically selected before either engine ran. Source repository https://github.com/Xyce/Xyce_Regression, pinned commit **7bb7e98f0ed3a81a7d1cf1d10b68592107ed40b2** for every row below. Repository-wide **GPL-3.0-or-later** grant and full GPL text retained under [corpus-r/licenses/xyce](corpus/corpus-r/licenses/xyce/). Independent benchmark data, not simulator package code; no vendor libraries.
 
-Seven transient decks, five DC device sweeps and one noise deck. Selected by device/analysis family, novelty and include closure, not engine success. Intentional invalid-input regressions and Xyce dialect rejections remain published. Both engines receive identical original bytes; no tolerance, metric or runner changes. Waveform comparisons do not certify ignored model parameters, printed operators or diagnostics. No AC/TF coverage or speed claim.
+Seven transient decks, five DC device sweeps and one noise deck. Selected by device/analysis family, novelty and include closure, not engine success. Intentional invalid-input regressions and Xyce dialect rejections remain published. Both engines receive the same staged execution bytes with an explicit fixture seed preserved or seed=1 inserted; committed fixtures stay unchanged. No tolerance or metric changes. Waveform comparisons do not certify ignored model parameters, printed operators or diagnostics. No AC/TF coverage or speed claim.
 
 | ID | Upstream path at pinned commit above | Licence |
 |---|---|---|
@@ -3147,3 +3156,18 @@ deck bytes. See the fixture README for commands, fixed tolerances and errors.
 - Semantic reference: ngspice-47 [`dionoise.c`](https://github.com/ngspice/ngspice/blob/ngspice-47/src/spicelib/devices/dio/dionoise.c), BSD-style ngspice licence.
 - Regenerate with `spice-heavy python3 packages/core/src/analysis/diode-series-noise-fixtures/generate.py` using ngspice-47. Identical decks cover RS=10/100 ohms, two biases, 27/77 C, AREA=1/2, M=1/3 and three frequencies. Noise PSD relative error is bounded by 1%, with a 1e-36 V²/Hz absolute denominator floor.
 - Before: rejected all folded finite-RS cases. After: maximum/RMS relative PSD error for total output/input and integrated totals 7.0398e-5/1.8664e-5; isolated series/junction/shot/flicker 2.7931e-5/6.3603e-6. No speed claim.
+
+## Semiconductor differential noise (#2618)
+
+- Original project-authored BJT and MOS1 decks in `packages/core/src/analysis/noise-semiconductor-differential.test.ts`, MIT under the repository licence, https://github.com/spicets/spice-ts. No third-party decks copied. Exact bytes, hashes, reproduction and losses are in [semiconductor-differential-noise.md](semiconductor-differential-noise.md).
+
+## Generic control-vector functions (#2624)
+
+- Original MIT-authored identical decks `packages/core/src/parser/control/fixtures/vector-builtins-{parity,boundaries}.cir`; reference `ngspice -b <deck>`, ngspice-47, `numdgt=15`. Tests pin printed components and dimensions.
+- Semantic sources: ngspice-47 [`parse.c`](https://github.com/ngspice/ngspice/blob/ngspice-47/src/frontend/parse.c), [`cmath1.c`](https://github.com/ngspice/ngspice/blob/ngspice-47/src/maths/cmaths/cmath1.c), [`cmath2.c`](https://github.com/ngspice/ngspice/blob/ngspice-47/src/maths/cmaths/cmath2.c), BSD-3-Clause.
+- Singleton `vecd` is deliberately rejected: ngspice-47 reads outside the input array and its result is undefined. No speed claim.
+
+## XS PULSE phase (#2741)
+
+- Self-authored ideal V/I source and one-ohm load decks are generated in `packages/core/src/parser/pulse-xs-2741.test.ts`, MIT under the repository licence. No third-party netlists are copied.
+- Reference is ngspice-47, BSD-3-Clause: [`vsrcload.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/vsrc/vsrcload.c), [`isrcload.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/isrc/isrcload.c), and [`vsrcacct.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/vsrc/vsrcacct.c). Decks are identical; native XS is set in `.spiceinit`, not by a netlist `.options` card, and spice-ts is configured separately. These are correctness probes, not speed or hardware claims.

@@ -73,6 +73,9 @@ import { DEFAULT_OPTIONS, GROUND_NODE } from './types.js';
 import { evaluateExpression } from './parser/expression.js';
 import { bindParameterRandom, parameterRandom } from './parser/statistical-functions.js';
 import { parseNumber, tokenizeLine, tokenizeNetlist } from './parser/tokenizer.js';
+// Reuse the native INPevaluate reader for controlled-source gains; it ignores
+// digits after the scale suffix rather than treating them as embedded RKM.
+import { parseMOSInstanceParams } from './parser/mos-instance-parser.js';
 import { formatNumber } from './netlist-number.js';
 import { evaluateSubcircuitParams } from './subcircuit-params.js';
 import { behavioralCardAsBSource, formatNumber as formatNumparamNumber, selectSubcircuitConditionals, substituteExpressions, toParseError } from './parser/preprocessor.js';
@@ -80,7 +83,7 @@ import { isPspiceSwitchModel, translatePspiceSwitchModel } from './parser/pspice
 import { parseModelCard } from './parser/model-parser.js';
 import { assertDeviceModelType, normalizeModelType } from './parser/model-type.js';
 import {
-  extractRFPort, extractSourceMultiplier, hasSourceMultiplier, parseSourceWaveform, parseInstanceParams,
+  extractRFPort, extractSourceMultiplier, hasSourceMultiplier, parseSourceWaveform,
   transientNoiseWaveform, transientRandomWaveform, VOLTAGE_SOURCE_MULTIPLIER_ERROR,
 } from './parser/waveform-parser.js';
 import { invalidPassiveInstanceLine, parsePassiveElement } from './parser/passive-parser.js';
@@ -198,6 +201,8 @@ interface DeviceDescriptor {
   modelName?: string;
   /** Resolved junction card for the two branches of an RSW diode. */
   diodeModelParams?: Record<string, number>;
+  /** Resolved user-supplied series parameters before diode expansion. */
+  diodeSeriesResistanceParams?: Readonly<{ RS?: number; RSW?: number }>;
   /** RSW keeps the bottom RS explicit, including charge-free junctions. */
   diodeForcePrimeNode?: boolean;
   /** NS-absent RSW current is evaluated at the bottom prime node (ngspice-47). */
@@ -2432,6 +2437,12 @@ export class Circuit {
       return { type: 'dc', value: 0, ...distortion };
     };
 
+    const sourceWaveform = (wf: typeof expandedDescriptors[number]['waveform']): SourceWaveform => {
+      const source = resolveWaveform(wf);
+      if (source.type !== 'pulse' || !this._simulationOptions.ngbehavior?.flags.xs || source.pulses === undefined) return source;
+      const { pulses, ...rest } = source;
+      return { ...rest, phase: pulses };
+    };
     const devices: DeviceModel[] = [];
     // Element names fold case as in ngspice: K, F/H, W and i() references (#754).
     const deviceMap = new CaseInsensitiveMap<DeviceModel>();
@@ -2472,13 +2483,13 @@ export class Circuit {
           const bi = branchIndex++;
           branchNames.push(desc.name);
           devices.push(new VoltageSource(
-            desc.name, nodeIndices, bi, resolveWaveform(desc.waveform), desc.port, noiseContext,
+            desc.name, nodeIndices, bi, sourceWaveform(desc.waveform), desc.port, noiseContext,
           ));
           break;
         }
         case 'I':
           devices.push(new CurrentSource(
-            desc.name, nodeIndices, resolveWaveform(desc.waveform), noiseContext, desc.multiplier,
+            desc.name, nodeIndices, sourceWaveform(desc.waveform), noiseContext, desc.multiplier,
           ));
           break;
         case 'C': {
@@ -2590,6 +2601,7 @@ export class Circuit {
             hasExpandedSeriesResistance,
             instanceParams,
             desc.diodeCurrentControlNode === undefined ? undefined : resolveNode(desc.diodeCurrentControlNode),
+            desc.diodeSeriesResistanceParams,
           ));
           break;
         }
@@ -3116,6 +3128,10 @@ export class Circuit {
         const model = desc.modelName ? this._models.get(desc.modelName) : undefined;
         const modelParams = desc.diodeModelParams ?? model?.params;
         const seriesResistance = desc.params?.RS ?? modelParams?.RS;
+        const diodeSeriesResistanceParams = desc.diodeSeriesResistanceParams ?? {
+          ...(seriesResistance === undefined ? {} : { RS: seriesResistance }),
+          ...(modelParams?.RSW === undefined ? {} : { RSW: modelParams.RSW }),
+        };
         const junctionCapacitance = modelParams ? diodeZeroBiasCapacitance(desc.name, modelParams) : undefined;
         const sidewallCapacitance = modelParams?.CJSW ?? modelParams?.CJP;
         const effectiveArea = (desc.params?.AREA ?? 1) * (desc.params?.M ?? 1);
@@ -3129,7 +3145,7 @@ export class Circuit {
           const [anode, cathode] = desc.nodes;
           const junction = internalNodeName(desc.name, 'rsw');
           const bottom = {
-            ...desc, diodeForcePrimeNode: true,
+            ...desc, diodeSeriesResistanceParams, diodeForcePrimeNode: true,
             diodeModelParams: { ...common, JSW: 0, CJSW: 0 },
           };
           // diosetup.c/diotemp.c: RSW/(PJ*M), with the same TRS law as RS.
@@ -3145,7 +3161,7 @@ export class Circuit {
               },
             });
             result.push({
-              ...desc, name: `${desc.name}.SW`, nodes: [junction, cathode],
+              ...desc, diodeSeriesResistanceParams, name: `${desc.name}.SW`, nodes: [junction, cathode],
               params: { ...desc.params, RS: 0 },
               diodeCurrentControlNode: card.NS === undefined
                 ? (isPositiveFinite(seriesResistance) ? internalNodeName(desc.name, 'rs') : anode)
@@ -3188,11 +3204,12 @@ export class Circuit {
           });
           result.push({
             ...desc,
+            diodeSeriesResistanceParams,
             nodes: [junction, cathode],
             params: { ...desc.params, RS: 0 },
           });
         } else {
-          result.push(desc);
+          result.push({ ...desc, diodeSeriesResistanceParams });
         }
         continue;
       }
@@ -4128,7 +4145,7 @@ export class Circuit {
           }
           // Evaluate {expr} in instance params
           const evaluatedTokens = tokens.map(t => evalToken(t));
-          const mParams = parseInstanceParams(evaluatedTokens, instanceParamStart);
+          const mParams = parseMOSInstanceParams(evaluatedTokens, instanceParamStart);
           if (evaluatedTokens.slice(instanceParamStart).some(token => token.toUpperCase() === 'THERMAL')) {
             mParams.THERMAL = 1;
           }
@@ -4148,7 +4165,7 @@ export class Circuit {
           result.push({
             type: 'E', name: devName,
             nodes: [mapNode(fields[1]), mapNode(fields[2]), mapNode(fields[3]), mapNode(fields[4])],
-            value: parseNumber(valStr),
+            value: parseMOSInstanceParams([`gain=${valStr}`], 0).GAIN,
           });
           break;
         }
@@ -4159,7 +4176,7 @@ export class Circuit {
           result.push({
             type: 'G', name: devName,
             nodes: [mapNode(fields[1]), mapNode(fields[2]), mapNode(fields[3]), mapNode(fields[4])],
-            value: parseNumber(valStr),
+            value: parseMOSInstanceParams([`gain=${valStr}`], 0).GAIN,
           });
           break;
         }
@@ -4200,7 +4217,7 @@ export class Circuit {
             type: 'H', name: devName,
             nodes: [mapNode(fields[1]), mapNode(fields[2])],
             controlSource: `${instanceName}.${fields[3]}`,
-            value: parseNumber(valStr),
+            value: parseMOSInstanceParams([`gain=${valStr}`], 0).GAIN,
           });
           break;
         }
@@ -4212,7 +4229,7 @@ export class Circuit {
             type: 'F', name: devName,
             nodes: [mapNode(fields[1]), mapNode(fields[2])],
             controlSource: `${instanceName}.${fields[3]}`,
-            value: parseNumber(valStr),
+            value: parseMOSInstanceParams([`gain=${valStr}`], 0).GAIN,
           });
           break;
         }

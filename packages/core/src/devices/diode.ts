@@ -257,6 +257,12 @@ interface ChargeTaylorCoefficients {
 }
 
 export class Diode implements DeviceModel {
+  #seriesResistanceParams: Readonly<{ RS?: number; RSW?: number }>;
+
+  /** Resolved original RS/RSW, before compiler expansion. Absent keys were not supplied. */
+  get seriesResistanceParams(): Readonly<{ RS?: number; RSW?: number }> {
+    return this.#seriesResistanceParams;
+  }
   readonly branches: number[] = [];
   readonly isNonlinear = true;
   readonly integratesTransientCharge: boolean;
@@ -320,7 +326,12 @@ export class Diode implements DeviceModel {
     private readonly hasExternalSeriesResistance = false,
     readonly instanceParams: DiodeInstanceParams = {},
     private readonly currentControlNode?: number,
+    seriesResistanceParams?: Readonly<{ RS?: number; RSW?: number }>,
   ) {
+    this.#seriesResistanceParams = Object.freeze({ ...(seriesResistanceParams ?? {
+      ...(modelParams.RS === undefined ? {} : { RS: modelParams.RS }),
+      ...(modelParams.RSW === undefined ? {} : { RSW: modelParams.RSW }),
+    }) });
     const pspiceBreakdownLaw = modelParams.LEVEL === 2;
     const lawSpecific = LAW_SPECIFIC_UNSUPPORTED[pspiceBreakdownLaw ? 'pspice' : 'ngspice'];
     for (const field of Object.keys(modelParams)) {
@@ -517,6 +528,14 @@ export class Diode implements DeviceModel {
     this.ambientTemperature = this.instanceParams.TEMP ?? value + (this.instanceParams.DTEMP ?? 0);
     this.temperature = this.ambientTemperature;
     this.applyTemperature();
+  }
+
+  /** Reconstruct nominal model and temperature caches for one instance stamp. */
+  withSensitivityParameter(parameter: 'IS' | 'N', value: number): Diode {
+    const copy = new Diode(this.name, this.nodes, { ...this.suppliedParams, [parameter]: value },
+      this.hasExternalSeriesResistance, this.instanceParams, this.currentControlNode, this.seriesResistanceParams);
+    copy.setTemperature(this.ambientTemperature - (this.instanceParams.DTEMP ?? 0));
+    return copy;
   }
 
   /**

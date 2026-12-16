@@ -9,6 +9,7 @@ import { Diode } from './devices/diode.js';
 import { VDMOS } from './devices/vdmos.js';
 import { MOSFET } from './devices/mosfet.js';
 import { JFET } from './devices/jfet.js';
+import { BJT } from './devices/bjt.js';
 import { CurrentSource } from './devices/current-source.js';
 import { VoltageSource } from './devices/voltage-source.js';
 import { BehavioralCurrentSource, BehavioralVoltageSource } from './devices/behavioral-source.js';
@@ -24,6 +25,10 @@ export function savedCurrentVectors(
   const names = new Set(explicit.map(name => name.toLowerCase()));
   if (!compiled.simulationOptions.savecurrents) return [...names];
   for (const device of compiled.devices) {
+    if (device instanceof BJT) {
+      for (const parameter of ['ic', 'ib', 'ie']) names.add(`@${device.name.toLowerCase()}[${parameter}]`);
+      continue;
+    }
     const parameter = device instanceof CurrentSource ? 'current'
       : device instanceof Diode ? 'id'
         : device instanceof Resistor || device instanceof Inductor || device instanceof VoltageSource
@@ -107,7 +112,9 @@ export function deviceOutputVector(
   const device = state.devices.find(candidate => candidate.name.toLowerCase() === wanted)
     // Compiled subcircuit names are X1.M1; ngspice saves use M.X1.M1.
     ?? state.devices.find(candidate => candidate instanceof MOSFET && candidate.name.includes('.')
-      && `m.${candidate.name}`.toLowerCase() === wanted);
+      && `m.${candidate.name}`.toLowerCase() === wanted)
+    ?? state.devices.find(candidate => candidate instanceof BJT && candidate.name.includes('.')
+      && `q.${candidate.name}`.toLowerCase() === wanted);
   if (!device) return undefined;
   const key = parameter.toLowerCase();
   const { solution, nodeCount } = state;
@@ -127,6 +134,9 @@ export function deviceOutputVector(
   }
   if (device instanceof MOSFET && key === 'id') return [device.outputDrainCurrent()];
   if (device instanceof MOSFET && (key === 'gm' || key === 'gds' || key === 'gmbs')) return [device.outputDerivative(key)];
+  if (device instanceof BJT && (key === 'ic' || key === 'ib' || key === 'ie')) {
+    return [device.outputTerminalCurrents()[key]];
+  }
   if (device instanceof VDMOS && (key === 'id' || key === 'cgd' || key === 'cgs' || key === 'cds')) {
     return [device.outputOperatingPoint(solution)[key]];
   }
