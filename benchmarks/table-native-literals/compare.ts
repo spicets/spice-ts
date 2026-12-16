@@ -30,14 +30,19 @@ async function main(): Promise<void> {
       let error: string | null = null;
       try { actual = (await simulate(deck.toString('utf8'))).dc!.voltage('out'); }
       catch (cause) { error = String(cause); }
-      const absoluteError = actual === null ? null : Math.abs(actual - expected[0]);
+      const difference = actual === null ? null : Math.abs(actual - expected[0]);
+      if (!Number.isFinite(expected[0])) error = 'non-finite ngspice sample';
+      else if (actual !== null && !Number.isFinite(actual)) error = 'non-finite spice-ts sample';
+      else if (difference !== null && !Number.isFinite(difference)) error = 'non-finite absolute error';
+      const absoluteError = error === null ? difference : null;
       cases.push({ name, sha256: createHash('sha256').update(deck).digest('hex'), ngspiceExit: reference.status,
-        samples: expected.length, ngspice: expected[0], spiceTs: actual, failure: error,
+        samples: expected.length, ngspice: Number.isFinite(expected[0]) ? expected[0] : null,
+        spiceTs: actual !== null && Number.isFinite(actual) ? actual : null, failure: error,
         maxAbsoluteError: absoluteError, rmsAbsoluteError: absoluteError });
     }
     console.log(JSON.stringify({ version: version.stdout.split('\n').find(line => line.includes('ngspice-47'))?.trim(),
       configuration: 'set ngbehavior=ltps; set filetype=ascii', cases }, null, 2));
-    if (process.argv.includes('--check') && cases.some(c => c.maxAbsoluteError === null || c.maxAbsoluteError > 1e-8)) process.exitCode = 1;
+    if (process.argv.includes('--check') && cases.some(c => c.maxAbsoluteError === null || !Number.isFinite(c.maxAbsoluteError) || c.maxAbsoluteError > 1e-8)) process.exitCode = 1;
   } finally { rmSync(run, { recursive: true, force: true }); }
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
