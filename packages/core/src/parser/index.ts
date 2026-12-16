@@ -546,8 +546,17 @@ function parseDotCommand(
       }
       const variation = tokens[1].toLowerCase() as 'dec' | 'oct' | 'lin';
       const points = parseInt(tokens[2], 10);
-      const startFreq = parseNumber(tokens[3]);
-      const stopFreq = parseNumber(tokens[4]);
+      for (const token of tokens.slice(3, 5)) {
+        const tail = token.replace(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/i, '');
+        if (tail.startsWith('.') || /[+\-*/^]/.test(tail)) {
+          throw new ParseError(`Invalid .ac frequency '${token}'`, lineNumber, context);
+        }
+      }
+      const startFreq = parseControlledGain(tokens[3]);
+      const stopFreq = parseControlledGain(tokens[4]);
+      if (!Number.isFinite(startFreq) || !Number.isFinite(stopFreq)) {
+        throw new ParseError('Invalid .ac frequency', lineNumber, context);
+      }
       circuit.addAnalysis('ac', { variation, points, startFreq, stopFreq });
       break;
     }
