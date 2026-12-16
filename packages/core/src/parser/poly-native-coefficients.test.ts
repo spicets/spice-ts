@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { simulate } from '../simulate.js';
 import { parse } from './index.js';
 import { ParseError } from '../errors.js';
+import { translatePolySource } from './controlled-source.js';
+import { compileBehavioralExpression, parseBehavioralExpression } from './behavioral-expression.js';
+import { parseControlledGain } from './controlled-gain.js';
 
 // Self-authored MIT test. ngspice-47 provenance and license: benchmarks/SOURCES.md.
 describe('native POLY coefficient literals', () => {
@@ -26,6 +29,19 @@ describe('native POLY coefficient literals', () => {
       const actual = result.dc!.voltage(node);
       expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1e-12 * Math.abs(expected) + 1e-12);
     }
+  });
+
+  it('ignores punctuation after an embedded-looking native literal tail', async () => {
+    const result = await simulate('poly tail\nv1 in 0 1\ne1 out 0 poly(1) in 0 0 4k7!\nr1 out 0 1k\n.op\n.end');
+    expect(result.dc!.voltage('out')).toBeCloseTo(4000, 9);
+  });
+
+  it('preserves a nonzero subnormal coefficient through behavioral lowering', () => {
+    const card = translatePolySource(['e1', 'out', '0', 'poly', '1', 'in', '0', '0', '12e-310'], 1, '');
+    const expression = card!.split(' = ')[1].replace(/ spice2poly=1$/, '');
+    const compiled = compileBehavioralExpression(parseBehavioralExpression(expression));
+    expect(compiled.evaluate([1], new Float64Array(compiled.nodes.length))).toBe(parseControlledGain('12e-310'));
+    expect(parseControlledGain('12e-310')).not.toBe(0);
   });
 
   it('preserves ordinary coefficient expressions', async () => {
