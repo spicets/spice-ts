@@ -6,7 +6,7 @@ import { parse, parseAsync, parseControlAnalysisCard, parseControlOptions } from
 import type { AnalysisDirective, PoleZeroAnalysis } from './types.js';
 import type { ControlScript } from './parser/control/script.js';
 import type { ControlSourceLine } from './parser/control/source.js';
-import { runControlScript, type ControlHost, type ControlHostRun } from './parser/control/interpreter.js';
+import type { ControlHost, ControlHostRun } from './parser/control/interpreter.js';
 import { ControlScriptError, UnsupportedControlCommandError } from './parser/control/errors.js';
 import { controlOperatingState, deviceOutputVector, savedCurrentVectors, type ControlOperatingState } from './control-device-output.js';
 import type { ConvergenceTelemetry, SimulationOptions, SimulationWarning, TransientStep, ACPoint } from './types.js';
@@ -17,14 +17,8 @@ import { isSavedTransientPoint, runnableTransient, solveTransient } from './anal
 import { transientStepCap } from './analysis/max-timestep.js';
 import { TransientOutputGrid, interpolateOutputValue } from './analysis/transient-output.js';
 import { buildACRHS, solveAC } from './analysis/ac.js';
-import { assertNoiseDevicesSupported, solveNoise } from './analysis/noise.js';
-import { solveSParameters } from './analysis/s-parameter.js';
 import { solveTransferFunction } from './analysis/transfer-function.js';
-import { solvePoleZero } from './analysis/pole-zero.js';
-import { solveSensitivity } from './analysis/sensitivity.js';
-import {
-  assertDistortionSupported, solveDistortion,
-} from './analysis/distortion.js';
+
 import { Diode } from './devices/diode.js';
 import { solveDCSweep } from './analysis/dc-sweep.js';
 import { solveStep, generateStepValues, resolveStepTarget } from './analysis/step.js';
@@ -138,7 +132,14 @@ export async function simulate(
   if (circuit.controlScript) {
     return simulateControlScript(circuit, circuit.controlScript, options, guard, measures);
   }
-  const compiled = circuit.compile(guard);
+  const compiledCircuit = circuit.compile(guard);
+  // Deferred solver imports yield to callers, so keep dispatch and solver
+  // selection on the same invocation-time directive lists.
+  const compiled = {
+    ...compiledCircuit,
+    analyses: compiledCircuit.analyses.map(analysis => ({ ...analysis })),
+    poleZeroAnalyses: compiledCircuit.poleZeroAnalyses.map(analysis => ({ ...analysis })),
+  };
   options = withNetlistOptions(compiled.simulationOptions, options);
   const warnings: SimulationWarning[] = parseWarnings(circuit);
   const convergence = createConvergenceTelemetry();
@@ -186,7 +187,19 @@ export async function simulate(
     }
     return [name.toLowerCase()];
   });
-  const result = solveCompiledAnalyses(circuit, compiled, options, warnings, convergence, guard, measures, new Map(), true, saves);
+  const solvers: DeferredSolvers = {
+    noise: compiled.analyses.some(analysis => analysis.type === 'noise')
+      ? await loadNoise() : undefined,
+    sp: compiled.analyses.some(analysis => analysis.type === 'sp')
+      ? await loadSP() : undefined,
+    distortion: compiled.analyses.some(analysis => analysis.type === 'disto')
+      ? await loadDistortion() : undefined,
+    sensitivity: compiled.analyses.some(analysis => analysis.type === 'sens')
+      ? (await import('./analysis/sensitivity.js')).solveSensitivity : undefined,
+    poleZero: compiled.poleZeroAnalyses.length
+      ? (await import('./analysis/pole-zero.js')).solvePoleZero : undefined,
+  };
+  const result = solveCompiledAnalyses(circuit, compiled, options, warnings, convergence, guard, measures, new Map(), true, solvers, saves);
   warnUnmeasuredAnalyses(measures, compiled.analyses, warnings);
   return result;
 }
@@ -205,6 +218,38 @@ function warnUnmeasuredAnalyses(
   }
 }
 
+// Source runners may execute this module as CommonJS while import() uses a
+// separate ESM module graph. Prefer the same graph when an unbundled module is
+// resolvable; bundled artifacts have no analysis/*.js files and use import().
+function sourceRequire(path: string): unknown {
+  if (typeof require !== 'function' || typeof require.resolve !== 'function') return undefined;
+  try { require.resolve(path); } catch { return undefined; }
+  return require(path) as unknown;
+}
+
+async function loadNoise(): Promise<typeof import('./analysis/noise.js')> {
+  return sourceRequire('./analysis/noise.js') as typeof import('./analysis/noise.js') | undefined
+    ?? import('./analysis/noise.js');
+}
+
+async function loadSP(): Promise<typeof import('./analysis/s-parameter.js')> {
+  return sourceRequire('./analysis/s-parameter.js') as typeof import('./analysis/s-parameter.js') | undefined
+    ?? import('./analysis/s-parameter.js');
+}
+
+async function loadDistortion(): Promise<typeof import('./analysis/distortion.js')> {
+  return sourceRequire('./analysis/distortion.js') as typeof import('./analysis/distortion.js') | undefined
+    ?? import('./analysis/distortion.js');
+}
+
+type DeferredSolvers = {
+  noise?: typeof import('./analysis/noise.js');
+  sp?: typeof import('./analysis/s-parameter.js');
+  distortion?: typeof import('./analysis/distortion.js');
+  sensitivity?: typeof import('./analysis/sensitivity.js').solveSensitivity;
+  poleZero?: typeof import('./analysis/pole-zero.js').solvePoleZero;
+};
+
 /**
  * Solve every analysis of a compiled circuit into one result. `.meas` cards
  * are evaluated after each tran/ac/dc analysis, as ngspice's dosim() calls
@@ -220,6 +265,7 @@ function solveCompiledAnalyses(
   measures: readonly MeasureCard[],
   measureValues: Map<string, number>,
   retainRuns: boolean,
+  solvers: DeferredSolvers,
   savedDeviceVectors: readonly string[] = [],
 ): SimulationResult {
   const result: SimulationResult = { warnings, convergence };
@@ -291,6 +337,7 @@ function solveCompiledAnalyses(
         break;
       }
       case 'noise': {
+        const { assertNoiseDevicesSupported, solveNoise } = solvers.noise!;
         assertNoiseDevicesSupported(compiled);
         const opts = resolveOptions(options);
         const { assembler: dcAsm } = solveDCOperatingPoint(
@@ -311,6 +358,8 @@ function solveCompiledAnalyses(
         break;
       }
       case 'sp': {
+        const { assertSPNoiseDevicesSupported, solveSParameters } = solvers.sp!;
+        if (analysis.noise) assertSPNoiseDevicesSupported(compiled.devices);
         const opts = resolveOptions(options);
         const { assembler: dcAsm } = solveDCOperatingPoint(
           compiled, opts, undefined, convergence, 'operating-point', guard,
@@ -319,6 +368,7 @@ function solveCompiledAnalyses(
         break;
       }
       case 'disto': {
+        const { assertDistortionSupported, solveDistortion } = solvers.distortion!;
         assertDistortionSupported(compiled, analysis);
         const opts = resolveOptions(options);
         const diodes = compiled.devices.filter((device): device is Diode => device instanceof Diode);
@@ -344,7 +394,7 @@ function solveCompiledAnalyses(
       }
       case 'sens': {
         const opts = resolveOptions(options);
-        result.sensitivity = run.sensitivity = solveSensitivity(
+        result.sensitivity = run.sensitivity = solvers.sensitivity!(
           compiled, analysis, opts, convergence,
         );
         break;
@@ -355,7 +405,7 @@ function solveCompiledAnalyses(
 
   for (const analysis of compiled.poleZeroAnalyses) {
     const opts = resolveOptions(options);
-    result.poleZero = solvePoleZero(compiled, analysis, opts, convergence);
+    result.poleZero = solvers.poleZero!(compiled, analysis, opts, convergence);
     result.analyses?.push({
       index: result.analyses.length, analysis: 'pz', result: { poleZero: result.poleZero, warnings: [] },
     });
@@ -378,13 +428,24 @@ const ANALYSIS_RESULT_FIELDS = [
  * field holds the latest run of its analysis type; `result.control.runs` keeps
  * every script run.
  */
-function simulateControlScript(
+async function simulateControlScript(
   circuit: Circuit,
   script: ControlScript,
   options: SimulationOptions | undefined,
   guard: ProtocolExecutionGuard | undefined,
   measures: readonly MeasureCard[],
-): SimulationResult {
+): Promise<SimulationResult> {
+  let deckAnalyses = circuit.analyses.map(analysis => ({ ...analysis }));
+  let deckPoleZero = circuit.poleZeroAnalyses.map(analysis => ({ ...analysis }));
+  const { runControlScript } = await import('./parser/control/interpreter.js');
+  // ControlHost callbacks are synchronous and can request either analysis dynamically.
+  const solvers: DeferredSolvers = {
+    noise: await loadNoise(),
+    sp: await loadSP(),
+    distortion: await loadDistortion(),
+    sensitivity: (await import('./analysis/sensitivity.js')).solveSensitivity,
+    poleZero: (await import('./analysis/pole-zero.js')).solvePoleZero,
+  };
   const warnings: SimulationWarning[] = parseWarnings(circuit);
   const convergence = createConvergenceTelemetry();
   const measureValues = new Map<string, number>();
@@ -392,8 +453,6 @@ function simulateControlScript(
   const parameterChanges: import('./parser/preprocessor.js').ParameterAlteration[] = [];
 
   const runtimeAlterations: ((evaluated: Circuit) => void)[] = [];
-  let deckAnalyses = [...circuit.analyses];
-  let deckPoleZero = [...circuit.poleZeroAnalyses];
 
   // ngspice reads `@device[i]` from the circuit's present state: the last analysis's last solution.
   let operatingState: ControlOperatingState | undefined;
@@ -424,15 +483,26 @@ function simulateControlScript(
     const resolved = withNetlistOptions(compiled.simulationOptions, options);
     // Cleared first: a failed analysis leaves no state to read out.
     operatingState = undefined;
-    const result = solveCompiledAnalyses(circuit, compiled, resolved, warnings, convergence, guard, measures, measureValues, false, saves);
+    const result = solveCompiledAnalyses(circuit, compiled, resolved, warnings, convergence, guard, measures, measureValues, false, solvers, saves);
     operatingState = analyses.length === 1 && poleZero.length === 0
       ? controlOperatingState(compiled, analyses[0], result)
       : undefined;
     return result;
   };
 
+  const runOne = (directive: AnalysisDirective, saves: readonly string[]): ControlHostRun => {
+    const result = solve([directive], [], saves);
+    const savedOpVectors = new Map<string, number[]>();
+    if (directive.type === 'op') for (const name of saves) {
+      const match = /^@((?:q[^[]+|x[^[]*\.q[^[]+))\[(ic|ib|ie)\]$/.exec(name);
+      const values = match && deviceOutputVector(operatingState, match[1], match[2]);
+      if (values) savedOpVectors.set(name, values);
+    }
+    return { directive, result, savedOpVectors };
+  };
+
   const runDeck = (saves: readonly string[] = []): ControlHostRun[] => [
-    ...deckAnalyses.map(directive => ({ directive, result: solve([directive], [], saves) })),
+    ...deckAnalyses.map(directive => runOne(directive, saves)),
     ...deckPoleZero.map(analysis => ({ directive: { type: 'pz' as const }, result: solve([], [analysis]) })),
   ];
 
@@ -443,10 +513,11 @@ function simulateControlScript(
     inputDirectory: options?.sourcePath === undefined ? undefined
       : options.sourcePath.replace(/\\/g, '/').replace(/[^/]*$/, '').replace(/\/$/, '') || (options.sourcePath.startsWith('/') ? '/' : '.'),
     writeFile: options?.writeControlFile,
+    deckAnalysisTypes: () => [...deckAnalyses.map(analysis => analysis.type), ...deckPoleZero.map(() => 'pz')],
     runAnalysis(tokens, line, saves) {
       const directive = parseControlAnalysisCard(tokens, line.lineNumber, line.text);
       if (directive.type === 'pz') return { directive, result: solve([], [directive], saves) };
-      return { directive, result: solve([directive], [], saves) };
+      return runOne(directive, saves);
     },
     runDeck(line, saves) {
       if (deckAnalyses.length === 0 && deckPoleZero.length === 0) {

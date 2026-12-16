@@ -1,0 +1,8 @@
+options temp native numeric
+V1 in 0 1
+R1 in 0 1k tc1=0.001
+R2 t 0 {1000+temper}
+.options temp=1k5
+.op
+.print op i(v1)
+.end

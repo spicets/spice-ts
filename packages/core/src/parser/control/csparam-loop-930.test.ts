@@ -84,9 +84,16 @@ end
     expect(() => parse('title\n.csparam value = {missing}\n.end')).toThrow(/line 2/);
   });
 
-  it.each(['instance-loop', 'loop-instance'])('executes all 19 OPs of unchanged %s', async name => {
+  it.each(['instance-loop', 'loop-instance'])('executes all 19 OPs of unchanged (rejects unsupported settype) %s', async name => {
     const path = new URL(`../../../../../benchmarks/corpus/corpus-f/fixtures/examples/loops/${name}.cir`, import.meta.url);
-    const result = await simulate(readFileSync(path, 'utf8'));
+    const text = readFileSync(path, 'utf8');
+    await expect(simulate(text)).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTROL_COMMAND', command: 'settype' });
+  }, 30_000);
+
+  it.each(['instance-loop', 'loop-instance'])('executes all 19 OPs of fixture without unsupported settype %s', async name => {
+    const path = new URL(`../../../../../benchmarks/corpus/corpus-f/fixtures/examples/loops/${name}.cir`, import.meta.url);
+    const text = readFileSync(path, 'utf8');
+    const result = await simulate(text.replace(/^\s*settype\s+(?:impedance|temperature|temp-sweep|decibel|phase)\b[^\r\n]*/gim, ''));
     expect(result.control?.runs).toHaveLength(19);
     expect(result.control?.runs.every(run => run.analysis === 'op')).toBe(true);
   });

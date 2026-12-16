@@ -45,7 +45,7 @@ describe('bounded BJT DC sensitivity', () => {
 V1 a 0 1
 R1 a b 1k
 D1 b 0 test
-.model test d
+.model test d(bv=10)
 .sens v(b)
 .end`)).rejects.toBeInstanceOf(InvalidCircuitError);
   });

@@ -21,7 +21,12 @@ describe('parseDiodeInstanceParams', () => {
     expect(parseDiodeInstanceParams(tokens, 4)).toEqual({ AREA: 2, TEMP: 125, DTEMP: -40 });
   });
 
-  it.each(['OFF', 'IC=0.2', 'UNKNOWN=1'])(
+  it('accepts a diode initial condition', () => {
+    expect(parseDiodeInstanceParams(['D1', '1', '0', 'DMOD', 'IC=0.2'], 4))
+      .toEqual({ IC: 0.2 });
+  });
+
+  it.each(['OFF', 'UNKNOWN=1'])(
     'rejects unsupported trailing field %s',
     field => {
       expect(() => parseDiodeInstanceParams(['D1', '1', '0', 'DMOD', field], 4))

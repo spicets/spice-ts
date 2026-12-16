@@ -16,6 +16,7 @@ import {
 import { complexDft, ngspiceFft, ngspiceLinearInterpolate, ngspicePsd, spectrumWindow } from './spectrum.js';
 import { ngspiceFourier } from './fourier.js';
 import { eventOutput } from './event-output.js';
+import { wrdataTable } from './wrdata-table.js';
 import type { FourierResult } from '../../results.js';
 import {
   complexVector, formatVector, isTrue, realVector, renamed, scalar, type ControlVector,
@@ -35,6 +36,7 @@ export interface ControlAnalysisRun {
 export interface ControlHostRun {
   directive: AnalysisDirective | { type: 'pz' };
   result: SimulationResult;
+  savedOpVectors?: Map<string, number[]>;
 }
 
 /**
@@ -49,6 +51,8 @@ export interface ControlHost {
   runAnalysis(dotCardTokens: string[], line: ControlSourceLine, saves: readonly string[]): ControlHostRun;
   /** Solve the deck's own dot-card analyses (ngspice `run`). */
   runDeck(line: ControlSourceLine, saves: readonly string[]): ControlHostRun[];
+  /** Deck analysis types, before executing any of them. */
+  deckAnalysisTypes(): readonly string[];
   /** `alter`: set an instance parameter (`undefined` = the device's primary value). */
   alterInstance(device: string, parameter: string | undefined, values: number[], line: ControlSourceLine): void;
   /** `altermod`: set a `.model` parameter. */
@@ -154,8 +158,8 @@ function constantPlot(): Plot {
  * {@link ControlScriptError}; unsupported forms with an
  * {@link UnsupportedControlCommandError}.
  */
-export function runControlScript(script: ControlScript, host: ControlHost): ControlScriptOutcome {
-  return new ControlInterpreter(host).run(script);
+export function runControlScript(script: ControlScript, host: ControlHost, maxLoopIterations = MAX_LOOP_ITERATIONS): ControlScriptOutcome {
+  return new ControlInterpreter(host, maxLoopIterations).run(script);
 }
 
 class ControlInterpreter {
@@ -185,7 +189,7 @@ class ControlInterpreter {
    */
   private transientTask: TransientAnalysis | undefined;
 
-  constructor(private readonly host: ControlHost) {
+  constructor(private readonly host: ControlHost, private readonly maxLoopIterations: number) {
     if (host.inputDirectory !== undefined) this.variables.set('inputdir', host.inputDirectory);
   }
 
@@ -274,12 +278,7 @@ class ControlInterpreter {
       }
       case 'repeat': {
         const text = this.substitute(statement.count, statement.line).trim();
-        if (text === '') {
-          throw new UnsupportedControlCommandError(
-            'repeat', 'an unbounded repeat loop is not executed', statement.line.lineNumber, statement.line.text,
-          );
-        }
-        const count = this.evaluate(text, statement.line).re[0];
+        const count = statement.count.trim() === '' ? Infinity : this.evaluate(text, statement.line).re[0];
         for (let iteration = 0; iteration < count; iteration++) {
           this.countIteration(iteration + 1, statement.line);
           const flow = this.block(statement.body);
@@ -302,8 +301,8 @@ class ControlInterpreter {
   }
 
   private countIteration(iteration: number, line: ControlSourceLine): void {
-    if (iteration > MAX_LOOP_ITERATIONS) {
-      throw new ControlScriptError(`loop exceeded ${MAX_LOOP_ITERATIONS} iterations`, line.lineNumber, line.text);
+    if (iteration > this.maxLoopIterations) {
+      throw new ControlScriptError(`loop exceeded ${this.maxLoopIterations} iterations`, line.lineNumber, line.text);
     }
   }
 
@@ -355,17 +354,36 @@ class ControlInterpreter {
         return;
       case 'op': case 'dc': case 'ac': case 'tran': case 'noise': case 'sp': case 'sens': case 'pz': case 'disto': {
         const tokens = tokenizeNetlist(text)[0]?.tokens ?? [];
-        if (name === 'disto' && tokens.length === 6) {
-          throw new UnsupportedControlCommandError('disto', 'two-tone control distortion is not implemented', line.lineNumber, line.text);
+        let run: ControlHostRun;
+        try {
+          run = this.host.runAnalysis([`.${name.toUpperCase()}`, ...tokens.slice(1)], line, [...this.savedDeviceVectors]);
+        } catch (error) {
+          // Preserve the established control error type for a missing second tone.
+          if (name === 'disto' && error instanceof Error
+            && error.message === '.disto two-tone requires exactly one non-zero DISTOF2 excitation; found 0') {
+            throw new UnsupportedControlCommandError('disto', error.message, line.lineNumber, line.text);
+          }
+          throw error;
         }
-        const run = this.host.runAnalysis([`.${name.toUpperCase()}`, ...tokens.slice(1)], line, [...this.savedDeviceVectors]);
         this.recordRun(run);
         this.transientTask = run.directive.type === 'tran' ? run.directive : undefined;
         return;
       }
       case 'run':
         if (rest !== '') {
-          throw new UnsupportedControlCommandError('run', 'writing a raw file from run is not supported', line.lineNumber, line.text);
+          const match = /^(?:'([^']*)'|("[^"]*")|([^\s'"<>]+))$/.exec(rest);
+          const path = match && (match[1] ?? match[2] ?? match[3]);
+          if (!path) throw new ControlScriptError('run needs one output filename', line.lineNumber, line.text);
+          rejectRedirection('run', rest, line);
+          const types = this.host.deckAnalysisTypes();
+          if (types.length !== 1 || !['op', 'dc', 'tran', 'ac'].includes(types[0])) {
+            throw new UnsupportedControlCommandError('run', 'raw file output requires one supported single-plot deck analysis', line.lineNumber, line.text);
+          }
+          const runs = this.host.runDeck(line, [...this.savedDeviceVectors]);
+          for (const run of runs) this.recordRun(run);
+          this.transientTask = runs[0].directive.type === 'tran' ? runs[0].directive : undefined;
+          this.writeRaw('', line, path);
+          return;
         }
         {
           const runs = this.host.runDeck(line, [...this.savedDeviceVectors]);
@@ -443,6 +461,8 @@ class ControlInterpreter {
       case 'fourier': return this.fourier(rest, line);
       case 'wrs2p': return this.wrs2p(rest, line);
       case 'write': return this.writeRaw(rest, line);
+      case 'settype': return this.settype(rest, line);
+      case 'wrdata': return this.wrdata(rest, line);
       case 'eprint': case 'edisplay':
         this.output.push(...eventOutput(name, rest, this.runs, line));
         return;
@@ -473,7 +493,7 @@ class ControlInterpreter {
         throw new QuitSignal(status, line);
       }
       default:
-        // Output-only commands (print, plot, write, wrdata, settype, rusage, ...).
+        // Output-only commands (print, plot, write, wrdata, rusage, ...).
         return;
     }
   }
@@ -481,9 +501,46 @@ class ControlInterpreter {
   // -------------------------------------------------------------------------
   // Commands
 
+  private settype(rest: string, line: ControlSourceLine): void {
+    const [rawType, ...names] = splitWords(rest);
+    if (!rawType || !names.length) {
+      throw new ControlScriptError('settype needs a type and vectors', line.lineNumber, line.text);
+    }
+    const type = rawType.toLowerCase();
+    if (type !== 'voltage' && type !== 'current' && type !== 'notype') {
+      throw new UnsupportedControlCommandError('settype', `vector type '${rawType}' is not supported`, line.lineNumber, line.text);
+    }
+    const vectors = names.map(name => this.measureVector(name) ?? this.vector(name, line));
+    for (const vector of vectors) vector.type = type;
+  }
+
+  private wrdata(rest: string, line: ControlSourceLine): void {
+    if (this.variables.has('appendwrite')) {
+      throw new ControlScriptError('wrdata: appendwrite is not supported', line.lineNumber, line.text);
+    }
+    const match = /^\s*("[^"]*"|'[^']*'|\S+)(?:\s+([\s\S]*))?$/.exec(rest);
+    if (!match) throw new ControlScriptError('wrdata needs an output filename', line.lineNumber, line.text);
+    const path = match[1];
+    const expressions = match[2]?.trim();
+    if (!path || !expressions) throw new ControlScriptError('wrdata needs a filename and vectors', line.lineNumber, line.text);
+    let names: string[];
+    try { names = splitVectorExpressions(expressions); } catch (error) { throw this.wrap(error, line); }
+    const vectors = names.map(name => renamed(this.evaluate(name, line), name));
+    const scale = this.current.scale ?? [...this.current.vectors.values()][0];
+    if (!scale || !vectors.length || !scale.re.length || vectors.some(vector => vector.re.length !== scale.re.length || (vector.im && vector.im.length !== scale.re.length))) {
+      throw new ControlScriptError('wrdata needs vectors with matching scale lengths', line.lineNumber, line.text);
+    }
+    const contents = wrdataTable(scale, vectors, this.variables.has('wr_singlescale'), this.variables.has('wr_vecnames'));
+    try { this.host.writeFile?.(path, contents); } catch (error) {
+      throw new ControlScriptError(`wrdata: ${error instanceof Error ? error.message : String(error)}`, line.lineNumber, line.text);
+    }
+    this.files.push({ path, contents });
+  }
+
   /** Export constructed vectors as ASCII raw without launching any external process. */
-  private writeRaw(rest: string, line: ControlSourceLine): void {
-    const [path, ...names] = splitWords(rest).map(unquote);
+  private writeRaw(rest: string, line: ControlSourceLine, virtualPath?: string): void {
+    const [parsedPath, ...names] = splitWords(rest).map(unquote);
+    const path = virtualPath ?? parsedPath;
     if (!path) throw new ControlScriptError('write needs an output filename', line.lineNumber, line.text);
     const selected = names.length === 0 || names[0].toLowerCase() === 'all'
       ? [...this.current.vectors.values()].filter(vector => vector !== this.current.scale)
@@ -499,7 +556,13 @@ class ControlInterpreter {
       `Title: ${this.current.title}`, `Plotname: ${this.current.name}`,
       `Flags: ${complex ? 'complex' : 'real'}`, `No. Variables: ${vectors.length}`,
       `No. Points: ${scale.re.length}`, 'Variables:',
-      ...vectors.map((vector, index) => `\t${index}\t${vector.name}\tnotype`), 'Values:',
+      ...vectors.map((vector, index) => {
+        const keepBranch = vector.type === 'current' && /#branch$/i.test(vector.name) && this.variables.has('keep#branch');
+        const prefix = keepBranch ? undefined : vector.type === 'voltage' ? 'v' : vector.type === 'current' ? 'i' : undefined;
+        const baseName = vector.type === 'current' && !keepBranch ? vector.name.replace(/#branch$/i, '') : vector.name;
+        const name = prefix && !baseName.startsWith(`${prefix}(`) ? `${prefix}(${baseName})` : baseName;
+        return `\t${index}\t${name}\t${vector.type ?? 'notype'}`;
+      }), 'Values:',
     ];
     for (let sample = 0; sample < scale.re.length; sample++) {
       for (let index = 0; index < vectors.length; index++) {
@@ -509,7 +572,7 @@ class ControlInterpreter {
     }
     const file = { path, contents: `${lines.join('\n')}\n` };
     try {
-      this.host.writeFile?.(path, file.contents);
+      if (virtualPath === undefined) this.host.writeFile?.(path, file.contents);
     } catch (error) {
       throw new ControlScriptError(`write: ${error instanceof Error ? error.message : String(error)}`, line.lineNumber, line.text);
     }
@@ -1343,12 +1406,15 @@ class ControlInterpreter {
     const saves = new Set(this.savedDeviceVectors);
     const type = run.directive.type;
     const { result } = run;
-    if (type === 'disto' && result.distortion && result.distortion.f2OverF1 === undefined) {
+    if (type === 'disto' && result.distortion) {
       const distortion = result.distortion;
-      for (const product of [2, 3] as const) {
-        // ngspice-47 stores the swept fundamental, not the harmonic frequency.
+      for (const product of distortion.products) {
+        // ngspice-47 stores the swept fundamental, not the product frequency.
         const scale = complexVector('frequency', distortion.frequencies, distortion.frequencies.map(() => 0));
-        const plot = this.newPlot('disto', `DISTORTION - ${product === 2 ? '2nd' : '3rd'} harmonic`, scale, saves);
+        const title = typeof product === 'number'
+          ? `DISTORTION - ${product === 2 ? '2nd' : '3rd'} harmonic`
+          : `DISTORTION - IM: ${product}`;
+        const plot = this.newPlot('disto', title, scale, saves);
         for (const node of distortion.voltageNames(product)) {
           const values = distortion.voltage(node, product);
           plot.vectors.set(node.toLowerCase(), complexVector(node, values.map(v => v.real), values.map(v => v.imaginary), scale));
@@ -1358,7 +1424,7 @@ class ControlInterpreter {
           const values = distortion.current(branch, product);
           plot.vectors.set(name, complexVector(name, values.map(v => v.real), values.map(v => v.imaginary), scale));
         }
-        if (product === 2) this.runs.push({ plot: plot.name, analysis: type, result });
+        if (product === distortion.products[0]) this.runs.push({ plot: plot.name, analysis: type, result });
         this.current = plot;
       }
       return;
@@ -1414,6 +1480,7 @@ class ControlInterpreter {
       }
       case 'op': {
         const plot = this.newPlot('op', 'Operating Point', undefined, saves);
+        for (const [name, values] of run.savedOpVectors ?? []) plot.vectors.set(name, realVector(name, values));
         for (const [node, value] of result.dc?.voltages ?? []) plot.vectors.set(node.toLowerCase(), scalar(value, node));
         for (const [branch, value] of result.dc?.currents ?? []) {
           plot.vectors.set(`${branch.toLowerCase()}#branch`, scalar(value, `${branch}#branch`));
@@ -1769,6 +1836,7 @@ function sensitivityVectorNames(
   const name = device.toLowerCase();
   const plain = (vectorName: string) => [{ name: vectorName, firstPointOnly: false }];
   if (parameter.startsWith('bjt:')) return plain(`${name}:${parameter.slice(4)}`);
+  if (parameter.startsWith('diode:')) return plain(`${name}:${parameter.slice(6)}`);
   switch (parameter) {
     case 'resistance':
       return ac

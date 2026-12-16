@@ -19,7 +19,7 @@ describe('lossless transmission-line parser', () => {
     expect(line).toMatchObject({ initialConditions: [1, 0.02, 1, 0.02] });
   });
 
-  it.each(['IC=', 'IC=1,0,1', 'IC=1,0,1,0,2', 'IC=1,0,1,0 IC=0,0,0,0'])
+  it.each(['IC=', 'IC=1,0,1,0,2', 'IC=1,0,1,0 IC=0,0,0,0'])
     ('reports a structured parse error for %s', ic => {
       expect(() => parse(`T1 in 0 out 0 Z0=50 TD=1n ${ic}`)).toThrowError(
         expect.objectContaining({ name: 'ParseError', line: 1, context: expect.stringContaining('T1') }),

@@ -369,15 +369,20 @@ export interface ComplexSensitivityValue {
  * resistor, capacitor, inductor or current source (`scale`: R, C and L only).
  * DC BJTs additionally expose positive IS/BF/NF/VAF/BR/NR as `bjt:<name>`
  * (ngspice `<dev>:<name>`), and the instance multiplier (`<dev>_m`).
+ * Ordinary DC diodes expose positive IS/N as `diode:<name>` (ngspice `<dev>:<name>`).
+ * Ordinary DC level-1 JFETs expose VTO/BETA as `jfet:<name>` (ngspice uses `vt0`),
+ * excluding series resistance, doping tails and nonzero temperature coefficients.
+ * Explicit resistor AC overrides expose `acResistance` (ngspice `<dev>_ac`) in AC.
  */
 export interface SensitivityEntry {
   device: string;
   /** Nominal parameter value used for the perturbation (before any scaling). */
   value: number;
   parameter:
-    | 'resistance' | 'capacitance' | 'inductance' | 'dc' | 'acMagnitude' | 'gain'
+    | 'resistance' | 'acResistance' | 'capacitance' | 'inductance' | 'dc' | 'acMagnitude' | 'gain'
     | 'multiplier' | 'scale'
-    | 'bjt:is' | 'bjt:bf' | 'bjt:nf' | 'bjt:vaf' | 'bjt:br' | 'bjt:nr';
+    | 'bjt:is' | 'bjt:bf' | 'bjt:nf' | 'bjt:vaf' | 'bjt:br' | 'bjt:nr'
+    | 'diode:is' | 'diode:n' | 'jfet:vto' | 'jfet:beta';
   dc?: number;
   ac?: ComplexSensitivityValue[];
 }

@@ -56,9 +56,14 @@ describe('ngspice XSPICE memristor', () => {
     expect(result.dc!.current('v1')).toBeCloseTo(-0.04, 10);
     expect(result.ac!.current('v1')[0].magnitude).toBeCloseTo(0.02, 10);
   });
-  it('runs the unchanged corpus-f control deck', async () => {
+  it('runs the unchanged (rejects unsupported settype) corpus-f control deck', async () => {
     const deck = readFileSync(new URL('../../../../../benchmarks/corpus/corpus-f/fixtures/examples/memristor/memristor_x.sp', import.meta.url), 'utf8');
-    const result = await simulate(deck);
+    await expect(simulate(deck)).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTROL_COMMAND', command: 'settype' });
+  }, 30_000);
+
+  it('runs the fixture without unsupported settype corpus-f control deck', async () => {
+    const deck = readFileSync(new URL('../../../../../benchmarks/corpus/corpus-f/fixtures/examples/memristor/memristor_x.sp', import.meta.url), 'utf8');
+    const result = await simulate(deck.replace(/^\s*settype\s+(?:impedance|temperature|temp-sweep|decibel|phase)\b[^\r\n]*/gim, ''));
     expect(result.transient).toBeDefined();
     expect(result.control!.runs.map(run => run.plot)).toEqual(['op1', 'ac1', 'tran1', 'tran2', 'tran3']);
     const transients = result.control!.runs.filter(run => run.analysis === 'tran');

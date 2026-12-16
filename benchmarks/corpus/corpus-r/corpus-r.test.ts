@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { renderMarkdown } from './parity.js';
 import { PATHS } from './ingest.js';
 import { outcomeDigest } from '../corpus-f/outcomes.js';
+import { stageSeedPolicy } from '../corpus-f/seed-policy.js';
 
 const ROOT = 'benchmarks/corpus/corpus-r';
 const hash = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
@@ -57,6 +58,7 @@ test('corpus-r receipt covers every fixture with unchanged comparison policy and
   const counts: Record<string, number> = {};
   for (const [i, f] of r.fixtures.entries()) {
     assert.equal(f.sha256, m.circuits[i].sha256);
+    assert.equal(f.executionSha256, hash(stageSeedPolicy(await readFile(m.circuits[i].localPath))));
     assert.ok(r.environment.perFixtureRuntimeMs[f.id].ngspice >= 0);
     assert.ok(r.environment.perFixtureRuntimeMs[f.id].spiceTs >= 0);
     if (f.outcome === 'matched') assert.ok(f.comparisons.length > 0);

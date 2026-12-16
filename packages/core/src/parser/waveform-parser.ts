@@ -1,4 +1,4 @@
-import { parseNumber } from './tokenizer.js';
+import { accumulateDigits, parseNumber } from './tokenizer.js';
 import { ParseError } from '../errors.js';
 import type {
   ACExcitation, DistortionExcitation, SourceWaveform, PulseSource, SinSource, PWLSource, RFPort,
@@ -60,6 +60,21 @@ export function parseSourceCardWaveform(
 }
 const RF_PORT_KEYWORDS = new Set(['PORTNUM', 'Z0', 'PWR', 'FREQ', 'PHASE']);
 
+// DC/AC source values use INPevaluate, not the generic RKM extension.
+// A digit tail must follow a scale: otherwise it competes with the mantissa
+// on malformed long literals and regex backtracking becomes quadratic.
+function parseSourceNumber(token: string): number {
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?(?:(meg|mil|[tgkmunpfa])(?:\d+[a-z]*|[a-z\u0080-\uffff]*)|[a-z\u0080-\uffff]*)$/i.exec(token);
+  if (!match || (!match[2] && !match[3])) return parseNumber(token);
+  const [, sign, integer, fraction = '', exponent, scale] = match;
+  let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
+  const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
+  const suffix = scale?.toLowerCase();
+  if (suffix === 'mil') mantissa *= 25.4;
+  const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
+  return (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+}
+
 /**
  * Split ngspice-47 RF port parameters (`portnum`, `z0`, `pwr`, `freq`, `phase`,
  * as `key value` or `key=value`) off a voltage-source card.
@@ -86,7 +101,7 @@ export function extractRFPort(tokens: string[], startIdx: number): { tokens: str
     const raw = assignment ? assignment[2] : tokens[++index];
     if (raw === undefined || raw === '') throw new Error(`RF port parameter '${key.toLowerCase()}' requires a value`);
     if (values.has(key)) throw new Error(`Duplicate RF port parameter '${key.toLowerCase()}'`);
-    values.set(key, parseNumber(raw));
+    values.set(key, parseSourceNumber(raw));
   }
   if (values.size === 0) return { tokens: rest };
 
@@ -136,7 +151,7 @@ export function extractSourceMultiplier(
     const raw = assignment ? assignment[1] : tokens[++index];
     // ngspice-47 reads a bare trailing `m` as m=0; reject it rather than zero the source.
     if (raw === undefined || raw === '') throw new Error("Source parameter 'm' requires a value");
-    multiplier = parseNumber(raw);
+    multiplier = parseSourceNumber(raw);
   }
   return multiplier === undefined ? { tokens: rest } : { tokens: rest, multiplier };
 }
@@ -153,10 +168,10 @@ export function hasSourceMultiplier(tokens: string[], startIdx: number): boolean
 function explicitDcValue(tokens: string[], startIdx: number): number | undefined {
   const normalized = normalizeSourceAssignments(tokens, startIdx);
   const dcIdx = normalized.findIndex((token, index) => index >= startIdx && token.toUpperCase() === 'DC');
-  if (dcIdx >= 0) return parseNumber(normalized[dcIdx + 1]);
+  if (dcIdx >= 0) return parseSourceNumber(normalized[dcIdx + 1]);
   const first = normalized[startIdx];
   if (first === undefined || SOURCE_KEYWORDS.has(first.toUpperCase())) return undefined;
-  return parseNumber(first);
+  return parseSourceNumber(first);
 }
 
 export function parseSourceWaveform(tokens: string[], startIdx: number): SourceWaveform {
@@ -201,12 +216,12 @@ function parseBaseSourceWaveform(cardTokens: string[], startIdx: number): Source
   const keyword = tokens[waveformIdx].toUpperCase();
 
   if (keyword === 'DC') {
-    return { type: 'dc', value: parseNumber(tokens[startIdx + 1]) };
+    return { type: 'dc', value: parseSourceNumber(tokens[startIdx + 1]) };
   }
 
   if (keyword === 'AC') {
-    const magnitude = parseNumber(tokens[startIdx + 1]);
-    const phase = tokens[startIdx + 2] ? parseNumber(tokens[startIdx + 2]) : 0;
+    const magnitude = parseSourceNumber(tokens[startIdx + 1]);
+    const phase = tokens[startIdx + 2] ? parseSourceNumber(tokens[startIdx + 2]) : 0;
     return { type: 'ac', magnitude, phase };
   }
 
@@ -296,7 +311,7 @@ function parseBaseSourceWaveform(cardTokens: string[], startIdx: number): Source
     throw new UnsupportedWaveformKeyword(keyword);
   }
 
-  return { type: 'dc', value: parseNumber(tokens[startIdx]) };
+  return { type: 'dc', value: parseSourceNumber(tokens[startIdx]) };
 }
 
 /** Assign the given coefficients to their fields, leaving omitted ones undefined. */
@@ -450,8 +465,8 @@ function parseACExcitation(tokens: string[], acIdx: number): ACExcitation {
   if (values.length > 2) {
     throw new Error(`Unsupported AC source parameters: '${values.slice(2).join(' ')}'`);
   }
-  const magnitude = values[0] === undefined ? 1 : parseNumber(values[0]);
-  const phase = values[1] === undefined ? 0 : parseNumber(values[1]);
+  const magnitude = values[0] === undefined ? 1 : parseSourceNumber(values[0]);
+  const phase = values[1] === undefined ? 0 : parseSourceNumber(values[1]);
   return { magnitude, phase };
 }
 
@@ -464,11 +479,11 @@ function parseOperatingPoint(
 ): number | undefined {
   if (dcIdx >= 0) {
     if (waveformOffset === dcIdx + 1) return undefined;
-    return parseNumber(tokens[startIdx + dcIdx + 1]);
+    return parseSourceNumber(tokens[startIdx + dcIdx + 1]);
   }
   if (acIdx > 0 || waveformOffset > 0) {
     try {
-      return parseNumber(tokens[startIdx]);
+      return parseSourceNumber(tokens[startIdx]);
     } catch {
       return undefined;
     }

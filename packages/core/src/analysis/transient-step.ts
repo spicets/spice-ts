@@ -84,6 +84,10 @@ export type StepResult =
       readonly oscillated: boolean;
     };
 
+// Context objects are recreated by the driver. Borrow by assembler for the
+// entire attempt because solve returns its RHS; nested attempts need another.
+const rhsScratch = new WeakMap<MNAAssembler, Float64Array[]>();
+
 /**
  * Attempt one transient timestep using Newton-Raphson. Caller supplies the
  * assembler and solver; the function builds the companion system, runs NR to
@@ -95,6 +99,18 @@ export type StepResult =
  * their own snapshot (`prevSolution`).
  */
 export function attemptStep(ctx: StepContext, attempt: StepAttempt): StepResult {
+  let pool = rhsScratch.get(ctx.assembler);
+  if (!pool) rhsScratch.set(ctx.assembler, pool = []);
+  let rhs = pool.pop();
+  if (!rhs || rhs.length !== ctx.assembler.b.length) rhs = new Float64Array(ctx.assembler.b.length);
+  try {
+    return attemptStepWithRhs(ctx, attempt, rhs);
+  } finally {
+    pool.push(rhs);
+  }
+}
+
+function attemptStepWithRhs(ctx: StepContext, attempt: StepAttempt, rhs: Float64Array): StepResult {
   const { compiled, assembler, options } = ctx;
   const { devices, nodeCount } = compiled;
   const {
@@ -130,7 +146,7 @@ export function attemptStep(ctx: StepContext, attempt: StepAttempt): StepResult 
 
     if (!assembler.isFastPath) assembler.lockTopology();
     const solver = assembler.getSparseSolver();
-    const x = solveLinearized(solver, assembler);
+    const x = solveLinearized(solver, assembler, rhs);
     if (x === undefined) {
       // ngspice dctran treats any non-zero NIiter return, E_SINGULAR
       // included, as non-convergence and cuts the timestep. A singular or
@@ -236,11 +252,12 @@ export function attemptStep(ctx: StepContext, attempt: StepAttempt): StepResult 
  * the matrix is numerically singular or the solution is not finite, so the
  * caller can fail the NR attempt and let the driver cut the timestep.
  */
-function solveLinearized(solver: SparseSolver, assembler: MNAAssembler): Float64Array | undefined {
+function solveLinearized(solver: SparseSolver, assembler: MNAAssembler, rhs: Float64Array): Float64Array | undefined {
   let x: Float64Array;
   try {
     solver.factorize(assembler.getCscMatrix());
-    x = solver.solve(new Float64Array(assembler.b));
+    rhs.set(assembler.b);
+    x = solver.solve(rhs);
   } catch (error) {
     if (error instanceof SingularMatrixError) return undefined;
     throw error;

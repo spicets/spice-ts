@@ -1,0 +1,27 @@
+vector builtins boundary oracle - MIT
+V1 1 0 1
+R1 1 0 1k
+.control
+set numdgt=15
+let a=cvector(-3.9)
+let b=cvector(0)
+let c=cvector((3,4))
+let x=vector(6)
+reshape x [2][3]
+let d=vecd(x^2)
+let p=pos(x-2)
+let r=d[1]
+let s=p[1]
+let two=vecd(vector(2)^2)
+let one=pos(-1)
+echo $&a
+echo $&b
+echo $&c
+echo $&r
+echo $&s
+echo $&two
+echo $&one
+display d p
+quit
+.endc
+.end

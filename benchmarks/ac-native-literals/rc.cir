@@ -1,0 +1,7 @@
+AC native frequency literals RC filter, MIT
+V1 in 0 AC 1
+R1 in out 1k
+C1 out 0 100n
+.ac lin 3 1k5 3k5
+.print ac v(out)
+.end

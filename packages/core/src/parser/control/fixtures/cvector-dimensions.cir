@@ -1,0 +1,17 @@
+cvector dimensions regression
+V1 1 0 1
+R1 1 0 1k
+.control
+let x=vector(6)+6
+reshape x [2][3]
+let c=cvector(x)
+let row=c[1]
+echo $&row
+display c
+let s=cvector(3)
+echo $&s
+display s
+.endc
+.op
+.print op v(1)
+.end

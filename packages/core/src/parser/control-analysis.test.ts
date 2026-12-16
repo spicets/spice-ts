@@ -131,8 +131,8 @@ pyplot v(1) v(2) title 'shared scale'
       });
   });
 
-  it('accepts settype between analyses as output-only (examples/vbic/vbic99_tran.sp)', () => {
-    const circuit = parse(`Control settype
+  it('routes settype between analyses to the interpreter (examples/vbic/vbic99_tran.sp)', async () => {
+    const netlist = `Control settype
 ${rc}
 .control
 op
@@ -141,8 +141,9 @@ set xbrushwidth=2
 plot v(in) v(b) v(c) v(vp)
 settype temperature v(t)
 plot v(t)
-.endc`);
-    expect(circuit.analyses.map(analysis => analysis.type)).toEqual(['op', 'tran']);
+.endc`;
+    expect(parse(netlist).analyses).toEqual([]);
+    await expect(simulate(netlist)).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTROL_COMMAND', command: 'settype' });
   });
 
   it('treats bare run as a no-op next to control analyses (examples/osdi/hicuml0/vbic_out.sp)', () => {
