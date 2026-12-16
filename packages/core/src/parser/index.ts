@@ -1187,7 +1187,8 @@ function parseNodeInitialState(
     }
     // Initial-state voltages use INPevaluate, not the RKM passive-value extension.
     const value = parseControlledGain(valueToken);
-    if (!Number.isFinite(value) || /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)d[+-]/i.test(valueToken)) {
+    const tail = valueToken.replace(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/i, '');
+    if (!Number.isFinite(value) || /[+\-*/^]/.test(tail)) {
       throw new ParseError(`Invalid .${kind} node-voltage value '${valueToken}'`, lineNumber, tokens.join(' '));
     }
     circuit.addInitialState(kind, { node, value });
