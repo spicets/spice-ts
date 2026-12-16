@@ -33,6 +33,14 @@ describe('native POLY coefficient literals', () => {
     expect(result.dc!.voltage('out')).toBeCloseTo(6, 12);
   });
 
+  it.each([
+    ['2>1', 1], ['2<1', 0], ['2>=2', 1], ['2<=1', 0],
+    ['2==1', 0], ['2!=1', 1], ['2&&0', 0], ['2||0', 1],
+  ])('preserves the coefficient expression %s', async (coefficient, expected) => {
+    const result = await simulate(`poly expression\nv1 in 0 1\ne1 out 0 poly(1) in 0 0 ${coefficient}\nr1 out 0 1k\n.op\n.end`);
+    expect(result.dc!.voltage('out')).toBeCloseTo(expected, 12);
+  });
+
   it('does not accept embedded-looking literals in direct B expressions', () => {
     expect(() => parse('direct b\nv1 in 0 1\nb1 out 0 v=4k7*v(in)\nr1 out 0 1k\n.op\n.end')).toThrow(ParseError);
   });
