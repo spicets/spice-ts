@@ -103,9 +103,15 @@ export function parseTransmissionLine(
   }
 
   // TRA instance values use INPevaluate, not the tokenizer's embedded RKM form.
-  const parseValue = (text: string): number => parseNumber(
-    text.replace(/^([+-]?\d+)(meg|[tgkmunpfa])\d+[a-z]*$/i, '$1$2'),
-  );
+  const parseValue = (text: string): number => {
+    const exponentScale = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))[eE]([+-]?\d+)(meg|m(?!il)|[tgkunpfa])\d*[a-z]*$/i.exec(text);
+    if (exponentScale) {
+      const [, mantissa, exponent, scale] = exponentScale;
+      const scaleExponent = Math.round(Math.log10(parseNumber(`1${scale}`)));
+      return parseNumber(`${mantissa}e${Number(exponent) + scaleExponent}`);
+    }
+    return parseNumber(text.replace(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(meg|[tgkmunpfa])\d+[a-z]*$/i, '$1$2'));
+  };
   const params = new Map<string, number>();
   let initialConditions: TransmissionLineInitialConditions | undefined;
   for (let index = 5; index < tokens.length; index++) {
