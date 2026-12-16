@@ -45,6 +45,7 @@ interface SweepableSource {
 
 interface PreparedLinearDc extends PreparedNumericBase {
   analysis: 'dc';
+  selection?: PreparedLinearOp['selection'];
   measurements: WasmMeasurement[];
   sweep: Extract<CompiledCircuit['analyses'][number], { type: 'dc' }>;
   source: SweepableSource;
@@ -135,7 +136,7 @@ function applyMeasurements(result: import('@spice-ts/core/protocol').TransientRe
 }
 
 function simulateDc(
-  { compiled, order, sweep, source, secondarySource, innerPointCount, pointCount, measurements }: PreparedLinearDc,
+  { compiled, order, sweep, source, secondarySource, innerPointCount, pointCount, measurements, selection }: PreparedLinearDc,
   request: SimulationRequestV1,
   exports: NumericWasmExports,
 ): SimulationResultV1 {
@@ -204,6 +205,10 @@ function simulateDc(
   const dcResult = result.analyses[0];
   if (dcResult?.type === 'dc') {
     addDcMeasurements(dcResult, measurements, sweep);
+    if (selection) {
+      dcResult.voltagesV = Object.fromEntries(Object.entries(dcResult.voltagesV).filter(([name]) => selection.nodes.has(name)));
+      dcResult.currentsA = Object.fromEntries(Object.entries(dcResult.currentsA).filter(([name]) => selection.branches.has(name)));
+    }
     if (request.input.format === 'spice-ts' && request.input.document.analyses[0]?.type === 'dc' && request.input.document.analyses[0].measurements !== undefined) {
       dcResult.measurements = (dcResult.measurements ?? []).map(measurement => {
         const { unit: _unit, ...nativeMeasurement } = measurement as typeof measurement & { unit?: string };
@@ -794,7 +799,6 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
   if (document.analyses.length !== 1 || (nativeAnalysis?.type !== 'op' && nativeAnalysis?.type !== 'dc' && nativeAnalysis?.type !== 'ac' && nativeAnalysis?.type !== 'tran')) unsupported('analysis', 'Exactly one .op, .dc, .ac or .tran analysis is supported');
   const nativeDcMeasurements: WasmMeasurement[] = [];
   if (nativeAnalysis.type === 'dc') {
-    if (request.outputs !== undefined) unsupported('outputs', 'Native DC output selection is not supported');
     if (components.some(component => !['R', 'C', 'L', 'I', 'V', 'D', 'Q', 'J', 'M'].includes(component.type.toUpperCase()))) unsupported('device', 'Native DC sweeps support R, C, L, I, V, D, Q, J and M devices only');
     if (nativeAnalysis.secondary !== undefined) unsupported('dc-nested-sweep', 'Native nested DC sweeps are not supported');
     if (nativeAnalysis.measurements !== undefined) {
@@ -1222,7 +1226,7 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
     const paths = new Map(components.map((component, index) => [component.name.toUpperCase(), `/input/document/circuit/components/${index}`]));
     preflightTopology(compiled, name => paths.get(name.toUpperCase()) ?? `/compiled/devices/${name.replaceAll('~', '~0').replaceAll('/', '~1')}`);
   }
-  if (nativeAnalysis.type === 'dc') return prepareDc(compiled, order, request, nativeDcMeasurements);
+  if (nativeAnalysis.type === 'dc') return { ...prepareDc(compiled, order, request, nativeDcMeasurements), selection: selectNativeOpOutputs(request.outputs, compiled) };
   if (nativeAnalysis.type === 'op') return { analysis: 'op', compiled, order, selection: selectNativeOpOutputs(request.outputs, compiled) };
   const compiledAnalysis = compiled.analyses[0];
   if (nativeAnalysis.type === 'tran') {

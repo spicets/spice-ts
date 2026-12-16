@@ -7,7 +7,7 @@ import {
   type UserFunction,
 } from './numparam.js';
 import { BEHAVIORAL_RUNTIME_EXPRESSION, NODE_DEPENDENT_EXPRESSION, substituteBehavioralParameters } from './behavioral-expression.js';
-import { parseNumber, tokenizeLine } from './tokenizer.js';
+import { accumulateDigits, parseNumber, tokenizeLine } from './tokenizer.js';
 import { formatNumber as formatLiteralNumber } from '../netlist-number.js';
 import { tempDirective } from './temp-directive.js';
 import { translateMicroSign } from './micro-sign.js';
@@ -570,14 +570,34 @@ function circuitTemperature(
   let temperature = DEFAULT_CIRCUIT_TEMPERATURE_CELSIUS;
   for (const statement of statements) {
     if (statement.control || !OPTIONS_CARD.test(statement.text)) continue;
-    const text = statement.text.slice(0, commentStart(statement.text));
-    for (const match of text.matchAll(OPTIONS_TEMP_FIELD)) {
+    const end = commentStart(statement.text);
+    const text = statement.text.slice(0, end);
+    const normalized = text.replace(OPTIONS_TEMP_FIELD, (field, raw: string) => {
       try {
-        temperature = parseNumber(match[1]);
+        const scopes = createParamScopes(definitions, temperature, functions, false);
+        const resolved = raw.startsWith('{') ? substituteExpressions(raw, scopes.params) : raw;
+        const native = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?(meg|mil|[tgkmunpfa])(\d*)$/i.exec(resolved);
+        let value: number;
+        if (native && (native[2] || native[3])) {
+          const [, sign, integer, fraction = '', exponent, scale] = native;
+          const suffix = scale.toLowerCase();
+          const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
+          let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
+          if (suffix === 'mil' && exponent === undefined) mantissa *= 25.4;
+          value = (sign === '-' ? -1 : 1) * mantissa * Number(`1e${-fraction.length + (Number(exponent) || 0) + (exponent === undefined ? scales[suffix] : 0)}`);
+        } else {
+          value = parseNumber(resolved);
+        }
+        temperature = value;
+        if (native && Number.isFinite(value) && value > -273.15 && warnings !== undefined) {
+          return field.slice(0, field.length - raw.length) + value;
+        }
       } catch {
-        // reported by the .options parser
+        // reported by the .options parser or expression substitution
       }
-    }
+      return field;
+    });
+    if (warnings !== undefined) statement.text = normalized + statement.text.slice(end);
   }
   // ngspice selects the last card before interpreting its value. Earlier
   // cards must not produce errors/warnings or reach the downstream parser.

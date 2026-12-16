@@ -1,0 +1,12 @@
+XSPICE real vector numeric oracle
+V1 in 0 0.5
+A1 in out m
+R1 out 0 1k
+.model m pwl(x_array=[0 1] y_array=[0 1k5])
+.op
+.control
+set numdgt=17
+op
+print v(out)
+.endc
+.end

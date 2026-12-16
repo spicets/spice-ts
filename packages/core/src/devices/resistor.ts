@@ -109,6 +109,15 @@ export class Resistor implements DeviceModel {
     return this.parameters.acResistance !== undefined;
   }
 
+  get acResistance(): number | undefined {
+    return this.parameters.acResistance;
+  }
+
+  setAcResistance(value: number): void {
+    this.parameters.acResistance = value;
+    this.applyTemperature();
+  }
+
   setParameter(value: number): void {
     this.nominalResistance = value;
     this.applyTemperature();

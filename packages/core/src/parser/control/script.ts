@@ -25,8 +25,8 @@ export interface ControlScript {
   constants?: Readonly<Record<string, number>>;
 }
 
-/** Analysis commands; each runs one analysis and creates one plot (noise: two). */
-export const CONTROL_ANALYSIS_COMMANDS = new Set(['op', 'dc', 'ac', 'tran', 'noise', 'sp', 'sens', 'pz']);
+/** Analysis commands; noise and single-tone disto can create two plots. */
+export const CONTROL_ANALYSIS_COMMANDS = new Set(['op', 'dc', 'ac', 'tran', 'noise', 'sp', 'sens', 'pz', 'disto']);
 
 /**
  * Commands that only format, display, save or report already-computed vectors,
@@ -55,7 +55,6 @@ const UNSUPPORTED_REASONS: Record<string, string> = {
   source: 'sourcing further netlists or scripts is not implemented',
   shell: 'shell commands are not executed',
   tf: 'control-language transfer-function analysis is not implemented',
-  disto: 'control-language distortion analysis is not implemented',
   pss: 'periodic steady-state analysis is not implemented',
   hbosc: 'harmonic-balance oscillator analysis is not implemented',
   load: 'loading raw files is not implemented',

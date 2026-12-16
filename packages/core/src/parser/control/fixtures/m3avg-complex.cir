@@ -1,0 +1,15 @@
+m3avg complex reference - MIT license
+V1 1 0 1
+R1 1 0 1k
+.control
+set numdgt=15
+let x = vector(5)
+let signal = x^2 + (0,1)*(2*x+3)
+let smooth = m3avg(signal)
+let sr = real(smooth)
+let si = imag(smooth)
+echo $&sr
+echo $&si
+quit
+.endc
+.end

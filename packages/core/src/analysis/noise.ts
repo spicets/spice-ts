@@ -17,11 +17,9 @@ import { gainNoiseSources } from '../devices/xspice/gain-noise.js';
 import { VBIC } from '../devices/vbic.js';
 import { VDMOS } from '../devices/vdmos.js';
 import { InvalidCircuitError } from '../errors.js';
-import { createMatrixVariableIdentities, MNAAssembler } from '../mna/assembler.js';
+import { createLinearizedFrequencySystem } from './ac.js';
 import { NoiseResult } from '../results.js';
 import { frequencyGrid } from './frequency-grid.js';
-import { toCsc } from '../solver/csc-matrix.js';
-import { ComplexSparseSolver } from '../solver/complex-sparse-solver.js';
 import type { NoiseAnalysis, ResolvedOptions } from '../types.js';
 
 const BOLTZMANN_CONSTANT = 1.380649e-23;
@@ -45,7 +43,7 @@ const N_MINGAIN = 1e-20;
 const BJT_NOISE_MODEL_PARAMETERS = new Set([
   'LEVEL', 'BF', 'BR', 'IS', 'NF', 'NR', 'VAF', 'VA', 'IKF', 'IK', 'ISE', 'C2', 'NE',
   'VAR', 'VB', 'IKR', 'ISC', 'C4', 'NC', 'NKF', 'NK', 'RB', 'RBM', 'IRB', 'RC', 'RE', 'KF', 'AF',
-  'CJE', 'VJE', 'PE', 'MJE', 'ME', 'TF', 'XTF', 'VTF', 'ITF',
+  'CJE', 'VJE', 'PE', 'MJE', 'ME', 'TF', 'XTF', 'VTF', 'ITF', 'PTF',
   'CJC', 'VJC', 'PC', 'MJC', 'MC', 'XCJC', 'TR', 'FC',
   'XTI', 'XTB', 'EG', 'polarity',
   'ISS', 'NS', 'CJS', 'CSUB', 'CCS', 'VJS', 'PS', 'MJS', 'MS', 'SUBS', 'TNOM', 'TREF',
@@ -53,9 +51,6 @@ const BJT_NOISE_MODEL_PARAMETERS = new Set([
 
 /** Reject devices whose noise sources are not part of the bounded slice. */
 export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
-  const hasDifferentialOutput = compiled.analyses.some(analysis =>
-    analysis.type === 'noise' && analysis.outputReferenceNode !== undefined
-  );
   for (const device of compiled.devices) {
     if (device instanceof Resistor && device.noisy) {
       const { flickerCoefficient: kf, flickerExponent: af, flickerFrequencyExponent: ef,
@@ -65,25 +60,25 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
         throw new InvalidCircuitError(`.noise requires finite resistor KF >= 0, AF, EF and positive noise geometry and M for '${device.name}'`);
       }
     }
-    if (hasDifferentialOutput && isSemiconductorNoiseDevice(device) && !(device instanceof Diode)) {
-      throw new InvalidCircuitError(
-        '.noise differential voltage output only supports resistor noise',
-      );
-    }
-    if (device instanceof Diode && (device.params.RS ?? 0) > 0) {
-      throw new InvalidCircuitError(
-        `.noise does not support diode series-resistance noise for '${device.name}'`,
-      );
-    }
     let kind: string | undefined;
     if (device instanceof BJT) {
       for (const parameter of Object.keys(device.suppliedParams)) {
-        if (!BJT_NOISE_MODEL_PARAMETERS.has(parameter)
-          && !(parameter === 'PTF' && device.suppliedParams.PTF === 0)) {
+        if (!BJT_NOISE_MODEL_PARAMETERS.has(parameter)) {
           throw new InvalidCircuitError(
             `.noise does not support BJT model parameter '${parameter}' for '${device.name}'`,
           );
         }
+      }
+    } else if (device instanceof JFET) {
+      if (device.params.LEVEL !== 1) {
+        throw new InvalidCircuitError(`.noise only supports JFET level 1 for '${device.name}'`);
+      }
+      if (device.params.RD !== 0 || device.params.RS !== 0) {
+        throw new InvalidCircuitError(`.noise does not support JFET RD or RS for '${device.name}'`);
+      }
+      if (!Number.isFinite(device.params.KF) || device.params.KF < 0
+        || !Number.isFinite(device.params.AF) || device.params.AF <= 0) {
+        throw new InvalidCircuitError(`.noise requires finite JFET KF >= 0 and AF > 0 for '${device.name}'`);
       }
     } else if (device instanceof BSIM3v3) {
       device.assertQuasiStaticSmallSignal(false);
@@ -117,23 +112,21 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
           `.noise only supports MOSFET level 1 for '${device.name}'`,
         );
       }
+      const hasSeriesResistance = (['RD', 'RS'] as const).some(parameter => device.suppliedParams[parameter] !== undefined);
       for (const parameter of ['RD', 'RS'] as const) {
-        if (device.suppliedParams[parameter] !== undefined) {
+        const value = device.suppliedParams[parameter];
+        if (value !== undefined && (!(value > 0) || !Number.isFinite(value))) {
           throw new InvalidCircuitError(
             `.noise does not support MOSFET model parameter '${parameter}' for '${device.name}'`,
           );
         }
       }
-      const sourceNode = device.nodes[2];
-      const bulkNode = device.nodes[3] ?? sourceNode;
-      if (
-        bulkNode !== sourceNode
-        || device.suppliedParams.GAMMA !== undefined
-        || device.suppliedParams.PHI !== undefined
-      ) {
-        throw new InvalidCircuitError(
-          `.noise does not support MOSFET bulk/body-effect form for '${device.name}'`,
-        );
+      if (hasSeriesResistance && (device.getTemperature() !== 27 || (device.suppliedParams.RSH ?? 0) !== 0
+        || device.suppliedParams.GAMMA !== undefined || device.suppliedParams.PHI !== undefined
+        || compiled.devices.some(part => part instanceof Resistor
+          && (part.name === `${device.name}.RD` || part.name === `${device.name}.RS`)
+          && part.getTemperature() !== 27))) {
+        throw new InvalidCircuitError(`.noise only supports MOSFET RD/RS at 27 C without RSH or explicit body model parameters for '${device.name}'`);
       }
       const { W, L, KF, AF, NLEV, TOX } = device.params;
       if (!(W > 0) || !Number.isFinite(W) || !(L > 0) || !Number.isFinite(L)) {
@@ -171,17 +164,11 @@ export function solveNoise(
   options: ResolvedOptions,
   dcSolution: Float64Array,
 ): NoiseResult {
-  const { devices, nodeCount, branchCount, nodeNames, branchNames } = compiled;
+  const { devices, nodeCount, branchCount } = compiled;
   const outputIndex = findNodeIndex(compiled, analysis.outputNode);
   const outputReferenceIndex = analysis.outputReferenceNode === undefined
     ? -1
     : findNodeIndex(compiled, analysis.outputReferenceNode);
-  if (analysis.outputReferenceNode !== undefined
-    && devices.some(device => isSemiconductorNoiseDevice(device) && !(device instanceof Diode))) {
-    throw new InvalidCircuitError(
-      '.noise differential voltage output only supports resistor noise',
-    );
-  }
   const inputSource = devices.find(device =>
     (device instanceof VoltageSource || device instanceof CurrentSource)
       && device.name.toLowerCase() === analysis.inputSource.toLowerCase(),
@@ -192,24 +179,9 @@ export function solveNoise(
     );
   }
 
-  const assembler = new MNAAssembler(nodeCount, branchCount, { deviceGmin: options.deviceGmin });
-  assembler.solution.set(dcSolution);
-  const ctx = assembler.getStampContext();
-  for (const device of devices) {
-    if (device.stampSmallSignal) device.stampSmallSignal(ctx);
-    else device.stamp(ctx);
-  }
-  for (const device of devices) device.stampDynamic?.(ctx);
-  for (let i = 0; i < nodeCount; i++) assembler.G.add(i, i, options.gmin);
-
-  const { csc: gCsc } = toCsc(assembler.G);
-  const { csc: cCsc } = toCsc(assembler.C);
-  const solver = new ComplexSparseSolver();
-  solver.analyzePattern(
-    gCsc,
-    cCsc,
-    createMatrixVariableIdentities(nodeNames, branchNames),
-  );
+  // Preserve the established noise treatment of other dispersive devices.
+  const system = createLinearizedFrequencySystem(compiled, options, dcSolution, 'standard',
+    device => device instanceof BJT);
 
   const systemSize = nodeCount + branchCount;
   const zeroImaginary = new Float64Array(systemSize);
@@ -266,9 +238,33 @@ export function solveNoise(
           + (flicker === 0 ? 0 : flicker / Math.pow(frequency, resistor.flickerFrequencyExponent)),
       };
     });
+  // ngspice-47 jfetnoi.c: channel thermal and per-instance-current flicker.
+  const jfetSources = devices
+    .filter((device): device is JFET => device instanceof JFET)
+    .flatMap(device => {
+      const op = device.noiseOperatingPoint(dcSolution, options.deviceGmin);
+      return [{
+        positive: device.nodes[0], negative: device.nodes[2],
+        currentPowerDensity: (_frequency: number) => 4 * BOLTZMANN_CONSTANT
+          * (op.temperatureC + CELSIUS_TO_KELVIN) * (2 / 3) * Math.abs(op.gm),
+      }, {
+        positive: device.nodes[0], negative: device.nodes[2],
+        currentPowerDensity: (frequency: number) => op.multiplier * device.params.KF
+          * Math.pow(Math.max(Math.abs(op.cd), 1e-38), device.params.AF) / frequency,
+      }];
+    });
   const mosfetSources = devices
     .filter((device): device is MOSFET => device instanceof MOSFET)
     .flatMap(mosfet => {
+      const [drain, , source, bulk = source] = mosfet.nodes;
+      if (bulk !== source || mosfet.suppliedParams.GAMMA !== undefined || mosfet.suppliedParams.PHI !== undefined) {
+        const voltage = (node: number): number => node >= 0 ? dcSolution[node] : 0;
+        const body = mosfet.params.polarity * voltage(bulk);
+        if (body > mosfet.params.polarity * voltage(source) + 1e-12
+          || body > mosfet.params.polarity * voltage(drain) + 1e-12) {
+          throw new InvalidCircuitError(`.noise requires reverse-biased MOSFET bulk junctions for '${mosfet.name}'`);
+        }
+      }
       const operatingPoint = mosfet.noiseOperatingPoint(dcSolution);
       // MOS1cd includes the bulk-drain current and is stored by the DC load.
       const drainCurrent = mosfet.outputDrainCurrent();
@@ -369,20 +365,33 @@ export function solveNoise(
       }
       const operatingPoint = diode.noiseOperatingPoint(dcSolution, options.deviceGmin);
       const current = Math.abs(operatingPoint.current);
+      const resistance = diode.params.RS;
+      // Eliminate the folded prime node from the same series R / junction G
+      // network. Independent junction and resistor current sources have terminal
+      // factors 1/(1+RG) and RG/(1+RG), respectively.
+      const junctionFactor = 1 / (1 + resistance * operatingPoint.junctionConductance);
+      const seriesFactor = resistance * operatingPoint.junctionConductance * junctionFactor;
       const sources: Array<{
         nodes: number[];
         powerDensity: (frequency: number) => number;
       }> = [{
         nodes: diode.nodes,
-        powerDensity: () => 2 * ELEMENTARY_CHARGE * current,
+        powerDensity: () => 2 * ELEMENTARY_CHARGE * current * junctionFactor ** 2,
       }];
+      if (resistance > 0) {
+        sources.push({
+          nodes: diode.nodes,
+          powerDensity: () => 4 * BOLTZMANN_CONSTANT * (diode.getTemperature() + CELSIUS_TO_KELVIN)
+            / resistance * seriesFactor ** 2,
+        });
+      }
       if (operatingPoint.flickerCoefficient > 0) {
         const multiplier = operatingPoint.parallelMultiplier;
         sources.push({
           nodes: diode.nodes,
           powerDensity: (frequency: number) => operatingPoint.flickerCoefficient
             * Math.pow(Math.max(current / multiplier, Number.MIN_VALUE), operatingPoint.flickerExponent)
-            * multiplier / frequency,
+            * multiplier / frequency * junctionFactor ** 2,
         });
       }
       return sources;
@@ -437,7 +446,7 @@ export function solveNoise(
             * Math.exp(op.af * Math.log(Math.max(Math.abs(op.id), 1e-38))) / (frequency * cox * cox) },
       ];
     });
-  const noiseSources = [...resistorSources, ...switchSources, ...mosfetSources, ...classicMosSources, ...vdmosSources, ...bjtSources, ...vbicSources, ...devices.flatMap(otaNoiseSources), ...devices.flatMap(gainNoiseSources)];
+  const noiseSources = [...resistorSources, ...switchSources, ...jfetSources, ...mosfetSources, ...classicMosSources, ...vdmosSources, ...bjtSources, ...vbicSources, ...devices.flatMap(otaNoiseSources), ...devices.flatMap(gainNoiseSources)];
 
   const frequencies = frequencyGrid(analysis, options.reltol, 'noise');
   const hasIntegratedTotals = analysis.stopFreq > analysis.startFreq;
@@ -448,8 +457,8 @@ export function solveNoise(
   const diodeOutputPowerDensity = diodeSources.map(() => [] as number[]);
 
   for (const frequency of frequencies) {
-    solver.factorize(gCsc, cCsc, 2 * Math.PI * frequency);
-    const [gainReal, gainImaginary] = solver.solve(gainRhs, zeroImaginary);
+    system.factorize(2 * Math.PI * frequency);
+    const { real: gainReal, imaginary: gainImaginary } = system.solveFactored({ real: gainRhs, imaginary: zeroImaginary });
     const gain = differentialMagnitude(
       gainReal, gainImaginary, outputIndex, outputReferenceIndex,
     );
@@ -476,7 +485,7 @@ export function solveNoise(
       if (negative >= 0) rhs[negative] += currentDensity;
       const source = noiseSources[index];
       if ('branch' in source && typeof source.branch === 'number') rhs[nodeCount + source.branch] += currentDensity;
-      const [real, imaginary] = solver.solve(rhs, zeroImaginary);
+      const { real, imaginary } = system.solveFactored({ real: rhs, imaginary: zeroImaginary });
       const contribution = Math.sign(powerDensity) * differentialMagnitudeSquared(
         real, imaginary, outputIndex, outputReferenceIndex,
       );
@@ -492,7 +501,7 @@ export function solveNoise(
       const currentDensity = Math.sqrt(powerDensity(frequency));
       if (positive >= 0) rhs[positive] -= currentDensity;
       if (negative >= 0) rhs[negative] += currentDensity;
-      const [real, imaginary] = solver.solve(rhs, zeroImaginary);
+      const { real, imaginary } = system.solveFactored({ real: rhs, imaginary: zeroImaginary });
       const contribution = differentialMagnitudeSquared(
         real, imaginary, outputIndex, outputReferenceIndex,
       );
@@ -529,18 +538,6 @@ export function solveNoise(
     integratedInputNoise,
     analysis.outputReferenceNode,
   );
-}
-
-function isSemiconductorNoiseDevice(device: CompiledCircuit['devices'][number]): boolean {
-  return device instanceof Diode
-    || device instanceof VDMOS
-    || device instanceof VBIC
-    || device instanceof BJT
-    || device instanceof JFET
-    || device instanceof MOSFET
-    || device instanceof MOS2
-    || device instanceof MOS3
-    || device instanceof BSIM3v3;
 }
 
 function findNodeIndex(compiled: CompiledCircuit, name: string): number {

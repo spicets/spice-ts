@@ -124,6 +124,7 @@ export function deviceOutputVector(
   }
   if (device instanceof Diode && key === 'cd') return [device.outputCapacitance(solution, state.deviceGmin)];
   if (device instanceof MOSFET && key === 'id') return [device.outputDrainCurrent()];
+  if (device instanceof MOSFET && (key === 'gm' || key === 'gds' || key === 'gmbs')) return [device.outputDerivative(key)];
   if (device instanceof BJT && (key === 'ic' || key === 'ib' || key === 'ie')) {
     return [device.outputTerminalCurrents()[key]];
   }
@@ -138,6 +139,16 @@ export function deviceOutputVector(
   }
   if (device instanceof CurrentSource && key === 'current') {
     return device.lastCurrent === undefined ? undefined : [device.lastCurrent];
+  }
+  // ngspice-47 reports current-source power from the *unscaled DC parameter*,
+  // not ISRCcurrent. In particular m and time-dependent loads do not affect it.
+  if (device instanceof CurrentSource && key === 'p') {
+    const dc = device.waveform.type === 'dc' ? device.waveform.value : device.waveform.dc ?? 0;
+    const [positive, negative] = device.nodes;
+    return [dc * (voltage(positive) - voltage(negative))];
+  }
+  if (device instanceof VoltageSource && key === 'p' && !device.port) {
+    return [(voltage(device.nodes[0]) - voltage(device.nodes[1])) * branch(device.branchIndex)];
   }
   if (device instanceof BehavioralCurrentSource && key === 'i') return [device.lastValue * (device.params.m ?? 1)];
   if ((device instanceof BehavioralVoltageSource || device instanceof VoltageSource) && key === 'i') {

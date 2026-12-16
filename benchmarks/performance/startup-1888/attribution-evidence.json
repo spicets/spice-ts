@@ -1,0 +1,3723 @@
+{
+  "schemaVersion": 1,
+  "method": {
+    "delta": "candidate minus baseline median, milliseconds",
+    "quantiles": "linear interpolation at (n-1)*p",
+    "interpretation": "Measured phase differences are not causal attribution. simulateInclusiveMs overlaps internal work; do not sum overlapping phases.",
+    "sourceMapping": "unavailable; raw V8 call frame identity, zero-based line and column",
+    "profiling": "CPU profiling adds overhead"
+  },
+  "options": {
+    "baseline": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+    "candidate": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+    "sizes": [
+      10,
+      100,
+      1000
+    ],
+    "rounds": 15,
+    "output": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-paired-ff7d.json",
+    "profileDir": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d"
+  },
+  "sizes": {
+    "10": {
+      "engines": {
+        "baseline": {
+          "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+          "coreVersion": "0.3.0",
+          "nodeVersion": "v22.23.4",
+          "vectorHash": "ddb40e77e98afc3538888da247ed25d5d5af46610d5ddb55e2fc0c7854b9d641",
+          "pointCount": 164,
+          "samples": [
+            {
+              "round": 1,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 10,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.605875000000001,
+              "parsePrecheckMs": 0.8561249999999987,
+              "simulateInclusiveMs": 9.694375,
+              "resultMappingMs": 1.0501659999999973,
+              "vectorHash": "ddb40e77e98afc3538888da247ed25d5d5af46610d5ddb55e2fc0c7854b9d641",
+              "pointCount": 164,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 56.789708
+            },
+            {
+              "round": 2,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 10,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.338334,
+              "parsePrecheckMs": 0.7592919999999985,
+              "simulateInclusiveMs": 9.143250000000002,
+              "resultMappingMs": 1.3324170000000066,
+              "vectorHash": "ddb40e77e98afc3538888da247ed25d5d5af46610d5ddb55e2fc0c7854b9d641",
+              "pointCount": 164,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 57.77141599999999
+            },
+            {
+              "round": 3,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 10,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.506333999999999,
+              "parsePrecheckMs": 0.9226670000000006,
+              "simulateInclusiveMs": 9.729750000000003,
+              "resultMappingMs": 1.0968340000000012,
+              "vectorHash": "ddb40e77e98afc3538888da247ed25d5d5af46610d5ddb55e2fc0c7854b9d641",
+              "pointCount": 164,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 55.438041
+            },
+            {
+              "round": 4,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 10,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.328958,
+              "parsePrecheckMs": 0.8234169999999992,
+              "simulateInclusiveMs": 10.590792,
+              "resultMappingMs": 1.3627079999999978,
+              "vectorHash": "ddb40e77e98afc3538888da247ed25d5d5af46610d5ddb55e2fc0c7854b9d641",
+              "pointCount": 164,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 57.02145899999999
+            },
+            {
+              "round": 5,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 10,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.386541000000001,
+              "parsePrecheckMs": 0.8093329999999987,
+              "simulateInclusiveMs": 9.711082999999995,
+              "resultMappingMs": 1.0462500000000006,
+              "vectorHash": "ddb40e77e98afc3538888da247ed25d5d5af46610d5ddb55e2fc0c7854b9d641",
+              "pointCount": 164,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 54.850250000000074
+            },
+            {
+              "round": 6,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 10,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 10.081458999999999,
+              "parsePrecheckMs": 0.8171249999999972,
+              "simulateInclusiveMs": 10.226875000000003,
+              "resultMappingMs": 1.0212920000000025,
+              "vectorHash": "ddb40e77e98afc3538888da247ed25d5d5af46610d5ddb55e2fc0c7854b9d641",
+              "pointCount": 164,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 54.824208
+            },
+            {
+              "round": 7,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 10,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.402999999999999,
+              "parsePrecheckMs": 0.8027499999999996,
+              "simulateInclusiveMs": 9.534708000000002,
+              "resultMappingMs": 1.0755410000000012,
+              "vectorHash": "ddb40e77e98afc3538888da247ed25d5d5af46610d5ddb55e2fc0c7854b9d641",
+              "pointCount": 164,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 53.864416000000006
+            },
+            {
+              "round": 8,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 10,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.505625000000002,
+              "parsePrecheckMs": 1.0606250000000017,
+              "simulateInclusiveMs": 9.825708000000002,
+              "resultMappingMs": 1.076500000000003,
+              "vectorHash": "ddb40e77e98afc3538888da247ed25d5d5af46610d5ddb55e2fc0c7854b9d641",
+              "pointCount": 164,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 56.12062500000002
+            },
+            {
+              "round": 9,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 10,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 10.360458999999999,
+              "parsePrecheckMs": 1.0779589999999963,
+              "simulateInclusiveMs": 11.521082999999997,
+              "resultMappingMs": 1.0661249999999995,
+              "vectorHash": "ddb40e77e98afc3538888da247ed25d5d5af46610d5ddb55e2fc0c7854b9d641",
+              "pointCount": 164,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 60.54445799999985
+            },
+            {
+              "round": 10,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 10,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.895084,
+              "parsePrecheckMs": 0.8462079999999972,
+              "simulateInclusiveMs": 13.235791999999996,
+              "resultMappingMs": 1.1151669999999996,
+              "vectorHash": "ddb40e77e98afc3538888da247ed25d5d5af46610d5ddb55e2fc0c7854b9d641",
+              "pointCount": 164,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 59.52687500000002
+            },
+            {
+              "round": 11,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 10,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.136958,
+              "parsePrecheckMs": 0.9909169999999996,
+              "simulateInclusiveMs": 9.141541999999998,
+              "resultMappingMs": 1.0309999999999988,
+              "vectorHash": "ddb40e77e98afc3538888da247ed25d5d5af46610d5ddb55e2fc0c7854b9d641",
+              "pointCount": 164,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 54.00987500000019
+            },
+            {
+              "round": 12,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 10,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.306833000000001,
+              "parsePrecheckMs": 0.8560839999999992,
+              "simulateInclusiveMs": 10.045375,
+              "resultMappingMs": 1.0539579999999944,
+              "vectorHash": "ddb40e77e98afc3538888da247ed25d5d5af46610d5ddb55e2fc0c7854b9d641",
+              "pointCount": 164,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 54.073500000000195
+            },
+            {
+              "round": 13,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 10,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 8.955875000000002,
+              "parsePrecheckMs": 1.0015409999999996,
+              "simulateInclusiveMs": 9.297875000000001,
+              "resultMappingMs": 1.0350830000000002,
+              "vectorHash": "ddb40e77e98afc3538888da247ed25d5d5af46610d5ddb55e2fc0c7854b9d641",
+              "pointCount": 164,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 53.69179199999985
+            },
+            {
+              "round": 14,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 10,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.470541,
+              "parsePrecheckMs": 1.1352919999999997,
+              "simulateInclusiveMs": 10.389375000000001,
+              "resultMappingMs": 1.0735840000000039,
+              "vectorHash": "ddb40e77e98afc3538888da247ed25d5d5af46610d5ddb55e2fc0c7854b9d641",
+              "pointCount": 164,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 56.80045899999982
+            },
+            {
+              "round": 15,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 10,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.933708,
+              "parsePrecheckMs": 0.8450419999999994,
+              "simulateInclusiveMs": 13.644708000000001,
+              "resultMappingMs": 1.1877080000000007,
+              "vectorHash": "ddb40e77e98afc3538888da247ed25d5d5af46610d5ddb55e2fc0c7854b9d641",
+              "pointCount": 164,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 60.14583300000004
+            }
+          ],
+          "profiles": [
+            {
+              "engine": "baseline",
+              "size": 10,
+              "round": 1,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-10-round-1.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 10,
+              "round": 2,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-10-round-2.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 10,
+              "round": 3,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-10-round-3.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 10,
+              "round": 4,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-10-round-4.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 10,
+              "round": 5,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-10-round-5.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 10,
+              "round": 6,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-10-round-6.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 10,
+              "round": 7,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-10-round-7.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 10,
+              "round": 8,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-10-round-8.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 10,
+              "round": 9,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-10-round-9.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 10,
+              "round": 10,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-10-round-10.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 10,
+              "round": 11,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-10-round-11.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 10,
+              "round": 12,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-10-round-12.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 10,
+              "round": 13,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-10-round-13.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 10,
+              "round": 14,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-10-round-14.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 10,
+              "round": 15,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-10-round-15.cpuprofile"
+            }
+          ],
+          "profile": {
+            "sourceMapping": "unavailable",
+            "mappingCoverage": "unavailable",
+            "totalSampledMicroseconds": 510543,
+            "sampleCount": 125,
+            "top15": [
+              {
+                "functionName": "(program)",
+                "url": "",
+                "lineNumber": -1,
+                "columnNumber": -1,
+                "selfTimeMicroseconds": 71210,
+                "sampleCount": 15
+              },
+              {
+                "functionName": "parseSource",
+                "url": "node:internal/deps/cjs-module-lexer/lexer",
+                "lineNumber": 84,
+                "columnNumber": 21,
+                "selfTimeMicroseconds": 46043,
+                "sampleCount": 9
+              },
+              {
+                "functionName": "parseCJS",
+                "url": "node:internal/deps/cjs-module-lexer/lexer",
+                "lineNumber": 39,
+                "columnNumber": 18,
+                "selfTimeMicroseconds": 44500,
+                "sampleCount": 8
+              },
+              {
+                "functionName": "buildCompanionSystem",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 4343,
+                "columnNumber": 29,
+                "selfTimeMicroseconds": 41831,
+                "sampleCount": 7
+              },
+              {
+                "functionName": "wrapSafe",
+                "url": "node:internal/modules/cjs/loader",
+                "lineNumber": 1670,
+                "columnNumber": 17,
+                "selfTimeMicroseconds": 36000,
+                "sampleCount": 8
+              },
+              {
+                "functionName": "(idle)",
+                "url": "",
+                "lineNumber": -1,
+                "columnNumber": -1,
+                "selfTimeMicroseconds": 32209,
+                "sampleCount": 11
+              },
+              {
+                "functionName": "attemptStep",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 4522,
+                "columnNumber": 20,
+                "selfTimeMicroseconds": 26582,
+                "sampleCount": 8
+              },
+              {
+                "functionName": "solveTransient",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 4870,
+                "columnNumber": 23,
+                "selfTimeMicroseconds": 24416,
+                "sampleCount": 4
+              },
+              {
+                "functionName": "compileForInternalLoader",
+                "url": "node:internal/bootstrap/realm",
+                "lineNumber": 384,
+                "columnNumber": 26,
+                "selfTimeMicroseconds": 15375,
+                "sampleCount": 5
+              },
+              {
+                "functionName": "createWritableStdioStream",
+                "url": "node:internal/bootstrap/switches/is_main_thread",
+                "lineNumber": 49,
+                "columnNumber": 34,
+                "selfTimeMicroseconds": 15208,
+                "sampleCount": 3
+              },
+              {
+                "functionName": "(garbage collector)",
+                "url": "",
+                "lineNumber": -1,
+                "columnNumber": -1,
+                "selfTimeMicroseconds": 14293,
+                "sampleCount": 4
+              },
+              {
+                "functionName": "analyzePattern",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 3725,
+                "columnNumber": 16,
+                "selfTimeMicroseconds": 11916,
+                "sampleCount": 2
+              },
+              {
+                "functionName": "",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 0,
+                "columnNumber": 0,
+                "selfTimeMicroseconds": 9000,
+                "sampleCount": 1
+              },
+              {
+                "functionName": "initSocketHandle",
+                "url": "node:net",
+                "lineNumber": 318,
+                "columnNumber": 25,
+                "selfTimeMicroseconds": 8625,
+                "sampleCount": 1
+              },
+              {
+                "functionName": "",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/benchmarks/performance/startup-1888/worker.mjs",
+                "lineNumber": 45,
+                "columnNumber": 25,
+                "selfTimeMicroseconds": 8292,
+                "sampleCount": 1
+              }
+            ]
+          }
+        },
+        "candidate": {
+          "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+          "coreVersion": "0.5.0",
+          "nodeVersion": "v22.23.4",
+          "vectorHash": "e4143b8bbae4f3cee1d29a0685dd1647c6ddfdb978235e338f4e018f447aa496",
+          "pointCount": 120,
+          "samples": [
+            {
+              "round": 1,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 10,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.177791999999997,
+              "parsePrecheckMs": 4.587541999999999,
+              "simulateInclusiveMs": 14.029208999999994,
+              "resultMappingMs": 0.9021660000000011,
+              "vectorHash": "e4143b8bbae4f3cee1d29a0685dd1647c6ddfdb978235e338f4e018f447aa496",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 72.540042
+            },
+            {
+              "round": 2,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 10,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.743,
+              "parsePrecheckMs": 4.715207999999997,
+              "simulateInclusiveMs": 15.380916,
+              "resultMappingMs": 0.943792000000002,
+              "vectorHash": "e4143b8bbae4f3cee1d29a0685dd1647c6ddfdb978235e338f4e018f447aa496",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 74.810666
+            },
+            {
+              "round": 3,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 10,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 18.776957999999997,
+              "parsePrecheckMs": 4.514291,
+              "simulateInclusiveMs": 13.268084000000002,
+              "resultMappingMs": 0.8271249999999952,
+              "vectorHash": "e4143b8bbae4f3cee1d29a0685dd1647c6ddfdb978235e338f4e018f447aa496",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 76.039583
+            },
+            {
+              "round": 4,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 10,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.64075,
+              "parsePrecheckMs": 6.225082999999998,
+              "simulateInclusiveMs": 14.997416000000001,
+              "resultMappingMs": 0.9740000000000038,
+              "vectorHash": "e4143b8bbae4f3cee1d29a0685dd1647c6ddfdb978235e338f4e018f447aa496",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 77.11312500000003
+            },
+            {
+              "round": 5,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 10,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.604667000000003,
+              "parsePrecheckMs": 4.773208000000004,
+              "simulateInclusiveMs": 14.091083000000005,
+              "resultMappingMs": 0.8570840000000004,
+              "vectorHash": "e4143b8bbae4f3cee1d29a0685dd1647c6ddfdb978235e338f4e018f447aa496",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 72.43258300000002
+            },
+            {
+              "round": 6,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 10,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.696958,
+              "parsePrecheckMs": 4.572333,
+              "simulateInclusiveMs": 13.725333,
+              "resultMappingMs": 0.8686249999999944,
+              "vectorHash": "e4143b8bbae4f3cee1d29a0685dd1647c6ddfdb978235e338f4e018f447aa496",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 75.37066600000003
+            },
+            {
+              "round": 7,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 10,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 18.731875,
+              "parsePrecheckMs": 4.628125000000004,
+              "simulateInclusiveMs": 13.781624999999998,
+              "resultMappingMs": 0.837333000000001,
+              "vectorHash": "e4143b8bbae4f3cee1d29a0685dd1647c6ddfdb978235e338f4e018f447aa496",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 72.37429099999997
+            },
+            {
+              "round": 8,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 10,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.2235,
+              "parsePrecheckMs": 4.886583000000002,
+              "simulateInclusiveMs": 16.726750000000003,
+              "resultMappingMs": 0.9897080000000003,
+              "vectorHash": "e4143b8bbae4f3cee1d29a0685dd1647c6ddfdb978235e338f4e018f447aa496",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 77.24766700000009
+            },
+            {
+              "round": 9,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 10,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 24.147417000000004,
+              "parsePrecheckMs": 5.884959000000002,
+              "simulateInclusiveMs": 18.193459000000004,
+              "resultMappingMs": 0.9507080000000059,
+              "vectorHash": "e4143b8bbae4f3cee1d29a0685dd1647c6ddfdb978235e338f4e018f447aa496",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 90.46687500000007
+            },
+            {
+              "round": 10,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 10,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 20.484792000000002,
+              "parsePrecheckMs": 4.607582999999998,
+              "simulateInclusiveMs": 13.958582999999997,
+              "resultMappingMs": 0.9011670000000009,
+              "vectorHash": "e4143b8bbae4f3cee1d29a0685dd1647c6ddfdb978235e338f4e018f447aa496",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 75.519542
+            },
+            {
+              "round": 11,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 10,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.513040999999998,
+              "parsePrecheckMs": 4.398958,
+              "simulateInclusiveMs": 13.712249999999997,
+              "resultMappingMs": 0.8780420000000007,
+              "vectorHash": "e4143b8bbae4f3cee1d29a0685dd1647c6ddfdb978235e338f4e018f447aa496",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 70.72170800000004
+            },
+            {
+              "round": 12,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 10,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 20.14375,
+              "parsePrecheckMs": 5.463041999999994,
+              "simulateInclusiveMs": 14.325584,
+              "resultMappingMs": 1.1422500000000042,
+              "vectorHash": "e4143b8bbae4f3cee1d29a0685dd1647c6ddfdb978235e338f4e018f447aa496",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 79.54899999999998
+            },
+            {
+              "round": 13,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 10,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 22.453166,
+              "parsePrecheckMs": 4.658915999999998,
+              "simulateInclusiveMs": 14.748125000000009,
+              "resultMappingMs": 0.858916999999991,
+              "vectorHash": "e4143b8bbae4f3cee1d29a0685dd1647c6ddfdb978235e338f4e018f447aa496",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 83.96629099999996
+            },
+            {
+              "round": 14,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 10,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.624750000000002,
+              "parsePrecheckMs": 4.512791,
+              "simulateInclusiveMs": 13.862750000000005,
+              "resultMappingMs": 0.8770419999999959,
+              "vectorHash": "e4143b8bbae4f3cee1d29a0685dd1647c6ddfdb978235e338f4e018f447aa496",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 74.01999999999998
+            },
+            {
+              "round": 15,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 10,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.120125,
+              "parsePrecheckMs": 5.002708999999996,
+              "simulateInclusiveMs": 15.003667,
+              "resultMappingMs": 1.1092499999999959,
+              "vectorHash": "e4143b8bbae4f3cee1d29a0685dd1647c6ddfdb978235e338f4e018f447aa496",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 76.37424999999985
+            }
+          ],
+          "profiles": [
+            {
+              "engine": "candidate",
+              "size": 10,
+              "round": 1,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-10-round-1.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 10,
+              "round": 2,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-10-round-2.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 10,
+              "round": 3,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-10-round-3.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 10,
+              "round": 4,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-10-round-4.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 10,
+              "round": 5,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-10-round-5.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 10,
+              "round": 6,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-10-round-6.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 10,
+              "round": 7,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-10-round-7.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 10,
+              "round": 8,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-10-round-8.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 10,
+              "round": 9,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-10-round-9.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 10,
+              "round": 10,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-10-round-10.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 10,
+              "round": 11,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-10-round-11.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 10,
+              "round": 12,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-10-round-12.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 10,
+              "round": 13,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-10-round-13.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 10,
+              "round": 14,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-10-round-14.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 10,
+              "round": 15,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-10-round-15.cpuprofile"
+            }
+          ],
+          "profile": {
+            "sourceMapping": "unavailable",
+            "mappingCoverage": "unavailable",
+            "totalSampledMicroseconds": 793498,
+            "sampleCount": 173,
+            "top15": [
+              {
+                "functionName": "compileSourceTextModule",
+                "url": "node:internal/modules/esm/utils",
+                "lineNumber": 343,
+                "columnNumber": 32,
+                "selfTimeMicroseconds": 251375,
+                "sampleCount": 48
+              },
+              {
+                "functionName": "(program)",
+                "url": "",
+                "lineNumber": -1,
+                "columnNumber": -1,
+                "selfTimeMicroseconds": 74582,
+                "sampleCount": 15
+              },
+              {
+                "functionName": "(garbage collector)",
+                "url": "",
+                "lineNumber": -1,
+                "columnNumber": -1,
+                "selfTimeMicroseconds": 38249,
+                "sampleCount": 9
+              },
+              {
+                "functionName": "g2",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 20,
+                "columnNumber": 61603,
+                "selfTimeMicroseconds": 34208,
+                "sampleCount": 5
+              },
+              {
+                "functionName": "(idle)",
+                "url": "",
+                "lineNumber": -1,
+                "columnNumber": -1,
+                "selfTimeMicroseconds": 32749,
+                "sampleCount": 11
+              },
+              {
+                "functionName": "compile",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 1,
+                "columnNumber": 768976,
+                "selfTimeMicroseconds": 23501,
+                "sampleCount": 6
+              },
+              {
+                "functionName": "advanceSolution",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 20,
+                "columnNumber": 74947,
+                "selfTimeMicroseconds": 18250,
+                "sampleCount": 3
+              },
+              {
+                "functionName": "_x",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 17,
+                "columnNumber": 381,
+                "selfTimeMicroseconds": 18083,
+                "sampleCount": 2
+              },
+              {
+                "functionName": "polarGauss",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 1,
+                "columnNumber": 57623,
+                "selfTimeMicroseconds": 17666,
+                "sampleCount": 2
+              },
+              {
+                "functionName": "compileForInternalLoader",
+                "url": "node:internal/bootstrap/realm",
+                "lineNumber": 384,
+                "columnNumber": 26,
+                "selfTimeMicroseconds": 16042,
+                "sampleCount": 4
+              },
+              {
+                "functionName": "lB",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 20,
+                "columnNumber": 13323,
+                "selfTimeMicroseconds": 11792,
+                "sampleCount": 3
+              },
+              {
+                "functionName": "initWallace",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 1,
+                "columnNumber": 57769,
+                "selfTimeMicroseconds": 10708,
+                "sampleCount": 3
+              },
+              {
+                "functionName": "t",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 1,
+                "columnNumber": 56297,
+                "selfTimeMicroseconds": 10084,
+                "sampleCount": 2
+              },
+              {
+                "functionName": "l2",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 20,
+                "columnNumber": 58192,
+                "selfTimeMicroseconds": 9750,
+                "sampleCount": 2
+              },
+              {
+                "functionName": "mapResult",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/benchmarks/performance/startup-1888/worker.mjs",
+                "lineNumber": 23,
+                "columnNumber": 18,
+                "selfTimeMicroseconds": 9042,
+                "sampleCount": 1
+              }
+            ]
+          }
+        }
+      },
+      "phases": {
+        "importMs": {
+          "baseline": {
+            "median": 9.470541,
+            "q1": 9.333646,
+            "q3": 9.7504795,
+            "iqr": 0.41683350000000097
+          },
+          "candidate": {
+            "median": 19.624750000000002,
+            "q1": 19.200646,
+            "q3": 19.943375,
+            "iqr": 0.7427290000000006
+          },
+          "deltaMs": 10.154209000000002
+        },
+        "parsePrecheckMs": {
+          "baseline": {
+            "median": 0.8560839999999992,
+            "q1": 0.8202709999999982,
+            "q3": 0.9962289999999996,
+            "iqr": 0.1759580000000014
+          },
+          "candidate": {
+            "median": 4.658915999999998,
+            "q1": 4.5799375,
+            "q3": 4.944645999999999,
+            "iqr": 0.364708499999999
+          },
+          "deltaMs": 3.8028319999999987
+        },
+        "simulateInclusiveMs": {
+          "baseline": {
+            "median": 9.825708000000002,
+            "q1": 9.614541500000001,
+            "q3": 10.4900835,
+            "iqr": 0.8755419999999994
+          },
+          "candidate": {
+            "median": 14.091083000000005,
+            "q1": 13.822187500000002,
+            "q3": 15.0005415,
+            "iqr": 1.1783539999999988
+          },
+          "deltaMs": 4.265375000000002
+        },
+        "resultMappingMs": {
+          "baseline": {
+            "median": 1.0735840000000039,
+            "q1": 1.048207999999999,
+            "q3": 1.1060005000000004,
+            "iqr": 0.05779250000000147
+          },
+          "candidate": {
+            "median": 0.9011670000000009,
+            "q1": 0.8637709999999927,
+            "q3": 0.9623540000000048,
+            "iqr": 0.09858300000001208
+          },
+          "deltaMs": -0.17241700000000293
+        },
+        "childWallMs": {
+          "baseline": {
+            "median": 56.12062500000002,
+            "q1": 54.4488540000001,
+            "q3": 57.39643749999999,
+            "iqr": 2.9475834999998938
+          },
+          "candidate": {
+            "median": 75.519542,
+            "q1": 73.28002099999999,
+            "q3": 77.18039600000006,
+            "iqr": 3.900375000000068
+          },
+          "deltaMs": 19.398916999999983
+        }
+      },
+      "largestPositivePhaseDelta": {
+        "phase": "childWallMs",
+        "deltaMs": 19.398916999999983
+      }
+    },
+    "100": {
+      "engines": {
+        "baseline": {
+          "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+          "coreVersion": "0.3.0",
+          "nodeVersion": "v22.23.4",
+          "vectorHash": "b14b7c2b763187314793a8d28e7c8ab9f222beb9c04b89d6d9363e0a2280907f",
+          "pointCount": 172,
+          "samples": [
+            {
+              "round": 1,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 100,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 10.00675,
+              "parsePrecheckMs": 1.9206250000000011,
+              "simulateInclusiveMs": 25.454625,
+              "resultMappingMs": 2.2074170000000066,
+              "vectorHash": "b14b7c2b763187314793a8d28e7c8ab9f222beb9c04b89d6d9363e0a2280907f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 75.87429100000008
+            },
+            {
+              "round": 2,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 100,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.652625,
+              "parsePrecheckMs": 1.4029170000000022,
+              "simulateInclusiveMs": 25.340083000000003,
+              "resultMappingMs": 2.0244590000000002,
+              "vectorHash": "b14b7c2b763187314793a8d28e7c8ab9f222beb9c04b89d6d9363e0a2280907f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 73.0753749999999
+            },
+            {
+              "round": 3,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 100,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.582625,
+              "parsePrecheckMs": 1.4514589999999998,
+              "simulateInclusiveMs": 25.379208000000002,
+              "resultMappingMs": 2.3000830000000008,
+              "vectorHash": "b14b7c2b763187314793a8d28e7c8ab9f222beb9c04b89d6d9363e0a2280907f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 72.50624999999991
+            },
+            {
+              "round": 4,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 100,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.009042,
+              "parsePrecheckMs": 1.5400419999999997,
+              "simulateInclusiveMs": 24.7605,
+              "resultMappingMs": 1.9738749999999996,
+              "vectorHash": "b14b7c2b763187314793a8d28e7c8ab9f222beb9c04b89d6d9363e0a2280907f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 73.71199999999999
+            },
+            {
+              "round": 5,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 100,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 11.588208999999999,
+              "parsePrecheckMs": 1.4402079999999984,
+              "simulateInclusiveMs": 27.067459,
+              "resultMappingMs": 2.112917000000003,
+              "vectorHash": "b14b7c2b763187314793a8d28e7c8ab9f222beb9c04b89d6d9363e0a2280907f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 75.6546659999999
+            },
+            {
+              "round": 6,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 100,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.566875,
+              "parsePrecheckMs": 1.4503749999999975,
+              "simulateInclusiveMs": 25.086499999999997,
+              "resultMappingMs": 2.118458000000004,
+              "vectorHash": "b14b7c2b763187314793a8d28e7c8ab9f222beb9c04b89d6d9363e0a2280907f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 70.75104199999987
+            },
+            {
+              "round": 7,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 100,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.319958999999997,
+              "parsePrecheckMs": 1.406915999999999,
+              "simulateInclusiveMs": 24.825084000000004,
+              "resultMappingMs": 2.027250000000002,
+              "vectorHash": "b14b7c2b763187314793a8d28e7c8ab9f222beb9c04b89d6d9363e0a2280907f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 69.78379099999984
+            },
+            {
+              "round": 8,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 100,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 10.111458000000002,
+              "parsePrecheckMs": 1.443332999999999,
+              "simulateInclusiveMs": 25.921375,
+              "resultMappingMs": 2.554292000000004,
+              "vectorHash": "b14b7c2b763187314793a8d28e7c8ab9f222beb9c04b89d6d9363e0a2280907f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 74.27487500000007
+            },
+            {
+              "round": 9,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 100,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 10.959875000000004,
+              "parsePrecheckMs": 2.3731660000000048,
+              "simulateInclusiveMs": 33.892917,
+              "resultMappingMs": 2.8462920000000054,
+              "vectorHash": "b14b7c2b763187314793a8d28e7c8ab9f222beb9c04b89d6d9363e0a2280907f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 89.14825000000019
+            },
+            {
+              "round": 10,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 100,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 10.296375000000001,
+              "parsePrecheckMs": 1.515708,
+              "simulateInclusiveMs": 27.33025,
+              "resultMappingMs": 2.4901669999999996,
+              "vectorHash": "b14b7c2b763187314793a8d28e7c8ab9f222beb9c04b89d6d9363e0a2280907f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 77.26112499999999
+            },
+            {
+              "round": 11,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 100,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.672084000000002,
+              "parsePrecheckMs": 1.9720830000000014,
+              "simulateInclusiveMs": 29.299083000000003,
+              "resultMappingMs": 2.0454579999999964,
+              "vectorHash": "b14b7c2b763187314793a8d28e7c8ab9f222beb9c04b89d6d9363e0a2280907f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 80.11195800000041
+            },
+            {
+              "round": 12,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 100,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 8.913375000000002,
+              "parsePrecheckMs": 1.6289580000000008,
+              "simulateInclusiveMs": 24.199708,
+              "resultMappingMs": 1.992874999999998,
+              "vectorHash": "b14b7c2b763187314793a8d28e7c8ab9f222beb9c04b89d6d9363e0a2280907f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 71.92550000000028
+            },
+            {
+              "round": 13,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 100,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 11.872,
+              "parsePrecheckMs": 2.3922079999999966,
+              "simulateInclusiveMs": 26.817375,
+              "resultMappingMs": 2.4727079999999972,
+              "vectorHash": "b14b7c2b763187314793a8d28e7c8ab9f222beb9c04b89d6d9363e0a2280907f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 78.56929100000025
+            },
+            {
+              "round": 14,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 100,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.422291000000001,
+              "parsePrecheckMs": 1.4040839999999974,
+              "simulateInclusiveMs": 26.761542,
+              "resultMappingMs": 2.1155410000000003,
+              "vectorHash": "b14b7c2b763187314793a8d28e7c8ab9f222beb9c04b89d6d9363e0a2280907f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 73.9975830000003
+            },
+            {
+              "round": 15,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 100,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.597833000000001,
+              "parsePrecheckMs": 1.4921250000000015,
+              "simulateInclusiveMs": 26.116584,
+              "resultMappingMs": 2.018374999999999,
+              "vectorHash": "b14b7c2b763187314793a8d28e7c8ab9f222beb9c04b89d6d9363e0a2280907f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 73.13495799999964
+            }
+          ],
+          "profiles": [
+            {
+              "engine": "baseline",
+              "size": 100,
+              "round": 1,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-100-round-1.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 100,
+              "round": 2,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-100-round-2.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 100,
+              "round": 3,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-100-round-3.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 100,
+              "round": 4,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-100-round-4.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 100,
+              "round": 5,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-100-round-5.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 100,
+              "round": 6,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-100-round-6.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 100,
+              "round": 7,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-100-round-7.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 100,
+              "round": 8,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-100-round-8.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 100,
+              "round": 9,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-100-round-9.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 100,
+              "round": 10,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-100-round-10.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 100,
+              "round": 11,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-100-round-11.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 100,
+              "round": 12,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-100-round-12.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 100,
+              "round": 13,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-100-round-13.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 100,
+              "round": 14,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-100-round-14.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 100,
+              "round": 15,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-100-round-15.cpuprofile"
+            }
+          ],
+          "profile": {
+            "sourceMapping": "unavailable",
+            "mappingCoverage": "unavailable",
+            "totalSampledMicroseconds": 768417,
+            "sampleCount": 152,
+            "top15": [
+              {
+                "functionName": "(garbage collector)",
+                "url": "",
+                "lineNumber": -1,
+                "columnNumber": -1,
+                "selfTimeMicroseconds": 87669,
+                "sampleCount": 25
+              },
+              {
+                "functionName": "buildCompanionSystem",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 4343,
+                "columnNumber": 29,
+                "selfTimeMicroseconds": 75832,
+                "sampleCount": 13
+              },
+              {
+                "functionName": "(program)",
+                "url": "",
+                "lineNumber": -1,
+                "columnNumber": -1,
+                "selfTimeMicroseconds": 70414,
+                "sampleCount": 15
+              },
+              {
+                "functionName": "parseSource",
+                "url": "node:internal/deps/cjs-module-lexer/lexer",
+                "lineNumber": 84,
+                "columnNumber": 21,
+                "selfTimeMicroseconds": 66542,
+                "sampleCount": 10
+              },
+              {
+                "functionName": "attemptStep",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 4522,
+                "columnNumber": 20,
+                "selfTimeMicroseconds": 51082,
+                "sampleCount": 11
+              },
+              {
+                "functionName": "factorize",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 3821,
+                "columnNumber": 11,
+                "selfTimeMicroseconds": 41419,
+                "sampleCount": 8
+              },
+              {
+                "functionName": "wrapSafe",
+                "url": "node:internal/modules/cjs/loader",
+                "lineNumber": 1670,
+                "columnNumber": 17,
+                "selfTimeMicroseconds": 33125,
+                "sampleCount": 7
+              },
+              {
+                "functionName": "compileForInternalLoader",
+                "url": "node:internal/bootstrap/realm",
+                "lineNumber": 384,
+                "columnNumber": 26,
+                "selfTimeMicroseconds": 26834,
+                "sampleCount": 6
+              },
+              {
+                "functionName": "solveTransient",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 4870,
+                "columnNumber": 23,
+                "selfTimeMicroseconds": 26416,
+                "sampleCount": 5
+              },
+              {
+                "functionName": "main",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/benchmarks/performance/startup-1888/worker.mjs",
+                "lineNumber": 75,
+                "columnNumber": 19,
+                "selfTimeMicroseconds": 24208,
+                "sampleCount": 4
+              },
+              {
+                "functionName": "parse",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 3193,
+                "columnNumber": 14,
+                "selfTimeMicroseconds": 24166,
+                "sampleCount": 3
+              },
+              {
+                "functionName": "stamp",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 569,
+                "columnNumber": 7,
+                "selfTimeMicroseconds": 15416,
+                "sampleCount": 2
+              },
+              {
+                "functionName": "(idle)",
+                "url": "",
+                "lineNumber": -1,
+                "columnNumber": -1,
+                "selfTimeMicroseconds": 13916,
+                "sampleCount": 8
+              },
+              {
+                "functionName": "parseCJS",
+                "url": "node:internal/deps/cjs-module-lexer/lexer",
+                "lineNumber": 39,
+                "columnNumber": 18,
+                "selfTimeMicroseconds": 13542,
+                "sampleCount": 5
+              },
+              {
+                "functionName": "buildStep",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 4847,
+                "columnNumber": 11,
+                "selfTimeMicroseconds": 11375,
+                "sampleCount": 2
+              }
+            ]
+          }
+        },
+        "candidate": {
+          "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+          "coreVersion": "0.5.0",
+          "nodeVersion": "v22.23.4",
+          "vectorHash": "e6ebb9ce1ad39bef02b24c2240c681c469d143eaa52a8e5b6d1cbc8bf55cca67",
+          "pointCount": 120,
+          "samples": [
+            {
+              "round": 1,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 100,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 20.144833000000002,
+              "parsePrecheckMs": 7.186667,
+              "simulateInclusiveMs": 26.062084,
+              "resultMappingMs": 1.8862920000000116,
+              "vectorHash": "e6ebb9ce1ad39bef02b24c2240c681c469d143eaa52a8e5b6d1cbc8bf55cca67",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 89.61595799999986
+            },
+            {
+              "round": 2,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 100,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 24.157959,
+              "parsePrecheckMs": 7.500458999999999,
+              "simulateInclusiveMs": 28.74808300000001,
+              "resultMappingMs": 2.2366659999999996,
+              "vectorHash": "e6ebb9ce1ad39bef02b24c2240c681c469d143eaa52a8e5b6d1cbc8bf55cca67",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 96.08291599999984
+            },
+            {
+              "round": 3,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 100,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.980375,
+              "parsePrecheckMs": 7.317,
+              "simulateInclusiveMs": 26.698541,
+              "resultMappingMs": 1.9392079999999936,
+              "vectorHash": "e6ebb9ce1ad39bef02b24c2240c681c469d143eaa52a8e5b6d1cbc8bf55cca67",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 92.18066599999975
+            },
+            {
+              "round": 4,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 100,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.174999999999997,
+              "parsePrecheckMs": 7.597625000000001,
+              "simulateInclusiveMs": 26.313791000000002,
+              "resultMappingMs": 2.329583999999997,
+              "vectorHash": "e6ebb9ce1ad39bef02b24c2240c681c469d143eaa52a8e5b6d1cbc8bf55cca67",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 89.57104200000003
+            },
+            {
+              "round": 5,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 100,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 18.242084000000002,
+              "parsePrecheckMs": 6.423082999999998,
+              "simulateInclusiveMs": 24.044124999999994,
+              "resultMappingMs": 1.7855419999999924,
+              "vectorHash": "e6ebb9ce1ad39bef02b24c2240c681c469d143eaa52a8e5b6d1cbc8bf55cca67",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 84.71225000000004
+            },
+            {
+              "round": 6,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 100,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 17.750958,
+              "parsePrecheckMs": 6.411959000000003,
+              "simulateInclusiveMs": 25.64974999999999,
+              "resultMappingMs": 1.9990839999999963,
+              "vectorHash": "e6ebb9ce1ad39bef02b24c2240c681c469d143eaa52a8e5b6d1cbc8bf55cca67",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 83.93700000000035
+            },
+            {
+              "round": 7,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 100,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 17.71675,
+              "parsePrecheckMs": 6.6612499999999955,
+              "simulateInclusiveMs": 24.145334000000005,
+              "resultMappingMs": 1.8355829999999997,
+              "vectorHash": "e6ebb9ce1ad39bef02b24c2240c681c469d143eaa52a8e5b6d1cbc8bf55cca67",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 82.2700420000001
+            },
+            {
+              "round": 8,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 100,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.381042,
+              "parsePrecheckMs": 6.677999999999997,
+              "simulateInclusiveMs": 25.251375000000003,
+              "resultMappingMs": 1.9955420000000004,
+              "vectorHash": "e6ebb9ce1ad39bef02b24c2240c681c469d143eaa52a8e5b6d1cbc8bf55cca67",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 87.29016700000011
+            },
+            {
+              "round": 9,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 100,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 23.219417,
+              "parsePrecheckMs": 9.135750000000002,
+              "simulateInclusiveMs": 30.753375000000005,
+              "resultMappingMs": 2.1814999999999998,
+              "vectorHash": "e6ebb9ce1ad39bef02b24c2240c681c469d143eaa52a8e5b6d1cbc8bf55cca67",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 104.1162089999998
+            },
+            {
+              "round": 10,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 100,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 18.630125,
+              "parsePrecheckMs": 6.965208000000004,
+              "simulateInclusiveMs": 25.893415999999995,
+              "resultMappingMs": 2.5158750000000083,
+              "vectorHash": "e6ebb9ce1ad39bef02b24c2240c681c469d143eaa52a8e5b6d1cbc8bf55cca67",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 89.26058299999977
+            },
+            {
+              "round": 11,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 100,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 18.538458000000002,
+              "parsePrecheckMs": 6.534292000000001,
+              "simulateInclusiveMs": 25.155042,
+              "resultMappingMs": 2.0149159999999995,
+              "vectorHash": "e6ebb9ce1ad39bef02b24c2240c681c469d143eaa52a8e5b6d1cbc8bf55cca67",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 86.27174999999988
+            },
+            {
+              "round": 12,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 100,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 17.902999999999995,
+              "parsePrecheckMs": 6.391041000000001,
+              "simulateInclusiveMs": 24.513124999999995,
+              "resultMappingMs": 1.828125,
+              "vectorHash": "e6ebb9ce1ad39bef02b24c2240c681c469d143eaa52a8e5b6d1cbc8bf55cca67",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 83.93795799999998
+            },
+            {
+              "round": 13,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 100,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 18.567916999999998,
+              "parsePrecheckMs": 6.9076670000000036,
+              "simulateInclusiveMs": 24.719209000000006,
+              "resultMappingMs": 2.6697499999999934,
+              "vectorHash": "e6ebb9ce1ad39bef02b24c2240c681c469d143eaa52a8e5b6d1cbc8bf55cca67",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 87.58295799999951
+            },
+            {
+              "round": 14,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 100,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.695417000000003,
+              "parsePrecheckMs": 7.101167000000004,
+              "simulateInclusiveMs": 25.979125000000003,
+              "resultMappingMs": 2.6420829999999995,
+              "vectorHash": "e6ebb9ce1ad39bef02b24c2240c681c469d143eaa52a8e5b6d1cbc8bf55cca67",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 91.97483300000022
+            },
+            {
+              "round": 15,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 100,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.472499999999997,
+              "parsePrecheckMs": 7.793333000000004,
+              "simulateInclusiveMs": 26.350416000000003,
+              "resultMappingMs": 1.9029159999999905,
+              "vectorHash": "e6ebb9ce1ad39bef02b24c2240c681c469d143eaa52a8e5b6d1cbc8bf55cca67",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 87.70054100000016
+            }
+          ],
+          "profiles": [
+            {
+              "engine": "candidate",
+              "size": 100,
+              "round": 1,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-100-round-1.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 100,
+              "round": 2,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-100-round-2.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 100,
+              "round": 3,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-100-round-3.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 100,
+              "round": 4,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-100-round-4.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 100,
+              "round": 5,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-100-round-5.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 100,
+              "round": 6,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-100-round-6.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 100,
+              "round": 7,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-100-round-7.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 100,
+              "round": 8,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-100-round-8.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 100,
+              "round": 9,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-100-round-9.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 100,
+              "round": 10,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-100-round-10.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 100,
+              "round": 11,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-100-round-11.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 100,
+              "round": 12,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-100-round-12.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 100,
+              "round": 13,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-100-round-13.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 100,
+              "round": 14,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-100-round-14.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 100,
+              "round": 15,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-100-round-15.cpuprofile"
+            }
+          ],
+          "profile": {
+            "sourceMapping": "unavailable",
+            "mappingCoverage": "unavailable",
+            "totalSampledMicroseconds": 995456,
+            "sampleCount": 187,
+            "top15": [
+              {
+                "functionName": "compileSourceTextModule",
+                "url": "node:internal/modules/esm/utils",
+                "lineNumber": 343,
+                "columnNumber": 32,
+                "selfTimeMicroseconds": 252877,
+                "sampleCount": 38
+              },
+              {
+                "functionName": "(garbage collector)",
+                "url": "",
+                "lineNumber": -1,
+                "columnNumber": -1,
+                "selfTimeMicroseconds": 125830,
+                "sampleCount": 30
+              },
+              {
+                "functionName": "(program)",
+                "url": "",
+                "lineNumber": -1,
+                "columnNumber": -1,
+                "selfTimeMicroseconds": 70126,
+                "sampleCount": 15
+              },
+              {
+                "functionName": "(idle)",
+                "url": "",
+                "lineNumber": -1,
+                "columnNumber": -1,
+                "selfTimeMicroseconds": 34290,
+                "sampleCount": 12
+              },
+              {
+                "functionName": "compile",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 1,
+                "columnNumber": 768976,
+                "selfTimeMicroseconds": 27667,
+                "sampleCount": 5
+              },
+              {
+                "functionName": "checkBounds",
+                "url": "node:internal/buffer",
+                "lineNumber": 53,
+                "columnNumber": 20,
+                "selfTimeMicroseconds": 26334,
+                "sampleCount": 3
+              },
+              {
+                "functionName": "factorize",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 20,
+                "columnNumber": 23302,
+                "selfTimeMicroseconds": 25959,
+                "sampleCount": 3
+              },
+              {
+                "functionName": "stamp",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 1,
+                "columnNumber": 157287,
+                "selfTimeMicroseconds": 20458,
+                "sampleCount": 3
+              },
+              {
+                "functionName": "tp",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 3,
+                "columnNumber": 46994,
+                "selfTimeMicroseconds": 17625,
+                "sampleCount": 2
+              },
+              {
+                "functionName": "compileForInternalLoader",
+                "url": "node:internal/bootstrap/realm",
+                "lineNumber": 384,
+                "columnNumber": 26,
+                "selfTimeMicroseconds": 17624,
+                "sampleCount": 7
+              },
+              {
+                "functionName": "gh",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 20,
+                "columnNumber": 73196,
+                "selfTimeMicroseconds": 17458,
+                "sampleCount": 2
+              },
+              {
+                "functionName": "Y0",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 1,
+                "columnNumber": 108881,
+                "selfTimeMicroseconds": 16042,
+                "sampleCount": 2
+              },
+              {
+                "functionName": "vc",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 20,
+                "columnNumber": 44199,
+                "selfTimeMicroseconds": 13666,
+                "sampleCount": 3
+              },
+              {
+                "functionName": "drand",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 1,
+                "columnNumber": 57142,
+                "selfTimeMicroseconds": 12292,
+                "sampleCount": 2
+              },
+              {
+                "functionName": "stampPrevB",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 20,
+                "columnNumber": 84833,
+                "selfTimeMicroseconds": 12083,
+                "sampleCount": 2
+              }
+            ]
+          }
+        }
+      },
+      "phases": {
+        "importMs": {
+          "baseline": {
+            "median": 9.652625,
+            "q1": 9.494583,
+            "q3": 10.203916500000002,
+            "iqr": 0.7093335000000014
+          },
+          "candidate": {
+            "median": 19.174999999999997,
+            "q1": 18.390271000000002,
+            "q3": 19.837896,
+            "iqr": 1.4476249999999986
+          },
+          "deltaMs": 9.522374999999997
+        },
+        "parsePrecheckMs": {
+          "baseline": {
+            "median": 1.4921250000000015,
+            "q1": 1.4417704999999987,
+            "q3": 1.774791500000001,
+            "iqr": 0.33302100000000223
+          },
+          "candidate": {
+            "median": 6.965208000000004,
+            "q1": 6.597770999999998,
+            "q3": 7.4087295,
+            "iqr": 0.8109585000000017
+          },
+          "deltaMs": 5.473083000000003
+        },
+        "simulateInclusiveMs": {
+          "baseline": {
+            "median": 25.921375,
+            "q1": 25.2132915,
+            "q3": 26.942417,
+            "iqr": 1.7291254999999985
+          },
+          "candidate": {
+            "median": 25.893415999999995,
+            "q1": 24.937125500000004,
+            "q3": 26.332103500000002,
+            "iqr": 1.3949779999999983
+          },
+          "deltaMs": -0.027959000000006284
+        },
+        "resultMappingMs": {
+          "baseline": {
+            "median": 2.1155410000000003,
+            "q1": 2.0258545000000012,
+            "q3": 2.386395499999999,
+            "iqr": 0.3605409999999978
+          },
+          "candidate": {
+            "median": 1.9990839999999963,
+            "q1": 1.894604000000001,
+            "q3": 2.2831249999999983,
+            "iqr": 0.38852099999999723
+          },
+          "deltaMs": -0.11645700000000403
+        },
+        "childWallMs": {
+          "baseline": {
+            "median": 73.9975830000003,
+            "q1": 72.7908124999999,
+            "q3": 76.56770800000004,
+            "iqr": 3.776895500000137
+          },
+          "candidate": {
+            "median": 87.70054100000016,
+            "q1": 85.49199999999996,
+            "q3": 90.79539550000004,
+            "iqr": 5.303395500000079
+          },
+          "deltaMs": 13.702957999999853
+        }
+      },
+      "largestPositivePhaseDelta": {
+        "phase": "childWallMs",
+        "deltaMs": 13.702957999999853
+      }
+    },
+    "1000": {
+      "engines": {
+        "baseline": {
+          "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+          "coreVersion": "0.3.0",
+          "nodeVersion": "v22.23.4",
+          "vectorHash": "df0338b33795e8a4bc1b5e0240d568c4ae4faed046eb5ae1903a5e782c3c292f",
+          "pointCount": 172,
+          "samples": [
+            {
+              "round": 1,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 1000,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 8.866917,
+              "parsePrecheckMs": 3.3414170000000034,
+              "simulateInclusiveMs": 84.079583,
+              "resultMappingMs": 7.340790999999996,
+              "vectorHash": "df0338b33795e8a4bc1b5e0240d568c4ae4faed046eb5ae1903a5e782c3c292f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 138.161333
+            },
+            {
+              "round": 2,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 1000,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.586875,
+              "parsePrecheckMs": 3.0930409999999995,
+              "simulateInclusiveMs": 82.97512499999999,
+              "resultMappingMs": 8.058916999999994,
+              "vectorHash": "df0338b33795e8a4bc1b5e0240d568c4ae4faed046eb5ae1903a5e782c3c292f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 141.17220799999996
+            },
+            {
+              "round": 3,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 1000,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.524166000000001,
+              "parsePrecheckMs": 3.318875000000002,
+              "simulateInclusiveMs": 83.09912500000002,
+              "resultMappingMs": 7.723917,
+              "vectorHash": "df0338b33795e8a4bc1b5e0240d568c4ae4faed046eb5ae1903a5e782c3c292f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 139.35491700000057
+            },
+            {
+              "round": 4,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 1000,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.333874999999999,
+              "parsePrecheckMs": 3.1482910000000004,
+              "simulateInclusiveMs": 84.66825,
+              "resultMappingMs": 7.597790999999987,
+              "vectorHash": "df0338b33795e8a4bc1b5e0240d568c4ae4faed046eb5ae1903a5e782c3c292f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 138.21016599999984
+            },
+            {
+              "round": 5,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 1000,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.191749999999999,
+              "parsePrecheckMs": 3.0999579999999973,
+              "simulateInclusiveMs": 81.746208,
+              "resultMappingMs": 7.430374999999998,
+              "vectorHash": "df0338b33795e8a4bc1b5e0240d568c4ae4faed046eb5ae1903a5e782c3c292f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 135.8616659999998
+            },
+            {
+              "round": 6,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 1000,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 8.733666,
+              "parsePrecheckMs": 3.2404580000000003,
+              "simulateInclusiveMs": 81.273959,
+              "resultMappingMs": 7.888207999999992,
+              "vectorHash": "df0338b33795e8a4bc1b5e0240d568c4ae4faed046eb5ae1903a5e782c3c292f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 136.25245799999993
+            },
+            {
+              "round": 7,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 1000,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.528625000000002,
+              "parsePrecheckMs": 3.1595419999999983,
+              "simulateInclusiveMs": 83.116292,
+              "resultMappingMs": 7.514458000000005,
+              "vectorHash": "df0338b33795e8a4bc1b5e0240d568c4ae4faed046eb5ae1903a5e782c3c292f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 136.5550830000002
+            },
+            {
+              "round": 8,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 1000,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 8.867375,
+              "parsePrecheckMs": 3.482792,
+              "simulateInclusiveMs": 83.55199999999999,
+              "resultMappingMs": 7.420208000000002,
+              "vectorHash": "df0338b33795e8a4bc1b5e0240d568c4ae4faed046eb5ae1903a5e782c3c292f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 137.37987499999963
+            },
+            {
+              "round": 9,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 1000,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 8.833041999999999,
+              "parsePrecheckMs": 3.2754590000000015,
+              "simulateInclusiveMs": 89.777584,
+              "resultMappingMs": 7.228915999999998,
+              "vectorHash": "df0338b33795e8a4bc1b5e0240d568c4ae4faed046eb5ae1903a5e782c3c292f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 141.85233299999982
+            },
+            {
+              "round": 10,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 1000,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 8.756875,
+              "parsePrecheckMs": 3.6622090000000007,
+              "simulateInclusiveMs": 83.13216700000001,
+              "resultMappingMs": 8.692333000000005,
+              "vectorHash": "df0338b33795e8a4bc1b5e0240d568c4ae4faed046eb5ae1903a5e782c3c292f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 139.32879200000025
+            },
+            {
+              "round": 11,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 1000,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.585875000000001,
+              "parsePrecheckMs": 3.2250419999999984,
+              "simulateInclusiveMs": 89.81829199999999,
+              "resultMappingMs": 7.636874999999989,
+              "vectorHash": "df0338b33795e8a4bc1b5e0240d568c4ae4faed046eb5ae1903a5e782c3c292f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 147.94279199999983
+            },
+            {
+              "round": 12,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 1000,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.620625,
+              "parsePrecheckMs": 3.6244999999999976,
+              "simulateInclusiveMs": 90.435375,
+              "resultMappingMs": 7.571875000000006,
+              "vectorHash": "df0338b33795e8a4bc1b5e0240d568c4ae4faed046eb5ae1903a5e782c3c292f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 144.03670799999963
+            },
+            {
+              "round": 13,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 1000,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.571375,
+              "parsePrecheckMs": 3.3628339999999994,
+              "simulateInclusiveMs": 89.34454199999999,
+              "resultMappingMs": 7.861333000000002,
+              "vectorHash": "df0338b33795e8a4bc1b5e0240d568c4ae4faed046eb5ae1903a5e782c3c292f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 148.9349169999996
+            },
+            {
+              "round": 14,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 1000,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 10.803583000000003,
+              "parsePrecheckMs": 4.598750000000003,
+              "simulateInclusiveMs": 102.231084,
+              "resultMappingMs": 9.165375000000012,
+              "vectorHash": "df0338b33795e8a4bc1b5e0240d568c4ae4faed046eb5ae1903a5e782c3c292f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 168.24937499999942
+            },
+            {
+              "round": 15,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodes": 1000,
+              "coreVersion": "0.3.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 9.202292,
+              "parsePrecheckMs": 3.379458000000003,
+              "simulateInclusiveMs": 82.965541,
+              "resultMappingMs": 7.352000000000004,
+              "vectorHash": "df0338b33795e8a4bc1b5e0240d568c4ae4faed046eb5ae1903a5e782c3c292f",
+              "pointCount": 172,
+              "counters": {
+                "acceptedSteps": null,
+                "rejectedSteps": null,
+                "newtonIterations": null,
+                "nrRetries": null,
+                "lteRetries": null
+              },
+              "childWallMs": 139.0282499999994
+            }
+          ],
+          "profiles": [
+            {
+              "engine": "baseline",
+              "size": 1000,
+              "round": 1,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-1000-round-1.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 1000,
+              "round": 2,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-1000-round-2.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 1000,
+              "round": 3,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-1000-round-3.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 1000,
+              "round": 4,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-1000-round-4.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 1000,
+              "round": 5,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-1000-round-5.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 1000,
+              "round": 6,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-1000-round-6.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 1000,
+              "round": 7,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-1000-round-7.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 1000,
+              "round": 8,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-1000-round-8.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 1000,
+              "round": 9,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-1000-round-9.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 1000,
+              "round": 10,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-1000-round-10.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 1000,
+              "round": 11,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-1000-round-11.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 1000,
+              "round": 12,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-1000-round-12.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 1000,
+              "round": 13,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-1000-round-13.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 1000,
+              "round": 14,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-1000-round-14.cpuprofile"
+            },
+            {
+              "engine": "baseline",
+              "size": 1000,
+              "round": 15,
+              "modulePath": "/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/baseline-1000-round-15.cpuprofile"
+            }
+          ],
+          "profile": {
+            "sourceMapping": "unavailable",
+            "mappingCoverage": "unavailable",
+            "totalSampledMicroseconds": 1781917,
+            "sampleCount": 372,
+            "top15": [
+              {
+                "functionName": "(garbage collector)",
+                "url": "",
+                "lineNumber": -1,
+                "columnNumber": -1,
+                "selfTimeMicroseconds": 268709,
+                "sampleCount": 62
+              },
+              {
+                "functionName": "solveTransient",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 4870,
+                "columnNumber": 23,
+                "selfTimeMicroseconds": 163083,
+                "sampleCount": 33
+              },
+              {
+                "functionName": "factorize",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 3821,
+                "columnNumber": 11,
+                "selfTimeMicroseconds": 152790,
+                "sampleCount": 29
+              },
+              {
+                "functionName": "attemptStep",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 4522,
+                "columnNumber": 20,
+                "selfTimeMicroseconds": 145207,
+                "sampleCount": 34
+              },
+              {
+                "functionName": "advance",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 4699,
+                "columnNumber": 9,
+                "selfTimeMicroseconds": 132585,
+                "sampleCount": 26
+              },
+              {
+                "functionName": "buildCompanionSystem",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 4343,
+                "columnNumber": 29,
+                "selfTimeMicroseconds": 109293,
+                "sampleCount": 25
+              },
+              {
+                "functionName": "buildStep",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 4847,
+                "columnNumber": 11,
+                "selfTimeMicroseconds": 87833,
+                "sampleCount": 14
+              },
+              {
+                "functionName": "stampG",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 3652,
+                "columnNumber": 14,
+                "selfTimeMicroseconds": 73084,
+                "sampleCount": 15
+              },
+              {
+                "functionName": "mapResult",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/benchmarks/performance/startup-1888/worker.mjs",
+                "lineNumber": 23,
+                "columnNumber": 18,
+                "selfTimeMicroseconds": 72915,
+                "sampleCount": 21
+              },
+              {
+                "functionName": "(program)",
+                "url": "",
+                "lineNumber": -1,
+                "columnNumber": -1,
+                "selfTimeMicroseconds": 70793,
+                "sampleCount": 15
+              },
+              {
+                "functionName": "stampG",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 3629,
+                "columnNumber": 18,
+                "selfTimeMicroseconds": 70748,
+                "sampleCount": 15
+              },
+              {
+                "functionName": "parseSource",
+                "url": "node:internal/deps/cjs-module-lexer/lexer",
+                "lineNumber": 84,
+                "columnNumber": 21,
+                "selfTimeMicroseconds": 66167,
+                "sampleCount": 10
+              },
+              {
+                "functionName": "solve",
+                "url": "file:///private/var/folders/6z/w66pxg8s31s53844b3pp9wx00000gn/T/spice-paired-baseline/package/dist/index.cjs",
+                "lineNumber": 3965,
+                "columnNumber": 7,
+                "selfTimeMicroseconds": 34332,
+                "sampleCount": 5
+              },
+              {
+                "functionName": "wrapSafe",
+                "url": "node:internal/modules/cjs/loader",
+                "lineNumber": 1670,
+                "columnNumber": 17,
+                "selfTimeMicroseconds": 33874,
+                "sampleCount": 5
+              },
+              {
+                "functionName": "parseCJS",
+                "url": "node:internal/deps/cjs-module-lexer/lexer",
+                "lineNumber": 39,
+                "columnNumber": 18,
+                "selfTimeMicroseconds": 33292,
+                "sampleCount": 5
+              }
+            ]
+          }
+        },
+        "candidate": {
+          "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+          "coreVersion": "0.5.0",
+          "nodeVersion": "v22.23.4",
+          "vectorHash": "11164c811f40dc95aa1e01a75186e3fef65d2461032534564fa86d100d4320c9",
+          "pointCount": 120,
+          "samples": [
+            {
+              "round": 1,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 1000,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 18.243333000000003,
+              "parsePrecheckMs": 16.857833,
+              "simulateInclusiveMs": 68.189292,
+              "resultMappingMs": 8.068625000000011,
+              "vectorHash": "11164c811f40dc95aa1e01a75186e3fef65d2461032534564fa86d100d4320c9",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 146.31004099999973
+            },
+            {
+              "round": 2,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 1000,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.379875,
+              "parsePrecheckMs": 18.642208000000004,
+              "simulateInclusiveMs": 72.773542,
+              "resultMappingMs": 6.116541000000012,
+              "vectorHash": "11164c811f40dc95aa1e01a75186e3fef65d2461032534564fa86d100d4320c9",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 157.94729199999983
+            },
+            {
+              "round": 3,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 1000,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 18.18575,
+              "parsePrecheckMs": 17.999291,
+              "simulateInclusiveMs": 78.147333,
+              "resultMappingMs": 6.230249999999984,
+              "vectorHash": "11164c811f40dc95aa1e01a75186e3fef65d2461032534564fa86d100d4320c9",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 154.55312499999945
+            },
+            {
+              "round": 4,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 1000,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.431624999999997,
+              "parsePrecheckMs": 17.791832999999997,
+              "simulateInclusiveMs": 66.149209,
+              "resultMappingMs": 5.956041999999982,
+              "vectorHash": "11164c811f40dc95aa1e01a75186e3fef65d2461032534564fa86d100d4320c9",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 144.08416699999998
+            },
+            {
+              "round": 5,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 1000,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.708416,
+              "parsePrecheckMs": 18.208458,
+              "simulateInclusiveMs": 68.95158400000001,
+              "resultMappingMs": 6.195625000000007,
+              "vectorHash": "11164c811f40dc95aa1e01a75186e3fef65d2461032534564fa86d100d4320c9",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 152.52608300000065
+            },
+            {
+              "round": 6,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 1000,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 17.941458999999995,
+              "parsePrecheckMs": 16.898624999999996,
+              "simulateInclusiveMs": 64.850708,
+              "resultMappingMs": 6.084583000000009,
+              "vectorHash": "11164c811f40dc95aa1e01a75186e3fef65d2461032534564fa86d100d4320c9",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 138.56183299999975
+            },
+            {
+              "round": 7,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 1000,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 18.064042,
+              "parsePrecheckMs": 17.481584000000005,
+              "simulateInclusiveMs": 68.285,
+              "resultMappingMs": 6.027208000000016,
+              "vectorHash": "11164c811f40dc95aa1e01a75186e3fef65d2461032534564fa86d100d4320c9",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 145.6507079999992
+            },
+            {
+              "round": 8,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 1000,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 19.352417,
+              "parsePrecheckMs": 17.212417000000002,
+              "simulateInclusiveMs": 65.99275,
+              "resultMappingMs": 5.997333000000012,
+              "vectorHash": "11164c811f40dc95aa1e01a75186e3fef65d2461032534564fa86d100d4320c9",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 143.6588329999995
+            },
+            {
+              "round": 9,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 1000,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 18.672667,
+              "parsePrecheckMs": 17.447125,
+              "simulateInclusiveMs": 66.72537499999999,
+              "resultMappingMs": 5.886625000000009,
+              "vectorHash": "11164c811f40dc95aa1e01a75186e3fef65d2461032534564fa86d100d4320c9",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 144.14129200000025
+            },
+            {
+              "round": 10,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 1000,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 18.456375000000005,
+              "parsePrecheckMs": 17.420958999999996,
+              "simulateInclusiveMs": 66.457291,
+              "resultMappingMs": 6.058374999999998,
+              "vectorHash": "11164c811f40dc95aa1e01a75186e3fef65d2461032534564fa86d100d4320c9",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 142.51495800000066
+            },
+            {
+              "round": 11,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 1000,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 18.505667,
+              "parsePrecheckMs": 17.441249999999997,
+              "simulateInclusiveMs": 68.47233299999999,
+              "resultMappingMs": 6.065624999999983,
+              "vectorHash": "11164c811f40dc95aa1e01a75186e3fef65d2461032534564fa86d100d4320c9",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 145.0632080000005
+            },
+            {
+              "round": 12,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 1000,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 18.670542000000005,
+              "parsePrecheckMs": 17.705792000000002,
+              "simulateInclusiveMs": 71.991875,
+              "resultMappingMs": 5.976707999999988,
+              "vectorHash": "11164c811f40dc95aa1e01a75186e3fef65d2461032534564fa86d100d4320c9",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 147.92374999999993
+            },
+            {
+              "round": 13,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 1000,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 18.913000000000004,
+              "parsePrecheckMs": 17.044708999999997,
+              "simulateInclusiveMs": 64.94125,
+              "resultMappingMs": 5.866209000000012,
+              "vectorHash": "11164c811f40dc95aa1e01a75186e3fef65d2461032534564fa86d100d4320c9",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 142.38237499999923
+            },
+            {
+              "round": 14,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 1000,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 18.803667,
+              "parsePrecheckMs": 17.613540999999998,
+              "simulateInclusiveMs": 78.604084,
+              "resultMappingMs": 7.5385829999999885,
+              "vectorHash": "11164c811f40dc95aa1e01a75186e3fef65d2461032534564fa86d100d4320c9",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 160.0309580000012
+            },
+            {
+              "round": 15,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodes": 1000,
+              "coreVersion": "0.5.0",
+              "nodeVersion": "v22.23.4",
+              "importMs": 18.865458000000004,
+              "parsePrecheckMs": 17.1045,
+              "simulateInclusiveMs": 68.488333,
+              "resultMappingMs": 6.073249999999987,
+              "vectorHash": "11164c811f40dc95aa1e01a75186e3fef65d2461032534564fa86d100d4320c9",
+              "pointCount": 120,
+              "counters": {
+                "acceptedSteps": 119,
+                "rejectedSteps": 0,
+                "newtonIterations": 238,
+                "nrRetries": 0,
+                "lteRetries": 0
+              },
+              "childWallMs": 144.22645899999952
+            }
+          ],
+          "profiles": [
+            {
+              "engine": "candidate",
+              "size": 1000,
+              "round": 1,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-1000-round-1.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 1000,
+              "round": 2,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-1000-round-2.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 1000,
+              "round": 3,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-1000-round-3.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 1000,
+              "round": 4,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-1000-round-4.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 1000,
+              "round": 5,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-1000-round-5.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 1000,
+              "round": 6,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-1000-round-6.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 1000,
+              "round": 7,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-1000-round-7.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 1000,
+              "round": 8,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-1000-round-8.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 1000,
+              "round": 9,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-1000-round-9.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 1000,
+              "round": 10,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-1000-round-10.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 1000,
+              "round": 11,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-1000-round-11.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 1000,
+              "round": 12,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-1000-round-12.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 1000,
+              "round": 13,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-1000-round-13.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 1000,
+              "round": 14,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-1000-round-14.cpuprofile"
+            },
+            {
+              "engine": "candidate",
+              "size": 1000,
+              "round": 15,
+              "modulePath": "/Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/index.js",
+              "nodeVersion": "v22.23.4",
+              "path": "/Users/mattiafiumara/.hermes/profiles/spice-ts-engineer/cache/scratch/startup-profiles-ff7d/candidate-1000-round-15.cpuprofile"
+            }
+          ],
+          "profile": {
+            "sourceMapping": "unavailable",
+            "mappingCoverage": "unavailable",
+            "totalSampledMicroseconds": 1832415,
+            "sampleCount": 448,
+            "top15": [
+              {
+                "functionName": "(garbage collector)",
+                "url": "",
+                "lineNumber": -1,
+                "columnNumber": -1,
+                "selfTimeMicroseconds": 297042,
+                "sampleCount": 70
+              },
+              {
+                "functionName": "compileSourceTextModule",
+                "url": "node:internal/modules/esm/utils",
+                "lineNumber": 343,
+                "columnNumber": 32,
+                "selfTimeMicroseconds": 211208,
+                "sampleCount": 30
+              },
+              {
+                "functionName": "",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 20,
+                "columnNumber": 39683,
+                "selfTimeMicroseconds": 73999,
+                "sampleCount": 19
+              },
+              {
+                "functionName": "(program)",
+                "url": "",
+                "lineNumber": -1,
+                "columnNumber": -1,
+                "selfTimeMicroseconds": 70876,
+                "sampleCount": 15
+              },
+              {
+                "functionName": "record",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 20,
+                "columnNumber": 101247,
+                "selfTimeMicroseconds": 69041,
+                "sampleCount": 15
+              },
+              {
+                "functionName": "factorize",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 20,
+                "columnNumber": 23302,
+                "selfTimeMicroseconds": 56960,
+                "sampleCount": 16
+              },
+              {
+                "functionName": "g2",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 20,
+                "columnNumber": 61603,
+                "selfTimeMicroseconds": 50917,
+                "sampleCount": 15
+              },
+              {
+                "functionName": "stamp",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 1,
+                "columnNumber": 157287,
+                "selfTimeMicroseconds": 48625,
+                "sampleCount": 15
+              },
+              {
+                "functionName": "compile",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 1,
+                "columnNumber": 768976,
+                "selfTimeMicroseconds": 46916,
+                "sampleCount": 6
+              },
+              {
+                "functionName": "l2",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 20,
+                "columnNumber": 58192,
+                "selfTimeMicroseconds": 45249,
+                "sampleCount": 11
+              },
+              {
+                "functionName": "flush",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 20,
+                "columnNumber": 101478,
+                "selfTimeMicroseconds": 42374,
+                "sampleCount": 27
+              },
+              {
+                "functionName": "Z0",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 1,
+                "columnNumber": 121862,
+                "selfTimeMicroseconds": 40958,
+                "sampleCount": 6
+              },
+              {
+                "functionName": "",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 20,
+                "columnNumber": 39061,
+                "selfTimeMicroseconds": 28457,
+                "sampleCount": 15
+              },
+              {
+                "functionName": "tp",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 3,
+                "columnNumber": 46994,
+                "selfTimeMicroseconds": 26292,
+                "sampleCount": 3
+              },
+              {
+                "functionName": "Ru",
+                "url": "file:///Users/mattiafiumara/repos/spicets/spice-ts/.worktrees/t_ff7d2114/packages/core/dist/chunk-6WCTCGWG.js",
+                "lineNumber": 17,
+                "columnNumber": 541,
+                "selfTimeMicroseconds": 25209,
+                "sampleCount": 4
+              }
+            ]
+          }
+        }
+      },
+      "phases": {
+        "importMs": {
+          "baseline": {
+            "median": 9.333874999999999,
+            "q1": 8.867146,
+            "q3": 9.578625,
+            "iqr": 0.7114790000000006
+          },
+          "candidate": {
+            "median": 18.672667,
+            "q1": 18.349854000000004,
+            "q3": 19.1327085,
+            "iqr": 0.7828544999999956
+          },
+          "deltaMs": 9.338792000000002
+        },
+        "parsePrecheckMs": {
+          "baseline": {
+            "median": 3.318875000000002,
+            "q1": 3.1922919999999984,
+            "q3": 3.4311250000000015,
+            "iqr": 0.23883300000000318
+          },
+          "candidate": {
+            "median": 17.447125,
+            "q1": 17.158458500000002,
+            "q3": 17.7488125,
+            "iqr": 0.5903539999999978
+          },
+          "deltaMs": 14.128249999999998
+        },
+        "simulateInclusiveMs": {
+          "baseline": {
+            "median": 83.55199999999999,
+            "q1": 83.037125,
+            "q3": 89.56106299999999,
+            "iqr": 6.523937999999987
+          },
+          "candidate": {
+            "median": 68.285,
+            "q1": 66.30324999999999,
+            "q3": 70.47172950000001,
+            "iqr": 4.168479500000018
+          },
+          "deltaMs": -15.266999999999996
+        },
+        "resultMappingMs": {
+          "baseline": {
+            "median": 7.597790999999987,
+            "q1": 7.4252915,
+            "q3": 7.874770499999997,
+            "iqr": 0.44947899999999663
+          },
+          "candidate": {
+            "median": 6.065624999999983,
+            "q1": 5.9870205,
+            "q3": 6.1560830000000095,
+            "iqr": 0.16906250000000966
+          },
+          "deltaMs": -1.5321660000000037
+        },
+        "childWallMs": {
+          "baseline": {
+            "median": 139.32879200000025,
+            "q1": 137.77060399999982,
+            "q3": 142.94452049999973,
+            "iqr": 5.173916499999905
+          },
+          "candidate": {
+            "median": 145.0632080000005,
+            "q1": 143.87149999999974,
+            "q3": 150.2249165000003,
+            "iqr": 6.353416500000549
+          },
+          "deltaMs": 5.7344160000002375
+        }
+      },
+      "largestPositivePhaseDelta": {
+        "phase": "parsePrecheckMs",
+        "deltaMs": 14.128249999999998
+      }
+    }
+  }
+}

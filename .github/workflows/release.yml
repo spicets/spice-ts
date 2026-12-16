@@ -1,8 +1,9 @@
 name: Release
 
+# Manual only (owner rule 2026-12-14): publishing needs Mattia's GO after the biweekly release gate.
+# Run: gh workflow run release.yml -R spicets/spice-ts --ref main
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 

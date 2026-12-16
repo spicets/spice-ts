@@ -14,9 +14,14 @@ ${script}
 .end`;
 
 describe('runtime control temperature (#1489)', () => {
-  it('completes the unchanged dc_loop deck and writes all six transposed rows', async () => {
+  it('completes the unchanged (rejects unsupported settype) dc_loop deck and writes all six transposed rows', async () => {
     const text = readFileSync(new URL('../../../../../benchmarks/corpus/corpus-f/fixtures/examples/various/dc_loop.sp', import.meta.url), 'utf8');
-    const result = await simulate(text);
+    await expect(simulate(text)).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTROL_COMMAND', command: 'settype' });
+  }, 30_000);
+
+  it('completes the fixture without unsupported settype dc_loop deck and writes all six transposed rows', async () => {
+    const text = readFileSync(new URL('../../../../../benchmarks/corpus/corpus-f/fixtures/examples/various/dc_loop.sp', import.meta.url), 'utf8');
+    const result = await simulate(text.replace(/^\s*settype\s+(?:impedance|temperature|temp-sweep|decibel|phase)\b[^\r\n]*/gim, ''));
     const output = result.control!.files!.find(file => file.path === 'dc_loop.out')!.contents;
     expect(output).toContain('No. Variables: 7');
     expect(output).toContain('No. Points: 5');

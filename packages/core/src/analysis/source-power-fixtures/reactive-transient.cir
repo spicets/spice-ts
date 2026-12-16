@@ -1,0 +1,14 @@
+Self-authored MIT pulsed source RC energy balance
+V1 in 0 PULSE(0 2 1u 0.2u 0.2u 4u 10u)
+R1 in out 1k
+C1 out 0 1n
+I1 0 ci PULSE(0 1m 1u 0.2u 0.2u 4u 10u) m=2
+R2 ci 0 1k
+C2 ci 0 1n
+.save all @v1[p] @v1[i] @r1[p] @i1[p] @i1[current] @r2[p]
+.control
+set numdgt=15
+tran 0.02u 9u
+print @v1[p] @v1[i] @r1[p] v(out) @i1[p] @i1[current] @r2[p] v(ci)
+.endc
+.end

@@ -1,0 +1,12 @@
+Self-authored MIT source power sweep
+V1 in 0 0
+R1 in 0 1k
+I1 0 out 1m m=2
+R2 out 0 1k
+.save all @v1[p] @i1[p] @i1[current] @r2[p]
+.control
+set numdgt=15
+dc V1 -2 2 1
+print @v1[p] @i1[p] @i1[current] @r2[p] v(out)
+.endc
+.end

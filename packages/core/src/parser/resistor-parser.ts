@@ -1,7 +1,21 @@
 import { ParseError } from '../errors.js';
 import type { SimulationWarning } from '../types.js';
 import { translatePspiceModelTemperatures } from './pspice-model-temperature.js';
-import { parseNumber } from './tokenizer.js';
+import { accumulateDigits, parseNumber } from './tokenizer.js';
+
+// INPdevParse reads IF_REAL instance values with INPevaluate, which consumes
+// the scale but not RKM digits following it. Keep positional RKM unchanged.
+function parseInstanceReal(token: string): number {
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[ed]([+-]?\d*))?(meg|mil|[tgkmunpfa])?/i.exec(token);
+  if (!match || (!match[2] && !match[3])) return parseNumber(token);
+  const [, sign, integer, fraction = '', exponent, scale] = match;
+  let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
+  const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
+  const suffix = scale?.toLowerCase();
+  if (suffix === 'mil') mantissa *= 25.4;
+  const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
+  return (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+}
 
 /**
  * ngspice-47 resistor instance keywords (res.c RESpTable) that spice-ts
@@ -135,11 +149,15 @@ export function parseResistorElement(
       continue;
     }
     const key = INSTANCE_ALIASES[rawKey] ?? rawKey;
-    params[key] = parseNumber(token.slice(eq + 1));
+    const parsed = key === 'TNOM'
+      ? parseNumber(token.slice(eq + 1))
+      : parseInstanceReal(token.slice(eq + 1));
+    // IF_INTEGER uses floor(value + 0.5), including for negative ties.
+    params[key] = key === 'NOISY' ? Math.floor(parsed + 0.5) : parsed;
     // ngspice inp2r.c rewrites `tc=a b` to `tc=a tc2=b`.
     const next = rest[index + 1];
     if (rawKey === 'TC' && next !== undefined && !next.includes('=') && /^[+\-\d]/.test(next)) {
-      params.TC2 = parseNumber(next);
+      params.TC2 = parseInstanceReal(next);
       index++;
     }
   }
@@ -148,7 +166,8 @@ export function parseResistorElement(
     throw new UnsupportedResistorParameterError(name, unsupported, lineNumber, context);
   }
   if (params.R !== undefined) {
-    value = params.R;
+    // RES_RESIST clamps an explicitly assigned zero, unlike a positional zero.
+    value = params.R === 0 ? 1e-12 : params.R;
     delete params.R;
   }
   // ngspice-47 inp2r.c ignores a bare `Rname n1 n2` line; a card with keyword

@@ -1,0 +1,22 @@
+Poisson vector control oracle, authored for spice-ts, MIT
+V1 out 0 1
+R1 out 0 1k
+.control
+op
+setseed 55
+let zero=poisson(0)
+let negative=poisson(-1)
+let huge=poisson(1000)
+let x=unitvec(6)*4
+reshape x [2][3]
+let y=poisson(x)
+let row=y[1]
+let n=length(row)
+echo zero $&zero negative $&negative huge $&huge rowlen $&n
+let means=unitvec(4096)*4
+let samples=poisson(means)
+let avg=mean(samples)
+let sd=stddev(samples)
+echo stats $&avg $&sd
+.endc
+.end

@@ -1,0 +1,20 @@
+Self-authored diode mixer, MIT
+V1 in 0 DC 0.6 DISTOF1 0.01 DISTOF2 0.01
+R1 in out 1k
+D1 out 0 diode
+.model diode D(IS=1e-14 CJO=2p)
+.control
+set numdgt=16
+disto dec 2 1k 10k 0.9
+setplot
+echo current $curplot
+print frequency v(out) i(v1)
+setplot previous
+echo current $curplot
+print frequency v(out) i(v1)
+setplot previous
+echo current $curplot
+print frequency v(out) i(v1)
+quit
+.endc
+.end

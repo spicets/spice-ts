@@ -222,7 +222,7 @@ R1 a 0 50
 V1 a 0 ac 1 portnum 1
 D1 a b DMOD
 V2 b 0 portnum 2
-.model DMOD D
+.model DMOD D(RS=5)
 .sp lin 2 1e6 1e7 1
 `)).rejects.toThrow(/D1/);
   });

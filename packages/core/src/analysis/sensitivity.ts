@@ -4,8 +4,10 @@ import { Capacitor } from '../devices/capacitor.js';
 import { CCCS } from '../devices/cccs.js';
 import { CCVS } from '../devices/ccvs.js';
 import { CurrentSource } from '../devices/current-source.js';
+import { Diode } from '../devices/diode.js';
 import type { DeviceModel } from '../devices/device.js';
 import { Inductor } from '../devices/inductor.js';
+import { JFET } from '../devices/jfet.js';
 import { Resistor } from '../devices/resistor.js';
 import { VCCS } from '../devices/vccs.js';
 import { VCVS } from '../devices/vcvs.js';
@@ -36,7 +38,9 @@ interface ParameterTarget {
 /**
  * Solve the bounded `.sens` slice (primary device values plus the instance
  * multiplier and scale of R, C, L and current sources, plus positive BJT
- * IS/BF/NF/VAF/BR/NR and instance m in DC) by symmetric perturbation.
+ * IS/BF/NF/VAF/BR/NR and instance m, ordinary diode IS/N and
+ * ordinary level-1 JFET VTO/BETA in DC)
+ * by symmetric perturbation.
  * With zero AC excitation, nonlinear devices may participate in the source
  * transfer calculation; their model/instance parameter vectors are not exposed.
  */
@@ -128,13 +132,90 @@ function collectTargets(compiled: CompiledCircuit, mode: 'dc' | 'ac'): Parameter
       targets.push(...bjtTargets(compiled, device));
       continue;
     }
+    if (mode === 'dc' && device instanceof Diode) {
+      targets.push(...diodeTargets(compiled, device));
+      continue;
+    }
+    if (mode === 'dc' && device instanceof JFET) {
+      targets.push(...jfetTargets(compiled, device));
+      continue;
+    }
     const target = parameterTarget(device, mode, zeroACResponse);
     if (target && (target.value !== 0 || target.parameter === 'acMagnitude')) targets.push(target);
+    if (mode === 'ac' && device instanceof Resistor && device.acResistance !== undefined
+      && Number.isFinite(device.acResistance) && device.acResistance !== 0) {
+      targets.push(mutable(device, 'acResistance', device.acResistance, value => device.setAcResistance(value)));
+    }
     targets.push(...scalingTargets(device));
   }
-  // Stable sort: within a device the primary value precedes `m` and `scale`.
+  // Stable sort: within a device the primary value and AC override precede `m` and `scale`.
   return targets.sort((left, right) =>
     left.device.localeCompare(right.device, 'en', { sensitivity: 'base' }),
+  );
+}
+
+/** Perturb a single ordinary level-1 JFET instance, not its shared model. */
+function jfetTargets(compiled: CompiledCircuit, device: JFET): ParameterTarget[] {
+  const p = device.sensitivityModel();
+  // ngspice-47 sensitivity and independently re-solved OP derivatives diverge
+  // for nonzero temperature coefficients. Keep those extensions unsupported.
+  if (device.params.LEVEL !== 1 || device.params.RD !== 0 || device.params.RS !== 0
+      || device.params.B !== 1 || device.nodes.length !== 3
+      || ['TCV', 'VTOTC', 'BEX', 'BETATCE'].some(key => (p[key] ?? 0) !== 0)) {
+    throw unsupported(device, 'only ordinary level-1 JFETs without series resistance, doping or temperature-coefficient extensions are supported');
+  }
+  const index = compiled.devices.indexOf(device);
+  return ([['VTO', 'jfet:vto', p.VTO ?? -2], ['BETA', 'jfet:beta', p.BETA ?? 1e-4]] as const)
+    .map(([key, parameter, value]) => {
+      if (!Number.isFinite(value) || (key === 'BETA' && !(value > 0))) {
+        throw unsupported(device, `${key} must be finite${key === 'BETA' ? ' and positive' : ''}`);
+      }
+      return {
+        device: device.name, parameter, value,
+        step: key === 'BETA' ? value * 1e-3 : Math.max(Math.abs(value) * 1e-3, 1e-6),
+        set: (next: number) => {
+          compiled.devices[index] = next === value ? device : device.withSensitivityParameter(key, next);
+        },
+      };
+    });
+}
+
+/** Perturb a single instance stamp, matching ngspice's sensitivity generator. */
+function diodeTargets(compiled: CompiledCircuit, device: Diode): ParameterTarget[] {
+  const p = device.suppliedParams;
+  const permitted = new Set(['IS', 'N', 'TNOM', 'EG', 'XTI', 'RS', 'LEVEL', 'CJO', 'VJ', 'M', 'FC', 'TT']);
+  // Charge parameters do not affect DC transport, but must describe a valid junction.
+  for (const [key, min, max] of [
+    ['CJO', 0, Infinity], ['TT', 0, Infinity], ['VJ', Number.MIN_VALUE, Infinity],
+    ['M', 0, 1], ['FC', 0, 1],
+  ] as const) {
+    const value = p[key];
+    if (value !== undefined && (!Number.isFinite(value) || value < min || value >= max)) {
+      throw unsupported(device, `invalid diode ${key}`);
+    }
+  }
+  const instance = device.instanceParams;
+  const permittedInstance = new Set(['AREA', 'M', 'TEMP', 'DTEMP']);
+  if (Object.entries(instance).some(([key, value]) => !permittedInstance.has(key)
+      || !Number.isFinite(value) || (['AREA', 'M'].includes(key) && !(value! > 0)))) {
+    throw unsupported(device, 'invalid or unsupported diode instance parameter');
+  }
+  if (Object.keys(p).some(key => !permitted.has(key)) || device.nodes.length !== 2
+      || device.params.RS !== 0
+      || (p.LEVEL !== undefined && p.LEVEL !== 1)) {
+    throw unsupported(device, 'only ordinary level-1 junctions without extensions are supported');
+  }
+  const index = compiled.devices.indexOf(device);
+  return ([['IS', 'diode:is', p.IS ?? 1e-14], ['N', 'diode:n', p.N ?? 1]] as const).map(
+    ([key, parameter, value]) => {
+      if (!(value > 0) || !Number.isFinite(value)) throw unsupported(device, `${key} must be finite and positive`);
+      return {
+        device: device.name, parameter, value, step: value * 1e-3,
+        set: (next: number) => {
+          compiled.devices[index] = next === value ? device : device.withSensitivityParameter(key, next);
+        },
+      };
+    },
   );
 }
 
@@ -214,8 +295,11 @@ function rescaled(base: number, numerator: number, denominator: number): number 
 
 function parameterTarget(device: DeviceModel, mode: 'dc' | 'ac', zeroACResponse: boolean): ParameterTarget | null {
   if (device instanceof Resistor) {
-    if (mode === 'ac' && device.hasAcResistance) {
-      throw unsupported(device, 'AC sensitivity of a resistor with an ac= resistance is not supported');
+    // The primary target is the nominal resistance. With an explicit ac=
+    // value it leaves the small-signal stamp unchanged, matching ngspice v(r1).
+    // A non-finite AC stamp would otherwise propagate NaNs through every vector.
+    if (mode === 'ac' && device.hasAcResistance && !Number.isFinite(device.acConductance)) {
+      throw unsupported(device, 'AC resistance produces non-finite conductance');
     }
     return mutable(device, 'resistance', device.getParameter(), value => device.setParameter(value));
   }
@@ -306,11 +390,30 @@ function differentiateScalar(
     const low = evaluate(target.value - step);
     const coarse = (high - low) / (2 * step);
     if (target.step === undefined) return coarse;
-    // Larger relative BJT steps avoid cancellation in weak derivatives;
+    // Larger relative nonlinear-device steps avoid cancellation in weak derivatives;
     // Richardson extrapolation removes their leading truncation error.
     const halfHigh = evaluate(target.value + step / 2);
     const halfLow = evaluate(target.value - step / 2);
-    return (4 * (halfHigh - halfLow) / step - coarse) / 3;
+    let fine = (halfHigh - halfLow) / step;
+    if (target.parameter === 'jfet:vto') {
+      // A fixed VTO perturbation can straddle cutoff. Refine until successive
+      // central differences agree, or roundoff dominates the output difference.
+      let previous = coarse;
+      let width = step / 2;
+      let magnitude = Math.max(Math.abs(halfHigh), Math.abs(halfLow));
+      for (let i = 0; i < 16; i++) {
+        const noise = 32 * Number.EPSILON * magnitude / width;
+        if (Math.abs(fine - previous) <= Math.max(noise, Math.abs(fine) * 1e-6)) break;
+        previous = fine;
+        width /= 2;
+        const high = evaluate(target.value + width);
+        const low = evaluate(target.value - width);
+        magnitude = Math.max(Math.abs(high), Math.abs(low));
+        fine = (high - low) / (2 * width);
+      }
+      return (4 * fine - previous) / 3;
+    }
+    return (4 * fine - coarse) / 3;
   } finally {
     target.set(target.value);
   }
@@ -320,7 +423,10 @@ function differentiateComplex(
   target: ParameterTarget,
   evaluate: (value: number) => ComplexSensitivityValue[],
 ): ComplexSensitivityValue[] {
-  const step = perturbation(target.value);
+  // AC resistance must not be perturbed through zero: its stamp uses 1/R.
+  const step = target.parameter === 'acResistance'
+    ? Math.max(Math.abs(target.value) * 1e-5, Number.MIN_VALUE)
+    : perturbation(target.value);
   try {
     const high = evaluate(target.value + step);
     const low = evaluate(target.value - step);

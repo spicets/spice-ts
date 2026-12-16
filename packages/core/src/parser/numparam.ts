@@ -194,6 +194,8 @@ export function braceBareParameters(lines: readonly DeckLine[], topLevel: Readon
   const frames = collectParamFrames(lines, root);
 
   const output = lines.map(line => line.text);
+  // Later definitions and nested scopes were collected before checking names.
+  if (root.names.size === 0 && frames.every(frame => frame.names.size === 0)) return output;
   let active = false;
   let skip = 0;
   for (const [index, line] of lines.entries()) {

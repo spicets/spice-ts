@@ -17,6 +17,8 @@ export interface ComplexACRHS {
 
 export interface LinearizedFrequencySystem {
   size: number;
+  factorize(omega: number): void;
+  solveFactored(rhs: ComplexACRHS): ComplexACRHS;
   solve(omega: number, rhs: ComplexACRHS): ComplexACRHS;
 }
 
@@ -84,6 +86,7 @@ export function createLinearizedFrequencySystem(
   options: ResolvedOptions,
   dcSolution: Float64Array,
   mode: 'standard' | 'distortion' = 'standard',
+  frequencyDeviceFilter: (device: DeviceModel) => boolean = () => true,
 ): LinearizedFrequencySystem {
   const { devices, nodeCount, branchCount, nodeNames, branchNames } = compiled;
   const assembler = new MNAAssembler(nodeCount, branchCount, { deviceGmin: options.deviceGmin });
@@ -109,7 +112,8 @@ export function createLinearizedFrequencySystem(
   let analyzedG = gCsc;
   let analyzedC = cCsc;
 
-  const dispersive = mode === 'standard' ? devices.filter(isFrequencyDependent) : [];
+  const dispersive = mode === 'standard'
+    ? devices.filter(isFrequencyDependent).filter(frequencyDeviceFilter) : [];
   const matricesAt = (omega: number): { g: CscMatrix; c: CscMatrix } => {
     if (dispersive.length === 0) return { g: gCsc, c: cCsc };
     const delta = new MNAAssembler(nodeCount, branchCount, { deviceGmin: options.deviceGmin });
@@ -134,11 +138,17 @@ export function createLinearizedFrequencySystem(
 
   return {
     size: nodeCount + branchCount,
-    solve(omega, rhs) {
+    factorize(omega) {
       const { g, c } = matricesAt(omega);
       solver.factorize(g, c, omega);
+    },
+    solveFactored(rhs) {
       const [real, imaginary] = solver.solve(rhs.real, rhs.imaginary);
       return { real, imaginary };
+    },
+    solve(omega, rhs) {
+      this.factorize(omega);
+      return this.solveFactored(rhs);
     },
   };
 }

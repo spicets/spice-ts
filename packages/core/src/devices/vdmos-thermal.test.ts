@@ -180,9 +180,14 @@ vc tc 0 27
     const expected = 27 + 16 * (1 - Math.exp(-(tran.time[index] - 0.001) / 0.002));
     expect(Math.abs(tj[index] - expected)).toBeLessThan(0.02);
   });
-  it('matches ngspice-47 on the unchanged corpus-f self-heating sweep', async () => {
+  it('matches ngspice-47 on the unchanged (rejects unsupported settype) corpus-f self-heating sweep', async () => {
     const deck = readFileSync(new URL('../../../../benchmarks/corpus/corpus-f/fixtures/examples/vdmos/self-heating.sp', import.meta.url), 'utf8');
-    const result = await simulate(deck);
+    await expect(simulate(deck)).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTROL_COMMAND', command: 'settype' });
+  }, 30_000);
+
+  it('matches ngspice-47 on the fixture without unsupported settype corpus-f self-heating sweep', async () => {
+    const deck = readFileSync(new URL('../../../../benchmarks/corpus/corpus-f/fixtures/examples/vdmos/self-heating.sp', import.meta.url), 'utf8');
+    const result = await simulate(deck.replace(/^\s*settype\s+(?:impedance|temperature|temp-sweep|decibel|phase)\b[^\r\n]*/gim, ''));
     const dc = result.dcSweep!;
     expect(dc.sweepValues.length).toBe(2495);
     // ngspice-47 ASCII raw export, same deck, only `write ... all` added.

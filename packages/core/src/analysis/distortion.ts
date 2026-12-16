@@ -11,7 +11,7 @@ import {
 } from '../results.js';
 import type { DistortionAnalysis } from '../types.js';
 import type { ResolvedOptions } from '../types.js';
-import type { ProtocolExecutionGuard } from '../protocol/execution-guard.js';
+import { ProtocolExecutionGuard } from '../protocol/execution-guard.js';
 import {
   createLinearizedFrequencySystem, type ComplexACRHS,
 } from './ac.js';
@@ -36,6 +36,7 @@ export function solveDistortion(
   dcSolution: Float64Array,
   guard?: ProtocolExecutionGuard,
 ): DistortionResult {
+  preflightFrequencies(analysis, guard);
   const frequencies = generateFrequencies(analysis);
   const diodes = compiled.devices.filter((device): device is Diode => device instanceof Diode);
   if (diodes.length > 0) {
@@ -412,6 +413,26 @@ function storeSolution(
       imaginary: factor * solution.imaginary[compiled.nodeCount + branch],
     };
   }
+}
+
+// Bound the eagerly allocated frequency and product arrays even outside the protocol API.
+const MAX_DISTORTION_POINTS = 100_000;
+
+function preflightFrequencies(analysis: DistortionAnalysis, guard?: ProtocolExecutionGuard): void {
+  const frequencyAt = (index: number) => analysis.startFreq * Math.pow(10, index / analysis.points);
+  const ceiling = new ProtocolExecutionGuard({ maxResultPoints: MAX_DISTORTION_POINTS });
+  // Use the generator's exact comparison, including its floating-point endpoint behavior.
+  // Binary search avoids both a huge allocation and a potentially unbounded counting loop.
+  ceiling.maximum('maxResultPoints', frequencyAt(MAX_DISTORTION_POINTS) <= analysis.stopFreq
+    ? MAX_DISTORTION_POINTS + 1 : 0, 'solve');
+  let low = 0;
+  let high = MAX_DISTORTION_POINTS;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (frequencyAt(mid) <= analysis.stopFreq) low = mid + 1;
+    else high = mid;
+  }
+  guard?.maximum('maxResultPoints', low, 'solve');
 }
 
 function generateFrequencies(analysis: DistortionAnalysis): number[] {

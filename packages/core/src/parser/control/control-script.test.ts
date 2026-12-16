@@ -572,7 +572,6 @@ end
     ['op\nlet tmp = v(2) > file', 'let', 'redirection'],
     ['op\nlet d = interpolate(v(2))', 'let', "'interpolate()'"],
     ['op\nrun out.raw', 'run', 'raw file'],
-    ['repeat\nop\nend', 'repeat', 'unbounded'],
   ])('rejects an unsupported form when it runs: %s', async (control, command, reason) => {
     const error = await rejection(simulate(`deck\n${divider}\n.control\n${control}\n.endc`));
     expect(error).toBeInstanceOf(UnsupportedControlCommandError);

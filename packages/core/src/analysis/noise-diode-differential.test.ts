@@ -85,9 +85,13 @@ describe('differential diode noise', () => {
     expectCorpusMatch(result.outputNoiseDensity, Array(7).fill(expected));
   });
 
-  it('continues rejecting diode series-resistance noise', async () => {
-    await expect(simulate(deck('outp,outn').replace('IS=1e-14', 'IS=1e-14 RS=10')))
-      .rejects.toThrow(".noise does not support diode series-resistance noise for 'D1'");
+  it('supports differential diode series-resistance noise', async () => {
+    const folded = deck('outp,outn').replace('IS=1e-14', 'IS=1e-14 RS=10');
+    const expanded = folded.replace('D1 outp outn DMOD', 'Rseries outp prime 10\nD1 prime outn DMOD')
+      .replace('RS=10', 'RS=0');
+    const actual = (await simulate(folded)).noise!;
+    const expected = (await simulate(expanded)).noise!;
+    expectCorpusMatch(actual.outputNoiseDensity, expected.outputNoiseDensity);
   });
 
   it('continues rejecting current noise output and invalid input sources', async () => {
