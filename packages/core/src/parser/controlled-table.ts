@@ -1,6 +1,11 @@
 import { ParseError } from '../errors.js';
 import { endOfLineCommentStart } from './end-of-line-comment.js';
-import { parseNumber } from './tokenizer.js';
+import { parseControlledGain } from './controlled-gain.js';
+
+// Match XSPICE real parsing, including its signed D exponent behavior.
+function parseTableReal(token: string): number {
+  return parseControlledGain(token.replace(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))d(?=[+-])/i, '$1'));
+}
 
 /** Lower logical cards while retaining preprocessing scopes and source locations. */
 export function lowerControlledTables<T extends { text: string; line: number; control?: boolean }>(statements: readonly T[]): T[] {
@@ -49,10 +54,10 @@ export function lowerControlledTables<T extends { text: string; line: number; co
     try {
       for (let i = 0; i < xs.length; i++) {
         if (!xs[i].startsWith('{')) {
-          const x = parseNumber(xs[i]);
-          if (!Number.isFinite(x) || (i > 0 && !xs[i - 1].startsWith('{') && x <= parseNumber(xs[i - 1]))) return fail('x values must be finite and strictly increasing');
+          const x = parseTableReal(xs[i]);
+          if (!Number.isFinite(x) || (i > 0 && !xs[i - 1].startsWith('{') && x <= parseTableReal(xs[i - 1]))) return fail('x values must be finite and strictly increasing');
         }
-        if (!ys[i].startsWith('{') && !Number.isFinite(parseNumber(ys[i]))) return fail('y values must be finite');
+        if (!ys[i].startsWith('{') && !Number.isFinite(parseTableReal(ys[i]))) return fail('y values must be finite');
       }
     } catch (error) {
       if (error instanceof ParseError) throw error;
