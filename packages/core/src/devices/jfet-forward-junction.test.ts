@@ -9,6 +9,13 @@ import { resolveNJFETParams } from './jfet.js';
 type Row = { level: number; p: 1 | -1; vd: number; vg: number; scale: string; expected: number[] };
 const rows = JSON.parse(readFileSync(new URL('./jfet-forward-junction-oracle.json', import.meta.url), 'utf8')) as Row[];
 
+function recordLoss(losses: string[], row: Row, actual: number, quantity: number, error: number, relative: number) {
+  const expected = row.expected[quantity]!;
+  if (error > (Math.abs(expected) > 1e-12 ? Math.abs(expected) * 1e-5 : 1e-12)) {
+    losses.push(JSON.stringify({ row, actual, quantity, relative }));
+  }
+}
+
 function stamp(vg: number, vd: number) {
   const a = new MNAAssembler(2, 0);
   a.solution[0] = vd;
@@ -32,6 +39,11 @@ describe('JFET forward junction', () => {
     const derivative = (stamp(-0.5 + h, -2).current - stamp(-0.5 - h, -2).current) / (2 * h);
     expect(Math.abs(stamp(-0.5, -2).gm - derivative) / Math.abs(derivative)).toBeLessThan(1e-4);
   });
+  it('records nonfinite oracle values as losses', () => {
+    const losses: string[] = [];
+    recordLoss(losses, rows[0]!, NaN, 0, NaN, NaN);
+    expect(losses).toHaveLength(1);
+  });
   it('matches ngspice OP and AC derivatives across polarities, levels, directions and scaling', async () => {
     let max = 0;
     let sum = 0;
@@ -51,9 +63,7 @@ describe('JFET forward junction', () => {
         max = Math.max(max, relative);
         sum += relative * relative;
         count++;
-        if (error > (Math.abs(expected[i]!) > 1e-12 ? Math.abs(expected[i]!) * 1e-5 : 1e-12)) {
-          losses.push(JSON.stringify({ row, actual: actual[i], quantity: i, relative }));
-        }
+        recordLoss(losses, row, actual[i]!, i, error, relative);
       }
     }
     console.info(`JFET oracle: ${count} quantities, max relative ${max}, RMS relative ${Math.sqrt(sum / count)}`);
