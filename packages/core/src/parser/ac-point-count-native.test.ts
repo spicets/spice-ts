@@ -27,8 +27,12 @@ describe('AC point-count native numeric literals', () => {
     expect(parse(deck(count)).compile().analyses[0]).toMatchObject({ points });
   });
 
-  it.each(['bad', '1e999', '0', '-1', '1+2', '1.2.3'])('rejects invalid count %s with location', count => {
+  it.each(['bad', '1e999', '-1', '1+2', '1.2.3'])('rejects invalid count %s with location', count => {
     expect(() => parse(deck(count))).toThrow(expect.objectContaining({ code: 'PARSE_ERROR', line: 4, context: `.ac lin ${count} 1 20` }));
+  });
+
+  it('preserves zero count for existing decks', () => {
+    expect(parse(deck('0')).compile().analyses[0]).toMatchObject({ points: 0 });
   });
 
   it.each(['lin', 'dec', 'oct'])('parses native literals for %s', variation => {

@@ -552,7 +552,7 @@ function parseDotCommand(
         throw new ParseError(`Invalid .ac point count '${pointToken}'`, lineNumber, context);
       }
       const points = Math.floor(0.5 + parseControlledGain(pointToken));
-      if (!Number.isSafeInteger(points) || points < 1) {
+      if (!Number.isSafeInteger(points) || points < 0) {
         throw new ParseError(`Invalid .ac point count '${pointToken}'`, lineNumber, context);
       }
       for (const token of tokens.slice(3, 5)) {
