@@ -1063,7 +1063,9 @@ function parseSimulationOptions(
       continue;
     }
     if (name === 'scale') {
-      options.scale = parseNumber(rawValue);
+      // cp_setparse ignores a unit suffix following an E exponent, and D tails.
+      const exponent = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+|(?=[dD]))/.exec(rawValue);
+      options.scale = parseControlledGain(exponent?.[0] ?? rawValue);
       continue;
     }
     if (name === 'tnom') {
