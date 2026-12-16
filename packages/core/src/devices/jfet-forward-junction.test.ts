@@ -11,8 +11,8 @@ const rows = JSON.parse(readFileSync(new URL('./jfet-forward-junction-oracle.jso
 
 function recordLoss(losses: string[], row: Row, actual: number, quantity: number, error: number, relative: number) {
   const expected = row.expected[quantity]!;
-  if (error > (Math.abs(expected) > 1e-12 ? Math.abs(expected) * 1e-5 : 1e-12)) {
-    losses.push(JSON.stringify({ row, actual, quantity, relative }));
+  if (!Number.isFinite(actual) || !Number.isFinite(error) || error > (Math.abs(expected) > 1e-12 ? Math.abs(expected) * 1e-5 : 1e-12)) {
+    losses.push(JSON.stringify({ row, actual: Number.isFinite(actual) ? actual : String(actual), quantity, relative: Number.isFinite(relative) ? relative : String(relative) }));
   }
 }
 
@@ -42,7 +42,9 @@ describe('JFET forward junction', () => {
   it('records nonfinite oracle values as losses', () => {
     const losses: string[] = [];
     recordLoss(losses, rows[0]!, NaN, 0, NaN, NaN);
-    expect(losses).toHaveLength(1);
+    recordLoss(losses, rows[0]!, 1, 1, NaN, NaN);
+    expect(losses).toHaveLength(2);
+    expect(losses[0]).toContain('"actual":"NaN"');
   });
   it('matches ngspice OP and AC derivatives across polarities, levels, directions and scaling', async () => {
     let max = 0;
