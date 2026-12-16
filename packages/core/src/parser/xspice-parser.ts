@@ -237,6 +237,14 @@ function convertValue(
       return fail('Bad boolean value');
     }
     case 'int': {
+      const radix = /^([+-]?)(0x[0-9a-f]+|0[0-7]+)$/.exec(text);
+      if (radix) {
+        const magnitude = radix[2].startsWith('0x') ? Number.parseInt(radix[2].slice(2), 16) : Number.parseInt(radix[2], 8);
+        const value = radix[1] === '-' ? -magnitude : magnitude;
+        return Number.isSafeInteger(value) && value >= -2147483648 && value <= 2147483647
+          ? value : fail('Bad integer, octal, or hex value');
+      }
+      if (/^[+-]?0x/.test(text)) return fail('Bad integer, octal, or hex value');
       const value = tryNumber(text);
       return value === undefined ? fail('Bad integer, octal, or hex value') : Math.floor(value + 0.5);
     }
