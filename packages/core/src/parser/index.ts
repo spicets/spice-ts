@@ -579,14 +579,30 @@ function parseDotCommand(
           lineNumber, context,
         );
       }
-      const points = parseNumber(tokens[2]);
-      const startFreq = parseNumber(tokens[3]);
-      const stopFreq = parseNumber(tokens[4]);
-      if (!Number.isInteger(points) || points < 1 || !(startFreq >= 0) || !(stopFreq >= startFreq)
+      // dot_sp reads points and donoise as IF_INTEGER and frequencies as IF_REAL.
+      const values = tokens.slice(2).map(token => {
+        const prefix = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?/i.exec(token);
+        const tail = prefix ? token.slice(prefix[0].length) : '';
+        if (!prefix || tail.startsWith('.') || /[+\-*/^]/.test(tail)) {
+          throw new ParseError(`Invalid .sp numeric literal '${token}'`, lineNumber, context);
+        }
+        const value = parseControlledGain(token);
+        if (!Number.isFinite(value)) {
+          throw new ParseError(`Invalid .sp numeric literal '${token}'`, lineNumber, context);
+        }
+        return value;
+      });
+      const points = Math.floor(0.5 + values[0]);
+      const [startFreq, stopFreq] = values.slice(1, 3);
+      if (!Number.isSafeInteger(points) || points < 1 || !(startFreq >= 0) || !(stopFreq >= startFreq)
           || (variation !== 'lin' && startFreq <= 0)) {
         throw new ParseError(`Invalid .sp ${variation} sweep`, lineNumber, context);
       }
-      const noise = tokens[5] === undefined ? false : parseNumber(tokens[5]) === 1;
+      const noiseValue = values[3] === undefined ? 0 : Math.floor(0.5 + values[3]);
+      if (!Number.isSafeInteger(noiseValue)) {
+        throw new ParseError('Invalid .sp donoise', lineNumber, context);
+      }
+      const noise = noiseValue === 1;
       circuit.addAnalysis('sp', { variation, points, startFreq, stopFreq, noise });
       break;
     }
