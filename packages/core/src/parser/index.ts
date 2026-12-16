@@ -1034,6 +1034,21 @@ function parseSimulationOptions(
   const options: SimulationOptions = {};
   const unrecognised: string[] = [];
   const obsoleteNumericFields = new Set(['limpts', 'itl5', 'lvlcod']);
+  // cp_setparse uses ft_numparse: E exponents may be fractional and cannot
+  // combine with a scale suffix. Unlike INPevaluate, D is just a tail.
+  const realOptionValue = (raw: string): number => {
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:(?:e[+-]?(?:\d+(?:\.\d*)?|\.\d+))[a-z_0-9]*|d[+-]?\d*[a-z_0-9]*|[a-z_][a-z_0-9]*)?$/i.test(raw)) {
+      throw new Error(`Cannot parse number: '${raw}'`);
+    }
+    const exponent = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))[eE]([+-]?(?:\d+(?:\.\d*)?|\.\d+))/.exec(raw);
+    if (exponent) {
+      return Number.isInteger(Number(exponent[2]))
+        ? Number(`${exponent[1]}e${Number(exponent[2])}`)
+        : Number(exponent[1]) * 10 ** Number(exponent[2]);
+    }
+    const ignoredTail = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?=[eEdD])/.exec(raw);
+    return parseControlledGain(ignoredTail?.[0] ?? raw);
+  };
 
   for (const token of optionTokens) {
     const separator = token.indexOf('=');
@@ -1080,7 +1095,7 @@ function parseSimulationOptions(
     const rawValue = token.slice(separator + 1);
     if (name === 'xmu') {
       // ngspice-47 cktsopt.c:120-122 assigns XMU with no range check.
-      const value = parseNumber(rawValue);
+      const value = realOptionValue(rawValue);
       if (!Number.isFinite(value)) throw new Error(`Invalid .options xmu value: '${rawValue}'`);
       options.xmu = value;
       continue;
@@ -1154,7 +1169,7 @@ function parseSimulationOptions(
       // ngspice-47 cktsopt.c OPT_ENH_RSHUNT: a value above 1e-30 enables the
       // node-to-ground shunts; anything else is ignored with a warning and
       // leaves an earlier RSHUNT in place.
-      const value = parseNumber(rawValue);
+      const value = realOptionValue(rawValue);
       if (!Number.isFinite(value)) throw new Error(`Invalid .options rshunt value: '${rawValue}'`);
       if (value > 1e-30) options.rshunt = value;
       else hooks.warn?.(`Ignored .options rshunt=${rawValue}: ngspice-47 ignores an RSHUNT of at most 1e-30 ("Rshunt option too small")`);
@@ -1184,7 +1199,7 @@ function parseSimulationOptions(
     const target = mappings[name];
     if (!target) throw new ParseError(`Unsupported .options field: '${name}'`, lineNumber, context);
 
-    const value = parseNumber(rawValue);
+    const value = name === 'itl1' || name === 'itl4' ? parseNumber(rawValue) : realOptionValue(rawValue);
     if (!Number.isFinite(value) || value < 0) {
       throw new Error(`Invalid .options ${name} value: '${rawValue}'`);
     }
