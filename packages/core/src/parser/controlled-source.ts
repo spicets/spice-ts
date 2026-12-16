@@ -2,6 +2,7 @@ import { ParseError } from '../errors.js';
 import { polyExpression } from './spice2poly.js';
 import { assertNoControlledTable } from './controlled-table.js';
 import { parseControlledGain } from './controlled-gain.js';
+import { formatNumber } from '../netlist-number.js';
 
 const CONTROLLED_SOURCE_FORMS: Record<string, { tokens: number; form: string }> = {
   E: { tokens: 6, form: 'Exxx n+ n- nc+ nc- gain (or Exxx n+ n- value={expr})' },
@@ -80,12 +81,14 @@ export function translatePolySource(tokens: readonly string[], lineNumber: numbe
     : controls.map(source => `i(${source})`);
   const coefficients = fields.slice(5 + controls.length).map(token => {
     if (!/^[+-]?(?:\d|\.\d)/.test(token)) return token;
-    // Operator-bearing coefficients remain behavioral expressions, not card literals.
-    if (/[+*/^?<>=!&|~-]/.test(token.replace(/^[+-]/, '').replace(/[ed][+-]?\d+/i, ''))) return token;
+    // Only an operator immediately following the numeric prefix starts an expression.
+    // Once an ignored literal tail begins, punctuation within it is also ignored.
+    const prefix = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d*)?(?:meg|mil|[tgkmunpfa])?/i.exec(token)?.[0] ?? '';
+    if (/^[+*/^?<>=!&|~-]/.test(token.slice(prefix.length))) return token;
     const nativeText = token.replace(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))d(?=[+-])/i, '$1');
     const value = parseControlledGain(nativeText);
     if (!Number.isFinite(value)) return fail(`invalid coefficient '${token}'`);
-    return String(value);
+    return formatNumber(value);
   });
   // spice2poly's coef vector needs at least two values (ifspec.ifs Vector_Bounds [2 -]).
   if (coefficients.length < 2) {
