@@ -3,6 +3,7 @@ import { polyExpression } from './spice2poly.js';
 import { assertNoControlledTable } from './controlled-table.js';
 import { parseControlledGain } from './controlled-gain.js';
 import { formatNumber } from '../netlist-number.js';
+import { validateBehavioralExpressionSyntax } from './behavioral-expression.js';
 
 const CONTROLLED_SOURCE_FORMS: Record<string, { tokens: number; form: string }> = {
   E: { tokens: 6, form: 'Exxx n+ n- nc+ nc- gain (or Exxx n+ n- value={expr})' },
@@ -84,7 +85,14 @@ export function translatePolySource(tokens: readonly string[], lineNumber: numbe
     // Match the behavioral parser's numeric token, including alphabetic unit tails.
     // Digits or punctuation in a native literal tail must not start an expression.
     const behavioralNumber = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?[a-z]*/i.exec(token)?.[0] ?? '';
-    if (/^[+*/^?<>=!&|~-]/.test(token.slice(behavioralNumber.length))) return token;
+    if (/^[+*/^?<>=!&|~-]/.test(token.slice(behavioralNumber.length))) {
+      try {
+        validateBehavioralExpressionSyntax(token);
+        return token;
+      } catch {
+        // Invalid expressions can be native numeric literals with ignored tails.
+      }
+    }
     const nativeText = token.replace(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))d(?=[+-])/i, '$1');
     const value = parseControlledGain(nativeText);
     if (!Number.isFinite(value)) return fail(`invalid coefficient '${token}'`);
