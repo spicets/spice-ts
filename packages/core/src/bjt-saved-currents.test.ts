@@ -93,6 +93,14 @@ describe('saved BJT currents', () => {
     await expect(simulate(transient)).rejects.toThrow(/transient.*@q1\[i[ceb]\]/i);
   });
 
+  it('keeps a run OP current when a later DC sweep changes the device state', async () => {
+    const result = await simulate(deck('NPN', 1)
+      .replace('dc VB 0.65 0.7 0.05', () => 'run\nlet a = op1.@q1[ic]\necho op_value $&a')
+      .replace('.control', '.op\n.dc VB 0.65 0.7 0.05\n.control'));
+    const value = Number(result.control!.output.find(line => line.startsWith('op_value '))!.trim().split(/\s+/)[1]);
+    expect(Math.abs(value - references['NPN-1'][0][0])).toBeLessThan(0.01 * references['NPN-1'][0][0]);
+  });
+
   it('keeps saved OP currents attached to their original plot', async () => {
     const result = await simulate(deck('NPN', 1).replace('dc VB 0.65 0.7 0.05', () =>
       'op\nalter VB = 0.7\nop\nlet a = op1.@q1[ic]\nlet b = @q1[ic]\necho op_values $&a $&b'));
