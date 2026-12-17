@@ -33,6 +33,21 @@ describe('BJT AREA and M exponent with scale (#2872)', () => {
     expect(actual).toBe(explicit);
   });
 
+  it.each([
+    ['AREA', -1.18719828887420e-1],
+    ['M', -1.18719642978700e-1],
+  ] as const)('accepts native D exponent plus scale for %s', async (key, native) => {
+    const actual = (await simulate(deck('NPN', 0.6, `${key}=1d1k`))).dc!.current('VC');
+    const explicit = (await simulate(deck('NPN', 0.6, `${key}=10000`))).dc!.current('VC');
+    expect(Math.abs(actual - native)).toBeLessThanOrEqual(1e-12 + 1e-5 * Math.abs(native));
+    expect(actual).toBe(explicit);
+  });
+
+  it('does not interpret positional D exponent as area', () => {
+    expect(parseBJTInstance(['Q1', 'c', 'b', '0', 'qm', '1d1k'], 4))
+      .toMatchObject({ substrate: 'qm', modelName: '1d1k' });
+  });
+
   it.each(['AREA=1e1k!', 'M=NaN', 'AREA=1e999k', 'M=1e999k', 'AREA=-1e1k', 'M=0e1k'])('reports structured errors for %s', field => {
     try {
       parse(deck('NPN', 0.6, field));
