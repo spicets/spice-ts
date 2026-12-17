@@ -38,19 +38,12 @@ export function lowerControlledTables<T extends { text: string; line: number; co
     // Also retain ngspice's compatibility spelling TABLE = {expr} (pairs).
     if (!leadingAssignment && !expression[3]) return fail('expected = between the input expression and table pairs');
     let rest = body.slice(expression[0].length);
-    const xs: string[] = [];
-    const ys: string[] = [];
-    const value = '(\\{[^{}]+\\}|[^\\s(),]+)';
-    const pair = new RegExp(`^\\s*\\(\\s*${value}\\s*(?:,\\s*|\\s+)${value}\\s*\\)`);
-    while (true) {
-      const match = pair.exec(rest);
-      if (!match) break;
-      xs.push(match[1]);
-      ys.push(match[2]);
-      rest = rest.slice(match[0].length);
-    }
-    const multiplier = /^\s*m\s*=\s*(\{[^{}]+\}|\S+)\s*$/i.exec(rest);
-    if (xs.length < 2 || (rest.trim() !== '' && !multiplier)) return fail('expected at least two (x,y) pairs and optional m=');
+    const multiplier = /(?:^|\s|(?<=\)))m\s*=\s*(\{[^{}]+\}|\S+)\s*$/i.exec(rest);
+    if (multiplier) rest = rest.slice(0, multiplier.index);
+    const values = rest.match(/\{[^{}]+\}|[^\s(),]+/g) ?? [];
+    if (values.length < 4 || values.length % 2 !== 0) return fail('expected at least two (x,y) pairs and optional m=');
+    const xs = values.filter((_, index) => index % 2 === 0);
+    const ys = values.filter((_, index) => index % 2 !== 0);
     try {
       for (let i = 0; i < xs.length; i++) {
         if (!xs[i].startsWith('{')) {
