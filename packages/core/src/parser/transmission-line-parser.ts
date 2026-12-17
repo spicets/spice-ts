@@ -31,18 +31,12 @@ export function parseLossyTransmissionLine(
 ): ParsedLossyTransmissionLine {
   if (tokens.length !== 6) {
     throw new ParseError(
-      "Unsupported LTRA O-card; expected 'Oname p1+ reference p2+ reference model' without instance parameters",
+      "Unsupported LTRA O-card; expected 'Oname p1+ p1- p2+ p2- model' without instance parameters",
       lineNumber,
       tokens.join(' '),
     );
   }
-  if (tokens[2].toUpperCase() !== tokens[4].toUpperCase()) {
-    throw new ParseError(
-      'Unsupported LTRA O-card: both ports must use a common reference node',
-      lineNumber,
-      tokens.join(' '),
-    );
-  }
+
   return { modelName: tokens[5] };
 }
 
