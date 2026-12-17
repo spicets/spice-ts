@@ -194,9 +194,6 @@ function parseNetlist(
             subcktCollector = null;
           }
         } else {
-          if (first.startsWith('K') && tokens.length > 4) {
-            throw new ParseError(`K-element '${tokens[0]}' multi-winding cards in subcircuits are unsupported`, lineNumber, raw);
-          }
           // Subcircuit bodies are compiled later; reject unsupported model types now,
           // while the source line is still known.
           if (first === '.MODEL') {

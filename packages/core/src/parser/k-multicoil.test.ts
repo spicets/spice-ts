@@ -109,9 +109,9 @@ describe('multi-winding K cards', () => {
     expect(names).toContain('K1_1_2');
   });
 
-  it('rejects multi-winding subcircuit cards with line context', () => {
-    expect(() => parse('title\n.subckt x a b c\nK1 L1 L2 L3 0.5\n.ends\n.end'))
-      .toThrow(/line 3:.*K-element 'K1'.*subcircuit/i);
+  it('parses and compiles multi-winding subcircuit cards', () => {
+    const source = 'title\n.subckt x a b c\nK1 L1 L2 L3 0.5\nL1 a 0 1m\nL2 b 0 2m\nL3 c 0 3m\n.ends\nX1 a b c x\n.end';
+    expect(() => parse(source).compile()).not.toThrow();
   });
 
   it('does not collide with another user K element', async () => {
