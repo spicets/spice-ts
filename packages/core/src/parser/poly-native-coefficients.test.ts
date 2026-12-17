@@ -61,6 +61,19 @@ describe('native POLY coefficient literals', () => {
     expect(result.dc!.voltage('out')).toBeCloseTo(expected, 12);
   });
 
+  it.each(['e', 'g', 'f', 'h'].flatMap(type => ['2*{gain}', "2*'gain'"].map(coefficient => [type, coefficient])))
+  ('preserves deferred %s POLY coefficient %s', async (type, coefficient) => {
+    const currentOutput = type === 'g' || type === 'f';
+    const currentControl = type === 'f' || type === 'h';
+    const card = `${type}1 ${currentOutput ? '0 out' : 'out 0'} poly(1) ${currentControl ? 'vsense' : 'in 0'} 0 ${coefficient}`;
+    const result = await simulate([
+      'deferred poly parameter', '.subckt amp in out params: gain=3',
+      'vsense in sense 0', 'rsense sense 0 1', card, '.ends',
+      'v1 in 0 1', 'x1 in out amp', 'rout out 0 1', '.op', '.end',
+    ].join('\n'));
+    expect(result.dc!.voltage('out')).toBeCloseTo(6, 12);
+  });
+
   it('preserves ordinary coefficient expressions', async () => {
     const result = await simulate('poly expression\nv1 in 0 1\ne1 out 0 poly(1) in 0 0 2*3\nr1 out 0 1k\n.op\n.end');
     expect(result.dc!.voltage('out')).toBeCloseTo(6, 12);
