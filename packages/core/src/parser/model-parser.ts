@@ -34,10 +34,14 @@ function modelLevel(body: readonly string[]): number | undefined {
   for (let i = 0; i < body.length; i++) {
     const token = body[i];
     const eqIdx = token.indexOf('=');
-    if (eqIdx > 0) {
-      if (token.substring(0, eqIdx).toUpperCase() === 'LEVEL') return tryNumber(token.substring(eqIdx + 1));
-    } else if (token.toUpperCase() === 'LEVEL' && i + 1 < body.length) {
-      return tryNumber(body[i + 1]);
+    let value: string | undefined;
+    if (eqIdx > 0 && token.substring(0, eqIdx).toUpperCase() === 'LEVEL') {
+      value = token.substring(eqIdx + 1);
+    } else if (eqIdx < 0 && token.toUpperCase() === 'LEVEL' && i + 1 < body.length) {
+      value = body[i + 1];
+    }
+    if (value !== undefined) {
+      try { return modelNumber(value); } catch { return undefined; }
     }
   }
   return undefined;
