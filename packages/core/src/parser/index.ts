@@ -906,7 +906,21 @@ function parseDotCommand(
         if (sweepMode === 'lin') {
           circuit.addStep(paramName, { mode: 'lin', start, stop, step: parseNumber(tokens[idx]) });
         } else {
-          circuit.addStep(paramName, { mode: sweepMode, start, stop, points: parseInt(tokens[idx], 10) });
+          const pointToken = tokens[idx];
+          let points: number;
+          try {
+            points = parseNumber(pointToken);
+          } catch {
+            points = NaN;
+          }
+          if (!Number.isSafeInteger(points) || points <= 0) {
+            throw new ParseError(
+              `Invalid .step ${sweepMode.toUpperCase()} point count '${pointToken ?? ''}'; expected a positive integer`,
+              lineNumber,
+              context,
+            );
+          }
+          circuit.addStep(paramName, { mode: sweepMode, start, stop, points });
         }
       }
       break;
