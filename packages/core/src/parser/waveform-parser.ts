@@ -231,6 +231,7 @@ function parseBaseSourceWaveform(cardTokens: string[], startIdx: number): Source
     const args = parseWaveformArguments(
       tokens, waveformIdx, acIdx >= 0 ? startIdx + acIdx : -1, 8, 'PULSE',
     );
+    if (args.length < 2) throw new Error(`PULSE source requires at least two values, got ${args.length}`);
     return {
       ...(dc !== undefined ? { dc } : {}),
       ...(ac ? { ac } : {}),
@@ -249,6 +250,7 @@ function parseBaseSourceWaveform(cardTokens: string[], startIdx: number): Source
     const args = parseWaveformArguments(
       tokens, waveformIdx, acIdx >= 0 ? startIdx + acIdx : -1, 6, keyword,
     );
+    if (args.length < 2) throw new Error(`${keyword} source requires at least two values, got ${args.length}`);
     return {
       ...(dc !== undefined ? { dc } : {}),
       ...(ac ? { ac } : {}),
