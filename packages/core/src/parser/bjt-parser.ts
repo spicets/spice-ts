@@ -40,6 +40,7 @@ export interface ParsedBJTInstance {
  * after letters are not a number, so `2N3904` stays a model name.
  */
 const STRICT_NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?[a-z]*$/i;
+const KEYWORD_SCALE_NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[ed][+-]?\d+)?[a-z]*$/i;
 
 // INPevaluate consumes the tail after the first scale suffix, unlike RKM.
 const instanceNumber = (value: string): string =>
@@ -48,7 +49,7 @@ const instanceNumber = (value: string): string =>
 const INSTANCE_KEYWORDS: readonly (keyof BJTInstanceParams)[] = ['AREA', 'AREAB', 'AREAC', 'M', 'TEMP', 'DTEMP'];
 
 const areaMultiplierNumber = (value: string): number =>
-  /e[+-]?\d+(?:meg|mil|[tgkmunpfa])/i.test(value) ? parseControlledGain(value) : parseNumber(value);
+  /d[+-]?\d+|e[+-]?\d+(?:meg|mil|[tgkmunpfa])/i.test(value) ? parseControlledGain(value) : parseNumber(value);
 
 const isKeywordOrFlag = (token: string): boolean =>
   token.includes('=') || token.toUpperCase() === 'OFF';
@@ -143,7 +144,7 @@ export function parseBJTInstance(
       fail(`Duplicate BJT instance parameter: '${key}' in '${line}'`);
     }
     const numeric = instanceNumber(value!);
-    if (!STRICT_NUMBER.test(numeric)) {
+    if (!(name === 'AREA' || name === 'M' ? KEYWORD_SCALE_NUMBER : STRICT_NUMBER).test(numeric)) {
       fail(`Invalid BJT instance parameter value: '${token}' in '${line}'`);
     }
     try {
