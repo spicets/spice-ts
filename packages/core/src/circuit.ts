@@ -4000,7 +4000,7 @@ export class Circuit {
         case 'L': {
           if (this.dropInvalidPassiveInstance(devName, tokens, mapNode, 'L')) break;
           const evaluatedTokens = tokens.map(t => evalToken(t));
-          const parsed = parsePassiveElement(evaluatedTokens, 3, 'L');
+          const parsed = parsePassiveElement(evaluatedTokens, 3, 'L', lineNumber, raw);
           // IC= is the initial condition, as on a top-level card.
           const { IC: ic, ...params } = parsed.params;
           result.push({

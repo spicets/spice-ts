@@ -10,13 +10,13 @@ const near = (actual: number, expected: number) => {
 };
 
 describe('passive instance native numeric semantics (#2779)', () => {
-  it('parses C and L assignments through public API without changing primary RKM', () => {
+  it('parses instance assignments while retaining positional primary RKM', () => {
     const netlist = parse('passive\nC1 n 0 1u M=1k5 IC=-2m5\nL1 n 0 1k5 M=1k5 IC=-2m5\n.end').toNetlist();
     expect(netlist).toMatch(/M=1000/i);
     expect(netlist).toMatch(/IC=-0\.002/i);
     expect(netlist).toMatch(/L1 n 0 1500/i);
     expect(parseNumber('1k5')).toBe(1500);
-    expect(parsePassiveElement(['C1', 'n', '0', 'C=1k5'], 3, 'C').value).toBe(1500);
+    expect(parsePassiveElement(['C1', 'n', '0', 'C=1k5'], 3, 'C').value).toBe(1000);
     expect(parsePassiveElement(['L1', 'n', '0', '1uH', 'coil', 'M=1k5'], 3, 'L'))
       .toMatchObject({ value: 1e-6, modelName: 'coil', params: { M: 1000 } });
   });
