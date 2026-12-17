@@ -18,7 +18,8 @@ export function parseUrcParams(tokens: string[], line: number, model = false): R
   const raw = tokens.join(' ');
   const fields = (model ? raw.replace(/[()]/g, ' ') : raw).replace(/\s*=\s*/g, '=').trim().split(/\s+/).filter(Boolean);
   const params: Record<string, number> = {};
-  for (const field of fields) {
+  for (let i = 0; i < fields.length; i++) {
+    const field = fields[i].includes('=') ? fields[i] : `${fields[i]}=${fields[++i] ?? ''}`;
     const [rawKey, value, extra] = field.toUpperCase().split('=');
     // ngspice spells URClumps as N; accept LUMPS as an API/netlist alias.
     const key = !model && rawKey === 'N' ? 'LUMPS' : rawKey;
