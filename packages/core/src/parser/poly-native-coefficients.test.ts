@@ -30,7 +30,7 @@ describe('native POLY coefficient literals', () => {
     }
   });
 
-  it.each(['1d-3', '1d+3'])('matches ngspice-47 for signed-D coefficient %s', async coefficient => {
+  it.each(['1d-3', '1d+3', '1d+3k', '1d-3volts'])('matches ngspice-47 for signed-D coefficient %s', async coefficient => {
     const result = await simulate(`signed D\nv1 in 0 1\ne1 out 0 poly(1) in 0 0 ${coefficient}\nr1 out 0 1k\n.op\n.end`);
     expect(result.dc!.voltage('out')).toBeCloseTo(1, 12);
   });
