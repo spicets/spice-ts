@@ -142,7 +142,7 @@ export function resolveNJFETParams(params: Record<string, number>): JFETParams {
     ['CGS', resolved.CGS < 0], ['CGD', resolved.CGD < 0], ['PB', resolved.PB <= 0],
     ['IS', resolved.IS <= 0], ['FC', resolved.FC <= 0 || resolved.FC >= 1],
     ['DELTA', resolved.DELTA < 0], ['N', !Number.isFinite(resolved.N) || resolved.N <= 0],
-    ['XI', !Number.isFinite(resolved.XI) || resolved.XI <= 0],
+    ['XI', !Number.isFinite(resolved.XI) || resolved.XI === 0 || resolved.XI === -1],
     ['XC', !Number.isFinite(resolved.XC)], ['ACGAM', !Number.isFinite(resolved.ACGAM)],
   ] as const;
   for (const [parameter, isInvalid] of invalid) {
@@ -409,11 +409,15 @@ export class JFET implements DeviceModel {
     const cpm = vds / vert;
     const cplus = 0.5 * (1 + cpm);
     const cminus = cplus - cpm;
-    return {
+    const result = {
       q: CGS * (2 * PB * (1 - qrt) + ext) + CGD * (veff - vert),
       cgs: cgso * (cplus + ACGAM) + CGD * (cminus + ACGAM),
       cgd: cgso * (cminus - ACGAM) + CGD * (cplus - ACGAM),
     };
+    if (XI < 0 && (!Number.isFinite(result.q) || !Number.isFinite(result.cgs) || !Number.isFinite(result.cgd))) {
+      throw new InvalidCircuitError('JFET2 negative XI gate charge exceeds finite numeric domain');
+    }
+    return result;
   }
 
   private stampGateCharge(
@@ -573,6 +577,9 @@ function parkerSkellernCurrent(
   const za = Math.sqrt(1 + z) / 2;
   const vSatFactor = vGT / xiWoo;
   const vSat = vGT / (1 + vSatFactor);
+  if (xi < 0 && (!Number.isFinite(vSatFactor) || !Number.isFinite(vSat))) {
+    throw new InvalidCircuitError('JFET2 negative XI channel exceeds finite numeric domain');
+  }
   const aa = za * vDS + vSat / 2;
   const saturationTerm = vSat * vSat * z / 4;
   const rootPositive = Math.sqrt(aa * aa + saturationTerm);
@@ -601,6 +608,9 @@ function parkerSkellernCurrent(
   gm *= derivativeScale;
   gds = gds * derivativeScale - params.DELTA * current * current;
 
+  if (xi < 0 && (!Number.isFinite(current) || !Number.isFinite(gm) || !Number.isFinite(gds))) {
+    throw new InvalidCircuitError('JFET2 negative XI channel exceeds finite numeric domain');
+  }
   return { current, gm, gds };
 }
 
