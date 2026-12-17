@@ -115,6 +115,7 @@ export function parsePassiveElement(
   let idx = startIdx;
   let value: number | undefined;
   let modelName: string | undefined;
+  let modelFirstCapacitorLead = false;
 
   const first = tokens[idx];
   if (first === undefined) {
@@ -144,6 +145,7 @@ export function parsePassiveElement(
         : undefined;
       if (lead) {
         value = lead.value;
+        modelFirstCapacitorLead = kind === 'C';
         idx += lead.consumed;
       }
     }
@@ -165,7 +167,7 @@ export function parsePassiveElement(
     }
     const assignedValue = parsePassiveValueAssignment(token, kind);
     if (assignedValue !== undefined) {
-      value = assignedValue;
+      if (!modelFirstCapacitorLead) value = assignedValue;
       continue;
     }
     params[key] = key === 'M' || key === 'IC'
