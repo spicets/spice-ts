@@ -24,6 +24,11 @@ function close(actual: number, expected: number, rel: number, abs: number) {
 }
 
 describe('passive whitespace instance parameters', () => {
+  it('reports the original subcircuit capacitor line for a missing parameter value', async () => {
+    const source = `location\n.subckt cell a b\nC1 a b 1u M 2 IC\n.ends\nX1 out 0 cell\n.op\n.end`;
+    await expect(simulate(source)).rejects.toThrow(/line 3/i);
+  });
+
   it.each(['C', 'L'] as const)('solves %s multipliers like ngspice', async kind => {
     const values: number[] = [];
     for (const m of [1, 2, 3]) {
