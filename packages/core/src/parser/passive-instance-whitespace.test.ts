@@ -37,6 +37,12 @@ describe('passive whitespace instance parameters', () => {
     }
   });
 
+  it.each(['C', 'L'] as const)('retains supported assigned %s parameters in mixed forms', kind => {
+    const parsed = parsePassiveElement([`${kind}1`, 'n', '0', '1u', 'M', '2', 'TC1=0.01', 'SCALE=3'], 3, kind, 2);
+    expect(parsed.params).toMatchObject({ M: 2, TC1: 0.01, SCALE: 3 });
+    expect(parsePassiveElement([`${kind}1`, 'n', '0', '1u', 'X=3'], 3, kind, 2).params.X).toBe(3);
+  });
+
   it.each(['C', 'L'] as const)('solves %s multipliers like ngspice', async kind => {
     const values: number[] = [];
     for (const m of [1, 2, 3]) {

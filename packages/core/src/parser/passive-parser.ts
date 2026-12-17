@@ -153,6 +153,11 @@ export function parsePassiveElement(
   }
 
   const params: Record<string, number> = {};
+  const hasWhitespaceParam = tokens.slice(idx).some((token, i, rest) =>
+    /^(?:M|IC)$/i.test(token) && rest[i + 1] !== undefined && !rest[i + 1].includes('='));
+  const supportedParams = kind === 'C'
+    ? ['M', 'IC', 'C', 'CAP', 'L', 'W', 'SCALE', 'TEMP', 'DTEMP', 'TC1', 'TC2']
+    : ['M', 'IC', 'L', 'SCALE', 'TEMP', 'DTEMP', 'TC1', 'TC2'];
   for (; idx < tokens.length; idx++) {
     let token = tokens[idx];
     if (token === '(' || token === ')') continue;
@@ -172,8 +177,8 @@ export function parsePassiveElement(
     }
     const key = token.slice(0, eq).toUpperCase();
     const rawValue = token.slice(eq + 1);
-    if (kind === 'L' && key === 'IND') {
-      throw new ParseError(`Unknown L parameter '${key}' on ${tokens[0]}`, lineNumber ?? 0, raw ?? tokens.join(' '));
+    if ((kind === 'L' && key === 'IND') || (hasWhitespaceParam && !supportedParams.includes(key))) {
+      throw new ParseError(`Unknown ${kind} parameter '${key}' on ${tokens[0]}`, lineNumber ?? 0, raw ?? tokens.join(' '));
     }
     const assignedValue = parsePassiveValueAssignment(token, kind);
     if (assignedValue !== undefined) {
