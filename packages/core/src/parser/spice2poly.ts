@@ -55,6 +55,7 @@ export function nextPowers(pwrseq: Int32Array): void {
 }
 
 const MAX_POLY_EXPRESSION_LENGTH = 100_000;
+const MAX_POLY_MULTIPLICATIONS = 1_700_000;
 
 /**
  * The B-source expression of `coef[0] + sum coef[i] * prod inputs[j]**e_ij`
@@ -90,5 +91,40 @@ export function polyExpression(inputs: readonly string[], coefficients: readonly
     const product = powers.reduce((left, power) => `(${left}*${power})`);
     sum += `+(${coefficients[i]})*${product}`;
   }
+  return multiplier === undefined ? sum : `(${sum})*(${multiplier})`;
+}
+
+/** Compact fallback retaining repeated-multiplication evaluation order. */
+export function compactPolyExpression(inputs: readonly string[], coefficients: readonly string[], multiplier?: string): string | undefined {
+  const exponents = new Int32Array(inputs.length);
+  const terms = [`(${coefficients[0]})`];
+  let length = terms[0].length + (multiplier === undefined ? 0 : multiplier.length + 5);
+  if (length > MAX_POLY_EXPRESSION_LENGTH) return undefined;
+  let operations = 0;
+  for (let i = 1; i < coefficients.length; i++) {
+    nextPowers(exponents);
+    let termLength = coefficients[i].length + 4;
+    let factors = 0;
+    exponents.forEach((exponent, j) => {
+      operations += exponent;
+      if (exponent > 0) {
+        factors++;
+        termLength += inputs[j].length;
+        if (exponent > 1) termLength += 'spice2poly_repeat(,)'.length + String(exponent).length;
+      }
+    });
+    termLength += 3 * (factors - 1);
+    length += termLength;
+    if (operations > MAX_POLY_MULTIPLICATIONS || length > MAX_POLY_EXPRESSION_LENGTH) return undefined;
+    const powers: string[] = [];
+    exponents.forEach((exponent, j) => {
+      if (exponent === 1) powers.push(inputs[j]);
+      else if (exponent > 1) powers.push(`spice2poly_repeat(${inputs[j]},${exponent})`);
+    });
+    const product = powers.reduce((left, power) => `(${left}*${power})`);
+    const term = `+(${coefficients[i]})*${product}`;
+    terms.push(term);
+  }
+  const sum = terms.join('');
   return multiplier === undefined ? sum : `(${sum})*(${multiplier})`;
 }

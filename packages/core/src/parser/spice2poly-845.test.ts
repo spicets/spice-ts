@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { parse } from './index.js';
 import { simulate } from '../simulate.js';
 import { ParseError } from '../errors.js';
-import { nextPowers, polyExpression } from './spice2poly.js';
+import { compactPolyExpression, nextPowers, polyExpression } from './spice2poly.js';
 import { translatePolySource } from './controlled-source.js';
+import { compileBehavioralExpression, parseBehavioralExpression } from './behavioral-expression.js';
 
 /**
  * SPICE2 POLY(n) E/F/G/H sources (#845). ngspice-47 runs them as XSPICE
@@ -46,6 +47,47 @@ describe('spice2poly term order (SPICE 2G6 NXTPWR)', () => {
 });
 
 describe('SPICE2 POLY(n) controlled sources like ngspice-47 spice2poly (#845)', () => {
+  it.each([['v(a,b)'], ['i(v1)'], ['v(a,b)', 'i(v1)']])('preserves expanded values and gradients for %s', (...inputs) => {
+    const coefficients = Array.from({ length: 60 }, (_, i) => String((i % 7 - 3) / 10));
+    const expanded = compileBehavioralExpression(parseBehavioralExpression(polyExpression(inputs, coefficients)!));
+    const compact = compileBehavioralExpression(parseBehavioralExpression(compactPolyExpression(inputs, coefficients)!));
+    expect(compact.nodes).toEqual(expanded.nodes);
+    expect(compact.sources).toEqual(expanded.sources);
+    for (const x of [-1.17, 0, 0.13, 1.07]) {
+      const values = [...expanded.nodes, ...expanded.sources].map((_, i) => x + i * 0.17);
+      const a = new Float64Array(values.length);
+      const b = new Float64Array(values.length);
+      expect(compact.evaluate(values, b)).toBe(expanded.evaluate(values, a));
+      expect([...b]).toEqual([...a]);
+    }
+  });
+
+  it('resolves long compact polynomial controls inside subcircuits', async () => {
+    const result = await simulate(deck(
+      '.subckt p in out',
+      `E1 out 0 POLY(1) in 0 ${Array(155).fill('1').join(' ')}`,
+      '.ends',
+      'V1 in 0 0.5',
+      'X1 in out p',
+      'R1 out 0 1k',
+      '.op',
+    ));
+    expect(result.dc!.voltage('out')).toBeCloseTo(2, 12);
+  });
+
+  it.each(['G', 'F', 'H'])('evaluates a long explicit %s polynomial', async type => {
+    const control = type === 'G' ? 'in 0' : 'V1';
+    const result = await simulate(deck(
+      'V1 in 0 0.5',
+      'Rin in 0 1',
+      `${type}1 out 0 POLY(1) ${control} ${Array(155).fill('1').join(' ')}`,
+      'R1 out 0 1',
+      '.op',
+    ));
+    const reference = type === 'G' ? -2 : type === 'F' ? -2 / 3 : 2 / 3;
+    expect(result.dc!.voltage('out')).toBeCloseTo(reference, 12);
+  });
+
   it('counts powers, control lengths and multipliers against the expansion limit', () => {
     expect(polyExpression(['x'.repeat(99992)], ['1', '1'])?.length).toBe(100000);
     expect(polyExpression(['x'.repeat(99993)], ['1', '1'])).toBeUndefined();
@@ -85,6 +127,16 @@ describe('SPICE2 POLY(n) controlled sources like ngspice-47 spice2poly (#845)', 
     const result = await simulate(deck(
       'V1 in 0 0.5',
       `E1 out 0 POLY(1) in 0 ${Array(155).fill('1').join(' ')}`,
+      'R1 out 0 1k',
+      '.op',
+    ));
+    expect(result.dc!.voltage('out')).toBeCloseTo(2, 12);
+  });
+
+  it('accepts 500 coefficients that were valid before the expansion guard', async () => {
+    const result = await simulate(deck(
+      'V1 in 0 0.5',
+      `E1 out 0 POLY(1) in 0 ${Array(500).fill('1').join(' ')}`,
       'R1 out 0 1k',
       '.op',
     ));
