@@ -85,7 +85,8 @@ export function translatePolySource(tokens: readonly string[], lineNumber: numbe
     // Match the behavioral parser's numeric token, including alphabetic unit tails.
     // Digits or punctuation in a native literal tail must not start an expression.
     const behavioralNumber = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?[a-z]*/i.exec(token)?.[0] ?? '';
-    if (/^[+*/^?<>=!&|~-]/.test(token.slice(behavioralNumber.length))) {
+    const signedDNative = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)d[+-]\d+$/i.test(token);
+    if (!signedDNative && /^[+*/^?<>=!&|~-]/.test(token.slice(behavioralNumber.length))) {
       try {
         validateBehavioralExpressionSyntax(token);
         return token;
