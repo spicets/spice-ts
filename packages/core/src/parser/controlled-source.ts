@@ -71,7 +71,7 @@ export function translatePolySource(tokens: readonly string[], lineNumber: numbe
     // ngspice translates multiple E/G coefficients as an implicit POLY(1).
     if ((type !== 'E' && type !== 'G') || fields.length < 7 ||
         fields.slice(3, 5).some(token => token.includes('=')) ||
-        fields.slice(5).some(token => token.includes('=') && !/^m=/i.test(token))) return undefined;
+        fields.slice(5).some(token => /^[a-z_][\w]*=/i.test(token) && !/^m=/i.test(token))) return undefined;
     const coefficients = fields.slice(5).filter(token => !/^m=/i.test(token));
     if (coefficients.length < 2) return undefined;
     for (const token of coefficients) {

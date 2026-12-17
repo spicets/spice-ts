@@ -74,6 +74,14 @@ describe('implicit E/G polynomial coefficients', () => {
     expect(result.dc!.voltage('out')).toBeCloseTo(18, 9);
   });
 
+  it.each([
+    ['E1 out 0 in 0 2 {gain==3?4:5}', 12],
+    ['G1 0 out in 0 2m {gain==3?4m:5m}', 12],
+  ])('handles comparison expressions in subcircuit coefficients on %s', async (source, expected) => {
+    const result = await simulate(`subckt\n.subckt cell in out params: gain=4\n${source}\n.ends\nV1 in 0 2\nX1 in out cell\nR1 out 0 1k\n.op\n.end`);
+    expect(result.dc!.voltage('out')).toBeCloseTo(expected, 9);
+  });
+
   it('leaves F and H linear sources unchanged', async () => {
     const result = await simulate('current controlled\nV1 in 0 1\nR1 in 0 1k\nF1 0 f V1 2\nH1 h 0 V1 1k\nRf f 0 1k\nRh h 0 1k\n.op\n.end');
     expect(result.dc!.voltage('f')).toBeCloseTo(-2, 9);
