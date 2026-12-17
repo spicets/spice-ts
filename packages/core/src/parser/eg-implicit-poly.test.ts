@@ -88,7 +88,11 @@ describe('implicit E/G polynomial coefficients', () => {
     expect(result.dc!.voltage('h')).toBeCloseTo(-1, 9);
   });
 
-  it.each(['E1 out 0 in 0 2 bogus', 'G1 out 0 in 0 2m bogus'])('reports invalid extra coefficients on %s', source => {
+  it.each(['E1 out 0 in 0 2 3 bogus=1', 'G1 0 out in 0 2m 3m bogus=1'])('rejects unknown subcircuit fields on %s', async source => {
+    await expect(simulate(`invalid\n.subckt cell in out\n${source}\n.ends\nV1 in 0 2\nX1 in out cell\nR1 out 0 1k\n.op\n.end`)).rejects.toThrow(/bogus/);
+  });
+
+  it.each(['E1 out 0 in 0 2 bogus', 'G1 out 0 in 0 2m bogus', 'E1 out 0 in 0 2 3 bogus=1', 'G1 out 0 in 0 2m 3m bogus=1'])('reports invalid extra coefficients on %s', source => {
     try {
       parse(`invalid\n${source}\n.end`);
       expect.fail('expected a ParseError');
