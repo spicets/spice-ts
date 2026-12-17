@@ -78,10 +78,14 @@ function parsePassiveValueAssignment(token: string, kind: 'C' | 'L'): number | u
   const valueToken = token.slice(eqIdx + 1);
   const isValueKey = kind === 'C'
     ? key === 'C' || key === 'CAP'
-    : key === 'L' || key === 'IND';
+    : key === 'L';
   if (!isValueKey) return undefined;
 
-  return parsePassiveNumber(valueToken, kind);
+  try {
+    return parsePassiveInstanceNumber(valueToken);
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -156,6 +160,14 @@ export function parsePassiveElement(
     if (eq <= 0) continue;
     const key = token.slice(0, eq).toUpperCase();
     const rawValue = token.slice(eq + 1);
+    if (kind === 'L' && key === 'IND') {
+      throw new ParseError(`Unknown L parameter '${key}' on ${tokens[0]}`, lineNumber ?? 0, raw ?? tokens.join(' '));
+    }
+    const assignedValue = parsePassiveValueAssignment(token, kind);
+    if (assignedValue !== undefined) {
+      value = assignedValue;
+      continue;
+    }
     params[key] = key === 'M' || key === 'IC'
       ? parsePassiveInstanceNumber(rawValue)
       : parseNumber(rawValue);
