@@ -45,6 +45,18 @@ describe('spice2poly term order (SPICE 2G6 NXTPWR)', () => {
 });
 
 describe('SPICE2 POLY(n) controlled sources like ngspice-47 spice2poly (#845)', () => {
+  it('rejects oversized implicit polynomial expansion with a positioned error', () => {
+    const card = `E1 out 0 in 0 ${Array(2000).fill('1').join(' ')}`;
+    try {
+      parse(deck(card, '.op'));
+      expect.fail('expected a bounded expansion error');
+    } catch (error) {
+      expect(error).toBeInstanceOf(ParseError);
+      expect((error as Error).message.slice(0, 100)).toMatch(/polynomial expansion.*limit/i);
+      expect(error).toMatchObject({ line: 2, context: card });
+    }
+  });
+
   it('evaluates a 1-D E POLY and solves a self-dependent G POLY', async () => {
     const result = await simulate(deck(
       'v1 1 0 dc 1.5',
