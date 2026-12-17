@@ -30,6 +30,11 @@ describe('native POLY coefficient literals', () => {
     }
   });
 
+  it.each(['1d-3', '1d+3'])('matches ngspice-47 for signed-D coefficient %s', async coefficient => {
+    const result = await simulate(`signed D\nv1 in 0 1\ne1 out 0 poly(1) in 0 0 ${coefficient}\nr1 out 0 1k\n.op\n.end`);
+    expect(result.dc!.voltage('out')).toBeCloseTo(1, 12);
+  });
+
   it('ignores punctuation after an embedded-looking native literal tail', async () => {
     const result = await simulate('poly tail\nv1 in 0 1\ne1 out 0 poly(1) in 0 0 4k7!\nr1 out 0 1k\n.op\n.end');
     expect(result.dc!.voltage('out')).toBeCloseTo(4000, 9);
