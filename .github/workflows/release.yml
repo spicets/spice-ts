@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
+          # No registry-url: setup-node would write a placeholder _authToken that npm prefers over OIDC (E404).
 
       - run: npm install -g npm@^11.5.1 && npm --version
 
@@ -35,14 +35,14 @@ jobs:
 
       - run: pnpm build
 
-      - name: Create Release PR or publish
-        uses: changesets/action@v1
-        with:
-          publish: pnpm release
-          version: pnpm run version
-          commit: "chore(release): version packages"
-          title: "chore(release): version packages"
+      - name: Publish unpublished versions (npm trusted publishing, OIDC)
+        run: scripts/publish-unpublished.sh
+
+      - name: Tag and create GitHub releases
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Publishing uses npm trusted publishing (OIDC via id-token: write): no long-lived npm token.
-          # Each package needs a trusted publisher on npmjs.com: GitHub Actions, spicets/spice-ts, release.yml.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -f "$RUNNER_TEMP/published.txt" ] || { echo "nothing published"; exit 0; }
+          while read -r tag; do
+            gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes "Published from $GITHUB_SHA via npm trusted publishing. Notes: docs/releases/"
+          done < "$RUNNER_TEMP/published.txt"
