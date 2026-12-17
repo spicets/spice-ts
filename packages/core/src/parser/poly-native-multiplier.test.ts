@@ -11,6 +11,8 @@ describe('native POLY multipliers', () => {
     ['g', '2e-3kHz', 1, -2], ['g', '2e-3kHz', 2, -4],
     ['f', '1k5', 1, 1000], ['f', '1k5', 2, 2000],
     ['f', '2e-3kHz', 1, 2], ['f', '2e-3kHz', 2, 4],
+    ['g', '1d+2', 1, -1], ['g', '1d-2', 1, -1],
+    ['f', '1d+2', 1, 1], ['f', '1d-2', 1, 1],
   ])('matches native %s multiplier %s with input %i', async (kind, multiplier, input, expected) => {
     const source = kind === 'g' ? 'g1 out 0 poly(1) in 0 0 1' : 'f1 out 0 poly(1) v1 0 1';
     const deck = `poly multiplier\nv1 in 0 ${input}\nrctrl in 0 1\n${source} m=${multiplier}\nr1 out 0 1\n.op\n.end\n`;
