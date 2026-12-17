@@ -44,9 +44,11 @@ describe('BJT AREA and M exponent with scale (#2872)', () => {
   });
 
   it('preserves model disambiguation, positional area, TEMP and IC', () => {
-    expect(parseBJTInstance(['Q1', 'c', 'b', '0', '2N3904', '2', 'M=1e1k', 'TEMP=30', 'IC=0.6,1'], 4))
-      .toMatchObject({ modelName: '2N3904', params: { AREA: 2, M: 10000, TEMP: 30, ICVBE: 0.6, ICVCE: 1 } });
+    expect(parseBJTInstance(['Q1', 'c', 'b', '0', '2N3904', '2', 'M=1e1k', 'TEMP=30', 'IC=0.5,1'], 4))
+      .toMatchObject({ modelName: '2N3904', params: { AREA: 2, M: 10000, TEMP: 30, ICVBE: 0.5, ICVCE: 1 } });
     expect(parseBJTInstance(['Q1', 'c', 'b', '0', '0', '2', 'AREA=1e1k'], 4))
       .toMatchObject({ modelName: '2', substrate: '0', params: { AREA: 10000 } });
+    expect(parseBJTInstance(['Q1', 'c', 'b', '0', 'qm', '1e1k'], 4))
+      .toMatchObject({ modelName: 'qm', params: { AREA: 10000 } });
   });
 });

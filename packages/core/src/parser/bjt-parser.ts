@@ -1,5 +1,6 @@
 import { ParseError } from '../errors.js';
 import { parseNumber } from './tokenizer.js';
+import { parseControlledGain } from './controlled-gain.js';
 
 /** Per-instance BJT scaling; ngspice-47 bjtsetup.c/vbicsetup.c default AREA and M to 1. */
 export interface BJTInstanceParams {
@@ -45,6 +46,9 @@ const instanceNumber = (value: string): string =>
   /^([+-]?(?:\d+\.?\d*|\.\d+)(?:meg|mil|[tgkmunpfa]))\d+[a-z]*$/i.exec(value)?.[1] ?? value;
 
 const INSTANCE_KEYWORDS: readonly (keyof BJTInstanceParams)[] = ['AREA', 'AREAB', 'AREAC', 'M', 'TEMP', 'DTEMP'];
+
+const areaMultiplierNumber = (value: string): number =>
+  /e[+-]?\d+(?:meg|mil|[tgkmunpfa])/i.test(value) ? parseControlledGain(value) : parseNumber(value);
 
 const isKeywordOrFlag = (token: string): boolean =>
   token.includes('=') || token.toUpperCase() === 'OFF';
@@ -97,7 +101,7 @@ export function parseBJTInstance(
     && STRICT_NUMBER.test(last)
     && !STRICT_NUMBER.test(beforeLast)
   ) {
-    params.AREA = parseNumber(last);
+    params.AREA = areaMultiplierNumber(last);
     positional.pop();
   }
   // c b e model | c b e s model | c b e s t model
@@ -143,7 +147,7 @@ export function parseBJTInstance(
       fail(`Invalid BJT instance parameter value: '${token}' in '${line}'`);
     }
     try {
-      params[name] = parseNumber(numeric);
+      params[name] = name === 'AREA' || name === 'M' ? areaMultiplierNumber(numeric) : parseNumber(numeric);
     } catch {
       fail(`Invalid BJT instance parameter value: '${token}' in '${line}'`);
     }
