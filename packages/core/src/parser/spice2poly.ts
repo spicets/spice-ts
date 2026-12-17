@@ -59,6 +59,7 @@ export function nextPowers(pwrseq: Int32Array): void {
 }
 
 export function polyMultiplier(multiplier: string | undefined, fail: (message: string) => never): string | undefined {
+  if (multiplier === '') return fail('empty multiplier');
   if (multiplier === undefined || !/^[+-]?(?:\d|\.\d)/.test(multiplier)) return multiplier;
   const numeric = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?[a-z]*/i.exec(multiplier)?.[0] ?? '';
   if (/^[+*/^?<>=!&|~-]/.test(multiplier.slice(numeric.length))) {

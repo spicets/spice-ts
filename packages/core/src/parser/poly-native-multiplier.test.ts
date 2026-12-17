@@ -35,6 +35,12 @@ describe('native POLY multipliers', () => {
     }
   });
 
+  it('reports the original POLY card for an empty multiplier', () => {
+    const card = 'g1 out 0 poly(1) in 0 0 1 m=';
+    expect(() => parse(`invalid\nv1 in 0 1\n${card}\nr1 out 0 1\n.op\n.end`))
+      .toThrow(expect.objectContaining({ name: 'ParseError', line: 3, context: card }));
+  });
+
   it.each(['e', 'h'])('still ignores the multiplier on %s sources', async type => {
     const control = type === 'e' ? 'in 0' : 'v1';
     const result = await simulate(`ignored multiplier\nv1 in 0 1\nrctrl in 0 1\n${type}1 out 0 poly(1) ${control} 0 1 m=1e999\nr1 out 0 1\n.op\n.end`);
