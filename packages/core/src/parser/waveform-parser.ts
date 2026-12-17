@@ -365,7 +365,7 @@ function extractPwlOptions(
       continue;
     }
     if (assignment[2] === '') throw new Error(`PWL parameter '${assignment[1].toLowerCase()}' requires a value`);
-    const value = parseNumber(assignment[2]);
+    const value = parseSourceNumber(assignment[2]);
     if (assignment[1].toUpperCase() === 'TD') {
       delay = value;
     } else {
