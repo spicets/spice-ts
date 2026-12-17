@@ -3071,10 +3071,6 @@ export class Circuit {
     for (const desc of descriptors) {
       if (desc.type !== 'O') continue;
       hasLossyLine = true;
-      const [, inputReference, , outputReference] = desc.nodes;
-      if (inputReference.toUpperCase() !== outputReference.toUpperCase()) {
-        throw new Error(`Unsupported LTRA '${desc.name}': both ports must use a common reference node`);
-      }
       const model = this._models.get(desc.modelName!);
       if (!model) throw new InvalidCircuitError(`LTRA '${desc.name}' references unknown model '${desc.modelName}'`);
       const resolved = resolveLtraModel(model);
@@ -4054,9 +4050,6 @@ export class Circuit {
         case 'O': {
           if (tokens.length !== 6) {
             throw new Error(`Unsupported LTRA O-card '${tokens.join(' ')}'`);
-          }
-          if (tokens[2].toUpperCase() !== tokens[4].toUpperCase()) {
-            throw new Error(`Unsupported LTRA '${devName}': both ports must use a common reference node`);
           }
           result.push({
             type: 'O',
