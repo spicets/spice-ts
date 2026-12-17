@@ -87,6 +87,8 @@ export function translatePolySource(tokens: readonly string[], lineNumber: numbe
     const behavioralNumber = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?[a-z]*/i.exec(token)?.[0] ?? '';
     const signedDNative = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)d[+-]\d+[a-z]*$/i.test(token);
     if (!signedDNative && /^[+*/^?<>=!&|~-]/.test(token.slice(behavioralNumber.length))) {
+      // Subcircuit parameters are resolved after POLY translation.
+      if (/\{[^{}]+\}|'[^']+'/.test(token)) return token;
       try {
         validateBehavioralExpressionSyntax(token);
         return token;
