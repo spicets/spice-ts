@@ -60,6 +60,14 @@ describe('assigned primary passive values (#2881)', () => {
     }
   });
 
+  it('reports the original subcircuit line for an unsupported inductor assignment', async () => {
+    const netlist = 'subcircuit diagnostic\n.subckt cell p n\nL1 p n IND=1m2\n.ends\nX1 in 0 cell\nV1 in 0 1\n.op\n.end';
+    await expect(simulate(netlist)).rejects.toMatchObject({
+      line: 3,
+      context: 'L1 p n IND=1m2',
+    });
+  });
+
   it('retains positional RKM and rejects unsupported IND assignment', () => {
     expect(parsePassiveElement(['C1', 'n', '0', '1u2'], 3, 'C').value).toBe(1.2e-6);
     expect(parsePassiveElement(['L1', 'n', '0', '1k5'], 3, 'L').value).toBe(1500);
