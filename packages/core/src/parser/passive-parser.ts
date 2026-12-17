@@ -131,7 +131,8 @@ export function parsePassiveElement(
     if (numeric) {
       value = numeric.value;
       idx += numeric.consumed;
-      if (tokens[idx] && !tokens[idx].includes('=')) {
+      if (tokens[idx] && !tokens[idx].includes('=') &&
+          !(tokens[idx + 1] !== undefined && !tokens[idx + 1].includes('=') && /^(?:M|IC)$/i.test(tokens[idx]))) {
         modelName = tokens[idx++];
       }
     } else if (!first.includes('=')) {
@@ -151,15 +152,24 @@ export function parsePassiveElement(
     }
   }
 
-  for (const token of tokens.slice(idx)) {
-    if (lineNumber !== undefined && token !== '(' && token !== ')' && !token.includes('=')) {
-      throw new ParseError(`Unknown ${kind} parameter '${token}' on ${tokens[0]}`, lineNumber, raw ?? tokens.join(' '));
-    }
-  }
   const params: Record<string, number> = {};
-  for (const token of tokens.slice(idx)) {
+  for (; idx < tokens.length; idx++) {
+    let token = tokens[idx];
+    if (token === '(' || token === ')') continue;
+    if (/^(?:M|IC)$/i.test(token)) {
+      const next = tokens[++idx];
+      if (next === undefined || next.includes('=') || next === '(' || next === ')') {
+        throw new ParseError(`Missing ${kind} parameter value for '${token}' on ${tokens[0]}`, lineNumber ?? 0, raw ?? tokens.join(' '));
+      }
+      token += `=${next}`;
+    }
     const eq = token.indexOf('=');
-    if (eq <= 0) continue;
+    if (eq <= 0) {
+      if (lineNumber !== undefined) {
+        throw new ParseError(`Unknown ${kind} parameter '${token}' on ${tokens[0]}`, lineNumber, raw ?? tokens.join(' '));
+      }
+      continue;
+    }
     const key = token.slice(0, eq).toUpperCase();
     const rawValue = token.slice(eq + 1);
     if (kind === 'L' && key === 'IND') {
