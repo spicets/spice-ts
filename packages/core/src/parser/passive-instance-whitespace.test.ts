@@ -29,6 +29,14 @@ describe('passive whitespace instance parameters', () => {
     await expect(simulate(source)).rejects.toThrow(/line 3/i);
   });
 
+  it.each(['C', 'L'] as const)('rejects unknown assigned %s parameters in mixed forms', async kind => {
+    for (const suffix of ['M 2 X=3', 'X=3 M 2', 'IC 0.7 X=3']) {
+      await expect(simulate(deck(kind, suffix))).rejects.toThrow(/Unknown [CL] parameter 'X'/);
+      const source = `nested\n.subckt cell a b\n${kind}1 a b 1u ${suffix}\n.ends\nX1 out 0 cell\n.op\n.end`;
+      await expect(simulate(source)).rejects.toThrow(/Unknown [CL] parameter 'X'/);
+    }
+  });
+
   it.each(['C', 'L'] as const)('solves %s multipliers like ngspice', async kind => {
     const values: number[] = [];
     for (const m of [1, 2, 3]) {
