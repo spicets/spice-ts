@@ -533,7 +533,11 @@ function extractDistortionTerms(
     if (valueTokens.length > 2) {
       throw new Error(`Unsupported ${keyword} parameters: '${valueTokens.slice(2).join(' ')}'`);
     }
-    const values = valueTokens.map(parseNumber);
+    const values = valueTokens.map(token => {
+      const value = parseSourceNumber(token);
+      if (!Number.isFinite(value)) throw new Error(`Cannot parse finite number: '${token}'`);
+      return value;
+    });
     const excitation = { magnitude: values[0], phase: values[1] ?? 0 };
     if (keyword === 'DISTOF1') distortionF1 = excitation;
     else distortionF2 = excitation;
