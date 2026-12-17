@@ -1,6 +1,9 @@
 import { ParseError } from '../errors.js';
 import { polyExpression } from './spice2poly.js';
 import { assertNoControlledTable } from './controlled-table.js';
+import { parseControlledGain } from './controlled-gain.js';
+import { formatNumber } from '../netlist-number.js';
+import { validateBehavioralExpressionSyntax } from './behavioral-expression.js';
 
 const CONTROLLED_SOURCE_FORMS: Record<string, { tokens: number; form: string }> = {
   E: { tokens: 6, form: 'Exxx n+ n- nc+ nc- gain (or Exxx n+ n- value={expr})' },
@@ -77,7 +80,27 @@ export function translatePolySource(tokens: readonly string[], lineNumber: numbe
   const inputs = voltageControlled
     ? Array.from({ length: dimension }, (_, i) => `v(${controls[2 * i]},${controls[2 * i + 1]})`)
     : controls.map(source => `i(${source})`);
-  const coefficients = fields.slice(5 + controls.length);
+  const coefficients = fields.slice(5 + controls.length).map(token => {
+    if (!/^[+-]?(?:\d|\.\d)/.test(token)) return token;
+    // Match the behavioral parser's numeric token, including alphabetic unit tails.
+    // Digits or punctuation in a native literal tail must not start an expression.
+    const behavioralNumber = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?[a-z]*/i.exec(token)?.[0] ?? '';
+    const signedDNative = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)d[+-]\d+[a-z]*$/i.test(token);
+    if (!signedDNative && /^[+*/^?<>=!&|~-]/.test(token.slice(behavioralNumber.length))) {
+      // Subcircuit parameters are resolved after POLY translation.
+      if (/\{[^{}]+\}|'[^']+'/.test(token)) return token;
+      try {
+        validateBehavioralExpressionSyntax(token);
+        return token;
+      } catch {
+        // Invalid expressions can be native numeric literals with ignored tails.
+      }
+    }
+    const nativeText = token.replace(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))d(?=[+-])/i, '$1');
+    const value = parseControlledGain(nativeText);
+    if (!Number.isFinite(value)) return fail(`invalid coefficient '${token}'`);
+    return formatNumber(value);
+  });
   // spice2poly's coef vector needs at least two values (ifspec.ifs Vector_Bounds [2 -]).
   if (coefficients.length < 2) {
     fail(`POLY(${dimension}) needs ${voltageControlled ? 2 * dimension : dimension} controls and at least 2 `
