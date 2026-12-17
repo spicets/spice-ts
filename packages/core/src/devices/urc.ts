@@ -1,6 +1,6 @@
 import { InvalidCircuitError, ParseError } from '../errors.js';
 import type { ModelParams } from '../types.js';
-import { parseNumber } from '../parser/tokenizer.js';
+import { parseControlledGain } from '../parser/controlled-gain.js';
 
 export interface UrcDevice {
   type: string;
@@ -26,7 +26,10 @@ export function parseUrcParams(tokens: string[], line: number, model = false): R
       throw new ParseError(`Unsupported or duplicate URC parameter '${field}'`, line, raw);
     }
     let number: number;
-    try { number = parseNumber(value); } catch {
+    try {
+      if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?[a-z0-9\u0080-\uffff]*$/i.test(value)) throw new Error('Invalid numeric literal');
+      number = parseControlledGain(value);
+    } catch {
       throw new ParseError(`Invalid URC parameter '${field}'`, line, raw);
     }
     if (!Number.isFinite(number) || number < 0
