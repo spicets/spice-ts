@@ -28,7 +28,8 @@ export function parseUrcParams(tokens: string[], line: number, model = false): R
     let number: number;
     try {
       if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?[a-z0-9\u0080-\uffff]*$/i.test(value)) throw new Error('Invalid numeric literal');
-      number = parseControlledGain(value);
+      number = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?$/i.test(value)
+        ? Number(value.replace(/d/i, 'e')) : parseControlledGain(value);
     } catch {
       throw new ParseError(`Invalid URC parameter '${field}'`, line, raw);
     }
