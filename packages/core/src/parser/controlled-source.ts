@@ -1,5 +1,5 @@
 import { ParseError } from '../errors.js';
-import { polyExpression } from './spice2poly.js';
+import { polyExpression, polyMultiplier } from './spice2poly.js';
 import { assertNoControlledTable } from './controlled-table.js';
 import { parseControlledGain } from './controlled-gain.js';
 import { formatNumber } from '../netlist-number.js';
@@ -107,7 +107,7 @@ export function translatePolySource(tokens: readonly string[], lineNumber: numbe
       + `coefficients (p0 p1 ...), found ${fields.length - 5} fields after POLY(${dimension})`);
   }
   const output = type === 'E' || type === 'H' ? 'v' : 'i';
-  const scale = type === 'G' || type === 'F' ? multiplier : undefined;
+  const scale = type === 'G' || type === 'F' ? polyMultiplier(multiplier, fail) : undefined;
   // spice2poly=1 marks it as the XSPICE 'A' device ngspice-47 makes of it,
   // which lowers the circuit trtol (cktdojob.c, #862).
   return `b${name} ${fields[1]} ${fields[2]} ${output} = ${polyExpression(inputs, coefficients, scale)} spice2poly=1`;
