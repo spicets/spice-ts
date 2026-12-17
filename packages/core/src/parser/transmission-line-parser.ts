@@ -121,11 +121,12 @@ export function parseTransmissionLine(
   for (let index = 5; index < tokens.length; index++) {
     const token = tokens[index];
     const separator = token.indexOf('=');
-    const spelling = separator > 0 ? token.slice(0, separator).toUpperCase() : '';
+    const spelling = (separator > 0 ? token.slice(0, separator) : token).toUpperCase();
     const key = spelling === 'ZO' ? 'Z0' : spelling;
-    if (key === 'IC') {
+    if (key === 'IC' && separator > 0) {
       const values = [token.slice(separator + 1)];
-      while (index + 1 < tokens.length && !tokens[index + 1].includes('=')) values.push(tokens[++index]);
+      while (index + 1 < tokens.length && !tokens[index + 1].includes('=')
+        && !/^(?:Z0|ZO|TD|F|NL|IC|REL|ABS)$/i.test(tokens[index + 1])) values.push(tokens[++index]);
       if (initialConditions || values.length > 4 || values.some(value => value === '')) {
         throw new ParseError('Lossless transmission line IC requires one to four values V1,I1,V2,I2', lineNumber, tokens.join(' '));
       }
@@ -144,7 +145,17 @@ export function parseTransmissionLine(
         tokens.join(' '),
       );
     }
-    const value = parseValue(token.slice(separator + 1));
+    const valueText = separator > 0 ? token.slice(separator + 1) : tokens[++index];
+    if (!valueText || /^(?:Z0|ZO|TD|F|NL|IC|REL|ABS)(?:=|$)/i.test(valueText)) {
+      throw new ParseError(`Missing value for lossless transmission line parameter '${spelling}'`, lineNumber, tokens.join(' '));
+    }
+    let value: number;
+    try {
+      value = parseValue(valueText);
+    } catch (error) {
+      if (separator > 0) throw error;
+      throw new ParseError(`Invalid value '${valueText}' for lossless transmission line parameter '${spelling}'`, lineNumber, tokens.join(' '));
+    }
     if (!Number.isFinite(value)) {
       throw new ParseError('Lossless transmission line parameters must be finite', lineNumber, tokens.join(' '));
     }
