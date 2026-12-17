@@ -48,7 +48,7 @@ import { isPspiceSwitchModel, translatePspiceSwitchModel } from './pspice-switch
 import { isNgspiceOptionField, splitXyceOptionPackage } from './xyce-option-packages.js';
 import { parseNgbehavior } from './ngbehavior.js';
 import type { AnalysisDirective, IncludeResolver, IntegrationMethod, PoleZeroAnalysis, SimulationOptions } from '../types.js';
-import type { ProtocolExecutionGuard } from '../protocol/execution-guard.js';
+import { ProtocolExecutionError, type ProtocolExecutionGuard } from '../protocol/execution-guard.js';
 import { measureCard } from '../measure/dot-measure.js';
 import { addMeasureCard, measureCards } from '../measure/registry.js';
 import { addSaveSelections } from './save-registry.js';
@@ -144,6 +144,8 @@ function parseNetlist(
   const controlStartLine = controlBlocks[0]?.startLine;
   const lines = tokenizeNetlist(extracted.netlist, { firstLineIsTitle })
     .map(line => ({ ...withGndAsGround(line), originalRaw: line.raw }));
+  const reservedNames = new Set(lines.map(line => line.tokens[0]?.toUpperCase()).filter(name => name !== undefined));
+  const couplingExpansion = { pairs: 0 };
   const circuit = new Circuit();
   circuit.setParameters(parameters);
   // ngspice-47 inserts `.global gnd`; it only matters for a `gnd` that
@@ -192,6 +194,9 @@ function parseNetlist(
             subcktCollector = null;
           }
         } else {
+          if (first.startsWith('K') && tokens.length > 4) {
+            throw new ParseError(`K-element '${tokens[0]}' multi-winding cards in subcircuits are unsupported`, lineNumber, raw);
+          }
           // Subcircuit bodies are compiled later; reject unsupported model types now,
           // while the source line is still known.
           if (first === '.MODEL') {
@@ -270,10 +275,10 @@ function parseNetlist(
         if (first === '.STEP') hasStepAnalysis = true;
         parseDotCommand(circuit, tokens, lineNumber, raw);
       } else {
-        parseDevice(circuit, tokens, lineNumber, raw, originalRaw);
+        parseDevice(circuit, tokens, lineNumber, raw, originalRaw, reservedNames, couplingExpansion, guard);
       }
     } catch (e) {
-      if (e instanceof ParseError) throw e;
+      if (e instanceof ParseError || e instanceof ProtocolExecutionError) throw e;
       throw new ParseError((e as Error).message, lineNumber, raw);
     }
   }
@@ -1267,7 +1272,7 @@ function parseNodeInitialState(
   }
 }
 
-function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw: string, originalRaw: string): void {
+function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw: string, originalRaw: string, reservedNames: Set<string>, couplingExpansion: { pairs: number }, guard?: ProtocolExecutionGuard): void {
   const name = tokens[0];
   const type = name[0].toUpperCase();
 
@@ -1297,8 +1302,41 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
       break;
     }
     case 'K': {
-      // K coefficients use INPevaluate, not the generic RKM extension.
-      circuit.addInductorCoupling(name, tokens[1], tokens[2], parseControlledGain(tokens[3]));
+      const windings = tokens.slice(1, -1);
+      const coefficient = tokens[tokens.length - 1];
+      if (tokens.length < 4 || !/^[+-]?(?:\d|\.\d)/.test(coefficient)
+        || windings.some(winding => /^[+\-.\d]/.test(winding))
+        || new Set(windings.map(winding => winding.toUpperCase())).size !== windings.length) {
+        throw new ParseError(`Invalid K-element '${name}'`, lineNumber, raw);
+      }
+      const coefficientValue = parseControlledGain(coefficient);
+      if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?[a-z\dµΩ°]*$/i.test(coefficient)
+        || !Number.isFinite(coefficientValue)) {
+        throw new ParseError(`Invalid K-element '${name}' coefficient`, lineNumber, raw);
+      }
+      const pairCount = couplingExpansion.pairs + windings.length * (windings.length - 1) / 2;
+      guard?.maximum('maxComponents', pairCount, 'parse');
+      if (pairCount > 100_000) {
+        throw new ParseError(`K-element '${name}' exceeds the 100000 coupling pair limit`, lineNumber, raw);
+      }
+      couplingExpansion.pairs = pairCount;
+      for (let i = 0; i < windings.length; i++) {
+        for (let j = i + 1; j < windings.length; j++) {
+          guard?.checkpoint('parse:line');
+          let pairName = name;
+          if (windings.length > 2) {
+            const base = `${name}_${i + 1}_${j + 1}`;
+            pairName = base;
+            let suffix = 1;
+            while (reservedNames.has(pairName.toUpperCase())) {
+              guard?.checkpoint('parse:line');
+              pairName = `${base}_${suffix++}`;
+            }
+            reservedNames.add(pairName.toUpperCase());
+          }
+          circuit.addInductorCoupling(pairName, windings[i], windings[j], coefficientValue, { name, line: lineNumber, raw: originalRaw });
+        }
+      }
       break;
     }
     case 'T': {
