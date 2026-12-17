@@ -114,7 +114,7 @@ describe('multiwinding K cards in subcircuits', () => {
   it('bounds total nested expansion over instances through the public protocol', async () => {
     const names = Array.from({ length: 318 }, (_, i) => `L${i}`);
     const source = ['.subckt xf p', `K1 ${names.join(' ')} 0.5`, ...names.map(n => `${n} p 0 1m`),
-      '.ends', 'X1 p xf', 'X2 p xf', '.op'].join('\n');
+      '.ends', '.subckt outer p', 'X1 p xf', 'X2 p xf', '.ends', 'Xouter p outer', '.op'].join('\n');
     const request = { apiVersion: '1' as const, input: { format: 'spice' as const, source } };
     const error = await simulateProtocolV1(request).catch(mapProtocolErrorV1);
     expect(error).toMatchObject({ code: 'PARSE_ERROR' });
