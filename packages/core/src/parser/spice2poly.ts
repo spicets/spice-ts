@@ -62,7 +62,8 @@ export function polyMultiplier(multiplier: string | undefined, fail: (message: s
   if (multiplier === '') return fail('empty multiplier');
   if (multiplier === undefined || !/^[+-]?(?:\d|\.\d)/.test(multiplier)) return multiplier;
   const numeric = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?[a-z]*/i.exec(multiplier)?.[0] ?? '';
-  if (/^[+*/^?<>=!&|~-]/.test(multiplier.slice(numeric.length))) {
+  const signedDNative = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)d[+-]\d+[a-z]*$/i.test(multiplier);
+  if (!signedDNative && /^[+*/^?<>=!&|~-]/.test(multiplier.slice(numeric.length))) {
     if (/\{[^{}]+\}|'[^']+'/.test(multiplier)) return multiplier;
     try {
       validateBehavioralExpressionSyntax(multiplier);
