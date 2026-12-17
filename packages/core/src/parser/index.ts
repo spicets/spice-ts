@@ -1310,7 +1310,8 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
         throw new ParseError(`Invalid K-element '${name}'`, lineNumber, raw);
       }
       const coefficientValue = parseControlledGain(coefficient);
-      if (!Number.isFinite(coefficientValue)) {
+      if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?[a-z\dµΩ°]*$/i.test(coefficient)
+        || !Number.isFinite(coefficientValue)) {
         throw new ParseError(`Invalid K-element '${name}' coefficient`, lineNumber, raw);
       }
       const pairCount = couplingExpansion.pairs + windings.length * (windings.length - 1) / 2;
@@ -1333,7 +1334,7 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
             }
             reservedNames.add(pairName.toUpperCase());
           }
-          circuit.addInductorCoupling(pairName, windings[i], windings[j], coefficientValue);
+          circuit.addInductorCoupling(pairName, windings[i], windings[j], coefficientValue, { name, line: lineNumber, raw: originalRaw });
         }
       }
       break;

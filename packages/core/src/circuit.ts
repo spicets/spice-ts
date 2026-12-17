@@ -213,6 +213,7 @@ interface DeviceDescriptor {
   ic?: number;
   coupledA?: string;
   coupledB?: string;
+  couplingSource?: { name: string; line: number; raw: string };
   /** B-card `I=`/`V=` expression; node references are already circuit node names. */
   expression?: BehavioralExpression;
   /** B-card source form and ASRC instance parameters. */
@@ -1277,10 +1278,10 @@ export class Circuit {
   }
 
   /** Add a SPICE K-element coupling two previously declared inductors. */
-  addInductorCoupling(name: string, indA: string, indB: string, coupling: number): void {
+  addInductorCoupling(name: string, indA: string, indB: string, coupling: number, source?: DeviceDescriptor['couplingSource']): void {
     this.descriptors.push({
       type: 'K', name, nodes: [], value: coupling,
-      coupledA: indA, coupledB: indB,
+      coupledA: indA, coupledB: indB, couplingSource: source,
     });
   }
 
@@ -2874,9 +2875,10 @@ export class Circuit {
       const indA = deviceMap.get(desc.coupledA!);
       const indB = deviceMap.get(desc.coupledB!);
       if (!(indA instanceof Inductor) || !(indB instanceof Inductor)) {
-        throw new Error(
-          `K-element '${desc.name}' references unknown or non-inductor device(s): ${desc.coupledA}, ${desc.coupledB}`,
-        );
+        const source = desc.couplingSource;
+        const message = `K-element '${source?.name ?? desc.name}' references unknown or non-inductor device(s): ${desc.coupledA}, ${desc.coupledB}`;
+        if (source) throw new ParseError(message, source.line, source.raw);
+        throw new Error(message);
       }
       devices.push(new MutualInductor(desc.name, indA, indB, desc.value!));
       deviceMap.set(desc.name, devices[devices.length - 1]);

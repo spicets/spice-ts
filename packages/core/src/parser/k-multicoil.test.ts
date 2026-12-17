@@ -125,7 +125,13 @@ describe('multi-winding K cards', () => {
   });
 
   it('rejects a coefficient with trailing arithmetic with structured source context', () => {
-    expect(() => parse(deck('K1 L1 L2 L3 0.5+0.2'))).toThrow(/line 9:.*K-element 'K1'.*coefficient/);
+    try {
+      parse(deck('K1 L1 L2 L3 0.5+0.2'));
+      expect.fail('expected a parse error');
+    } catch (error) {
+      expect(error).toMatchObject({ code: 'PARSE_ERROR', line: 9, context: 'K1 L1 L2 L3 0.5+0.2' });
+      expect(String(error)).toMatch(/K-element 'K1'.*coefficient/);
+    }
   });
 
   it.each(['LMISSING', 'R3'])('identifies the original card for invalid forward reference %s', winding => {
