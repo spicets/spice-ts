@@ -3028,6 +3028,7 @@ export class Circuit {
   /** Expand X instances; non-X descriptors pass through unchanged. */
   private expandAllSubcircuits(globalNodes: ReadonlyMap<string, string>, guard?: ProtocolExecutionGuard): DeviceDescriptor[] {
     const result: DeviceDescriptor[] = [];
+    const couplingExpansion = { pairs: this.descriptors.filter(desc => desc.type === 'K').length };
     for (const desc of this.descriptors) {
       guard?.checkpoint('compile:device');
       if (desc.type === 'X') {
@@ -3044,8 +3045,12 @@ export class Circuit {
           1,
           this.parameterScope(),
           this._subcircuitCallCards.get(desc),
+          couplingExpansion,
         );
-        result.push(...expanded.map(device => this._subcircuitAlterations.get(device.name.toUpperCase()) ?? device));
+        for (const device of expanded) {
+          guard?.checkpoint('compile:device');
+          result.push(this._subcircuitAlterations.get(device.name.toUpperCase()) ?? device);
+        }
       } else {
         result.push(desc);
       }
@@ -3787,6 +3792,7 @@ export class Circuit {
     inheritedMultiplicity = 1,
     callerParams: ParameterScope = this.parameterScope(),
     rawCall?: string,
+    couplingExpansion = { pairs: 0 },
   ): DeviceDescriptor[] {
     guard?.maximum('maxSubcircuitDepth', depth, 'compile');
     const key = subcktName.toUpperCase();
@@ -3920,6 +3926,10 @@ export class Circuit {
         throw toParseError(error, line.lineNumber, line.raw);
       }
     });
+
+    const localNames = new Set(parsedLines.map(line => line.tokens[0]?.toUpperCase()));
+    const localInductors = new Set(parsedLines.filter(line => line.tokens[0]?.[0].toUpperCase() === 'L')
+      .map(line => line.tokens[0].toUpperCase()));
 
     // ngspice-47 subckt.c modtranslate: a .model card in the body becomes a
     // per-instance model `<instance>:<name>`, and the body's device cards (and
@@ -4239,12 +4249,43 @@ export class Circuit {
           if (tokens.length < 4) {
             throw new ParseError(`K-element '${tokens[0]}' needs two inductors and a coupling`, lineNumber, raw);
           }
-          result.push({
-            type: 'K', name: devName, nodes: [],
-            value: parseNumber(evalToken(tokens[3])),
-            coupledA: `${instanceName}.${tokens[1]}`,
-            coupledB: `${instanceName}.${tokens[2]}`,
-          });
+          const windings = tokens.slice(1, -1);
+          const pairCount = couplingExpansion.pairs + windings.length * (windings.length - 1) / 2;
+          guard?.maximum('maxComponents', pairCount, 'compile');
+          if (pairCount > 100_000) throw new ParseError(`K-element '${tokens[0]}' exceeds the 100000 coupling pair limit`, lineNumber, raw);
+          let coefficient: number;
+          try {
+            coefficient = parseNumber(evalToken(tokens[tokens.length - 1]));
+          } catch (error) {
+            throw new ParseError(`K-element '${tokens[0]}': ${(error as Error).message}`, lineNumber, raw);
+          }
+          const seen = new Set<string>();
+          for (const winding of windings) {
+            guard?.checkpoint('compile:device');
+            const upper = winding.toUpperCase();
+            if (seen.has(upper)) throw new ParseError(`K-element '${tokens[0]}' repeats inductor '${winding}'`, lineNumber, raw);
+            if (!localInductors.has(upper)) throw new ParseError(`K-element '${tokens[0]}' references unknown inductor '${instanceName}.${winding}'`, lineNumber, raw);
+            seen.add(upper);
+          }
+          couplingExpansion.pairs = pairCount;
+          for (let i = 0; i < windings.length; i++) {
+            for (let j = i + 1; j < windings.length; j++) {
+              guard?.checkpoint('compile:device');
+              let name = tokens[0];
+              if (windings.length > 2) {
+                const base = `${name}_${i + 1}_${j + 1}`;
+                name = base;
+                let suffix = 1;
+                while (localNames.has(name.toUpperCase())) {
+                  guard?.checkpoint('compile:device');
+                  name = `${base}_${suffix++}`;
+                }
+                localNames.add(name.toUpperCase());
+              }
+              result.push({ type: 'K', name: `${instanceName}.${name}`, nodes: [], value: coefficient,
+                coupledA: `${instanceName}.${windings[i]}`, coupledB: `${instanceName}.${windings[j]}` });
+            }
+          }
           break;
         }
         case 'S':
@@ -4283,8 +4324,12 @@ export class Circuit {
             multiplicity,
             localParams,
             raw,
+            couplingExpansion,
           );
-          result.push(...nested);
+          for (const device of nested) {
+            guard?.checkpoint('compile:device');
+            result.push(device);
+          }
           break;
         }
         default:
