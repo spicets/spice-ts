@@ -95,6 +95,11 @@ describe('SPICE2 POLY(n) controlled sources like ngspice-47 spice2poly (#845)', 
     expect(polyExpression(['x'.repeat(99987)], ['1', '1'], '1')).toBeUndefined();
   });
 
+  it('bounds compact expression length even with a long control name', () => {
+    expect(compactPolyExpression(['x'.repeat(999_992)], ['1', '1'])?.length).toBe(1_000_000);
+    expect(compactPolyExpression(['x'.repeat(999_993)], ['1', '1'])).toBeUndefined();
+  });
+
   it.each(['E', 'G', 'F', 'H'])('bounds explicit %s POLY expansions', type => {
     const controls = type === 'E' || type === 'G' ? ['in', '0'] : ['vin'];
     const tokens = [`${type}1`, 'out', '0', 'POLY', '1', ...controls, ...Array(2000).fill('1')];

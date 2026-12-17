@@ -55,6 +55,8 @@ export function nextPowers(pwrseq: Int32Array): void {
 }
 
 const MAX_POLY_EXPRESSION_LENGTH = 100_000;
+// Compact expressions can repeat long control names without increasing evaluation work.
+const MAX_COMPACT_POLY_EXPRESSION_LENGTH = 1_000_000;
 const MAX_POLY_MULTIPLICATIONS = 1_700_000;
 
 /**
@@ -99,7 +101,7 @@ export function compactPolyExpression(inputs: readonly string[], coefficients: r
   const exponents = new Int32Array(inputs.length);
   const terms = [`(${coefficients[0]})`];
   let length = terms[0].length + (multiplier === undefined ? 0 : multiplier.length + 5);
-  if (length > MAX_POLY_EXPRESSION_LENGTH) return undefined;
+  if (length > MAX_COMPACT_POLY_EXPRESSION_LENGTH) return undefined;
   let operations = 0;
   for (let i = 1; i < coefficients.length; i++) {
     nextPowers(exponents);
@@ -115,7 +117,7 @@ export function compactPolyExpression(inputs: readonly string[], coefficients: r
     });
     termLength += 3 * (factors - 1);
     length += termLength;
-    if (operations > MAX_POLY_MULTIPLICATIONS || length > MAX_POLY_EXPRESSION_LENGTH) return undefined;
+    if (operations > MAX_POLY_MULTIPLICATIONS || length > MAX_COMPACT_POLY_EXPRESSION_LENGTH) return undefined;
     const powers: string[] = [];
     exponents.forEach((exponent, j) => {
       if (exponent === 1) powers.push(inputs[j]);
