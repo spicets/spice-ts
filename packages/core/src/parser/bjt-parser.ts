@@ -1,5 +1,6 @@
 import { ParseError } from '../errors.js';
 import { parseNumber } from './tokenizer.js';
+import { parseControlledGain } from './controlled-gain.js';
 
 /** Per-instance BJT scaling; ngspice-47 bjtsetup.c/vbicsetup.c default AREA and M to 1. */
 export interface BJTInstanceParams {
@@ -39,12 +40,16 @@ export interface ParsedBJTInstance {
  * after letters are not a number, so `2N3904` stays a model name.
  */
 const STRICT_NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?[a-z]*$/i;
+const KEYWORD_SCALE_NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[ed][+-]?\d+)?[a-z]*$/i;
 
 // INPevaluate consumes the tail after the first scale suffix, unlike RKM.
 const instanceNumber = (value: string): string =>
   /^([+-]?(?:\d+\.?\d*|\.\d+)(?:meg|mil|[tgkmunpfa]))\d+[a-z]*$/i.exec(value)?.[1] ?? value;
 
 const INSTANCE_KEYWORDS: readonly (keyof BJTInstanceParams)[] = ['AREA', 'AREAB', 'AREAC', 'M', 'TEMP', 'DTEMP'];
+
+const areaMultiplierNumber = (value: string): number =>
+  /d[+-]?\d+|e[+-]?\d+(?:meg|mil|[tgkmunpfa])/i.test(value) ? parseControlledGain(value) : parseNumber(value);
 
 const isKeywordOrFlag = (token: string): boolean =>
   token.includes('=') || token.toUpperCase() === 'OFF';
@@ -97,7 +102,7 @@ export function parseBJTInstance(
     && STRICT_NUMBER.test(last)
     && !STRICT_NUMBER.test(beforeLast)
   ) {
-    params.AREA = parseNumber(last);
+    params.AREA = areaMultiplierNumber(last);
     positional.pop();
   }
   // c b e model | c b e s model | c b e s t model
@@ -139,11 +144,11 @@ export function parseBJTInstance(
       fail(`Duplicate BJT instance parameter: '${key}' in '${line}'`);
     }
     const numeric = instanceNumber(value!);
-    if (!STRICT_NUMBER.test(numeric)) {
+    if (!(name === 'AREA' || name === 'M' ? KEYWORD_SCALE_NUMBER : STRICT_NUMBER).test(numeric)) {
       fail(`Invalid BJT instance parameter value: '${token}' in '${line}'`);
     }
     try {
-      params[name] = parseNumber(numeric);
+      params[name] = name === 'AREA' || name === 'M' ? areaMultiplierNumber(numeric) : parseNumber(numeric);
     } catch {
       fail(`Invalid BJT instance parameter value: '${token}' in '${line}'`);
     }
