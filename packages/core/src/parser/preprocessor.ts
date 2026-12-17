@@ -8,6 +8,7 @@ import {
 } from './numparam.js';
 import { BEHAVIORAL_RUNTIME_EXPRESSION, NODE_DEPENDENT_EXPRESSION, substituteBehavioralParameters } from './behavioral-expression.js';
 import { accumulateDigits, parseNumber, tokenizeLine } from './tokenizer.js';
+import { parseControlledGain } from './controlled-gain.js';
 import { formatNumber as formatLiteralNumber } from '../netlist-number.js';
 import { tempDirective } from './temp-directive.js';
 import { translateMicroSign } from './micro-sign.js';
@@ -910,7 +911,10 @@ function behavioralResistorAsBSource(line: string): string | undefined {
       );
     }
     if (match[1].toLowerCase() === 'm') {
-      const value = parseNumber(match[2]);
+      if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?(?:[a-z\u0080-\uffff][a-z0-9\u0080-\uffff]*)?$/i.test(match[2])) {
+        throw new Error(`behavioral resistor '${name}': m must be a finite numeric literal`);
+      }
+      const value = parseControlledGain(match[2]);
       if (!Number.isFinite(value)) throw new Error(`behavioral resistor '${name}': m must be a finite numeric literal`);
       // ngspice inpcom.c eval_mvalue formats explicit numeric m with %15.8e.
       multiplier = `(${Number(value.toExponential(8))})*`;
