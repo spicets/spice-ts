@@ -63,13 +63,20 @@ export function parseLtraModelCard(tokens: string[], lineNumber: number): ModelP
     const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
     return (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
   };
-  for (const token of tokens.slice(3)) {
+  for (let i = 3; i < tokens.length; i++) {
+    const token = tokens[i];
     if (token === '(' || token === ')') continue;
     const separator = token.indexOf('=');
     const key = (separator < 0 ? token : token.slice(0, separator)).toUpperCase();
     if (LTRA_FLAG_PARAMETERS.has(key)) {
       // ngspice ltrampar.c selectors act on presence, including flag=0.
-      if (separator >= 0) parseNumber(token.slice(separator + 1));
+      if (separator >= 0) {
+        try {
+          parseNumber(token.slice(separator + 1));
+        } catch {
+          throw new ParseError(`Invalid LTRA model selector value: '${token}'`, lineNumber, tokens.join(' '));
+        }
+      }
       const selectors = key === 'STEPLIMIT' || key === 'NOSTEPLIMIT'
         ? ['STEPLIMIT', 'NOSTEPLIMIT']
         : ['LININTERP', 'QUADINTERP', 'MIXEDINTERP'].includes(key)
@@ -78,13 +85,21 @@ export function parseLtraModelCard(tokens: string[], lineNumber: number): ModelP
       params[key] = 1;
       continue;
     }
-    if (!LTRA_NUMERIC_PARAMETERS.has(key) || separator <= 0 || separator === token.length - 1) {
+    if (!LTRA_NUMERIC_PARAMETERS.has(key)) {
       throw new ParseError(`Unsupported LTRA model parameter: '${token}'`, lineNumber, tokens.join(' '));
     }
     if (params[key] !== undefined) {
       throw new ParseError(`Duplicate LTRA model parameter: '${key}'`, lineNumber, tokens.join(' '));
     }
-    params[key] = modelNumber(token.slice(separator + 1));
+    const value = separator < 0 ? tokens[++i] : token.slice(separator + 1);
+    if (!value || value === '(' || value === ')') {
+      throw new ParseError(`Missing value for LTRA model parameter: '${key}'`, lineNumber, tokens.join(' '));
+    }
+    try {
+      params[key] = modelNumber(value);
+    } catch {
+      throw new ParseError(`Invalid value '${value}' for LTRA model parameter: '${key}'`, lineNumber, tokens.join(' '));
+    }
   }
   return { name: tokens[1], type: 'LTRA', params };
 }
