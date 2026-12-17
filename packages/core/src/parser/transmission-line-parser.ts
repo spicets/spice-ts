@@ -337,12 +337,13 @@ export function parseCplModelCard(tokens: string[], lineNumber: number): ModelPa
   const params: Record<string, number> = {};
   const counts = new Map<string, number>();
   let current: string | undefined;
-  for (const token of tokens.slice(3)) {
-    if (token === '(' || token === ')') continue;
+  const fields = tokens.slice(3).filter(token => token !== '(' && token !== ')');
+  for (let i = 0; i < fields.length; i++) {
+    const token = fields[i];
     const separator = token.indexOf('=');
-    if (separator < 0) {
-      const flag = token.toUpperCase();
-      if (current === undefined && (flag === 'CPL' || flag === 'TXL')) continue;
+    const key = (separator < 0 ? token : token.slice(0, separator)).toUpperCase();
+    if (separator < 0 && !CPL_MATRIX_PARAMETERS.has(key) && key !== 'LENGTH') {
+      if (current === undefined && (key === 'CPL' || key === 'TXL')) continue;
       if (current === undefined) {
         throw new ParseError(`Unsupported CPL model parameter: '${token}'`, lineNumber, tokens.join(' '));
       }
@@ -351,8 +352,7 @@ export function parseCplModelCard(tokens: string[], lineNumber: number): ModelPa
       counts.set(current, index + 1);
       continue;
     }
-    const key = token.slice(0, separator).toUpperCase();
-    const value = token.slice(separator + 1);
+    const value = separator < 0 ? fields[++i] ?? '' : token.slice(separator + 1);
     if (key === 'LENGTH') {
       params.LENGTH = parseCplNumber(value, lineNumber, tokens);
       current = undefined;
@@ -366,7 +366,7 @@ export function parseCplModelCard(tokens: string[], lineNumber: number): ModelPa
     }
     current = key;
     counts.set(key, 0);
-    if (value !== '') {
+    if (value !== '' || separator < 0) {
       params[cplMatrixKey(key, 0)] = parseCplNumber(value, lineNumber, tokens);
       counts.set(key, 1);
     }
