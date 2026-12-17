@@ -12,6 +12,13 @@ const nearComplex = (actual: { magnitude: number; phase: number }, [re, im]: rea
 };
 
 describe('assigned primary passive values (#2881)', () => {
+  it('preserves the model-first capacitor leading value over a later assignment', async () => {
+    const netlist = deck('C1 out 0 CMOD 2u C=1u\n.model CMOD C')
+      .replace('.ac lin 3 100 300', '.ac lin 1 100 100');
+    const result = await simulate(netlist);
+    nearComplex(result.ac!.voltage('out')[0], [0.3877266, -0.487232]);
+  });
+
   it('matches the exact single-frequency public deck', async () => {
     const single = deck('C1 out 0 C=1u2').replace('.ac lin 3 100 300', '.ac lin 1 100 100');
     const result = await simulate(single);
