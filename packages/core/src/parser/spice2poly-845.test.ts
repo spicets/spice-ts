@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { parse } from './index.js';
 import { simulate } from '../simulate.js';
 import { ParseError } from '../errors.js';
-import { nextPowers } from './spice2poly.js';
+import { nextPowers, polyExpression } from './spice2poly.js';
+import { translatePolySource } from './controlled-source.js';
 
 /**
  * SPICE2 POLY(n) E/F/G/H sources (#845). ngspice-47 runs them as XSPICE
@@ -45,6 +46,19 @@ describe('spice2poly term order (SPICE 2G6 NXTPWR)', () => {
 });
 
 describe('SPICE2 POLY(n) controlled sources like ngspice-47 spice2poly (#845)', () => {
+  it('counts powers, control lengths and multipliers against the expansion limit', () => {
+    expect(polyExpression(['x'.repeat(99992)], ['1', '1'])?.length).toBe(100000);
+    expect(polyExpression(['x'.repeat(99993)], ['1', '1'])).toBeUndefined();
+    expect(polyExpression(['x'.repeat(99986)], ['1', '1'], '1')?.length).toBe(100000);
+    expect(polyExpression(['x'.repeat(99987)], ['1', '1'], '1')).toBeUndefined();
+  });
+
+  it.each(['E', 'G', 'F', 'H'])('bounds explicit %s POLY expansions', type => {
+    const controls = type === 'E' || type === 'G' ? ['in', '0'] : ['vin'];
+    const tokens = [`${type}1`, 'out', '0', 'POLY', '1', ...controls, ...Array(2000).fill('1')];
+    expect(() => translatePolySource(tokens, 7, 'original card')).toThrow(/polynomial expansion.*limit/i);
+  });
+
   it('rejects oversized implicit polynomial expansion with a positioned error', () => {
     const card = `E1 out 0 in 0 ${Array(2000).fill('1').join(' ')}`;
     try {

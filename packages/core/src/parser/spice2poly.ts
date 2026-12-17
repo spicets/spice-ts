@@ -54,6 +54,8 @@ export function nextPowers(pwrseq: Int32Array): void {
   set(k - 1, at(k - 1) - 1);
 }
 
+const MAX_POLY_EXPRESSION_LENGTH = 100_000;
+
 /**
  * The B-source expression of `coef[0] + sum coef[i] * prod inputs[j]**e_ij`
  * with the exponents from {@link nextPowers}, scaled by `multiplier` when
@@ -61,13 +63,26 @@ export function nextPowers(pwrseq: Int32Array): void {
  * inputs' powers left to right, each power by repeated multiplication
  * (`(x*x)*(y*y)`, as evterm), multiplied by its
  * coefficient, and added to the running sum left to right. Terms beyond the
- * given coefficients are absent (zero), as in spice2poly.
+ * given coefficients are absent (zero), as in spice2poly. Returns undefined
+ * before constructing a term that would exceed the expression length limit.
  */
-export function polyExpression(inputs: readonly string[], coefficients: readonly string[], multiplier?: string): string {
+export function polyExpression(inputs: readonly string[], coefficients: readonly string[], multiplier?: string): string | undefined {
   const exponents = new Int32Array(inputs.length);
   let sum = `(${coefficients[0]})`;
+  const overhead = multiplier === undefined ? 0 : multiplier.length + 5;
+  if (sum.length + overhead > MAX_POLY_EXPRESSION_LENGTH) return undefined;
   for (let i = 1; i < coefficients.length; i++) {
     nextPowers(exponents);
+    let termLength = coefficients[i].length + 4;
+    let factors = 0;
+    exponents.forEach((exponent, j) => {
+      if (exponent > 0) {
+        termLength += exponent * inputs[j].length + 3 * (exponent - 1);
+        factors++;
+      }
+    });
+    termLength += 3 * (factors - 1);
+    if (sum.length + termLength + overhead > MAX_POLY_EXPRESSION_LENGTH) return undefined;
     const powers: string[] = [];
     exponents.forEach((exponent, j) => {
       if (exponent > 0) powers.push(Array(exponent).fill(inputs[j]).reduce((left, x) => `(${left}*${x})`));

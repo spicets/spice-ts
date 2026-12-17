@@ -120,9 +120,11 @@ export function translatePolySource(tokens: readonly string[], lineNumber: numbe
   }
   const output = type === 'E' || type === 'H' ? 'v' : 'i';
   const scale = type === 'G' || type === 'F' ? multiplier : undefined;
+  const expression = polyExpression(inputs, coefficients, scale);
+  if (expression === undefined) return fail('polynomial expansion exceeds the 100000 character limit');
   // spice2poly=1 marks it as the XSPICE 'A' device ngspice-47 makes of it,
   // which lowers the circuit trtol (cktdojob.c, #862).
-  return `b${name} ${fields[1]} ${fields[2]} ${output} = ${polyExpression(inputs, coefficients, scale)} spice2poly=1`;
+  return `b${name} ${fields[1]} ${fields[2]} ${output} = ${expression} spice2poly=1`;
 }
 
 /**
