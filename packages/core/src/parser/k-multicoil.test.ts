@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../simulate.js';
 import { parse } from './index.js';
+import { mapProtocolErrorV1, simulateProtocolV1 } from '../protocol/adapter.js';
 
 const deck = (coupling: string) => `three winding AC
 V1 src 0 AC 1
@@ -15,6 +16,43 @@ ${coupling}
 .end`;
 
 describe('multi-winding K cards', () => {
+  it('preflights the expanded pair count against protocol component limits', async () => {
+    const windings = Array.from({ length: 1000 }, (_, i) => `L${i + 1}`).join(' ');
+    const request = { apiVersion: '1' as const, input: { format: 'spice' as const, source: `K1 ${windings} 0.5\n.op` }, options: { limits: { maxComponents: 1 } } };
+    const error = await simulateProtocolV1(request).catch(mapProtocolErrorV1);
+    expect(error).toMatchObject({ code: 'RESOURCE_LIMIT', details: { limit: 'maxComponents', configured: 1, observed: 499500 } });
+  });
+  it('counts expansion across multiple K cards', async () => {
+    const request = { apiVersion: '1' as const, input: { format: 'spice' as const, source: 'K1 L1 L2 L3 0.5\nK2 L4 L5 L6 0.5\n.op' }, options: { limits: { maxComponents: 5 } } };
+    const error = await simulateProtocolV1(request).catch(mapProtocolErrorV1);
+    expect(error).toMatchObject({ code: 'RESOURCE_LIMIT', phase: 'parse', details: { limit: 'maxComponents', configured: 5, observed: 6 } });
+  });
+
+  it.each(['cancel', 'deadline'] as const)('checks %s during pair expansion', async mode => {
+    const windings = Array.from({ length: 10 }, (_, i) => `L${i + 1}`).join(' ');
+    const request = { apiVersion: '1' as const, input: { format: 'spice' as const, source: `K1 ${windings} 0.5\n.op` }, options: { limits: { maxWallTimeMs: 5 } } };
+    const controller = new AbortController();
+    let checkpoints = 0;
+    let expired = false;
+    const error = await simulateProtocolV1(request, {
+      signal: controller.signal,
+      now: () => expired ? 6 : 0,
+      onSafePoint: point => {
+        if (point === 'parse:line' && ++checkpoints === 5) {
+          if (mode === 'cancel') controller.abort();
+          else expired = true;
+        }
+      },
+    }).catch(mapProtocolErrorV1);
+    expect(error).toMatchObject({ code: mode === 'cancel' ? 'CANCELLED' : 'RESOURCE_LIMIT', phase: 'parse', details: { safePoint: 'parse:line' } });
+    expect(checkpoints).toBe(5);
+  });
+
+  it('rejects unbounded expansion even without protocol limits', () => {
+    const windings = Array.from({ length: 1000 }, (_, i) => `L${i + 1}`).join(' ');
+    expect(() => parse(`title\nK1 ${windings} 0.5\n.end`)).toThrow(/K-element 'K1' exceeds the 100000 coupling pair limit/);
+  });
+
   it('matches explicit pairwise couplings in public AC simulation', async () => {
     const multi = await simulate(deck('K1 L1 L2 L3 0.5'));
     const pairs = await simulate(deck('K12 L1 L2 0.5\nK13 L1 L3 0.5\nK23 L2 L3 0.5'));
