@@ -124,7 +124,18 @@ describe('multi-winding K cards', () => {
     await expect(simulate(deck(card))).rejects.toThrow(/line 9:.*K-element 'K1'/);
   });
 
-  it.each(['K1 L1 L2 LMISSING 0.5', 'K1 L1 L2 R3 0.5'])('does not omit unresolved or non-inductor winding %s', async card => {
-    await expect(simulate(deck(card))).rejects.toThrow(/K-element 'K1_\d+_\d+'.*(unknown|non-inductor)/);
+  it('rejects a coefficient with trailing arithmetic with structured source context', () => {
+    expect(() => parse(deck('K1 L1 L2 L3 0.5+0.2'))).toThrow(/line 9:.*K-element 'K1'.*coefficient/);
+  });
+
+  it.each(['LMISSING', 'R3'])('identifies the original card for invalid forward reference %s', winding => {
+    const card = `K1 L1 L2 ${winding} 0.5`;
+    const source = `title\n${card}\nL1 a 0 1m\nL2 b 0 2m\nR3 c 0 1k\n.end`;
+    expect(() => parse(source).compile()).toThrow(new RegExp(`line 2:.*K-element 'K1'.*(unknown|non-inductor)[\\s\\S]*${card}`));
+  });
+
+  it('accepts forward references and numeric suffixes', () => {
+    const source = 'title\nK1 L1 L2 L3 500mHenry\nL1 a 0 1m\nL2 b 0 2m\nL3 c 0 3m\n.end';
+    expect(() => parse(source).compile()).not.toThrow();
   });
 });
