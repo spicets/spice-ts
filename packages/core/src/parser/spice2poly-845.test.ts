@@ -71,6 +71,16 @@ describe('SPICE2 POLY(n) controlled sources like ngspice-47 spice2poly (#845)', 
     }
   });
 
+  it('accepts a long explicit polynomial of zero coefficients', async () => {
+    const result = await simulate(deck(
+      'V1 in 0 0',
+      `E1 out 0 POLY(1) in 0 ${Array(155).fill('0').join(' ')}`,
+      'R1 out 0 1k',
+      '.op',
+    ));
+    expect(result.dc!.voltage('out')).toBe(0);
+  });
+
   it('evaluates a 1-D E POLY and solves a self-dependent G POLY', async () => {
     const result = await simulate(deck(
       'v1 1 0 dc 1.5',
