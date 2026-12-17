@@ -133,6 +133,17 @@ describe('SPICE2 POLY(n) controlled sources like ngspice-47 spice2poly (#845)', 
     expect(result.dc!.voltage('out')).toBeCloseTo(2, 12);
   });
 
+  it('accepts a long control name with 155 explicit coefficients', async () => {
+    const node = 'a'.repeat(700);
+    const result = await simulate(deck(
+      `V1 ${node} 0 0.5`,
+      `E1 out 0 POLY(1) ${node} 0 ${Array(155).fill('1').join(' ')}`,
+      'R1 out 0 1k',
+      '.op',
+    ));
+    expect(result.dc!.voltage('out')).toBeCloseTo(2, 12);
+  });
+
   it('accepts 500 coefficients that were valid before the expansion guard', async () => {
     const result = await simulate(deck(
       'V1 in 0 0.5',
