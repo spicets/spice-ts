@@ -123,7 +123,7 @@ export function parseBJTInstance(
       continue;
     }
     if (eqIdx >= 0) hasAssigned = true;
-    if (value === undefined && hasAssigned && INSTANCE_KEYWORDS.includes(key as keyof BJTInstanceParams)) {
+    if (value === undefined && hasAssigned && (key === 'IC' || INSTANCE_KEYWORDS.includes(key as keyof BJTInstanceParams))) {
       value = trailing[++index];
     }
     if (value === undefined) {
@@ -137,7 +137,7 @@ export function parseBJTInstance(
         values.push(trailing[++index]);
       }
       for (let i = 0; i < values.length; i++) values[i] = instanceNumber(values[i]);
-      if (values.length > 2 || values.some(v => !STRICT_NUMBER.test(v) || !Number.isFinite(parseNumber(v)))) {
+      if ((eqIdx < 0 && values.length !== 2) || values.length > 2 || values.some(v => !STRICT_NUMBER.test(v) || !Number.isFinite(parseNumber(v)))) {
         fail(`Invalid BJT instance IC: '${line}'`);
       }
       params.ICVBE = parseNumber(values[0]);
