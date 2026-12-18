@@ -38,11 +38,19 @@ describe('MOS bare IC', () => {
     expect(() => parse(`model IC\nM1 d g 0 0 IC\n.model IC NMOS\n.end`).compile()).not.toThrow();
   });
 
+  it('keeps a five-terminal VDMOS model named IC when its case node names a model', () => {
+    const circuit = parse(`VDMOS model IC\nM1 d g 0 tj NM IC\n.model NM NMOS\n.model IC VDMOS\n.end`);
+    expect(circuit.toNetlist()).toMatch(/M1 d g 0 tj NM IC/i);
+    expect(() => circuit.compile()).not.toThrow();
+  });
+
   it.each(['top-level', 'subcircuit'] as const)('reports missing IC even when IC is a model in %s', scope => {
-    const mos = 'M1 d g 0 0 NM IC';
-    const models = '.model NM NMOS\n.model IC NMOS';
-    const body = scope === 'top-level' ? `${mos}\n${models}` : `.subckt foo d g\n${mos}\n${models}\n.ends foo\nX1 d g foo`;
-    expect(() => parse(`missing IC collision\n${body}\n.end`).compile()).toThrow(/Missing value for MOS instance parameter 'IC'/);
+    for (const suffix of ['', ' W=10u']) {
+      const mos = `M1 d g 0 0 NM IC${suffix}`;
+      const models = '.model NM NMOS\n.model IC NMOS';
+      const body = scope === 'top-level' ? `${mos}\n${models}` : `.subckt foo d g\n${mos}\n${models}\n.ends foo\nX1 d g foo`;
+      expect(() => parse(`missing IC collision\n${body}\n.end`).compile()).toThrow(/Missing value for MOS instance parameter 'IC'/);
+    }
   });
 
   it.each([['', 'IC 1'], ['0 ', 'IC 1 2 0']] as const)('supports bare IC inside an instantiated subcircuit with bulk %s', async (bulk, ic) => {

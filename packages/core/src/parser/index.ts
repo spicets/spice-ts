@@ -145,12 +145,21 @@ function parseNetlist(
   const lines = tokenizeNetlist(extracted.netlist, { firstLineIsTitle })
     .map(line => ({ ...withGndAsGround(line), originalRaw: line.raw }));
   const modelNames = new Set<string>();
+  const fourTerminalMosModels = new Set<string>();
   let modelDepth = 0;
   for (const { tokens } of lines) {
     const directive = tokens[0]?.toUpperCase();
     if (directive === '.SUBCKT') modelDepth++;
     else if (directive === '.ENDS') modelDepth--;
-    else if (modelDepth === 0 && directive === '.MODEL' && tokens[1]) modelNames.add(tokens[1].toUpperCase());
+    else if (modelDepth === 0 && directive === '.MODEL' && tokens[1]) {
+      modelNames.add(tokens[1].toUpperCase());
+      if (tokens[1].toUpperCase() === 'IC' && ['NMOS', 'PMOS'].includes(tokens[2]?.toUpperCase())) {
+        try {
+          const model = parseModelCard(tokens, 0);
+          if ((model.params.LEVEL ?? 1) === 1) fourTerminalMosModels.add('IC');
+        } catch { /* Model diagnostics are produced when the card is parsed. */ }
+      }
+    }
   }
   const reservedNames = new Set(lines.map(line => line.tokens[0]?.toUpperCase()).filter(name => name !== undefined));
   const couplingExpansion = { pairs: 0 };
@@ -280,7 +289,7 @@ function parseNetlist(
         if (first === '.STEP') hasStepAnalysis = true;
         parseDotCommand(circuit, tokens, lineNumber, raw);
       } else {
-        parseDevice(circuit, tokens, lineNumber, raw, originalRaw, reservedNames, couplingExpansion, modelNames, guard);
+        parseDevice(circuit, tokens, lineNumber, raw, originalRaw, reservedNames, couplingExpansion, modelNames, fourTerminalMosModels, guard);
       }
     } catch (e) {
       if (e instanceof ParseError || e instanceof ProtocolExecutionError) throw e;
@@ -1277,7 +1286,7 @@ function parseNodeInitialState(
   }
 }
 
-function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw: string, originalRaw: string, reservedNames: Set<string>, couplingExpansion: { pairs: number }, modelNames: ReadonlySet<string>, guard?: ProtocolExecutionGuard): void {
+function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw: string, originalRaw: string, reservedNames: Set<string>, couplingExpansion: { pairs: number }, modelNames: ReadonlySet<string>, fourTerminalMosModels: ReadonlySet<string>, guard?: ProtocolExecutionGuard): void {
   const name = tokens[0];
   const type = name[0].toUpperCase();
 
@@ -1438,7 +1447,9 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
       let instanceParamStart: number;
       let bulkNode: string | undefined;
       let caseNode: string | undefined;
-      const bareIC = (index: number) => isBareMOSIC(tokens, index, name => modelNames.has(name.toUpperCase()));
+      const bareIC = (index: number) => (index === 6 && tokens[index]?.toUpperCase() === 'IC' &&
+        (tokens[index + 1] === undefined || tokens[index + 1].includes('=')) && fourTerminalMosModels.has('IC') && modelNames.has(tokens[index - 1].toUpperCase())) ||
+        isBareMOSIC(tokens, index, name => modelNames.has(name.toUpperCase()));
       if (tokens[5] && !tokens[5].includes('=') &&
           !bareIC(5) && tokens[6] && !tokens[6].includes('=') && !bareIC(6) && !['THERMAL', 'OFF'].includes(tokens[6].toUpperCase())) {
         bulkNode = tokens[4];
