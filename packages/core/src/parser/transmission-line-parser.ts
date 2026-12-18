@@ -82,15 +82,14 @@ export function parseLtraModelCard(tokens: string[], lineNumber: number): ModelP
     if (!LTRA_NUMERIC_PARAMETERS.has(key)) {
       throw new ParseError(`Unsupported LTRA model parameter: '${token}'`, lineNumber, tokens.join(' '));
     }
-    if (params[key] !== undefined) {
-      throw new ParseError(`Duplicate LTRA model parameter: '${key}'`, lineNumber, tokens.join(' '));
-    }
     const value = separator < 0 ? tokens[++i] : token.slice(separator + 1);
     if (!value || value === '(' || value === ')') {
       throw new ParseError(`Missing value for LTRA model parameter: '${key}'`, lineNumber, tokens.join(' '));
     }
     try {
-      params[key] = modelNumber(value);
+      const parsed = modelNumber(value);
+      if (!Number.isFinite(parsed)) throw new Error('Nonfinite LTRA model parameter');
+      params[key] = parsed;
     } catch {
       throw new ParseError(`Invalid value '${value}' for LTRA model parameter: '${key}'`, lineNumber, tokens.join(' '));
     }
