@@ -68,6 +68,11 @@ describe('BJT whitespace IC vectors', () => {
     expect(Array.from(whitespace.voltage('b'))).toEqual(Array.from(assigned.voltage('b')));
   });
 
+  it.each(['IC {max(0.1,0.2)},', 'IC {max(0.1,0.2)},,0.1', 'IC {max(0.1,0.2)},0.1,'])('rejects malformed expression vector %s', async ic => {
+    const text = `BJT subcircuit\n.subckt cell c b\nQ1 c b 0 QMOD AREA=1 ${ic}\n.ends\nX1 c b cell\nV1 c 0 1\nV2 b 0 0.1\n.model QMOD NPN(IS=1e-14)\n.tran 1n 2n uic\n.end`;
+    await expect(simulate(text)).rejects.toMatchObject({ code: 'PARSE_ERROR' });
+  });
+
   it('reports invalid whitespace IC numbers in subcircuits with source context', async () => {
     const card = 'Q1 c b 0 QMOD AREA=1 IC 1e3k,0.1';
     const text = `BJT subcircuit\n.subckt cell c b\n${card}\n.ends\nX1 c b cell\nV1 c 0 1\nV2 b 0 0.1\n.model QMOD NPN(IS=1e-14)\n.tran 1n 2n uic\n.end`;
