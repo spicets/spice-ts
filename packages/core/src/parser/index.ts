@@ -1406,7 +1406,7 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
       break;
     }
     case 'Q': {
-      const instance = parseBJTInstance(tokens, lineNumber);
+      const instance = parseBJTInstance(tokens, lineNumber, raw);
       circuit.addBJT(
         name,
         instance.collector,

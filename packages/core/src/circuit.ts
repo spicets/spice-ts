@@ -4092,7 +4092,7 @@ export class Circuit {
         }
         case 'Q': {
           // AREA/M may be {params}; node and model tokens are never braced.
-          const instance = parseBJTInstance(tokens.map(t => evalToken(t)), lineNumber);
+          const instance = parseBJTInstance(tokens.map(t => evalToken(t)), lineNumber, raw);
           const nodes = [instance.collector, instance.base, instance.emitter];
           if (instance.substrate !== undefined) nodes.push(instance.substrate);
           if (instance.thermal !== undefined) nodes.push(instance.thermal);

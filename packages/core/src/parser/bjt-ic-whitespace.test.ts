@@ -3,6 +3,7 @@ import { simulate } from '../simulate.js';
 import { parse } from './index.js';
 import { ParseError } from '../errors.js';
 import { parseBJTInstance } from './bjt-parser.js';
+import { tokenizeNetlist } from './tokenizer.js';
 
 // Self-authored synthetic decks, MIT.
 const deck = (polarity: 'NPN' | 'PNP', ic: string) => `BJT IC whitespace
@@ -15,6 +16,13 @@ Q1 c b 0 QMOD AREA=1 ${ic}
 .end`;
 
 describe('BJT whitespace IC vectors', () => {
+  it('retains the original Q-card delimiters without changing generic tokens', () => {
+    const valid = 'Q1 c b 0 QMOD AREA=1 IC 0.2,0.1';
+    const invalid = 'Q1 c b 0 QMOD AREA=1 IC 0.2,,0.1';
+    const [a, b] = tokenizeNetlist(`${valid}\n${invalid}`);
+    expect(a.tokens).toEqual(b.tokens);
+    expect([a.raw, b.raw]).toEqual([valid, invalid]);
+  });
   it.each(['NPN', 'PNP'] as const)('matches assigned vectors for %s and changes the free-node transient', async polarity => {
     const sign = polarity === 'NPN' ? 1 : -1;
     const firstValues: number[] = [];
@@ -44,6 +52,11 @@ describe('BJT whitespace IC vectors', () => {
     expect(error).toBeInstanceOf(ParseError);
     expect(error).toMatchObject({ code: 'PARSE_ERROR', line: 5 });
     expect((error as ParseError).context).toContain('Q1 c b 0 QMOD AREA=1 IC');
+  });
+
+  it.each(['IC ,0.2,0.1', 'IC 0.2,,0.1'])('rejects %s through subcircuit simulation', async ic => {
+    const text = `BJT subcircuit\n.subckt cell c b\nQ1 c b 0 QMOD AREA=1 ${ic}\n.ends\nX1 c b cell\nV1 c 0 1\nV2 b 0 0.1\n.model QMOD NPN(IS=1e-14)\n.tran 1n 2n uic\n.end`;
+    await expect(simulate(text)).rejects.toMatchObject({ code: 'PARSE_ERROR' });
   });
 
   it('preserves assigned single-component IC and mixed scalar/terminal semantics', () => {
