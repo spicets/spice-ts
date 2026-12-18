@@ -125,8 +125,7 @@ describe('BJT Q-card parser', () => {
     ['Q1 c b e QMOD DTEMP=Infinity', 'Invalid BJT instance parameter value'],
     ['Q1 c b e QMOD AREA=0', 'BJT AREA must be a finite number greater than zero'],
     ['Q1 c b e QMOD M=-1', 'BJT M must be a finite number greater than zero'],
-    ['Q1 c b e QMOD AREA=2 AREA=3', "Duplicate BJT instance parameter: 'AREA'"],
-    ['Q1 c b e QMOD 2 AREA=3', "Duplicate BJT instance parameter: 'AREA'"],
+
     ['Q1 c b e QMOD M=2 junk', "Unsupported BJT instance token after the model: 'junk'"],
     ['Q1 c b e QMOD OFF=2', 'Unsupported BJT Q-card form'],
     ['Q1 c b e s t u QMOD', 'Unsupported BJT Q-card form'],
@@ -139,6 +138,13 @@ describe('BJT Q-card parser', () => {
     }
     expect(error).toBeInstanceOf(ParseError);
     expect((error as Error).message).toContain(message);
+  });
+
+  it.each([
+    ['Q1 c b e QMOD AREA=2 AREA=3', 3],
+    ['Q1 c b e QMOD 2 AREA=3', 2],
+  ])('accepts native AREA precedence in %s', (card, area) => {
+    expect(parseBJTInstance(card.split(' '), 1).params).toMatchObject({ AREA: area });
   });
 
   it.each(['TEMP', 'DTEMP'])('preserves source diagnostics for malformed subcircuit %s', keyword => {

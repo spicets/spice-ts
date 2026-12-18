@@ -5,7 +5,9 @@ import { parseBJTInstance } from './bjt-parser.js';
 
 // Self-authored MIT deck, ngspice-47 `ngspice -b`, set numdgt=15;
 // op; print i(vc) i(vb). Repeated and final-only decks were both run.
-// ngspice-47 src/spicelib/parser/inp2q.c and src/spicelib/devices/bjt/bjtparam.c.
+// ngspice-47 tag a80f6e3e95d51534905b1f23410a951802666656:
+// https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/parser/inp2q.c
+// https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bjt/bjtparam.c
 const rows = [
   ["NPN", 0.55, "AREA", 2, 3, -5.15347596173135e-05, -5.15347589896379e-07],
   ["NPN", 0.55, "AREA", 3, 2, -3.43565068548858e-05, -3.43565113259139e-07],
@@ -60,5 +62,36 @@ describe('BJT repeated scalar precedence (#2927)', () => {
         expect(Math.abs(actual - expected)).toBeLessThanOrEqual(Math.abs(expected) > 1e-12 ? 1e-9 * Math.abs(expected) : 1e-12);
       }
     }
+  });
+
+  it.each(rows)('mixed syntax %s %s %s %s then %s', async (type, bias, key, first, last, vc, vb) => {
+    const field = `${key}=${first} ${key} ${last}`;
+    expect(parseBJTInstance(`Q1 c b 0 QM ${field}`.split(' '), 4).params).toMatchObject({ [key]: last });
+    const result = (await simulate(deck(type, bias, field))).dc!;
+    for (const [source, expected] of [['VC', vc], ['VB', vb]] as const) {
+      expect(Math.abs(result.current(source) - expected)).toBeLessThanOrEqual(Math.abs(expected) > 1e-12 ? 1e-9 * Math.abs(expected) : 1e-12);
+    }
+  });
+
+  it.each(rows.filter(row => row[2] === 'AREA'))('positional AREA wins %s %s %s %s then %s', async (type, bias, _key, first, last) => {
+    const field = `${first} AREA=${last}`;
+    const reference = rows.find(row => row[0] === type && row[1] === bias && row[2] === 'AREA' && row[4] === first)!;
+    expect(parseBJTInstance(`Q1 c b 0 QM ${field}`.split(' '), 4).params).toMatchObject({ AREA: first });
+    const result = (await simulate(deck(type, bias, field))).dc!;
+    for (const [source, expected] of [['VC', reference[5]], ['VB', reference[6]]] as const) {
+      expect(Math.abs(result.current(source) - expected)).toBeLessThanOrEqual(Math.abs(expected) > 1e-12 ? 1e-9 * Math.abs(expected) : 1e-12);
+    }
+  });
+
+  it.each(['AREA', 'M', 'TEMP', 'DTEMP'])('does not hide invalid earlier %s', key => {
+    for (const invalid of ['1e999', 'NaN', '1e3k']) {
+      expect(() => parse(deck('NPN', 0.6, `${key}=${invalid} ${key}=2`))).toThrow();
+    }
+  });
+
+  it('preserves unknown keys and IC/OFF duplicate handling', () => {
+    expect(() => parse(deck('NPN', 0.6, 'AREA=2 FOO=3'))).toThrow();
+    expect(() => parse(deck('NPN', 0.6, 'IC=0.5 IC=0.6'))).toThrow();
+    expect(() => parse(deck('NPN', 0.6, 'OFF OFF'))).not.toThrow();
   });
 });
