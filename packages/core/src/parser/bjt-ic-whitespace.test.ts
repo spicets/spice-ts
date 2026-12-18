@@ -45,7 +45,7 @@ describe('BJT whitespace IC vectors', () => {
     expect(Math.abs(firstValues[0] - firstValues[1])).toBeGreaterThan(0.01);
   });
 
-  it.each(['IC', 'IC ,0.1', 'IC 0.2,', 'IC ,0.2,0.1', 'IC 0.2,,0.1', 'IC 0.2,0.1,3', 'IC 0.2,0.1 junk', 'IC 0.2,0.1 IC=0,0'])('rejects malformed %s with source context', ic => {
+  it.each(['IC', 'IC ,0.1', 'IC 0.2,', 'IC ,0.2,0.1', 'IC 0.2,,0.1', 'IC 0.2,0.1,', 'IC 0.2,0.1,,', 'IC 0.2,0.1,3', 'IC 0.2,0.1 junk', 'IC 0.2,0.1 IC=0,0'])('rejects malformed %s with source context', ic => {
     const text = deck('NPN', ic);
     let error: unknown;
     try { parse(text); } catch (caught) { error = caught; }
@@ -57,6 +57,12 @@ describe('BJT whitespace IC vectors', () => {
   it.each(['IC ,0.2,0.1', 'IC 0.2,,0.1'])('rejects %s through subcircuit simulation', async ic => {
     const text = `BJT subcircuit\n.subckt cell c b\nQ1 c b 0 QMOD AREA=1 ${ic}\n.ends\nX1 c b cell\nV1 c 0 1\nV2 b 0 0.1\n.model QMOD NPN(IS=1e-14)\n.tran 1n 2n uic\n.end`;
     await expect(simulate(text)).rejects.toMatchObject({ code: 'PARSE_ERROR' });
+  });
+
+  it('reports invalid whitespace IC numbers in subcircuits with source context', async () => {
+    const card = 'Q1 c b 0 QMOD AREA=1 IC 1e3k,0.1';
+    const text = `BJT subcircuit\n.subckt cell c b\n${card}\n.ends\nX1 c b cell\nV1 c 0 1\nV2 b 0 0.1\n.model QMOD NPN(IS=1e-14)\n.tran 1n 2n uic\n.end`;
+    await expect(simulate(text)).rejects.toMatchObject({ code: 'PARSE_ERROR', line: 3, context: expect.stringContaining(card) });
   });
 
   it('preserves assigned single-component IC and mixed scalar/terminal semantics', () => {
