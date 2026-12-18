@@ -41,6 +41,23 @@ R4 inner 0 1k
     expect(result.dc!.voltage('inner')).toBeCloseTo(0.998003992015968, 10);
   });
 
+  it('prefers a local resistor model over a same-named global model', async () => {
+    const source = `local shadow
+V1 in 0 1
+.model m r (tc1=0)
+.subckt cell a b
+R3 a b 1k m 2
+.model m r (tc1=0.1)
+.ends
+X1 in inner cell
+R4 inner 0 1k
+.temp 37
+.op
+.end`;
+    const result = await simulate(source);
+    expect(result.dc!.voltage('inner')).toBeCloseTo(0.9960159362549801, 10);
+  });
+
   it.each([
     ['m', [0.5, 0.6666666666666666, 0.75]],
     ['scale', [0.5, 0.3333333333333333, 0.25]],
