@@ -38,11 +38,15 @@ describe('MOS bare IC', () => {
     expect(() => parse(`model IC\nM1 d g 0 0 IC\n.model IC NMOS\n.end`).compile()).not.toThrow();
   });
 
-  it('supports first-position bare IC inside an instantiated subcircuit', async () => {
-    const source = (ic: string) => `subcircuit IC\nVd d 0 1\nVg g 0 2\n.subckt foo d g s\nM1 d g s NM ${ic} L=1u W=10u\n.model NM NMOS\n.ends foo\nX1 d g 0 foo\n.op\n.end`;
-    const bare = await simulate(source('IC 1'));
-    const assigned = await simulate(source('IC=1'));
+  it.each([['', 'IC 1'], ['0 ', 'IC 1 2 0']] as const)('supports bare IC inside an instantiated subcircuit with bulk %s', async (bulk, ic) => {
+    const source = (params: string) => `subcircuit IC\nVd d 0 1\nVg g 0 2\n.subckt foo d g s\nM1 d g s ${bulk}NM ${params} L=1u W=10u\n.model NM NMOS\n.ends foo\nX1 d g 0 foo\n.op\n.end`;
+    const bare = await simulate(source(ic));
+    const assigned = await simulate(source(ic.replace('IC ', 'IC=').replaceAll(' ', ',')));
     close(bare.dc!.current('Vd'), assigned.dc!.current('Vd'), 1e-12);
+  });
+
+  it('preserves a subcircuit model named IC', () => {
+    expect(() => parse(`scoped model IC\n.subckt foo d g s\nM1 d g s 0 IC\n.model IC NMOS\n.ends foo\nX1 d g 0 foo\n.end`).compile()).not.toThrow();
   });
   it('matches assigned IC and identical native OP and DC decks', async () => {
     const errors: number[] = [];

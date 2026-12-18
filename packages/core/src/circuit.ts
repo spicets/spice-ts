@@ -75,7 +75,7 @@ import { bindParameterRandom, parameterRandom } from './parser/statistical-funct
 import { parseNumber, tokenizeLine, tokenizeNetlist } from './parser/tokenizer.js';
 // Reuse the native INPevaluate reader for controlled-source gains; it ignores
 // digits after the scale suffix rather than treating them as embedded RKM.
-import { parseMOSInstanceParams } from './parser/mos-instance-parser.js';
+import { isBareMOSIC, parseMOSInstanceParams } from './parser/mos-instance-parser.js';
 import { formatNumber } from './netlist-number.js';
 import { evaluateSubcircuitParams } from './subcircuit-params.js';
 import { behavioralCardAsBSource, formatNumber as formatNumparamNumber, selectSubcircuitConditionals, substituteExpressions, toParseError } from './parser/preprocessor.js';
@@ -4140,7 +4140,8 @@ export class Circuit {
             soiNode = mapNode(tokens[5]);
             modelName = tokens[6];
             instanceParamStart = 7;
-          } else if (tokens[5] && !tokens[5].includes('=')) {
+          } else if (tokens[5] && !tokens[5].includes('=') &&
+                     !isBareMOSIC(tokens, 5, name => this._models.has(scopeModel(name).toUpperCase()))) {
             bulkNode = mapNode(tokens[4]);
             modelName = tokens[5];
             instanceParamStart = 6;

@@ -12,6 +12,13 @@ function parseMOSNumber(value: string): number {
   return (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
 }
 
+export function isBareMOSIC(tokens: string[], index: number, hasModel: (name: string) => boolean): boolean {
+  if (tokens[index]?.toUpperCase() !== 'IC') return false;
+  if (tokens[index - 1] && hasModel(tokens[index - 1])) return true;
+  if (hasModel(tokens[index]) || (tokens[index + 1] && hasModel(tokens[index + 1]))) return false;
+  return /^[+-]?(?:\d|\.\d)/.test(tokens[index + 1] ?? '');
+}
+
 // MOS instance values use ngspice INPevaluate, which consumes the scale
 // suffix but ignores any remaining token text rather than interpreting RKM.
 export function parseMOSInstanceParams(tokens: string[], start: number): Record<string, number> {
