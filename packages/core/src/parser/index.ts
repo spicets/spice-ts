@@ -144,6 +144,14 @@ function parseNetlist(
   const controlStartLine = controlBlocks[0]?.startLine;
   const lines = tokenizeNetlist(extracted.netlist, { firstLineIsTitle })
     .map(line => ({ ...withGndAsGround(line), originalRaw: line.raw }));
+  const resistorModelNames = new Set<string>();
+  let modelDepth = 0;
+  for (const { tokens } of lines) {
+    const directive = tokens[0]?.toUpperCase();
+    if (directive === '.SUBCKT') modelDepth++;
+    else if (directive === '.ENDS') modelDepth--;
+    else if (modelDepth === 0 && directive === '.MODEL' && tokens[1]) resistorModelNames.add(tokens[1].toUpperCase());
+  }
   const reservedNames = new Set(lines.map(line => line.tokens[0]?.toUpperCase()).filter(name => name !== undefined));
   const couplingExpansion = { pairs: 0 };
   const circuit = new Circuit();
@@ -272,7 +280,7 @@ function parseNetlist(
         if (first === '.STEP') hasStepAnalysis = true;
         parseDotCommand(circuit, tokens, lineNumber, raw);
       } else {
-        parseDevice(circuit, tokens, lineNumber, raw, originalRaw, reservedNames, couplingExpansion, guard);
+        parseDevice(circuit, tokens, lineNumber, raw, originalRaw, reservedNames, couplingExpansion, resistorModelNames, guard);
       }
     } catch (e) {
       if (e instanceof ParseError || e instanceof ProtocolExecutionError) throw e;
@@ -1269,14 +1277,14 @@ function parseNodeInitialState(
   }
 }
 
-function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw: string, originalRaw: string, reservedNames: Set<string>, couplingExpansion: { pairs: number }, guard?: ProtocolExecutionGuard): void {
+function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw: string, originalRaw: string, reservedNames: Set<string>, couplingExpansion: { pairs: number }, resistorModelNames: ReadonlySet<string>, guard?: ProtocolExecutionGuard): void {
   const name = tokens[0];
   const type = name[0].toUpperCase();
 
   switch (type) {
     case 'R': {
       const parsed = parseResistorElement(tokens, lineNumber, tokens.join(' '),
-        warning => circuit.addParseWarning(warning.message, warning));
+        warning => circuit.addParseWarning(warning.message, warning), name => resistorModelNames.has(name.toUpperCase()));
       if (!parsed) break;
       circuit.addResistor(name, tokens[1], tokens[2], parsed.value, parsed.params, parsed.modelName);
       break;

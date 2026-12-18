@@ -3966,7 +3966,7 @@ export class Circuit {
         case 'R': {
           const evaluatedTokens = tokens.map(t => evalToken(t));
           const parsed = parseResistorElement(evaluatedTokens, lineNumber, raw,
-            warning => this.addParseWarning(warning.message, warning));
+            warning => this.addParseWarning(warning.message, warning), name => this._models.has(scopeModel(name).toUpperCase()));
           if (!parsed) break;
           result.push({
             type: 'R', name: devName,
