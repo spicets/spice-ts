@@ -84,9 +84,13 @@ describe('BJT repeated scalar precedence (#2927)', () => {
   });
 
   it.each(['AREA', 'M', 'TEMP', 'DTEMP'])('does not hide invalid earlier %s', key => {
-    for (const invalid of ['1e999', 'NaN', '1e3k']) {
+    for (const invalid of ['1e999', 'NaN', 'not-a-number']) {
       expect(() => parse(deck('NPN', 0.6, `${key}=${invalid} ${key}=2`))).toThrow();
     }
+  });
+
+  it.each(['AREA', 'M'])('preserves %s exponent-suffix numeric semantics', key => {
+    expect(parseBJTInstance(`Q1 c b 0 QM ${key}=1e3k ${key}=2`.split(' '), 4).params).toMatchObject({ [key]: 2 });
   });
 
   it('preserves unknown keys and IC/OFF duplicate handling', () => {

@@ -101,12 +101,14 @@ export function parseBJTInstance(
   const params: BJTInstanceParams = {};
   const last = positional[positional.length - 1];
   const beforeLast = positional[positional.length - 2];
+  let hasPositionalArea = false;
   if (
     positional.length >= 5
     && STRICT_NUMBER.test(last)
     && !STRICT_NUMBER.test(beforeLast)
   ) {
     params.AREA = areaMultiplierNumber(last);
+    hasPositionalArea = true;
     positional.pop();
   }
   // c b e model | c b e s model | c b e s t model
@@ -169,18 +171,26 @@ export function parseBJTInstance(
       fail(`Unsupported BJT instance parameter: '${token}' in '${line}'`);
     }
     const name = key as keyof BJTInstanceParams;
-    if (params[name] !== undefined) {
+    if ((name === 'AREAB' || name === 'AREAC') && params[name] !== undefined) {
       fail(`Duplicate BJT instance parameter: '${key}' in '${line}'`);
     }
     const numeric = instanceNumber(value!);
     if (!(name === 'AREA' || name === 'M' ? KEYWORD_SCALE_NUMBER : STRICT_NUMBER).test(numeric)) {
       fail(`Invalid BJT instance parameter value: '${token}' in '${line}'`);
     }
+    let parsed: number;
     try {
-      params[name] = name === 'AREA' || name === 'M' ? areaMultiplierNumber(numeric) : parseNumber(numeric);
+      parsed = name === 'AREA' || name === 'M' ? areaMultiplierNumber(numeric) : parseNumber(numeric);
     } catch {
-      fail(`Invalid BJT instance parameter value: '${token}' in '${line}'`);
+      return fail(`Invalid BJT instance parameter value: '${token}' in '${line}'`);
     }
+    if (name === 'TEMP' || name === 'DTEMP') {
+      if (!Number.isFinite(parsed)) fail(`BJT ${name} must be finite: '${line}'`);
+      if (name === 'TEMP' && parsed <= -273.15) fail(`BJT TEMP must be above absolute zero: '${line}'`);
+    } else if (!(parsed > 0 && Number.isFinite(parsed))) {
+      fail(`BJT ${name} must be a finite number greater than zero: '${line}'`);
+    }
+    if (name !== 'AREA' || !hasPositionalArea) params[name] = parsed;
   }
   for (const name of INSTANCE_KEYWORDS) {
     const value = params[name];
