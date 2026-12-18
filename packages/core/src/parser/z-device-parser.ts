@@ -23,7 +23,25 @@ export function parseZInstance(
   if (tokens.length < 5) {
     throw new ParseError('Z-card requires drain, gate, source, and model', lineNumber, context);
   }
-  const params = parseMOSInstanceParams(tokens, 5);
+  const normalized = tokens.slice(0, 5);
+  for (let index = 5; index < tokens.length; index++) {
+    if (tokens[index].toUpperCase() !== 'AREA') {
+      normalized.push(tokens[index]);
+      continue;
+    }
+    const value = tokens[++index];
+    if (value === undefined || value.includes('=')) {
+      throw new ParseError(`Missing AREA value on '${tokens[0]}'`, lineNumber, context);
+    }
+    const assignment = `AREA=${value}`;
+    try {
+      parseMOSInstanceParams([tokens[0], '', '', '', '', assignment], 5);
+    } catch {
+      throw new ParseError(`Invalid AREA value '${value}' on '${tokens[0]}'`, lineNumber, context);
+    }
+    normalized.push(assignment);
+  }
+  const params = parseMOSInstanceParams(normalized, 5);
   for (const name of Object.keys(params)) {
     if (!Z_INSTANCE_PARAMETERS.has(name)) {
       throw new ParseError(`Unsupported Z-card instance parameter: '${name}'`, lineNumber, context);
