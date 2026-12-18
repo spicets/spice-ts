@@ -1430,7 +1430,8 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
       let instanceParamStart: number;
       let bulkNode: string | undefined;
       let caseNode: string | undefined;
-      if (tokens[6] && !tokens[6].includes('=') && !['THERMAL', 'OFF'].includes(tokens[6].toUpperCase())) {
+      if (tokens[5] && !tokens[5].includes('=') &&
+          tokens[6] && !tokens[6].includes('=') && !['THERMAL', 'OFF'].includes(tokens[6].toUpperCase())) {
         bulkNode = tokens[4];
         caseNode = tokens[5];
         modelName = tokens[6];

@@ -4,13 +4,22 @@ import { accumulateDigits, parseNumber } from './tokenizer.js';
 // suffix but ignores any remaining token text rather than interpreting RKM.
 export function parseMOSInstanceParams(tokens: string[], start: number): Record<string, number> {
   const params: Record<string, number> = {};
-  for (const token of tokens.slice(start)) {
+  for (let index = start; index < tokens.length; index++) {
+    const token = tokens[index];
     const eq = token.indexOf('=');
-    if (eq <= 0) continue;
-    const value = token.slice(eq + 1);
+    // Z devices share numeric parsing but keep their existing token handling.
+    if (eq < 0 && start === 5 && tokens[0][0].toUpperCase() === 'Z') continue;
+    const bare = eq < 0 && /^(?:W|L|M)$/i.test(token);
+    if (eq < 0 && /^(?:OFF|THERMAL)$/i.test(token)) continue;
+    if (eq <= 0 && !bare) throw new Error(`Invalid MOS instance parameter '${token}' on '${tokens[0]}'`);
+    const key = (bare ? token : token.slice(0, eq)).toUpperCase();
+    const value = bare ? tokens[++index] : token.slice(eq + 1);
+    if (value === undefined || value.includes('=')) {
+      throw new Error(`Missing value for MOS instance parameter '${key}' on '${tokens[0]}'`);
+    }
     const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[ed]([+-]?\d*))?(meg|mil|[tgkmunpfa])?/i.exec(value);
     if (!match || (!match[2] && !match[3])) {
-      params[token.slice(0, eq).toUpperCase()] = parseNumber(value);
+      params[key] = parseNumber(value);
       continue;
     }
     const [, sign, integer, fraction = '', exponent, scale] = match;
@@ -19,7 +28,11 @@ export function parseMOSInstanceParams(tokens: string[], start: number): Record<
     const suffix = scale?.toLowerCase();
     if (suffix === 'mil') mantissa *= 25.4;
     const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
-    params[token.slice(0, eq).toUpperCase()] = (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+    params[key] = (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+    // Preserve the existing treatment of MOS IC vectors split at commas.
+    if (key === 'IC') {
+      for (let count = 0; count < 2 && /^[+-]?(?:\d|\.\d)/.test(tokens[index + 1] ?? ''); count++) index++;
+    }
   }
   return params;
 }
