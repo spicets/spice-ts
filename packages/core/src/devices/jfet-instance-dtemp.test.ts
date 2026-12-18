@@ -62,9 +62,13 @@ describe('JFET instance DTEMP (#1859)', () => {
     });
   }
 
-  it.each(['dtemp=oops', 'dtemp=10 dtemp=20', 'dtemp=1e999'])(
+  it.each(['dtemp=oops', 'dtemp=1e999'])(
     'rejects invalid %s structurally', instance => {
       expect(() => parse(deck('NJF', 40, instance))).toThrow(ParseError);
     },
   );
+  it('uses the last DTEMP assignment', async () => {
+    expect((await simulate(deck('NJF', 40, 'dtemp=10 dtemp=20'))).dc!.current('Vd'))
+      .toBe((await simulate(deck('NJF', 40, 'dtemp=20'))).dc!.current('Vd'));
+  });
 });

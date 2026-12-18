@@ -61,6 +61,7 @@ export function parseJFETInstance(tokens: string[], lineNumber: number): ParsedJ
     throw new ParseError(`JFET card needs drain, gate, source and model: '${line}'`, lineNumber, line);
   }
   const params: JFETInstanceParams = {};
+  let positionalArea: number | undefined;
   for (let index = 5; index < tokens.length; index++) {
     const token = tokens[index];
     if (token.toUpperCase() === 'OFF') {
@@ -85,13 +86,14 @@ export function parseJFETInstance(tokens: string[], lineNumber: number): ParsedJ
     const positional = index === 5 && !token.includes('=');
     if (!match && !positional) unsupported();
     const key = (match ? match[1].toUpperCase() : 'AREA') as 'TEMP' | 'DTEMP' | 'AREA' | 'M';
-    if (params[key] !== undefined) unsupported();
     const valueToken = match ? (match[2] ?? tokens[++index]) : token;
     if (valueToken === undefined) unsupported();
     const value = parseJFETNumber(valueToken);
     if (!Number.isFinite(value) || ((key === 'AREA' || key === 'M') && value <= 0)) unsupported();
+    if (positional && !match) positionalArea = value;
     params[key] = value;
   }
+  if (positionalArea !== undefined) params.AREA = positionalArea;
   return {
     drain: tokens[1],
     gate: tokens[2],
