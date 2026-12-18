@@ -31,6 +31,13 @@ describe('MOS bare IC', () => {
     expect(() => circuit.compile()).not.toThrow();
   });
 
+  it('preserves a numeric-prefixed VDMOS model when both neighboring names are models', async () => {
+    const source = `VDMOS collision\nVd d 0 1\nVg g 0 2\nM1 d g 0 NM IC 2N7000\n.model NM NMOS\n.model IC NMOS\n.model 2N7000 VDMOS\n.op\n.end`;
+    expect(parse(source).toNetlist()).toMatch(/M1 d g 0 NM IC 2N7000/i);
+    const result = await simulate(source);
+    close(result.dc!.current('Vd'), -2.07117e-10, 1e-5);
+  });
+
   it('reports a missing first-position IC value without hiding a model named IC', () => {
     expect(() => parse(`missing IC\nM1 d g 0 0 NM IC\n.model NM NMOS\n.end`)).toThrow(expect.objectContaining({
       code: 'PARSE_ERROR', line: 2, context: expect.stringContaining('M1'), message: expect.stringContaining('M1'),
