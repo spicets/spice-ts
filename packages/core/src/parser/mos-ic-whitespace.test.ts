@@ -38,6 +38,13 @@ describe('MOS bare IC', () => {
     expect(() => parse(`model IC\nM1 d g 0 0 IC\n.model IC NMOS\n.end`).compile()).not.toThrow();
   });
 
+  it.each(['top-level', 'subcircuit'] as const)('reports missing IC even when IC is a model in %s', scope => {
+    const mos = 'M1 d g 0 0 NM IC';
+    const models = '.model NM NMOS\n.model IC NMOS';
+    const body = scope === 'top-level' ? `${mos}\n${models}` : `.subckt foo d g\n${mos}\n${models}\n.ends foo\nX1 d g foo`;
+    expect(() => parse(`missing IC collision\n${body}\n.end`).compile()).toThrow(/Missing value for MOS instance parameter 'IC'/);
+  });
+
   it.each([['', 'IC 1'], ['0 ', 'IC 1 2 0']] as const)('supports bare IC inside an instantiated subcircuit with bulk %s', async (bulk, ic) => {
     const source = (params: string) => `subcircuit IC\nVd d 0 1\nVg g 0 2\n.subckt foo d g s\nM1 d g s ${bulk}NM ${params} L=1u W=10u\n.model NM NMOS\n.ends foo\nX1 d g 0 foo\n.op\n.end`;
     const bare = await simulate(source(ic));
