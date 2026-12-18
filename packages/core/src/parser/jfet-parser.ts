@@ -45,7 +45,7 @@ export function jfetInstanceDescriptorParams(params: JFETInstanceParams): Record
 
 /**
  * Parse `Jname d g s model [area] [AREA=val] [M=val] [OFF] [IC=vds,vgs] [TEMP=val] [DTEMP=val]`.
- * AREA, M, TEMP and DTEMP also accept whitespace in place of `=`.
+ * AREA, M, TEMP, DTEMP and the two-value IC also accept whitespace in place of `=`.
  *
  * `TEMP` overrides circuit temperature for ngspice-47 JFET/JFET2 laws.
  * Otherwise `DTEMP` adds to circuit temperature. Unknown keywords are rejected.
@@ -68,11 +68,13 @@ export function parseJFETInstance(tokens: string[], lineNumber: number): ParsedJ
       params.OFF = true;
       continue;
     }
-    if (/^IC=/i.test(token)) {
-      if (params.ICVDS !== undefined || index + 1 >= tokens.length) unsupported();
+    if (/^IC(?:=|$)/i.test(token)) {
+      if (params.ICVDS !== undefined) unsupported();
       // The shared tokenizer separates commas, so consume the second value
       // here; any third value is rejected as an unknown token below.
-      const vds = parseJFETNumber(token.slice(3));
+      const first = token.length === 2 ? tokens[++index] : token.slice(3);
+      if (first === undefined || index + 1 >= tokens.length) unsupported();
+      const vds = parseJFETNumber(first);
       const vgs = parseJFETNumber(tokens[++index]);
       if (!Number.isFinite(vds) || !Number.isFinite(vgs)) unsupported();
       params.ICVDS = vds;
