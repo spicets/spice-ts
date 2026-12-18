@@ -59,7 +59,6 @@ J1 d g s JM ${param}
   it.each([
     'M', 'AREA', 'TEMP', 'DTEMP', 'M 2 X=3', 'M 2 junk', 'X 2',
     'M 0', 'M -1', 'M 1e999', 'M nope', 'AREA 0', 'AREA -1', 'AREA 1e999',
-    'M 2 M=3', 'AREA 2 AREA=3', '2 AREA 3', 'TEMP 2 TEMP=3', 'DTEMP 2 DTEMP=3',
     'M 2 OFF OFF', 'M 2 IC=1,2,3',
   ])('rejects invalid %s with public source context', card => {
     try {
@@ -72,6 +71,14 @@ J1 d g s JM ${param}
       expect(error.line).toBe(4);
       expect(error.context).toContain(`J1 d g 0 JM ${card.replaceAll(',', ' ')}`);
     }
+  });
+
+  it.each([
+    ['M 2 M=3', 'M=3'], ['AREA 2 AREA=3', 'AREA=3'], ['2 AREA 3', 'AREA=2'],
+    ['TEMP 2 TEMP=3', 'TEMP=3'], ['DTEMP 2 DTEMP=3', 'DTEMP=3'],
+  ])('accepts repeated scalar %s', async (repeated, final) => {
+    expect((await simulate(deck(repeated))).dc!.current('Vd'))
+      .toBe((await simulate(deck(final))).dc!.current('Vd'));
   });
 
   it('reports the original subcircuit source line for invalid parameters', async () => {

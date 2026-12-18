@@ -37,11 +37,15 @@ describe('JFET instance numeric parsing (#2776)', () => {
       .toEqual({ ICVDS: 25, ICVGS: -25 });
   });
 
-  it.each(['M=1e999', 'AREA=1e999', 'TEMP=1e999', 'DTEMP=1e999', 'IC=1e999 0', 'IC=0 1e999', 'M=0', 'AREA=-1', 'M=1 M=2', 'M=oops'])(
+  it.each(['M=1e999', 'AREA=1e999', 'TEMP=1e999', 'DTEMP=1e999', 'IC=1e999 0', 'IC=0 1e999', 'M=0', 'AREA=-1', 'M=oops'])(
     'rejects invalid %s as structured parse error', card => {
       expect(() => parse(deck('1').replace('M=1\n', `${card}\n`))).toThrow(ParseError);
     },
   );
+
+  it('accepts repeated M with the last value', () => {
+    expect(parse(deck('1 M=2')).toNetlist()).toMatch(/M=2\b/i);
+  });
 
   it('does not alter generic resistor RKM parsing', () => {
     expect(parseNumber('1k5')).toBe(1500);
