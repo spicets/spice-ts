@@ -53,6 +53,11 @@ describe('MOS bare IC', () => {
     }
   });
 
+  it.each([2, 3, 4, 5, 6, 8, 9, 49, 260])('reports missing IC when model IC is four-terminal level %i', level => {
+    expect(() => parse(`missing IC\nM1 d g 0 0 NM IC\n.model NM NMOS\n.model IC NMOS LEVEL=${level}\n.end`).compile())
+      .toThrow(/Missing value for MOS instance parameter 'IC'/);
+  });
+
   it.each([['', 'IC 1'], ['0 ', 'IC 1 2 0']] as const)('supports bare IC inside an instantiated subcircuit with bulk %s', async (bulk, ic) => {
     const source = (params: string) => `subcircuit IC\nVd d 0 1\nVg g 0 2\n.subckt foo d g s\nM1 d g s ${bulk}NM ${params} L=1u W=10u\n.model NM NMOS\n.ends foo\nX1 d g 0 foo\n.op\n.end`;
     const bare = await simulate(source(ic));

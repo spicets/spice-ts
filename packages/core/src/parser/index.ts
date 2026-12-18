@@ -156,7 +156,7 @@ function parseNetlist(
       if (tokens[1].toUpperCase() === 'IC' && ['NMOS', 'PMOS'].includes(tokens[2]?.toUpperCase())) {
         try {
           const model = parseModelCard(tokens, 0);
-          if ((model.params.LEVEL ?? 1) === 1) fourTerminalMosModels.add('IC');
+          if ([1, 2, 3, 4, 5, 6, 8, 9, 49, 260].includes(model.params.LEVEL ?? 1)) fourTerminalMosModels.add('IC');
         } catch { /* Model diagnostics are produced when the card is parsed. */ }
       }
     }
