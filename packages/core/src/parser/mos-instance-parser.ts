@@ -29,6 +29,10 @@ export function parseMOSInstanceParams(tokens: string[], start: number): Record<
     if (suffix === 'mil') mantissa *= 25.4;
     const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
     params[key] = (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+    // Preserve the existing treatment of MOS IC vectors split at commas.
+    if (key === 'IC') {
+      for (let count = 0; count < 2 && /^[+-]?(?:\d|\.\d)/.test(tokens[index + 1] ?? ''); count++) index++;
+    }
   }
   return params;
 }

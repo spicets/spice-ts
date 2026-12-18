@@ -51,6 +51,11 @@ describe('MOS mixed instance geometry (#2906)', () => {
     expect(mixed).toBe(canonical);
   });
 
+  it('retains existing OP parsing of MOS IC vectors', async () => {
+    const result = await simulate(deck(cases[0], 'w=20u l 2u m 3 IC=0,5'));
+    expect(result.dc!.current('Vd')).toBeCloseTo(cases[0].reference, 12);
+  });
+
   it('does not silently accept the unanchored all-bare form', () => {
     expect(() => parse(deck(cases[0], 'w 20u l 2u m 3'))).toThrow();
   });
