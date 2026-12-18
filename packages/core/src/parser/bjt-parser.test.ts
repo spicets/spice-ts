@@ -113,6 +113,18 @@ describe('BJT Q-card parser', () => {
       .toEqual({ collector: 'c', base: 'b', emitter: 'e', modelName: '2N3904' });
   });
 
+  it.each(['AREAB', 'AREAC'])('preserves unknown-key diagnostics after invalid %s', key => {
+    const prefix = `Q1 c b e QMOD ${key}=0`;
+    expect(() => parseBJTInstance(`${prefix} FOO=1`.split(' '), 1))
+      .toThrow("Unsupported BJT instance parameter: 'FOO=1'");
+  });
+
+  it.each(['AREAB', 'AREAC'])('preserves duplicate diagnostics after invalid %s', key => {
+    const prefix = `Q1 c b e QMOD ${key}=0`;
+    expect(() => parseBJTInstance(`${prefix} ${key}=2`.split(' '), 1))
+      .toThrow(`Duplicate BJT instance parameter: '${key}'`);
+  });
+
   it.each([
     ['Q1 c b e QMOD DTEMP=1e999', 'BJT DTEMP must be finite'],
     ['Q1 c b e QMOD TEMP=1e999', 'BJT TEMP must be finite'],
