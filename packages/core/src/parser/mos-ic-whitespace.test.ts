@@ -35,7 +35,7 @@ describe('MOS bare IC', () => {
     const source = `VDMOS collision\nVd d 0 1\nVg g 0 2\nM1 d g 0 NM IC 2N7000\n.model NM NMOS\n.model IC NMOS\n.model 2N7000 VDMOS\n.op\n.end`;
     expect(parse(source).toNetlist()).toMatch(/M1 d g 0 NM IC 2N7000/i);
     const result = await simulate(source);
-    close(result.dc!.current('Vd'), -2.07117e-10, 1e-5);
+    expect(Math.abs(result.dc!.current('Vd') - (-2.07117e-10))).toBeLessThan(1e-15);
   });
 
   it('reports a missing first-position IC value without hiding a model named IC', () => {
