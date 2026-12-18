@@ -59,6 +59,15 @@ describe('BJT whitespace IC vectors', () => {
     await expect(simulate(text)).rejects.toMatchObject({ code: 'PARSE_ERROR' });
   });
 
+  it('accepts commas inside subcircuit IC expressions', async () => {
+    const text = (ic: string) => `BJT subcircuit\n.subckt cell c b\nQ1 c b 0 QMOD AREA=1 ${ic}\n.ends\nX1 c b cell\nV1 c 0 1\nV2 b 0 0.1\n.model QMOD NPN(IS=1e-14)\n.tran 1n 2n uic\n.end`;
+    const whitespace = (await simulate(text('IC {max(0.1,0.2)},0.1'))).transient!;
+    const assigned = (await simulate(text('IC={max(0.1,0.2)},0.1'))).transient!;
+    expect(whitespace.time.length).toBeGreaterThan(1);
+    expect(Array.from(whitespace.voltage('c'))).toEqual(Array.from(assigned.voltage('c')));
+    expect(Array.from(whitespace.voltage('b'))).toEqual(Array.from(assigned.voltage('b')));
+  });
+
   it('reports invalid whitespace IC numbers in subcircuits with source context', async () => {
     const card = 'Q1 c b 0 QMOD AREA=1 IC 1e3k,0.1';
     const text = `BJT subcircuit\n.subckt cell c b\n${card}\n.ends\nX1 c b cell\nV1 c 0 1\nV2 b 0 0.1\n.model QMOD NPN(IS=1e-14)\n.tran 1n 2n uic\n.end`;
