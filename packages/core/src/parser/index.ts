@@ -1438,13 +1438,14 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
       let instanceParamStart: number;
       let bulkNode: string | undefined;
       let caseNode: string | undefined;
+      const bareIC = (index: number) => tokens[index]?.toUpperCase() === 'IC' && /^[+-]?(?:\d|\.\d)/.test(tokens[index + 1] ?? '');
       if (tokens[5] && !tokens[5].includes('=') &&
-          tokens[6] && !tokens[6].includes('=') && !['THERMAL', 'OFF'].includes(tokens[6].toUpperCase())) {
+          !bareIC(5) && tokens[6] && !tokens[6].includes('=') && !bareIC(6) && !['THERMAL', 'OFF'].includes(tokens[6].toUpperCase())) {
         bulkNode = tokens[4];
         caseNode = tokens[5];
         modelName = tokens[6];
         instanceParamStart = 7;
-      } else if (tokens[5] && !tokens[5].includes('=') && tokens[5].toUpperCase() !== 'THERMAL') {
+      } else if (tokens[5] && !tokens[5].includes('=') && !bareIC(5) && tokens[5].toUpperCase() !== 'THERMAL') {
         bulkNode = tokens[4];
         modelName = tokens[5];       // 4-terminal form: D G S B model
         instanceParamStart = 6;

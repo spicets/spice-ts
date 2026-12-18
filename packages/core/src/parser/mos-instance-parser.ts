@@ -1,5 +1,17 @@
 import { accumulateDigits, parseNumber } from './tokenizer.js';
 
+function parseMOSNumber(value: string): number {
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[ed]([+-]?\d*))?(meg|mil|[tgkmunpfa])?/i.exec(value);
+  if (!match || (!match[2] && !match[3])) return parseNumber(value);
+  const [, sign, integer, fraction = '', exponent, scale] = match;
+  let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
+  const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
+  const suffix = scale?.toLowerCase();
+  if (suffix === 'mil') mantissa *= 25.4;
+  const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
+  return (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+}
+
 // MOS instance values use ngspice INPevaluate, which consumes the scale
 // suffix but ignores any remaining token text rather than interpreting RKM.
 export function parseMOSInstanceParams(tokens: string[], start: number): Record<string, number> {
@@ -9,7 +21,7 @@ export function parseMOSInstanceParams(tokens: string[], start: number): Record<
     const eq = token.indexOf('=');
     // Z devices share numeric parsing but keep their existing token handling.
     if (eq < 0 && start === 5 && tokens[0][0].toUpperCase() === 'Z') continue;
-    const bare = eq < 0 && /^(?:W|L|M|TEMP|DTEMP|AD|AS|PD|PS|NRD|NRS)$/i.test(token);
+    const bare = eq < 0 && /^(?:W|L|M|TEMP|DTEMP|AD|AS|PD|PS|NRD|NRS|IC)$/i.test(token);
     if (eq < 0 && /^(?:OFF|THERMAL)$/i.test(token)) continue;
     if (eq <= 0 && !bare) throw new Error(`Invalid MOS instance parameter '${token}' on '${tokens[0]}'`);
     const key = (bare ? token : token.slice(0, eq)).toUpperCase();
@@ -17,21 +29,13 @@ export function parseMOSInstanceParams(tokens: string[], start: number): Record<
     if (value === undefined || value.includes('=')) {
       throw new Error(`Missing value for MOS instance parameter '${key}' on '${tokens[0]}'`);
     }
-    const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[ed]([+-]?\d*))?(meg|mil|[tgkmunpfa])?/i.exec(value);
-    if (!match || (!match[2] && !match[3])) {
-      params[key] = parseNumber(value);
-      continue;
-    }
-    const [, sign, integer, fraction = '', exponent, scale] = match;
-    let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
-    const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
-    const suffix = scale?.toLowerCase();
-    if (suffix === 'mil') mantissa *= 25.4;
-    const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
-    params[key] = (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+    params[key] = parseMOSNumber(value);
     // Preserve the existing treatment of MOS IC vectors split at commas.
     if (key === 'IC') {
-      for (let count = 0; count < 2 && /^[+-]?(?:\d|\.\d)/.test(tokens[index + 1] ?? ''); count++) index++;
+      if (!Number.isFinite(params[key])) throw new Error(`Invalid MOS IC value on '${tokens[0]}'`);
+      for (let count = 0; count < 2 && /^[+-]?(?:\d|\.\d)/.test(tokens[index + 1] ?? ''); count++) {
+        if (!Number.isFinite(parseMOSNumber(tokens[++index]))) throw new Error(`Invalid MOS IC value on '${tokens[0]}'`);
+      }
     }
   }
   return params;
