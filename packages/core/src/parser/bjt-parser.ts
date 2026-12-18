@@ -187,7 +187,7 @@ export function parseBJTInstance(
     if (name === 'TEMP' || name === 'DTEMP') {
       if (!Number.isFinite(parsed)) fail(`BJT ${name} must be finite: '${line}'`);
       if (name === 'TEMP' && parsed <= -273.15) fail(`BJT TEMP must be above absolute zero: '${line}'`);
-    } else if (!(parsed > 0 && Number.isFinite(parsed))) {
+    } else if ((name === 'AREA' || name === 'M') && !(parsed > 0 && Number.isFinite(parsed))) {
       fail(`BJT ${name} must be a finite number greater than zero: '${line}'`);
     }
     if (name !== 'AREA' || !hasPositionalArea) params[name] = parsed;
