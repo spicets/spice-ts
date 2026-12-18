@@ -9,7 +9,7 @@ export function parseMOSInstanceParams(tokens: string[], start: number): Record<
     const eq = token.indexOf('=');
     // Z devices share numeric parsing but keep their existing token handling.
     if (eq < 0 && start === 5 && tokens[0][0].toUpperCase() === 'Z') continue;
-    const bare = eq < 0 && /^(?:W|L|M|TEMP|DTEMP)$/i.test(token);
+    const bare = eq < 0 && /^(?:W|L|M|TEMP|DTEMP|AD|AS|PD|PS|NRD|NRS)$/i.test(token);
     if (eq < 0 && /^(?:OFF|THERMAL)$/i.test(token)) continue;
     if (eq <= 0 && !bare) throw new Error(`Invalid MOS instance parameter '${token}' on '${tokens[0]}'`);
     const key = (bare ? token : token.slice(0, eq)).toUpperCase();
