@@ -88,7 +88,7 @@ export function parseBJTInstance(
   lineNumber: number,
   raw?: string,
 ): ParsedBJTInstance {
-  const line = raw ?? tokens.join(' ');
+  const line = tokens.join(' ');
   const fail = (message: string): never => {
     throw new ParseError(message, lineNumber, line);
   };
@@ -134,7 +134,7 @@ export function parseBJTInstance(
       if (params.ICVBE !== undefined) fail(`Duplicate BJT instance parameter: 'IC' in '${line}'`);
       // Commas normally disappear during tokenization; retain empty-field errors.
       if (eqIdx < 0 && raw !== undefined && /(?:^|\s)IC\s+(?:,|[^\s,]+\s*,\s*,)/i.test(raw)) {
-        fail(`Invalid BJT instance IC: '${line}'`);
+        throw new ParseError(`Invalid BJT instance IC: '${raw}'`, lineNumber, raw);
       }
       const values = value!.split(',');
       // The netlist tokenizer splits commas; direct parser callers may not.
