@@ -68,7 +68,9 @@ describe('LTRA whitespace model parameters (#2887)', () => {
   });
 
   it.each(['R=1 R=2 L=1u C=1n LEN=1', 'R 1 R 2 L 1u C 1n LEN 1'])
-  ('keeps existing duplicate rejection for %s', async model => {
-    await expect(simulate(deck(model))).rejects.toMatchObject({ code: 'PARSE_ERROR', line: 5, message: expect.stringMatching(/Duplicate.*R/) });
+  ('uses the last assignment for %s', async model => {
+    const repeated = (await simulate(deck(model))).ac!;
+    const final = (await simulate(deck('R=2 L=1u C=1n LEN=1'))).ac!;
+    expect(repeated.voltage('out')).toEqual(final.voltage('out'));
   });
 });
