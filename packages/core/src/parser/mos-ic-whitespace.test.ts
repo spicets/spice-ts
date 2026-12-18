@@ -45,6 +45,14 @@ describe('MOS bare IC', () => {
     close(bare.dc!.current('Vd'), assigned.dc!.current('Vd'), 1e-12);
   });
 
+  it.each(['top-level', 'subcircuit'] as const)('uses model IC when the bulk node also names a model in %s', async scope => {
+    const mos = 'M1 d g 0 NM IC L=1u W=10u';
+    const models = '.model NM NMOS\n.model IC NMOS(LEVEL=1 VTO=0.7 KP=100u)';
+    const body = scope === 'top-level' ? `${mos}\n${models}` : `.subckt foo d g\n${mos}\n${models}\n.ends foo\nX1 d g foo`;
+    const result = await simulate(`model collision\nVd d 0 1\nVg g 0 2\n${body}\n.op\n.end`);
+    close(result.dc!.current('Vd'), -8.0000000100999974e-4, 1e-6);
+  });
+
   it('preserves a subcircuit model named IC', () => {
     expect(() => parse(`scoped model IC\n.subckt foo d g s\nM1 d g s 0 IC\n.model IC NMOS\n.ends foo\nX1 d g 0 foo\n.end`).compile()).not.toThrow();
   });
