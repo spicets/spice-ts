@@ -59,6 +59,9 @@ const isKeywordOrFlag = (token: string): boolean =>
  *
  *   Qname c b e [s [t]] model [area] [AREA=val] [AREAB=val] [AREAC=val] [M=val] [OFF]
  *
+ * After an assigned parameter, supported scalar keywords may also use a
+ * separate value token, for example `AREA=2 M 3`.
+ *
  * As in ngspice-47, a grounded substrate (`Qx c b e 0 MODEL`) is a node like
  * any other: the model is the last positional token (before an optional
  * positional area), never the substrate itself. A positional area is
@@ -109,14 +112,19 @@ export function parseBJTInstance(
   if (positional.length < 4 || positional.length > 6) unsupported();
 
   const trailing = tokens.slice(firstTrailing);
+  let hasAssigned = false;
   for (let index = 0; index < trailing.length; index++) {
     const token = trailing[index];
     const eqIdx = token.indexOf('=');
     const key = (eqIdx < 0 ? token : token.slice(0, eqIdx)).toUpperCase();
-    const value = eqIdx < 0 ? undefined : token.slice(eqIdx + 1);
+    let value = eqIdx < 0 ? undefined : token.slice(eqIdx + 1);
     if (key === 'OFF') {
       if (value !== undefined && value !== '0' && value !== '1') unsupported();
       continue;
+    }
+    if (eqIdx >= 0) hasAssigned = true;
+    if (value === undefined && hasAssigned && INSTANCE_KEYWORDS.includes(key as keyof BJTInstanceParams)) {
+      value = trailing[++index];
     }
     if (value === undefined) {
       fail(`Unsupported BJT instance token after the model: '${token}' in '${line}'`);
