@@ -17,7 +17,7 @@ import { invalidPassiveInstanceLine, parsePassiveElement } from './passive-parse
 import { diodeModelIndex, parseDiodeInstanceParams } from './diode-parser.js';
 import { parseBJTInstance } from './bjt-parser.js';
 import { parseJFETInstance } from './jfet-parser.js';
-import { parseMOSInstanceParams } from './mos-instance-parser.js';
+import { isBareMOSIC, parseMOSInstanceParams } from './mos-instance-parser.js';
 import { parsePoleZero } from './pole-zero-parser.js';
 import { parseSensitivity } from './sensitivity-parser.js';
 import {
@@ -144,13 +144,22 @@ function parseNetlist(
   const controlStartLine = controlBlocks[0]?.startLine;
   const lines = tokenizeNetlist(extracted.netlist, { firstLineIsTitle })
     .map(line => ({ ...withGndAsGround(line), originalRaw: line.raw }));
-  const resistorModelNames = new Set<string>();
+  const modelNames = new Set<string>();
+  const fourTerminalMosModels = new Set<string>();
   let modelDepth = 0;
   for (const { tokens } of lines) {
     const directive = tokens[0]?.toUpperCase();
     if (directive === '.SUBCKT') modelDepth++;
     else if (directive === '.ENDS') modelDepth--;
-    else if (modelDepth === 0 && directive === '.MODEL' && tokens[1]) resistorModelNames.add(tokens[1].toUpperCase());
+    else if (modelDepth === 0 && directive === '.MODEL' && tokens[1]) {
+      modelNames.add(tokens[1].toUpperCase());
+      if (tokens[1].toUpperCase() === 'IC' && ['NMOS', 'PMOS'].includes(tokens[2]?.toUpperCase())) {
+        try {
+          const model = parseModelCard(tokens, 0);
+          if ([1, 2, 3, 4, 5, 6, 8, 9, 49, 260].includes(model.params.LEVEL ?? 1)) fourTerminalMosModels.add('IC');
+        } catch { /* Model diagnostics are produced when the card is parsed. */ }
+      }
+    }
   }
   const reservedNames = new Set(lines.map(line => line.tokens[0]?.toUpperCase()).filter(name => name !== undefined));
   const couplingExpansion = { pairs: 0 };
@@ -280,7 +289,7 @@ function parseNetlist(
         if (first === '.STEP') hasStepAnalysis = true;
         parseDotCommand(circuit, tokens, lineNumber, raw);
       } else {
-        parseDevice(circuit, tokens, lineNumber, raw, originalRaw, reservedNames, couplingExpansion, resistorModelNames, guard);
+        parseDevice(circuit, tokens, lineNumber, raw, originalRaw, reservedNames, couplingExpansion, modelNames, fourTerminalMosModels, guard);
       }
     } catch (e) {
       if (e instanceof ParseError || e instanceof ProtocolExecutionError) throw e;
@@ -1277,14 +1286,14 @@ function parseNodeInitialState(
   }
 }
 
-function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw: string, originalRaw: string, reservedNames: Set<string>, couplingExpansion: { pairs: number }, resistorModelNames: ReadonlySet<string>, guard?: ProtocolExecutionGuard): void {
+function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw: string, originalRaw: string, reservedNames: Set<string>, couplingExpansion: { pairs: number }, modelNames: ReadonlySet<string>, fourTerminalMosModels: ReadonlySet<string>, guard?: ProtocolExecutionGuard): void {
   const name = tokens[0];
   const type = name[0].toUpperCase();
 
   switch (type) {
     case 'R': {
       const parsed = parseResistorElement(tokens, lineNumber, tokens.join(' '),
-        warning => circuit.addParseWarning(warning.message, warning), name => resistorModelNames.has(name.toUpperCase()));
+        warning => circuit.addParseWarning(warning.message, warning), name => modelNames.has(name.toUpperCase()));
       if (!parsed) break;
       circuit.addResistor(name, tokens[1], tokens[2], parsed.value, parsed.params, parsed.modelName);
       break;
@@ -1438,13 +1447,16 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
       let instanceParamStart: number;
       let bulkNode: string | undefined;
       let caseNode: string | undefined;
+      const bareIC = (index: number) => (index === 6 && tokens[index]?.toUpperCase() === 'IC' &&
+        (tokens[index + 1] === undefined || tokens[index + 1].includes('=')) && fourTerminalMosModels.has('IC') && modelNames.has(tokens[index - 1].toUpperCase())) ||
+        isBareMOSIC(tokens, index, name => modelNames.has(name.toUpperCase()));
       if (tokens[5] && !tokens[5].includes('=') &&
-          tokens[6] && !tokens[6].includes('=') && !['THERMAL', 'OFF'].includes(tokens[6].toUpperCase())) {
+          !bareIC(5) && tokens[6] && !tokens[6].includes('=') && !bareIC(6) && !['THERMAL', 'OFF'].includes(tokens[6].toUpperCase())) {
         bulkNode = tokens[4];
         caseNode = tokens[5];
         modelName = tokens[6];
         instanceParamStart = 7;
-      } else if (tokens[5] && !tokens[5].includes('=') && tokens[5].toUpperCase() !== 'THERMAL') {
+      } else if (tokens[5] && !tokens[5].includes('=') && !bareIC(5) && tokens[5].toUpperCase() !== 'THERMAL') {
         bulkNode = tokens[4];
         modelName = tokens[5];       // 4-terminal form: D G S B model
         instanceParamStart = 6;
