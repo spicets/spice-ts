@@ -86,6 +86,7 @@ const isKeywordOrFlag = (token: string): boolean =>
 export function parseBJTInstance(
   tokens: string[],
   lineNumber: number,
+  raw?: string,
 ): ParsedBJTInstance {
   const line = tokens.join(' ');
   const fail = (message: string): never => {
@@ -123,7 +124,7 @@ export function parseBJTInstance(
       continue;
     }
     if (eqIdx >= 0) hasAssigned = true;
-    if (value === undefined && hasAssigned && INSTANCE_KEYWORDS.includes(key as keyof BJTInstanceParams)) {
+    if (value === undefined && hasAssigned && (key === 'IC' || INSTANCE_KEYWORDS.includes(key as keyof BJTInstanceParams))) {
       value = trailing[++index];
     }
     if (value === undefined) {
@@ -131,17 +132,37 @@ export function parseBJTInstance(
     }
     if (key === 'IC') {
       if (params.ICVBE !== undefined) fail(`Duplicate BJT instance parameter: 'IC' in '${line}'`);
+      // Commas normally disappear during tokenization; retain empty-field errors.
+      if (eqIdx < 0 && raw !== undefined) {
+        let depth = 0;
+        let delimiters = '';
+        for (const char of raw) {
+          if (char === '{') depth++;
+          delimiters += depth > 0 ? 'x' : char;
+          if (char === '}') depth--;
+        }
+        if (/(?:^|\s)IC\s+(?:,|[^\s,]+\s*,\s*(?:,|[^\s,]+\s*,))/i.test(delimiters)) {
+          throw new ParseError(`Invalid BJT instance IC: '${raw}'`, lineNumber, raw);
+        }
+      }
       const values = value!.split(',');
       // The netlist tokenizer splits commas; direct parser callers may not.
       if (values.length === 1 && STRICT_NUMBER.test(instanceNumber(trailing[index + 1] ?? ''))) {
         values.push(trailing[++index]);
       }
       for (let i = 0; i < values.length; i++) values[i] = instanceNumber(values[i]);
-      if (values.length > 2 || values.some(v => !STRICT_NUMBER.test(v) || !Number.isFinite(parseNumber(v)))) {
+      if ((eqIdx < 0 && values.length !== 2) || values.length > 2 || values.some(v => !STRICT_NUMBER.test(v))) {
         fail(`Invalid BJT instance IC: '${line}'`);
       }
-      params.ICVBE = parseNumber(values[0]);
-      if (values.length === 2) params.ICVCE = parseNumber(values[1]);
+      let numbers: number[];
+      try {
+        numbers = values.map(v => parseNumber(v));
+      } catch {
+        throw new ParseError(`Invalid BJT instance IC: '${raw ?? line}'`, lineNumber, raw ?? line);
+      }
+      if (numbers.some(v => !Number.isFinite(v))) fail(`Invalid BJT instance IC: '${line}'`);
+      params.ICVBE = numbers[0];
+      if (numbers.length === 2) params.ICVCE = numbers[1];
       continue;
     }
     if (!INSTANCE_KEYWORDS.includes(key as keyof BJTInstanceParams)) {
