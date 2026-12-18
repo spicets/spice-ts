@@ -14,6 +14,7 @@ function parseMOSNumber(value: string): number {
 
 export function isBareMOSIC(tokens: string[], index: number, hasModel: (name: string) => boolean): boolean {
   if (tokens[index]?.toUpperCase() !== 'IC') return false;
+  if (hasModel(tokens[index]) && !/^[+-]?(?:\d|\.\d)/.test(tokens[index + 1] ?? '')) return false;
   if (tokens[index - 1] && hasModel(tokens[index - 1])) return true;
   if (hasModel(tokens[index]) || (tokens[index + 1] && hasModel(tokens[index + 1]))) return false;
   return /^[+-]?(?:\d|\.\d)/.test(tokens[index + 1] ?? '');

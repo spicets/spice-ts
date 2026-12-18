@@ -53,6 +53,12 @@ describe('MOS bare IC', () => {
     close(result.dc!.current('Vd'), -8.0000000100999974e-4, 1e-6);
   });
 
+  it('accepts a bare IC value even when IC is also a model name', async () => {
+    const source = deck('n', 1, 2, 'IC 1 L=1u W=10u').replace('.op', '.model IC NMOS\n.op');
+    const result = await simulate(source);
+    close(result.dc!.current('Vd'), -8.0000000100999974e-4, 1e-6);
+  });
+
   it('preserves a subcircuit model named IC', () => {
     expect(() => parse(`scoped model IC\n.subckt foo d g s\nM1 d g s 0 IC\n.model IC NMOS\n.ends foo\nX1 d g 0 foo\n.end`).compile()).not.toThrow();
   });
