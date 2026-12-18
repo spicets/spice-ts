@@ -361,13 +361,14 @@ function extractPwlOptions(
   let repeat: number | undefined;
   let repeatGiven = false;
   for (let index = waveformIdx + 1; index < tokens.length; index++) {
-    const assignment = tokens[index].match(/^(TD|R)=(.*)$/i);
+    const assignment = tokens[index].match(/^(TD|R)(?:=(.*))?$/i);
     if (!assignment) {
       rest.push(tokens[index]);
       continue;
     }
-    if (assignment[2] === '') throw new Error(`PWL parameter '${assignment[1].toLowerCase()}' requires a value`);
-    const value = parseSourceNumber(assignment[2]);
+    const rawValue = assignment[2] === undefined ? tokens[++index] : assignment[2];
+    if (!rawValue) throw new Error(`PWL parameter '${assignment[1].toLowerCase()}' requires a value`);
+    const value = parseSourceNumber(rawValue);
     if (assignment[1].toUpperCase() === 'TD') {
       delay = value;
     } else {
