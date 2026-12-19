@@ -100,8 +100,10 @@ export function extractRFPort(tokens: string[], startIdx: number): { tokens: str
     }
     const raw = assignment ? assignment[2] : tokens[++index];
     if (raw === undefined || raw === '') throw new Error(`RF port parameter '${key.toLowerCase()}' requires a value`);
-    if (values.has(key)) throw new Error(`Duplicate RF port parameter '${key.toLowerCase()}'`);
-    values.set(key, parseSourceNumber(raw));
+    const value = parseSourceNumber(raw);
+    if (!Number.isFinite(value)) throw new Error(`RF port parameter '${key.toLowerCase()}' must be finite`);
+    if (key === 'PORTNUM' && !Number.isInteger(value)) throw new Error(`RF port number must be an integer, got ${value}`);
+    values.set(key, value);
   }
   if (values.size === 0) return { tokens: rest };
 
@@ -109,7 +111,6 @@ export function extractRFPort(tokens: string[], startIdx: number): { tokens: str
   if (portNumber === undefined) {
     throw new Error(`RF port parameters (${[...values.keys()].map(key => key.toLowerCase()).join(', ')}) require portnum`);
   }
-  if (!Number.isInteger(portNumber)) throw new Error(`RF port number must be an integer, got ${portNumber}`);
   const z0 = values.get('Z0') ?? 50;
   const hasPower = values.has('PWR') || values.has('FREQ');
   if (hasPower && rest.slice(startIdx).some(token => TRANSIENT_WAVEFORMS.has(token.toUpperCase()))) {
