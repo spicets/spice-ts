@@ -68,6 +68,13 @@ describe('repeated LTRA numeric model parameters', () => {
   ('rejects invalid assignments even if overwritten: %s', model => {
     expect(() => parse(deck(`${model} L=1u C=100p LEN=1`))).toThrow(/Invalid value/);
   });
+  it.each(['2e+', '2e-', '2E+', '2E-', '2d+', '2d-', '2D+', '2D-'].flatMap(literal => [
+    `R=${literal}`, `R=${literal} R=4`, `R=4 R=${literal}`,
+  ]))('rejects malformed exponent signs in every assignment position: %s', assignments => {
+    expect(() => parseLtraModelCard(`.model lm LTRA ${assignments}`.split(' '), 1))
+      .toThrow(/Invalid value/);
+  });
+
   it('retains unknown parameter diagnostics and selector last-wins', () => {
     expect(() => parse(deck(`${base} MYSTERY=1`))).toThrow(/Unsupported LTRA model parameter/);
     expect(parseLtraModelCard('.model lm LTRA STEPLIMIT NOSTEPLIMIT LININTERP QUADINTERP'.split(' '), 1).params)
