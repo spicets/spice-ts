@@ -146,8 +146,8 @@ export function parseTransmissionLine(
       initialConditions = [parsed[0], parsed[1] ?? 0, parsed[2] ?? 0, parsed[3] ?? 0];
       continue;
     }
-    // ngspice-47 accepts repeated Z0/ZO assignments, with the last one winning.
-    if (!['Z0', 'TD', 'F', 'NL', 'REL', 'ABS'].includes(key) || (key !== 'Z0' && params.has(key))) {
+    // ngspice-47 applies each scalar assignment in order; the last value wins.
+    if (!['Z0', 'TD', 'F', 'NL', 'REL', 'ABS'].includes(key)) {
       throw new ParseError(
         'Unsupported lossless transmission line parameter; only Z0/ZO, TD, F, NL, IC, REL and ABS are supported',
         lineNumber,

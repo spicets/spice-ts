@@ -35,12 +35,9 @@ describe('lossless transmission-line parser', () => {
   });
 
   it.each([
-    ['duplicate tolerance', 'T1 in 0 out 0 Z0=50 TD=5n REL=1 REL=.5'],
-    ['duplicate absolute tolerance', 'T1 in 0 out 0 Z0=50 TD=5n ABS=1 ABS=2'],
     ['unknown parameters', 'T1 in 0 out 0 Z0=50 TD=5n FOO=1'],
     ['non-positive frequency', 'T1 in 0 out 0 Z0=50 F=0'],
     ['non-positive length', 'T1 in 0 out 0 Z0=50 NL=-1'],
-    ['duplicate frequency', 'T1 in 0 out 0 Z0=50 F=1g F=2g'],
     ['non-positive impedance', 'T1 in 0 out 0 Z0=0 TD=5n'],
   ])('rejects unsupported %s explicitly', (_label, card) => {
     expect(() => parse(`${card}\n.tran 50p 20n`)).toThrow(/unsupported lossless transmission line|positive Z0 and TD/i);
