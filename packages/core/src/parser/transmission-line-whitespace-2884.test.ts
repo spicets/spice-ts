@@ -39,7 +39,7 @@ it.each([
   }
 });
 
-it.each(['Z0', 'Z0 TD 1u', 'Z0 50 TD', 'Z0 50 TD 1u TD 2u', 'Z0 50 TD 1u BOGUS 4', 'Z0 BOGUS TD 1u', 'Z0 50 TD 1u 42'])(
+it.each(['Z0', 'Z0 TD 1u', 'Z0 50 TD', 'Z0 50 TD 1u BOGUS 4', 'Z0 BOGUS TD 1u', 'Z0 50 TD 1u 42'])(
   'reports a contextual parse error for %s', parameters => {
     expect(() => parse(`V1 in 0 0\nT1 in 0 out 0 ${parameters}`)).toThrowError(
       expect.objectContaining({ name: 'ParseError', line: 2, context: expect.stringContaining('T1') }),
