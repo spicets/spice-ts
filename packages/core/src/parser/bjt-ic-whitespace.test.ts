@@ -45,7 +45,7 @@ describe('BJT whitespace IC vectors', () => {
     expect(Math.abs(firstValues[0] - firstValues[1])).toBeGreaterThan(0.01);
   });
 
-  it.each(['IC', 'IC ,0.1', 'IC 0.2,', 'IC ,0.2,0.1', 'IC 0.2,,0.1', 'IC 0.2,0.1,', 'IC 0.2,0.1,,', 'IC 0.2,0.1,3', 'IC 0.2,0.1 junk', 'IC 0.2,0.1 IC=0,0'])('rejects malformed %s with source context', ic => {
+  it.each(['IC', 'IC ,0.1', 'IC 0.2,', 'IC ,0.2,0.1', 'IC 0.2,,0.1', 'IC 0.2,0.1,', 'IC 0.2,0.1,,', 'IC 0.2,0.1,3', 'IC 0.2,0.1 junk'])('rejects malformed %s with source context', ic => {
     const text = deck('NPN', ic);
     let error: unknown;
     try { parse(text); } catch (caught) { error = caught; }

@@ -93,9 +93,8 @@ describe('BJT repeated scalar precedence (#2927)', () => {
     expect(parseBJTInstance(`Q1 c b 0 QM ${key}=1e3k ${key}=2`.split(' '), 4).params).toMatchObject({ [key]: 2 });
   });
 
-  it('preserves unknown keys and IC/OFF duplicate handling', () => {
+  it('preserves unknown keys and OFF duplicate handling', () => {
     expect(() => parse(deck('NPN', 0.6, 'AREA=2 FOO=3'))).toThrow();
-    expect(() => parse(deck('NPN', 0.6, 'IC=0.5 IC=0.6'))).toThrow();
     expect(() => parse(deck('NPN', 0.6, 'OFF OFF'))).not.toThrow();
   });
 });

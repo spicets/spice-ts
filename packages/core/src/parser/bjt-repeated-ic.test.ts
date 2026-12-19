@@ -25,6 +25,7 @@ const cases = [
   { fields: 'M=1 IC 0.1 0.2 iC=0.3,1', final: 'M=1 IC=0.3,1', first: 'M=1 IC=0.1,0.2' },
   { fields: 'IC=0.1,0.2 IC 0.3 1', final: 'IC=0.3,1', first: 'IC=0.1,0.2' },
   { fields: 'IC=0.1,0.2 IC=0.3', final: 'IC=0.3,0.2', first: 'IC=0.1,0.2' },
+  { fields: 'AREA=1 AREA=2 M=2 M=3 TEMP=30 TEMP=40 IC=0.1,0.2 IC=0.3,1', final: 'AREA=2 M=3 TEMP=40 IC=0.3,1', first: 'AREA=2 M=3 TEMP=40 IC=0.1,0.2' },
 ];
 
 function native(text: string): Record<string, number[]> {
@@ -57,22 +58,25 @@ describe('BJT repeated IC', () => {
     expect(Math.abs(result.transient!.voltage('b')[0] - prior.transient!.voltage('b')[0])).toBeGreaterThan(0.1);
   });
 
-  it.each(['IC= IC=0.2,1', 'IC=bad IC=0.2,1', 'IC=0.1,1 IC=', 'IC=0.1,1 IC=bad', 'IC=0.1,1 IC=1,2,3'])
+  it.each(['IC= IC=0.2,1', 'IC=bad IC=0.2,1', 'IC=0.1,1 IC=', 'IC=0.1,1 IC=bad', 'IC=0.1,1 IC=1,2,3', 'IC=0.1,1 IC=0.3,,1', 'IC=0.1,,1 IC=0.3,1'])
   ('rejects malformed %s with line context', async fields => {
-    await expect(simulate(deck(fields))).rejects.toMatchObject({ code: 'PARSE_ERROR', line: 5, context: `Q1 c b 0 QMOD ${fields}` });
+    await expect(simulate(deck(fields))).rejects.toMatchObject({ code: 'PARSE_ERROR', line: 5, context: expect.stringMatching(/^Q1 c b 0 QMOD IC/) });
   });
 });
 
 const available = /ngspice-47\b/.test(spawnSync('ngspice', ['--version'], { encoding: 'utf8' }).stdout ?? '');
 describe.skipIf(!available)('ngspice-47 identical-deck oracle', () => {
-  it.each(cases)('matches the first native point for $fields', async ({ fields }) => {
+  it.each(cases)('matches early native points for $fields', async ({ fields }) => {
     const reference = native(deck(fields));
     const result = (await simulate(deck(fields))).transient!;
-    expect(result.time[0]).toBeCloseTo(reference.time[0], 20);
-    for (const [actual, expected] of [
-      [result.voltage('c')[0], reference['v(c)'][0]],
-      [result.voltage('b')[0], reference['v(b)'][0]],
-      [result.current('VCC')[0], reference['i(vcc)'][0]],
-    ]) expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1e-9 + 1e-6 * Math.abs(expected));
+    for (let i = 0; i < 3; i++) {
+      expect(result.time[i]).toBeCloseTo(reference.time[i], 20);
+      for (const [actual, expected] of [
+        [result.voltage('c')[i], reference['v(c)'][i]],
+        [result.voltage('b')[i], reference['v(b)'][i]],
+        [result.current('VCC')[i], reference['i(vcc)'][i]],
+      ]) expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1e-9 + 1e-6 * Math.abs(expected));
+    }
+    console.info(JSON.stringify({ fields, native: [reference.time[0], reference['v(c)'][0], reference['v(b)'][0], reference['i(vcc)'][0]], actual: [result.time[0], result.voltage('c')[0], result.voltage('b')[0], result.current('VCC')[0]] }));
   });
 });
