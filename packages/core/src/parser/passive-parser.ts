@@ -183,14 +183,19 @@ export function parsePassiveElement(
     if ((kind === 'L' && key === 'IND') || (hasWhitespaceParam && !supportedParams.includes(key))) {
       throw new ParseError(`Unknown ${kind} parameter '${key}' on ${tokens[0]}`, lineNumber ?? 0, raw ?? tokens.join(' '));
     }
-    const assignedValue = parsePassiveValueAssignment(token, kind);
-    if (assignedValue !== undefined) {
-      if (!modelFirstCapacitorLead) value = assignedValue;
-      continue;
+    try {
+      const assignedValue = parsePassiveValueAssignment(token, kind);
+      if (assignedValue !== undefined) {
+        if (!modelFirstCapacitorLead) value = assignedValue;
+        continue;
+      }
+      params[key] = key === 'M' || key === 'IC'
+        ? parsePassiveInstanceNumber(rawValue)
+        : parseNumber(rawValue);
+    } catch (error) {
+      if (lineNumber === undefined || !(error instanceof Error)) throw error;
+      throw new ParseError(error.message, lineNumber, raw ?? tokens.join(' '));
     }
-    params[key] = key === 'M' || key === 'IC'
-      ? parsePassiveInstanceNumber(rawValue)
-      : parseNumber(rawValue);
   }
   return { value, modelName, params };
 }
