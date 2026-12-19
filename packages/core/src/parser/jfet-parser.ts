@@ -70,7 +70,6 @@ export function parseJFETInstance(tokens: string[], lineNumber: number): ParsedJ
       continue;
     }
     if (/^IC(?:=|$)/i.test(token)) {
-      if (params.ICVDS !== undefined) unsupported();
       // The shared tokenizer separates commas, so consume the second value
       // here; any third value is rejected as an unknown token below.
       const first = token.length === 2 ? tokens[++index] : token.slice(3);
