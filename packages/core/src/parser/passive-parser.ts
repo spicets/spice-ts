@@ -116,6 +116,9 @@ export function parsePassiveElement(
   let value: number | undefined;
   let modelName: string | undefined;
   let modelFirstCapacitorLead = false;
+  const whitespaceParams = kind === 'C'
+    ? ['M', 'IC', 'TEMP', 'DTEMP', 'TC1', 'TC2', 'SCALE', 'L', 'W']
+    : ['M', 'IC', 'TEMP', 'DTEMP', 'TC1', 'TC2', 'SCALE'];
 
   const first = tokens[idx];
   if (first === undefined) {
@@ -132,7 +135,7 @@ export function parsePassiveElement(
       value = numeric.value;
       idx += numeric.consumed;
       if (tokens[idx] && !tokens[idx].includes('=') &&
-          !(tokens[idx + 1] !== undefined && !tokens[idx + 1].includes('=') && /^(?:M|IC)$/i.test(tokens[idx]))) {
+          !(tokens[idx + 1] !== undefined && !tokens[idx + 1].includes('=') && whitespaceParams.includes(tokens[idx].toUpperCase()))) {
         modelName = tokens[idx++];
       }
     } else if (!first.includes('=')) {
@@ -154,14 +157,14 @@ export function parsePassiveElement(
 
   const params: Record<string, number> = {};
   const hasWhitespaceParam = tokens.slice(idx).some((token, i, rest) =>
-    /^(?:M|IC)$/i.test(token) && rest[i + 1] !== undefined && !rest[i + 1].includes('='));
+    whitespaceParams.includes(token.toUpperCase()) && rest[i + 1] !== undefined && !rest[i + 1].includes('='));
   const supportedParams = kind === 'C'
     ? ['M', 'IC', 'C', 'CAP', 'L', 'W', 'SCALE', 'TEMP', 'DTEMP', 'TC1', 'TC2']
     : ['M', 'IC', 'L', 'SCALE', 'TEMP', 'DTEMP', 'TC1', 'TC2'];
   for (; idx < tokens.length; idx++) {
     let token = tokens[idx];
     if (token === '(' || token === ')') continue;
-    if (/^(?:M|IC)$/i.test(token)) {
+    if (whitespaceParams.includes(token.toUpperCase())) {
       const next = tokens[++idx];
       if (next === undefined || next.includes('=') || next === '(' || next === ')') {
         throw new ParseError(`Missing ${kind} parameter value for '${token}' on ${tokens[0]}`, lineNumber ?? 0, raw ?? tokens.join(' '));
