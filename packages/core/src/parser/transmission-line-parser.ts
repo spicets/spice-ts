@@ -136,14 +136,16 @@ export function parseTransmissionLine(
       const values = separator > 0 ? [token.slice(separator + 1)] : [];
       while (index + 1 < tokens.length && !tokens[index + 1].includes('=')
         && !/^(?:Z0|ZO|TD|F|NL|IC|REL|ABS)$/i.test(tokens[index + 1])) values.push(tokens[++index]);
-      if (initialConditions || values.length === 0 || values.length > 4 || values.some(value => value === '')) {
+      if (values.length === 0 || values.length > 4 || values.some(value => value === '')) {
         throw new ParseError('Lossless transmission line IC requires one to four values V1,I1,V2,I2', lineNumber, tokens.join(' '));
       }
       const parsed = values.map(value => parseValue(value));
       if (parsed.some(value => !Number.isFinite(value))) {
         throw new ParseError('Lossless transmission line IC values must be finite', lineNumber, tokens.join(' '));
       }
-      initialConditions = [parsed[0], parsed[1] ?? 0, parsed[2] ?? 0, parsed[3] ?? 0];
+      // ngspice updates only supplied components; omitted components retain prior values.
+      initialConditions = [parsed[0], parsed[1] ?? initialConditions?.[1] ?? 0,
+        parsed[2] ?? initialConditions?.[2] ?? 0, parsed[3] ?? initialConditions?.[3] ?? 0];
       continue;
     }
     // ngspice-47 applies each scalar assignment in order; the last value wins.
