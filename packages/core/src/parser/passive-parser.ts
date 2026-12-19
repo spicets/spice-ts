@@ -158,11 +158,15 @@ export function parsePassiveElement(
   }
 
   const params: Record<string, number> = {};
-  const hasWhitespaceParam = tokens.slice(idx).some((token, i, rest) =>
-    whitespaceParams.includes(token.toUpperCase()) && rest[i + 1] !== undefined && !rest[i + 1].includes('='));
+  // Preserve instance extensions consumed by passive-model.ts as well as native fields.
+  const commonParams = ['M', 'IC', 'SCALE', 'TEMP', 'DTEMP', 'TC1', 'TC2', 'TNOM',
+    'FREQ', 'F', 'QFREQ', 'Q', 'ESR', 'RSER', 'RS', 'RPAR', 'RP', 'GPAR'];
   const supportedParams = kind === 'C'
-    ? ['M', 'IC', 'C', 'CAP', 'L', 'W', 'SCALE', 'TEMP', 'DTEMP', 'TC1', 'TC2']
-    : ['M', 'IC', 'L', 'SCALE', 'TEMP', 'DTEMP', 'TC1', 'TC2'];
+    ? [...commonParams, 'C', 'CAP', 'CAPACITANCE', 'L', 'W', 'BV_MAX',
+      'DEFL', 'DEFW', 'SHORT', 'NARROW', 'THICK', 'DI', 'CJ', 'CJSW',
+      'DF', 'D', 'TAND', 'TANDELTA', 'ESL', 'LSER', 'LS', 'RSHUNT', 'RLEAK', 'LEAKR', 'RLEAKAGE', 'LEAK', 'GLEAK']
+    : [...commonParams, 'L', 'INDUCTANCE', 'NT', 'LENGTH', 'MU', 'DIA', 'CSECT',
+      'R', 'DCR', 'RDC', 'RCORE', 'RLOSS', 'GCORE', 'GLOSS', 'CPAR', 'CP', 'CAP', 'CSELF', 'CW', 'C', 'SRF', 'FR', 'FSELF'];
   for (; idx < tokens.length; idx++) {
     let token = tokens[idx];
     if (token === '(' || token === ')') continue;
@@ -182,7 +186,7 @@ export function parsePassiveElement(
     }
     const key = token.slice(0, eq).toUpperCase();
     const rawValue = token.slice(eq + 1);
-    if ((kind === 'L' && key === 'IND') || (hasWhitespaceParam && !supportedParams.includes(key))) {
+    if (!supportedParams.includes(key)) {
       throw new ParseError(`Unknown ${kind} parameter '${key}' on ${tokens[0]}`, lineNumber ?? 0, raw ?? tokens.join(' '));
     }
     try {

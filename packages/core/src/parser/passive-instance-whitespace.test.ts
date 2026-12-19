@@ -56,7 +56,8 @@ describe('passive whitespace instance parameters', () => {
   it.each(['C', 'L'] as const)('retains supported assigned %s parameters in mixed forms', kind => {
     const parsed = parsePassiveElement([`${kind}1`, 'n', '0', '1u', 'M', '2', 'TC1=0.01', 'SCALE=3'], 3, kind, 2);
     expect(parsed.params).toMatchObject({ M: 2, TC1: 0.01, SCALE: 3 });
-    expect(parsePassiveElement([`${kind}1`, 'n', '0', '1u', 'X=3'], 3, kind, 2).params.X).toBe(3);
+    // Unknown assignments are no longer silently retained in the assigned-only form.
+    expect(() => parsePassiveElement([`${kind}1`, 'n', '0', '1u', 'X=3'], 3, kind, 2)).toThrow(/Unknown [CL] parameter 'X'/);
   });
 
   it.each(['C', 'L'] as const)('solves %s multipliers like ngspice', async kind => {
