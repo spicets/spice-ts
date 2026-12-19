@@ -134,9 +134,8 @@ export function parseBJTInstance(
       fail(`Unsupported BJT instance token after the model: '${token}' in '${line}'`);
     }
     if (key === 'IC') {
-      if (params.ICVBE !== undefined) fail(`Duplicate BJT instance parameter: 'IC' in '${line}'`);
       // Commas normally disappear during tokenization; retain empty-field errors.
-      if (eqIdx < 0 && raw !== undefined) {
+      if (raw !== undefined) {
         let depth = 0;
         let delimiters = '';
         for (const char of raw) {
@@ -144,7 +143,8 @@ export function parseBJTInstance(
           delimiters += depth > 0 ? 'x' : char;
           if (char === '}') depth--;
         }
-        if (/(?:^|\s)IC\s+(?:,|[^\s,]+\s*,\s*(?:,|[^\s,]+\s*,))/i.test(delimiters)) {
+        if (/(?:^|\s)IC\s*=\s*[^\s,]+\s*,\s*,/i.test(delimiters)
+          || (eqIdx < 0 && /(?:^|\s)IC\s+(?:,|[^\s,]+\s*,\s*(?:,|[^\s,]+\s*,))/i.test(delimiters))) {
           throw new ParseError(`Invalid BJT instance IC: '${raw}'`, lineNumber, raw);
         }
       }
