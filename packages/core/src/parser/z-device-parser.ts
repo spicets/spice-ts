@@ -13,7 +13,7 @@ export interface ParsedZInstance {
  * family rejects the ones it does not define when the circuit is compiled.
  */
 const Z_INSTANCE_PARAMETERS = new Set(['L', 'W', 'AREA', 'TS', 'TD', 'TEMP', 'DTEMP']);
-const Z_PAIRED_PARAMETERS = new Set(['L', 'W', 'AREA', 'TEMP', 'DTEMP']);
+const Z_PAIRED_PARAMETERS = new Set(['L', 'W', 'AREA', 'TS', 'TD', 'TEMP', 'DTEMP']);
 
 /** Parse `Zname drain gate source model [name=value ...]`. */
 export function parseZInstance(
