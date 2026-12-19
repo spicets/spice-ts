@@ -41,6 +41,17 @@ describe('passive thermal native numeric literals', () => {
       .rejects.toMatchObject({ line: 3, context: line });
   });
 
+  it.each(['C', 'L'] as const)('%s accepts whitespace thermal values with the same native semantics', async kind => {
+    const assigned = (await simulate(deck(kind, 'TEMP=2k5 TC1=1m5 SCALE=1e0m'))).ac!.voltage('out');
+    const spaced = (await simulate(deck(kind, 'TEMP 2k5 TC1 1m5 SCALE 1e0m'))).ac!.voltage('out');
+    expect(spaced).toEqual(assigned);
+    expect(assigned).toEqual((await simulate(deck(kind, 'TEMP=2000 TC1=0.001 SCALE=0.001'))).ac!.voltage('out'));
+  });
+
+  it('continues rejecting native-invalid inductor width', () => {
+    expect(() => parse(deck('L', 'W 3u'))).toThrow();
+  });
+
   it('retains positional RKM and existing instance and geometry semantics', () => {
     const text = parse('passive\nC1 n 0 1k5 M=1k5 IC=-2m5 L=2u W=3u\nL1 n 0 1k5 M=1k5 IC=-2m5\n.end').toNetlist();
     expect(text).toMatch(/C1 n 0 1500/i);

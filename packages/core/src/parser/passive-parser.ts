@@ -191,7 +191,7 @@ export function parsePassiveElement(
         if (!modelFirstCapacitorLead) value = assignedValue;
         continue;
       }
-      params[key] = key === 'M' || key === 'IC'
+      params[key] = ['M', 'IC', 'TEMP', 'DTEMP', 'TC1', 'TC2', 'SCALE'].includes(key)
         ? parsePassiveInstanceNumber(rawValue)
         : parseNumber(rawValue);
     } catch (error) {
