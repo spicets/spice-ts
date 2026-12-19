@@ -132,11 +132,11 @@ export function parseTransmissionLine(
     const separator = token.indexOf('=');
     const spelling = (separator > 0 ? token.slice(0, separator) : token).toUpperCase();
     const key = spelling === 'ZO' ? 'Z0' : spelling;
-    if (key === 'IC' && separator > 0) {
-      const values = [token.slice(separator + 1)];
+    if (key === 'IC') {
+      const values = separator > 0 ? [token.slice(separator + 1)] : [];
       while (index + 1 < tokens.length && !tokens[index + 1].includes('=')
         && !/^(?:Z0|ZO|TD|F|NL|IC|REL|ABS)$/i.test(tokens[index + 1])) values.push(tokens[++index]);
-      if (initialConditions || values.length > 4 || values.some(value => value === '')) {
+      if (initialConditions || values.length === 0 || values.length > 4 || values.some(value => value === '')) {
         throw new ParseError('Lossless transmission line IC requires one to four values V1,I1,V2,I2', lineNumber, tokens.join(' '));
       }
       const parsed = values.map(value => parseValue(value));
