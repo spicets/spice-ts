@@ -24,6 +24,15 @@ function close(actual: number, expected: number, rel: number, abs: number) {
 }
 
 describe('passive whitespace instance parameters', () => {
+  it.each(['W', 'L'])('resolves capacitor model %s before whitespace parameters', name => {
+    const source = (suffix: string) => `model ambiguity\nC1 a 0 1u ${suffix}\n.model ${name} C (tc1=0.1)\n.op\n.end`;
+    const model = parse(source(`${name} M 2`)).toNetlist();
+    expect(model).toMatch(new RegExp(`^C1 .* ${name} .*M=2`, 'im'));
+    expect(parse(source(`${name} 2`)).toNetlist()).toMatch(new RegExp(`^C1 .* ${name}(?: |$)`, 'im'));
+    const noModel = (suffix: string) => `keyword control\nC1 a 0 1u ${suffix}\n.op\n.end`;
+    expect(parse(noModel(`${name} 2`)).toNetlist()).toBe(parse(noModel(`${name}=2`)).toNetlist());
+  });
+
   it('reports the original subcircuit capacitor line for a missing parameter value', async () => {
     const source = `location\n.subckt cell a b\nC1 a b 1u M 2 IC\n.ends\nX1 out 0 cell\n.op\n.end`;
     await expect(simulate(source)).rejects.toThrow(/line 3/i);
