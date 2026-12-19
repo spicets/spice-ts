@@ -56,6 +56,12 @@ describe('passive thermal keyword pairs', () => {
     expect(() => parse(deck('L', 'W 3u'))).toThrow();
   });
 
+  it.each(['C', 'L'] as const)('%s reports malformed subcircuit thermal values at the original source line', async kind => {
+    const line = `${kind}1 a b 1u MOD TEMP bogus`;
+    const source = `bad thermal value\n.subckt x a b\n${line}\n.ends\nX1 a 0 x\n.model MOD ${kind}\n.end`;
+    await expect(simulate(source)).rejects.toMatchObject({ line: 3, context: line });
+  });
+
   it.each(['C', 'L'] as const)('%s retains model names and rejects missing or malformed values with context', kind => {
     const source = `model name\n${kind}1 out 0 1u TEMP\n.model TEMP ${kind}\n.end`;
     expect(parse(source).toNetlist()).toMatch(/TEMP/i);
