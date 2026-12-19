@@ -56,6 +56,8 @@ describe('unknown passive instance assignments', () => {
     ['L1 out 0 INDUCTANCE=2m', 'L1 out 0 L=2m'],
     ['C1 out 0 1u C=3u capacitance=2u', 'C1 out 0 2u'],
     ['L1 out 0 1m L=3m inductance=2m', 'L1 out 0 2m'],
+    ['C1 out 0 1u CAPACITANCE=3u C=2u', 'C1 out 0 2u'],
+    ['L1 out 0 1m INDUCTANCE=3m L=2m', 'L1 out 0 2m'],
   ])('uses the primary value alias in %s', async (card, equivalent) => {
     const actual = (await simulate(deck(card))).ac!.voltage('out')[0];
     const expected = (await simulate(deck(equivalent))).ac!.voltage('out')[0];
@@ -72,6 +74,7 @@ describe('unknown passive instance assignments', () => {
       return device.getParameter();
     };
     expect(value('C1 out 0 CMOD 1u C=2u')).toBeCloseTo(1e-6, 12);
+    expect(value('C1 out 0 CMOD 1u CAPACITANCE=2u')).toBeCloseTo(1e-6, 12);
     expect(value('C1 out 0 1u CAP=2u')).toBeCloseTo(2e-6, 12);
   });
 });

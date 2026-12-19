@@ -77,8 +77,8 @@ function parsePassiveValueAssignment(token: string, kind: 'C' | 'L'): number | u
   const key = token.slice(0, eqIdx).toUpperCase();
   const valueToken = token.slice(eqIdx + 1);
   const isValueKey = kind === 'C'
-    ? key === 'C' || key === 'CAP'
-    : key === 'L';
+    ? key === 'C' || key === 'CAP' || key === 'CAPACITANCE'
+    : key === 'L' || key === 'INDUCTANCE';
   if (!isValueKey) return undefined;
 
   try {
