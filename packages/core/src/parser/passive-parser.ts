@@ -111,11 +111,15 @@ export function parsePassiveElement(
   kind: 'C' | 'L',
   lineNumber?: number,
   raw?: string,
+  hasModel?: (name: string) => boolean,
 ): ParsedPassiveElement {
   let idx = startIdx;
   let value: number | undefined;
   let modelName: string | undefined;
   let modelFirstCapacitorLead = false;
+  const whitespaceParams = kind === 'C'
+    ? ['M', 'IC', 'TEMP', 'DTEMP', 'TC1', 'TC2', 'SCALE', 'L', 'W']
+    : ['M', 'IC', 'TEMP', 'DTEMP', 'TC1', 'TC2', 'SCALE'];
 
   const first = tokens[idx];
   if (first === undefined) {
@@ -132,8 +136,9 @@ export function parsePassiveElement(
       value = numeric.value;
       idx += numeric.consumed;
       if (tokens[idx] && !tokens[idx].includes('=') &&
-          !(tokens[idx + 1] !== undefined && !tokens[idx + 1].includes('=') && /^(?:M|IC)$/i.test(tokens[idx]))) {
+          (hasModel?.(tokens[idx]) || !(tokens[idx + 1] !== undefined && !tokens[idx + 1].includes('=') && whitespaceParams.includes(tokens[idx].toUpperCase())))) {
         modelName = tokens[idx++];
+        if (hasModel?.(modelName) && tokens[idx] !== undefined && parsePassiveNumber(tokens[idx], kind) !== undefined) idx++;
       }
     } else if (!first.includes('=')) {
       modelName = first;
@@ -154,14 +159,14 @@ export function parsePassiveElement(
 
   const params: Record<string, number> = {};
   const hasWhitespaceParam = tokens.slice(idx).some((token, i, rest) =>
-    /^(?:M|IC)$/i.test(token) && rest[i + 1] !== undefined && !rest[i + 1].includes('='));
+    whitespaceParams.includes(token.toUpperCase()) && rest[i + 1] !== undefined && !rest[i + 1].includes('='));
   const supportedParams = kind === 'C'
     ? ['M', 'IC', 'C', 'CAP', 'L', 'W', 'SCALE', 'TEMP', 'DTEMP', 'TC1', 'TC2']
     : ['M', 'IC', 'L', 'SCALE', 'TEMP', 'DTEMP', 'TC1', 'TC2'];
   for (; idx < tokens.length; idx++) {
     let token = tokens[idx];
     if (token === '(' || token === ')') continue;
-    if (/^(?:M|IC)$/i.test(token)) {
+    if (whitespaceParams.includes(token.toUpperCase())) {
       const next = tokens[++idx];
       if (next === undefined || next.includes('=') || next === '(' || next === ')') {
         throw new ParseError(`Missing ${kind} parameter value for '${token}' on ${tokens[0]}`, lineNumber ?? 0, raw ?? tokens.join(' '));
@@ -180,14 +185,19 @@ export function parsePassiveElement(
     if ((kind === 'L' && key === 'IND') || (hasWhitespaceParam && !supportedParams.includes(key))) {
       throw new ParseError(`Unknown ${kind} parameter '${key}' on ${tokens[0]}`, lineNumber ?? 0, raw ?? tokens.join(' '));
     }
-    const assignedValue = parsePassiveValueAssignment(token, kind);
-    if (assignedValue !== undefined) {
-      if (!modelFirstCapacitorLead) value = assignedValue;
-      continue;
+    try {
+      const assignedValue = parsePassiveValueAssignment(token, kind);
+      if (assignedValue !== undefined) {
+        if (!modelFirstCapacitorLead) value = assignedValue;
+        continue;
+      }
+      params[key] = key === 'M' || key === 'IC'
+        ? parsePassiveInstanceNumber(rawValue)
+        : parseNumber(rawValue);
+    } catch (error) {
+      if (lineNumber === undefined || !(error instanceof Error)) throw error;
+      throw new ParseError(error.message, lineNumber, raw ?? tokens.join(' '));
     }
-    params[key] = key === 'M' || key === 'IC'
-      ? parsePassiveInstanceNumber(rawValue)
-      : parseNumber(rawValue);
   }
   return { value, modelName, params };
 }
