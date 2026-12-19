@@ -4151,7 +4151,12 @@ export class Circuit {
           }
           // Evaluate {expr} in instance params
           const evaluatedTokens = tokens.map(t => evalToken(t));
-          const mParams = parseMOSInstanceParams(evaluatedTokens, instanceParamStart);
+          let mParams: Record<string, number>;
+          try {
+            mParams = parseMOSInstanceParams(evaluatedTokens, instanceParamStart);
+          } catch (error) {
+            throw toParseError(error, lineNumber, raw);
+          }
           if (evaluatedTokens.slice(instanceParamStart).some(token => token.toUpperCase() === 'THERMAL')) {
             mParams.THERMAL = 1;
           }
