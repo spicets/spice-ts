@@ -50,6 +50,7 @@ export function parseLtraModelCard(tokens: string[], lineNumber: number): ModelP
       return parseNumber(token);
     }
     const [, sign, integer, fraction = '', exponent, scale] = match;
+    if (exponent === '+' || exponent === '-') throw new Error('Invalid LTRA model exponent');
     let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
     const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
     const suffix = scale?.toLowerCase();
@@ -82,15 +83,14 @@ export function parseLtraModelCard(tokens: string[], lineNumber: number): ModelP
     if (!LTRA_NUMERIC_PARAMETERS.has(key)) {
       throw new ParseError(`Unsupported LTRA model parameter: '${token}'`, lineNumber, tokens.join(' '));
     }
-    if (params[key] !== undefined) {
-      throw new ParseError(`Duplicate LTRA model parameter: '${key}'`, lineNumber, tokens.join(' '));
-    }
     const value = separator < 0 ? tokens[++i] : token.slice(separator + 1);
     if (!value || value === '(' || value === ')') {
       throw new ParseError(`Missing value for LTRA model parameter: '${key}'`, lineNumber, tokens.join(' '));
     }
     try {
-      params[key] = modelNumber(value);
+      const parsed = modelNumber(value);
+      if (!Number.isFinite(parsed)) throw new Error('Nonfinite LTRA model parameter');
+      params[key] = parsed;
     } catch {
       throw new ParseError(`Invalid value '${value}' for LTRA model parameter: '${key}'`, lineNumber, tokens.join(' '));
     }
