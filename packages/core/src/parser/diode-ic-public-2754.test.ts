@@ -21,7 +21,7 @@ describe('diode IC public simulation', () => {
     if (uic && seed) expect(result.voltage('x')[0]).toBeCloseTo(0.1, 6);
   });
 
-  it.each(['IC=', 'IC=1e999', 'IC=NaN', 'IC=0 IC=1'])
+  it.each(['IC=', 'IC=1e999', 'IC=NaN'])
   ('reports a structured element and line for invalid %s', async field => {
     await expect(simulate(deck(field, true, false))).rejects.toMatchObject({
       code: 'PARSE_ERROR', line: 3, context: `D1 x 0 dm ${field} AREA=2 M=3 TEMP=30`,

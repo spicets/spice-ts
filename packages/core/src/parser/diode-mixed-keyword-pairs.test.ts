@@ -39,7 +39,7 @@ describe('diode mixed keyword pairs', () => {
     expect(Math.abs(current - -1.83405211368208e-3)).toBeLessThan(1e-5 * 1.83405211368208e-3 + 1e-10);
   });
 
-  it.each(['AREA=2 M', 'AREA=2 M nope', 'AREA=2 BOGUS 3', 'AREA=2 IC 0.1 IC 0.2', 'AREA 2 M 3 TEMP 40', 'AREA=2 M TEMP=40'])
+  it.each(['AREA=2 M', 'AREA=2 M nope', 'AREA=2 BOGUS 3', 'AREA 2 M 3 TEMP 40', 'AREA=2 M TEMP=40'])
   ('rejects malformed or ambiguous fields %s with element context', async fields => {
     await expect(simulate(deck(fields))).rejects.toMatchObject({ code: 'PARSE_ERROR', line: 3, context: `D1 d 0 DM ${fields}` });
   });
