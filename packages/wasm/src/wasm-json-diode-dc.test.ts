@@ -94,6 +94,23 @@ it('uses native compilation and real WASM without netlist conversion or core sol
   } finally { compile.mockRestore(); conversion.mockRestore(); instantiate.mockRestore(); fallback.mockRestore(); protocol.mockRestore(); }
 });
 
+it('rejects invalid native DC outputs without starting a worker', async () => {
+  const input = { ...structuredClone(request), outputs: ['v(missing)'] };
+  const baseline = await createSpiceEngine({ backend: 'spice-ts-wasm' });
+  const expected = await baseline.simulate(input, { requestId: 'invalid' });
+  await baseline.close();
+  expect(expected).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST', phase: 'validation' } });
+  let starts = 0;
+  const engine = await createSpiceEngine({ backend: 'spice-ts-wasm', workerFactory() { starts++; throw new Error('unexpected worker'); } });
+  try {
+    for (const method of ['validate', 'simulate', 'simulate'] as const) {
+      const actual = await engine[method](input, { requestId: 'invalid' });
+      expect(starts).toBe(0);
+      expect(actual).toEqual(expected);
+    }
+  } finally { await engine.close(); }
+});
+
 it('rejects unsupported and malformed requests with structured errors', async () => {
   const edits: Array<(r: SimulationRequestV1) => void> = [
     r => { doc(r).models[0]!.type = 'NPN'; },
