@@ -3980,7 +3980,7 @@ export class Circuit {
         case 'C': {
           if (this.dropInvalidPassiveInstance(devName, tokens, mapNode, 'C')) break;
           const evaluatedTokens = tokens.map(t => evalToken(t));
-          const parsed = parsePassiveElement(evaluatedTokens, 3, 'C', lineNumber, raw);
+          const parsed = parsePassiveElement(evaluatedTokens, 3, 'C', lineNumber, raw, name => this._models.has(scopeModel(name).toUpperCase()));
           // IC= is the initial condition, as on a top-level card.
           const { IC: ic, ...params } = parsed.params;
           result.push({
@@ -3996,7 +3996,7 @@ export class Circuit {
         case 'L': {
           if (this.dropInvalidPassiveInstance(devName, tokens, mapNode, 'L')) break;
           const evaluatedTokens = tokens.map(t => evalToken(t));
-          const parsed = parsePassiveElement(evaluatedTokens, 3, 'L', lineNumber, raw);
+          const parsed = parsePassiveElement(evaluatedTokens, 3, 'L', lineNumber, raw, name => this._models.has(scopeModel(name).toUpperCase()));
           // IC= is the initial condition, as on a top-level card.
           const { IC: ic, ...params } = parsed.params;
           result.push({

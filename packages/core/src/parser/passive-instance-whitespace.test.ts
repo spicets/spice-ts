@@ -33,6 +33,13 @@ describe('passive whitespace instance parameters', () => {
     expect(parse(noModel(`${name} 2`)).toNetlist()).toBe(parse(noModel(`${name}=2`)).toNetlist());
   });
 
+  it.each(['W', 'L'])('resolves scoped capacitor model %s during subcircuit expansion', async name => {
+    const source = (model: string) => `scoped model\nV1 in 0 AC 1\nR1 in out 1k\n.subckt cell a b\nC1 a b 1u ${model} M 2\n.model ${model} C (tc1=0.1)\n.ends\nX1 out 0 cell\n.ac lin 1 1k 1k\n.end`;
+    const actual = await simulate(source(name));
+    const control = await simulate(source('CMOD'));
+    expect(actual.ac!.voltage('out')).toEqual(control.ac!.voltage('out'));
+  });
+
   it('reports the original subcircuit capacitor line for a missing parameter value', async () => {
     const source = `location\n.subckt cell a b\nC1 a b 1u M 2 IC\n.ends\nX1 out 0 cell\n.op\n.end`;
     await expect(simulate(source)).rejects.toThrow(/line 3/i);

@@ -111,6 +111,7 @@ export function parsePassiveElement(
   kind: 'C' | 'L',
   lineNumber?: number,
   raw?: string,
+  hasModel?: (name: string) => boolean,
 ): ParsedPassiveElement {
   let idx = startIdx;
   let value: number | undefined;
@@ -135,8 +136,9 @@ export function parsePassiveElement(
       value = numeric.value;
       idx += numeric.consumed;
       if (tokens[idx] && !tokens[idx].includes('=') &&
-          !(tokens[idx + 1] !== undefined && !tokens[idx + 1].includes('=') && whitespaceParams.includes(tokens[idx].toUpperCase()))) {
+          (hasModel?.(tokens[idx]) || !(tokens[idx + 1] !== undefined && !tokens[idx + 1].includes('=') && whitespaceParams.includes(tokens[idx].toUpperCase())))) {
         modelName = tokens[idx++];
+        if (hasModel?.(modelName) && tokens[idx] !== undefined && parsePassiveNumber(tokens[idx], kind) !== undefined) idx++;
       }
     } else if (!first.includes('=')) {
       modelName = first;
