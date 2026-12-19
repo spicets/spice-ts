@@ -49,6 +49,20 @@ describe('unknown passive instance assignments', () => {
     expect(a).toEqual(b);
   });
 
+  it.each([
+    ['C1 out 0 1u M 2 CAPACITANCE=2u', 'C1 out 0 2u M=2'],
+    ['L1 out 0 1m M 2 INDUCTANCE=2m', 'L1 out 0 2m M=2'],
+    ['C1 out 0 CAPACITANCE=2u', 'C1 out 0 C=2u'],
+    ['L1 out 0 INDUCTANCE=2m', 'L1 out 0 L=2m'],
+    ['C1 out 0 1u C=3u capacitance=2u', 'C1 out 0 2u'],
+    ['L1 out 0 1m L=3m inductance=2m', 'L1 out 0 2m'],
+  ])('uses the primary value alias in %s', async (card, equivalent) => {
+    const actual = (await simulate(deck(card))).ac!.voltage('out')[0];
+    const expected = (await simulate(deck(equivalent))).ac!.voltage('out')[0];
+    expect(actual.magnitude).toBeCloseTo(expected.magnitude, 12);
+    expect(actual.phase).toBeCloseTo(expected.phase, 10);
+  });
+
   it('retains the capacitor model-first lead and assigned-value precedence', () => {
     const source = (card: string) => `precedence\n${card}\n.model CMOD C(CAP=5u)\n.op\n.end`;
     const value = (card: string) => {
