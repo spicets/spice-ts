@@ -116,6 +116,7 @@ export function parseBJTInstance(
 
   const trailing = tokens.slice(firstTrailing);
   let hasAssigned = false;
+  let invalidJunctionArea: string | undefined;
   for (let index = 0; index < trailing.length; index++) {
     const token = trailing[index];
     const eqIdx = token.indexOf('=');
@@ -171,9 +172,6 @@ export function parseBJTInstance(
       fail(`Unsupported BJT instance parameter: '${token}' in '${line}'`);
     }
     const name = key as keyof BJTInstanceParams;
-    if ((name === 'AREAB' || name === 'AREAC') && params[name] !== undefined) {
-      fail(`Duplicate BJT instance parameter: '${key}' in '${line}'`);
-    }
     const numeric = instanceNumber(value!);
     if (!(name === 'AREA' || name === 'M' ? KEYWORD_SCALE_NUMBER : STRICT_NUMBER).test(numeric)) {
       fail(`Invalid BJT instance parameter value: '${token}' in '${line}'`);
@@ -189,8 +187,13 @@ export function parseBJTInstance(
       if (name === 'TEMP' && parsed <= -273.15) fail(`BJT TEMP must be above absolute zero: '${line}'`);
     } else if ((name === 'AREA' || name === 'M') && !(parsed > 0 && Number.isFinite(parsed))) {
       fail(`BJT ${name} must be a finite number greater than zero: '${line}'`);
+    } else if ((name === 'AREAB' || name === 'AREAC') && !(parsed > 0 && Number.isFinite(parsed))) {
+      invalidJunctionArea ??= name;
     }
     if (name !== 'AREA' || !hasPositionalArea) params[name] = parsed;
+  }
+  if (invalidJunctionArea !== undefined) {
+    fail(`BJT ${invalidJunctionArea} must be a finite number greater than zero: '${line}'`);
   }
   for (const name of INSTANCE_KEYWORDS) {
     const value = params[name];

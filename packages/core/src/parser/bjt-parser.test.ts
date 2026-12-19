@@ -119,10 +119,10 @@ describe('BJT Q-card parser', () => {
       .toThrow("Unsupported BJT instance parameter: 'FOO=1'");
   });
 
-  it.each(['AREAB', 'AREAC'])('preserves duplicate diagnostics after invalid %s', key => {
+  it.each(['AREAB', 'AREAC'])('rejects invalid %s even when followed by a valid assignment', key => {
     const prefix = `Q1 c b e QMOD ${key}=0`;
     expect(() => parseBJTInstance(`${prefix} ${key}=2`.split(' '), 1))
-      .toThrow(`Duplicate BJT instance parameter: '${key}'`);
+      .toThrow(`BJT ${key} must be a finite number greater than zero`);
   });
 
   it.each([
@@ -131,7 +131,6 @@ describe('BJT Q-card parser', () => {
     ['Q1 c b e QMOD TEMP=-273.15', 'BJT TEMP must be above absolute zero'],
     ['Q1 c b e QMOD TEMP=-274', 'BJT TEMP must be above absolute zero'],
     ['Q1 c b e QMOD AREAB=0', 'BJT AREAB must be a finite number greater than zero'],
-    ['Q1 c b e QMOD AREAC=1 AREAC=2', "Duplicate BJT instance parameter: 'AREAC'"],
     ['Q1 c b e QMOD IC=0.6,1,2', 'Unsupported BJT instance token after the model'],
     ['Q1 c b e QMOD TEMP=NaN', 'Invalid BJT instance parameter value'],
     ['Q1 c b e QMOD DTEMP=Infinity', 'Invalid BJT instance parameter value'],
