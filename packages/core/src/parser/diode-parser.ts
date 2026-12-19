@@ -69,7 +69,6 @@ export function parseDiodeInstanceParams(
     if (!INSTANCE_PARAMETERS.has(key)) {
       throw new Error(`Unsupported diode parameter: '${token}'`);
     }
-    if (key === 'IC' && params.IC !== undefined) throw new Error('Duplicate diode IC');
     const value = parseNumber(pair ? (tokens[++i] ?? '') : token.slice(eqIdx + 1));
     if (key === 'IC' && !Number.isFinite(value)) throw new Error('Diode IC must be finite');
     params[key as keyof DiodeInstanceParams] = value;
