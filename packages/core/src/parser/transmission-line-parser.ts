@@ -50,6 +50,7 @@ export function parseLtraModelCard(tokens: string[], lineNumber: number): ModelP
       return parseNumber(token);
     }
     const [, sign, integer, fraction = '', exponent, scale] = match;
+    if (exponent === '+' || exponent === '-') throw new Error('Invalid LTRA model exponent');
     let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
     const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
     const suffix = scale?.toLowerCase();
