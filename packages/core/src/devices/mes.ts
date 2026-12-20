@@ -1,6 +1,7 @@
 import type {
   ChargeIntegration, ChargeTruncation, DeviceModel, StampContext,
 } from './device.js';
+import { UnsupportedModelParameterError } from '../errors.js';
 import { stampChargeBranch, stampChargeCurrent, TransientChargeState } from './charge-state.js';
 import {
   evaluateMES,
@@ -118,6 +119,9 @@ export class MES implements DeviceModel {
   }
 
   acceptTransientStep(ctx: StampContext): void {
+    if (ctx.initialUIC && this.instance.ICVDS !== undefined) {
+      throw new UnsupportedModelParameterError(this.name, 'IC', 'MES IC initialization with transient UIC is not implemented', { model: 'MES' });
+    }
     const { vgs, vgd } = this.voltages(ctx);
     const step = this.chargeIncrements(vgs, vgd);
     const charges = this.charges;

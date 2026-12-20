@@ -56,6 +56,9 @@ export function expandZDevice(
   if (resolved.kind !== 'mes' && instanceParams?.OFF !== undefined) {
     throw Object.assign(new UnsupportedModelParameterError(name, 'OFF', 'OFF initialization is not implemented for this Z-card family', { model: resolved.kind.toUpperCase() }), sourceContext);
   }
+  if (resolved.kind !== 'mes' && instanceParams?.ICVDS !== undefined) {
+    throw Object.assign(new UnsupportedModelParameterError(name, 'IC', 'IC initialization is not implemented for this Z-card family', { model: resolved.kind.toUpperCase() }), sourceContext);
+  }
   const resistors: ZDeviceExpansion['resistors'] = [];
   const series = (from: string, suffix: string, value: number): string => {
     if (!(value > 0)) return from;
