@@ -25,9 +25,9 @@ export function isBareMOSIC(tokens: string[], index: number, hasModel: (name: st
 // validation remains downstream (including known but unsupported BSIM fields).
 const MOS_INSTANCE_PARAMETERS = new Set([
   'ACNQSMOD', 'AD', 'AEBCP', 'AGBCP', 'AGBCP2', 'AGBCPD', 'AS', 'BJTOFF', 'CTH0',
-  'DEBUG', 'DELVT0', 'DELVTO', 'DTEMP', 'FRBODY', 'GEO', 'GEOMOD', 'IC', 'ICVBS',
+  'DEBUG', 'DELVT0', 'DELVTO', 'DTEMP', 'FRBODY', 'GEO', 'GEOMOD', 'HDIF', 'IC', 'ICVBS',
   'ICVDS', 'ICVGS', 'L', 'M', 'MIN', 'MULT_FN', 'MULT_I', 'MULT_Q', 'MULU0',
-  'NBC', 'NF', 'NGCON', 'NQSMOD', 'NRB', 'NRD', 'NRS', 'NSEG', 'OFF', 'PD',
+  'NBC', 'NF', 'NGCON', 'NQSMOD', 'NRB', 'NRD', 'NRS', 'NS', 'NSEG', 'OFF', 'PD',
   'PDBCP', 'PS', 'PSBCP', 'RBDB', 'RBODYMOD', 'RBPB', 'RBPD', 'RBPS', 'RBSB',
   'RGATEMOD', 'RGEOMOD', 'RTH0', 'SA', 'SB', 'SC', 'SCA', 'SCB', 'SCC', 'SD',
   'SENS_L', 'SENS_W', 'SOIMOD', 'TEMP', 'THERMAL', 'TNODEOUT', 'TRNQSMOD',
