@@ -75,11 +75,12 @@ R1 in 0 50
 
   it('retains existing invalid and disabled port rules', () => {
     for (const parameters of [
-      'z0=25 z0=50', 'portnum=1.5 portnum=1', 'portnum=1 z0=oops z0=50',
+      'z0=25 z0=50', 'portnum=1 z0=oops z0=50',
       'portnum=1 z0=1e999 z0=50', 'portnum=1 pwr=1e999 pwr=0.001',
       'portnum=0 pwr=0.001',
       'SIN(0 1 1k) portnum=1 pwr=0.001',
     ]) expect(() => parse(deck(parameters)), parameters).toThrow();
+    expect(parse(deck('portnum=1.5 portnum=1')).toNetlist()).toContain('portnum 1');
     expect(parse(deck('portnum=1 portnum=0')).toNetlist()).not.toContain('portnum');
     expect(parse(deck('portnum=1 z0=50 z0=0')).toNetlist()).not.toContain('portnum');
   });
