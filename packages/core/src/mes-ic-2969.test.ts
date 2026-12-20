@@ -18,6 +18,13 @@ Z1 d g 0 zm ${ic}
 .end`;
 
 describe('MES level-1 IC admission', () => {
+  it.each(['AREA=1', 'OFF'])('accepts a model named ic with %s and no IC hint', async (parameter) => {
+    const source = deck(parameter).replaceAll('zm', 'ic');
+    const result = (await simulate(source)).dc!;
+    expect(result.voltage('d')).toBeCloseTo(2, 10);
+    expect(result.current('Vd')).toBeCloseTo(-0.0015517241404410347, 9);
+  });
+
   it.each(['IC=1', 'IC=-2m,+1k'])('accepts %s without imposing terminal voltages', async (ic) => {
     const result = (await simulate(deck(ic))).dc!;
     expect(result.voltage('d')).toBeCloseTo(2, 10);
