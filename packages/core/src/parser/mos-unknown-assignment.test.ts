@@ -39,6 +39,12 @@ describe('unknown MOS instance assignments', () => {
     expect(Number.isFinite((await simulate(text)).dc?.current('Vd'))).toBe(true);
   });
 
+  it.each(['VTO=0.8', 'COX=0.002', 'XD_GMIN=0'])('preserves EKV26 override %s', async (assignment) => {
+    const instanceDeck = deck(`L=1u W=10u ${assignment}`).replace('LEVEL=1 VTO=0.7 KP=100u', 'LEVEL=260');
+    const modelDeck = deck('L=1u W=10u').replace('LEVEL=1 VTO=0.7 KP=100u', `LEVEL=260 ${assignment}`);
+    expect((await simulate(instanceDeck)).dc?.current('Vd')).toBe((await simulate(modelDeck)).dc?.current('Vd'));
+  });
+
   it('passes known family-specific assignments to their model validators', async () => {
     const text = deck('L=1u W=10u RGATEMOD=4').replace('LEVEL=1 VTO=0.7 KP=100u', 'LEVEL=14');
     expect(() => parse(text)).not.toThrow();
