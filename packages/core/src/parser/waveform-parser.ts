@@ -102,8 +102,7 @@ export function extractRFPort(tokens: string[], startIdx: number): { tokens: str
     if (raw === undefined || raw === '') throw new Error(`RF port parameter '${key.toLowerCase()}' requires a value`);
     const value = parseSourceNumber(raw);
     if (!Number.isFinite(value)) throw new Error(`RF port parameter '${key.toLowerCase()}' must be finite`);
-    if (key === 'PORTNUM' && !Number.isInteger(value)) throw new Error(`RF port number must be an integer, got ${value}`);
-    values.set(key, value);
+    values.set(key, key === 'PORTNUM' ? Math.round(value) : value);
   }
   if (values.size === 0) return { tokens: rest };
 
