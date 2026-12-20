@@ -19,6 +19,7 @@ import { stampCapacitance, stampChannel, stampJunction } from './mesa.js';
 export class MES implements DeviceModel {
   readonly branches: number[] = [];
   readonly isNonlinear = true;
+  readonly initializesOperatingPoint = true;
   /** {@link truncateTransientStep} is the complete ngspice-47 step bound (MEStrunc: qgs, qgd). */
   readonly truncationCoversCharges = true;
   /** qgs/qgd advanced with the four-point qggnew difference of MESload. */
@@ -45,7 +46,11 @@ export class MES implements DeviceModel {
 
   stamp(ctx: StampContext): void {
     const [drain, gate, source] = this.nodes;
-    const { vgs, vgd } = this.voltages(ctx);
+    const initializing = ctx.operatingPointPhase === 'junction'
+      || (ctx.operatingPointPhase === 'fixed' && this.instance.OFF);
+    const { vgs, vgd } = initializing
+      ? { vgs: this.instance.OFF ? 0 : -1, vgd: this.instance.OFF ? 0 : -1 }
+      : this.voltages(ctx);
     const point = evaluateMES(vgs, vgd, this.model, this.instance, ctx.gmin ?? this.junctionGmin);
     const vds = vgs - vgd;
     stampChannel(ctx, drain, gate, source, point.gm, point.gds,

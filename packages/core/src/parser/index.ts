@@ -1507,7 +1507,7 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
     }
     case 'Z': {
       const instance = parseZInstance(tokens, lineNumber, raw);
-      circuit.addZDevice(name, ...instance.nodes, instance.modelName, instance.params);
+      circuit.addZDevice(name, ...instance.nodes, instance.modelName, instance.params, { line: lineNumber, context: raw });
       break;
     }
     case 'A':
