@@ -37,6 +37,10 @@ describe('MES level-1 IC admission', () => {
     expect(() => parse(deck(ic))).toThrow(expect.objectContaining({ code: 'PARSE_ERROR', line: 4, context: `Z1 d g 0 zm ${ic}` }));
   });
 
+  it.each(['IC=1 2,', 'IC=(1,2))'])('rejects malformed vector %s with element and line', (ic) => {
+    expect(() => parse(deck(ic))).toThrow(expect.objectContaining({ code: 'PARSE_ERROR', line: 4, context: `Z1 d g 0 zm ${ic}`, message: expect.stringContaining('Z1') }));
+  });
+
   it.each(['IC=1 , ,2', 'IC=(1 , )', 'IC=1 ,', 'IC=1,  ,2'])('rejects whitespace-separated empty components in %s', (ic) => {
     expect(() => parse(deck(ic))).toThrow(expect.objectContaining({ code: 'PARSE_ERROR', line: 4, context: `Z1 d g 0 zm ${ic}` }));
   });
