@@ -119,7 +119,7 @@ export function parsePassiveElement(
   let modelFirstCapacitorLead = false;
   const whitespaceParams = kind === 'C'
     ? ['M', 'IC', 'TEMP', 'DTEMP', 'TC1', 'TC2', 'SCALE', 'L', 'W']
-    : ['M', 'IC', 'TEMP', 'DTEMP', 'TC1', 'TC2', 'SCALE'];
+    : ['M', 'IC', 'TEMP', 'DTEMP', 'TC1', 'TC2', 'SCALE', 'NT'];
 
   const first = tokens[idx];
   if (first === undefined) {
