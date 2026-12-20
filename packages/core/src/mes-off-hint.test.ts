@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { MES } from './devices/mes.js';
+import type { StampContext } from './devices/device.js';
 import { parse } from './parser/index.js';
 import { simulate } from './simulate.js';
 
@@ -81,6 +83,32 @@ describe('MES OFF initialization', () => {
   });
   it('preserves the hint when serializing a parsed circuit', () => {
     expect(parse(deck(1, 'OFF')).toNetlist()).toMatch(/Z1 d g 0 ZM OFF/i);
+  });
+  it('initializes the first sweep point in junction and fixed phases', async () => {
+    const phases: Array<StampContext['operatingPointPhase']> = [];
+    const stamp = MES.prototype.stamp;
+    const spy = vi.spyOn(MES.prototype, 'stamp').mockImplementation(function (this: MES, ctx) {
+      phases.push(ctx.operatingPointPhase);
+      stamp.call(this, ctx);
+    });
+    try {
+      await simulate(deck(1, 'OFF', '.dc Vd 0.5 1 0.25'));
+      expect(phases[0]).toBe('junction');
+      expect(phases).toContain('fixed');
+      expect(phases).toContain('floating');
+      expect(phases.filter(phase => phase === 'junction')).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+  it('round-trips OFF and AREA without changing the operating point', async () => {
+    const source = deck(1, 'OFF AREA=2').replace('Vg g 0 -0.5', 'Vg g 0 0');
+    const serialized = parse(source).toNetlist();
+    expect(serialized).toMatch(/Z1 d g 0 ZM.*AREA=2.*OFF/i);
+    const before = (await simulate(source)).dc!.current('Vd');
+    const after = (await simulate(serialized)).dc!.current('Vd');
+    close(before, -0.0048148148158348135);
+    close(after, before);
   });
   it('retains the original context when rejecting an unknown token', () => {
     expect(() => parse(deck(1, 'OFF BOGUS'))).toThrowError(expect.objectContaining({
