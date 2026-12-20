@@ -98,6 +98,7 @@ import { jfetInstanceDescriptorParams, parseJFETInstance, type JFETInstanceParam
 import {
   formatCplModelCard,
   parseCplLines,
+  parseLossyTransmissionLine,
   parseTransmissionLineModelCard,
   parseTxlLine,
 } from './parser/transmission-line-parser.js';
@@ -188,6 +189,15 @@ interface SubcircuitScope {
   params: ParameterScope;
 }
 
+export class UnsupportedLtraInitialConditionsError extends InvalidCircuitError {
+  readonly code = 'UNSUPPORTED_FEATURE';
+
+  constructor(name: string) {
+    super(`LTRA '${name}' IC with transient UIC is unsupported`);
+    this.name = 'UnsupportedLtraInitialConditionsError';
+  }
+}
+
 interface DeviceDescriptor {
   type: string;
   name: string;
@@ -199,6 +209,7 @@ interface DeviceDescriptor {
   value?: number;
   waveform?: Partial<SourceWaveform> & { dc?: number };
   modelName?: string;
+  ltraInitialConditions?: TransmissionLineInitialConditions;
   /** Resolved junction card for the two branches of an RSW diode. */
   diodeModelParams?: Record<string, number>;
   /** Resolved user-supplied series parameters before diode expansion. */
@@ -652,7 +663,7 @@ function formatDevice(desc: DeviceDescriptor): string {
     case 'T':
       return `${desc.name} ${desc.nodes.join(' ')} Z0=${formatNumber(desc.value ?? 0)} TD=${formatNumber(desc.params?.TD ?? 0)}`;
     case 'O':
-      return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}`.trim();
+      return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${desc.ltraInitialConditions ? ` IC=${desc.ltraInitialConditions.map(formatNumber).join(',')}` : ''}`.trim();
     case 'U':
       return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${tail.replace(/ LUMPS=/g, ' N=')}`;
     case 'Y':
@@ -1338,6 +1349,7 @@ export class Circuit {
     port2Positive: string,
     port2Negative: string,
     modelName: string,
+    initialConditions?: TransmissionLineInitialConditions,
   ): void {
     for (const node of [port1Positive, port1Negative, port2Positive, port2Negative]) {
       this.nodeSet.add(node);
@@ -1347,6 +1359,7 @@ export class Circuit {
       name,
       nodes: [port1Positive, port1Negative, port2Positive, port2Negative],
       modelName,
+      ltraInitialConditions: initialConditions,
     });
   }
 
@@ -3076,6 +3089,9 @@ export class Circuit {
     for (const desc of descriptors) {
       if (desc.type !== 'O') continue;
       hasLossyLine = true;
+      if (desc.ltraInitialConditions && this._analyses.some(analysis => analysis.type === 'tran' && analysis.useInitialConditions)) {
+        throw new UnsupportedLtraInitialConditionsError(desc.name);
+      }
       const model = this._models.get(desc.modelName!);
       if (!model) throw new InvalidCircuitError(`LTRA '${desc.name}' references unknown model '${desc.modelName}'`);
       const resolved = resolveLtraModel(model);
@@ -4054,14 +4070,13 @@ export class Circuit {
           break;
         }
         case 'O': {
-          if (tokens.length !== 6) {
-            throw new Error(`Unsupported LTRA O-card '${tokens.join(' ')}'`);
-          }
+          const parsed = parseLossyTransmissionLine(tokens.map((token, i) => i >= 6 ? evalToken(token) : token), lineNumber);
           result.push({
             type: 'O',
             name: devName,
             nodes: [mapNode(tokens[1]), mapNode(tokens[2]), mapNode(tokens[3]), mapNode(tokens[4])],
-            modelName: tokens[5],
+            modelName: parsed.modelName,
+            ltraInitialConditions: parsed.initialConditions,
           });
           break;
         }

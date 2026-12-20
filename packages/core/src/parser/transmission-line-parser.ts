@@ -14,6 +14,7 @@ export interface ParsedTransmissionLine {
 
 export interface ParsedLossyTransmissionLine {
   modelName: string;
+  initialConditions?: TransmissionLineInitialConditions;
 }
 
 const LTRA_NUMERIC_PARAMETERS = new Set([
@@ -29,7 +30,7 @@ export function parseLossyTransmissionLine(
   tokens: string[],
   lineNumber: number,
 ): ParsedLossyTransmissionLine {
-  if (tokens.length !== 6) {
+  if (tokens.length < 6) {
     throw new ParseError(
       "Unsupported LTRA O-card; expected 'Oname p1+ p1- p2+ p2- model' without instance parameters",
       lineNumber,
@@ -37,7 +38,25 @@ export function parseLossyTransmissionLine(
     );
   }
 
-  return { modelName: tokens[5] };
+  if (tokens.length === 6) return { modelName: tokens[5] };
+  for (let i = 6; i < tokens.length;) {
+    if (!/^IC(?:=|$)/i.test(tokens[i])) {
+      throw new ParseError(`Unsupported LTRA instance parameter '${tokens[i]}'`, lineNumber, tokens.join(' '));
+    }
+    i++;
+    while (i < tokens.length && !/^IC(?:=|$)/i.test(tokens[i]) && !tokens[i].includes('=')) {
+      if (/^(?:Z0|ZO|TD|F|NL|REL|ABS)$/i.test(tokens[i])) {
+        throw new ParseError(`Unsupported LTRA instance parameter '${tokens[i]}'`, lineNumber, tokens.join(' '));
+      }
+      i++;
+    }
+  }
+  try {
+    const parsed = parseTransmissionLine([...tokens.slice(0, 5), 'Z0=1', 'TD=1', ...tokens.slice(6)], lineNumber);
+    return { modelName: tokens[5], initialConditions: parsed.initialConditions };
+  } catch {
+    throw new ParseError('Invalid LTRA IC; expected one to four finite values', lineNumber, tokens.join(' '));
+  }
 }
 
 /** Parse and validate the benchmark-bounded RLC LTRA model card. */

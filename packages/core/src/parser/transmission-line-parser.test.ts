@@ -69,7 +69,7 @@ describe('lossless transmission-line parser', () => {
   it.each([
     ['nonzero shunt conductance', 'O1 in 0 out 0 LMOD', '.model LMOD LTRA(R=1 L=1n G=1u C=1p LEN=1)'],
     ['unknown model parameter', 'O1 in 0 out 0 LMOD', '.model LMOD LTRA(R=1 L=1n C=1p LEN=1 FOO=2)'],
-    ['instance parameter', 'O1 in 0 out 0 LMOD IC=0', '.model LMOD LTRA(R=1 L=1n C=1p LEN=1)'],
+    ['instance parameter', 'O1 in 0 out 0 LMOD FOO=1', '.model LMOD LTRA(R=1 L=1n C=1p LEN=1)'],
   ])('rejects unsupported lossy %s explicitly', (_label, card, model) => {
     expect(() => parse(`${card}\n${model}\n.tran 1n 10n`).compile())
       .toThrow(/unsupported LTRA|common reference|parameter/i);
