@@ -33,6 +33,12 @@ describe('unknown MOS instance assignments', () => {
     expect((await simulate(deck(params))).dc?.current('Vd')).toBe(current);
   });
 
+  it.each(['HDIF=1u', 'NS=1'])('accepts EKV26 instance assignment %s', async (assignment) => {
+    const text = deck(`L=1u W=10u ${assignment}`).replace('LEVEL=1 VTO=0.7 KP=100u', 'LEVEL=260');
+    expect(() => parse(text)).not.toThrow();
+    expect(Number.isFinite((await simulate(text)).dc?.current('Vd'))).toBe(true);
+  });
+
   it('passes known family-specific assignments to their model validators', async () => {
     const text = deck('L=1u W=10u RGATEMOD=4').replace('LEVEL=1 VTO=0.7 KP=100u', 'LEVEL=14');
     expect(() => parse(text)).not.toThrow();
