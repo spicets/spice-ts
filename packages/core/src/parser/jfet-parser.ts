@@ -65,7 +65,6 @@ export function parseJFETInstance(tokens: string[], lineNumber: number): ParsedJ
   for (let index = 5; index < tokens.length; index++) {
     const token = tokens[index];
     if (token.toUpperCase() === 'OFF') {
-      if (params.OFF !== undefined) unsupported();
       params.OFF = true;
       continue;
     }
