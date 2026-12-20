@@ -208,6 +208,7 @@ interface DeviceDescriptor {
   /** NS-absent RSW current is evaluated at the bottom prime node (ngspice-47). */
   diodeCurrentControlNode?: string;
   params?: Record<string, number>;
+  zSource?: { line: number; context: string };
   controlSource?: string;
   /** Volts for capacitors, amps for inductors. */
   ic?: number;
@@ -680,8 +681,11 @@ function formatDevice(desc: DeviceDescriptor): string {
       const ic = ICVDS === undefined ? '' : ` IC=${formatNumber(ICVDS)},${formatNumber(ICVGS ?? 0)}`;
       return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${instance ? ` ${instance}` : ''}${OFF ? ' OFF' : ''}${ic}`.trim();
     }
-    case 'Z':
-      return `${desc.name} ${desc.nodes[0]} ${desc.nodes[1]} ${desc.nodes[2]} ${desc.modelName ?? ''}`.trim();
+    case 'Z': {
+      const { OFF, ...scaling } = desc.params ?? {};
+      const instance = formatParams(scaling);
+      return `${desc.name} ${desc.nodes[0]} ${desc.nodes[1]} ${desc.nodes[2]} ${desc.modelName ?? ''}${instance ? ` ${instance}` : ''}${OFF ? ' OFF' : ''}`.trim();
+    }
     case 'M':
       return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${tail}`.trim();
     case 'E':
@@ -1643,12 +1647,13 @@ export class Circuit {
     nodeSource: string,
     modelName: string,
     instanceParams: Record<string, number> = {},
+    sourceContext?: { line: number; context: string },
   ): void {
     this.nodeSet.add(nodeDrain);
     this.nodeSet.add(nodeGate);
     this.nodeSet.add(nodeSource);
     this.descriptors.push({
-      type: 'Z', name, nodes: [nodeDrain, nodeGate, nodeSource], modelName, params: instanceParams,
+      type: 'Z', name, nodes: [nodeDrain, nodeGate, nodeSource], modelName, params: instanceParams, zSource: sourceContext,
     });
   }
 
@@ -3494,6 +3499,7 @@ export class Circuit {
           resolveZModel(model, this._temperature, this._nominalTemperature), desc.params,
           suffix => internalNodeName(desc.name, suffix),
           this._temperature,
+          desc.zSource,
         );
         for (const resistor of expansion.resistors) result.push({ type: 'R', ...resistor });
         result.push({ ...desc, nodes: expansion.nodes });
@@ -4125,6 +4131,7 @@ export class Circuit {
             nodes: parsed.nodes.map(mapNode),
             modelName: parsed.modelName,
             params: parsed.params,
+            zSource: { line: lineNumber, context: raw },
           });
           break;
         }

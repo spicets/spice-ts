@@ -25,12 +25,15 @@ export function parseZInstance(
     throw new ParseError('Z-card requires drain, gate, source, and model', lineNumber, context);
   }
   const normalized = tokens.slice(0, 5);
+  let off = false;
   for (let index = 5; index < tokens.length; index++) {
     const token = tokens[index];
     const name = token.toUpperCase();
-    if (Z_PAIRED_PARAMETERS.has(name)) {
+    if (name === 'OFF') {
+      off = true;
+    } else if (Z_PAIRED_PARAMETERS.has(name)) {
       const value = tokens[++index];
-      if (value === undefined || value.includes('=') || Z_INSTANCE_PARAMETERS.has(value.toUpperCase())) {
+      if (value === undefined || value.includes('=') || Z_INSTANCE_PARAMETERS.has(value.toUpperCase()) || value.toUpperCase() === 'OFF') {
         throw new ParseError(`Missing ${name} value on '${tokens[0]}'`, lineNumber, context);
       }
       const assignment = `${name}=${value}`;
@@ -58,6 +61,7 @@ export function parseZInstance(
       throw new ParseError(`Unsupported Z-card instance parameter: '${name}'`, lineNumber, context);
     }
   }
+  if (off) params.OFF = 1;
   return {
     nodes: [tokens[1], tokens[2], tokens[3]],
     modelName: tokens[4],

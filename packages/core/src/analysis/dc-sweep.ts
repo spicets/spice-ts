@@ -72,6 +72,9 @@ export function solveDCSweep(
   });
   // ngspice dctrcurv.c solves the first point in MODEINITJCT.
   for (const device of devices) device.beginOperatingPoint?.();
+  if (devices.some(device => device.initializesOperatingPoint)) {
+    assembler.operatingPointPhase = 'junction';
+  }
   const secondarySweepValues = analysis.secondary === undefined
     ? undefined
     : new Float64Array(numPoints);
