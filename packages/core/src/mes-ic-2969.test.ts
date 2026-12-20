@@ -57,7 +57,12 @@ describe('MES level-1 IC admission', () => {
     expect(() => circuit.compile()).toThrow(/ICV/);
   });
 
-  it.each(['IC=1 , 2', 'IC=(1 , 2)', 'IC=1,2 AREA=1', 'IC=1 , 2 OFF'])('accepts valid spaced vector %s', (ic) => {
+  it('rejects a long malformed parameter without losing the element context', () => {
+    const ic = '-ic=1'.repeat(10000) + 'X';
+    expect(() => parse(deck(ic))).toThrow(expect.objectContaining({ code: 'PARSE_ERROR', line: 4, message: expect.stringContaining('Z1') }));
+  });
+
+  it.each(['IC=1 2', 'IC=1,2', 'IC=(1,2)', 'IC=1 , 2', 'IC=(1 , 2)', 'IC=1,2 AREA=1', 'IC=1 , 2 OFF'])('accepts valid spaced vector %s', (ic) => {
     expect(parse(deck(ic)).toNetlist()).toContain('IC=1,2');
   });
 

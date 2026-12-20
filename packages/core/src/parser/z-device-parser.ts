@@ -25,8 +25,24 @@ export function parseZInstance(
     throw new ParseError('Z-card requires drain, gate, source, and model', lineNumber, context);
   }
   const instanceContext = context.replace(/^\s*[^\s(),]+(?:[\s,]+[^\s(),]+){4}/, '');
-  if (/\bIC(?:\s*=\s*|\s+)\(?\s*(?:[^\s,()]+\s*,\s*){0,2}(?:,|\)|$|(?=(?:AREA|OFF|IC|L|W|TEMP|DTEMP|TS|TD)\b))/i.test(instanceContext)) {
-    throw new ParseError(`Invalid IC vector on '${tokens[0]}'`, lineNumber, context);
+  const fields = instanceContext.match(/[^\s,()=]+|[,()=]/g) ?? [];
+  const invalidIC = () => new ParseError(`Invalid IC vector on '${tokens[0]}'`, lineNumber, context);
+  for (let i = 0; i < fields.length; i++) {
+    if (fields[i].toUpperCase() !== 'IC') continue;
+    if (fields[i + 1] === '=') i++;
+    const parenthesized = fields[i + 1] === '(';
+    if (parenthesized) i++;
+    const first = fields[++i];
+    if (!first || /^[,()=]$/.test(first)) throw invalidIC();
+    if (fields[i + 1] === ',') {
+      i++;
+      if (!fields[i + 1] || !/^[+-]?(?:\d|\.\d)/.test(fields[i + 1])) throw invalidIC();
+      i++;
+    } else if (/^[+-]?(?:\d|\.\d)/.test(fields[i + 1] ?? '')) {
+      i++;
+    }
+    if (parenthesized && fields[++i] !== ')') throw invalidIC();
+    if (fields[i + 1] === ',' || fields[i + 1] === ')') throw invalidIC();
   }
   const normalized = tokens.slice(0, 5);
   let off = false;
