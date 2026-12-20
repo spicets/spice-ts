@@ -12,7 +12,6 @@ describe('BJT Q-card parser', () => {
     [['Q1', 'c', 'b', 'e', 'substrate', 'QMOD', 'OFF'], { substrate: 'substrate' }],
     [['Q1', 'c', 'b', 'e', '0', 'QMOD'], { substrate: '0' }],
     [['Q1', 'c', 'b', 'e', '0', 'QMOD', 'OFF'], { substrate: '0' }],
-    [['Q1', 'c', 'b', 'e', '0', 'QMOD', 'OFF=1'], { substrate: '0' }],
     [['Q1', 'c', 'b', 'e', 's', 't', 'QMOD'], { substrate: 's', thermal: 't' }],
     [['Q1', 'c', 'b', 'e', 's', 't', 'QMOD', 'OFF'], { substrate: 's', thermal: 't' }],
   ])('resolves the bounded token shape %j', (tokens, extraTerminals) => {
@@ -93,7 +92,6 @@ describe('BJT Q-card parser', () => {
     [['Q1', 'c', 'b', 'e', 'QMOD', 'area=8', 'M=2'], { params: { AREA: 8, M: 2 } }],
     [['Q1', 'c', 'b', 'e', 'QMOD', '3'], { params: { AREA: 3 } }],
     [['Q1', 'c', 'b', 'e', 'QMOD', '3', 'm=2', 'OFF'], { params: { AREA: 3, M: 2 } }],
-    [['Q1', 'c', 'b', 'e', 'QMOD', 'OFF=1'], {}],
     [['Q1', 'c', 'b', 'e', 'QMOD', 'TEMP=50'], { params: { TEMP: 50 } }],
     [['Q1', 'c', 'b', 'e', 'QMOD', 'DTEMP=2'], { params: { DTEMP: 2 } }],
     [['Q1', 'c', 'b', 'e', 'QMOD', 'TEMP=-40', 'DTEMP=-500'], { params: { TEMP: -40, DTEMP: -500 } }],

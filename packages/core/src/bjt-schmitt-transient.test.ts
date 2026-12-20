@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { TimestepTooSmallError } from './errors.js';
+import { ParseError, TimestepTooSmallError } from './errors.js';
 import { simulate } from './simulate.js';
 
 const fixtureBytes = readFileSync(
@@ -42,11 +42,13 @@ function crossings(time: number[], values: number[], level: number): number[] {
 }
 
 describe('corpus-E BJT Schmitt transient convergence (#139)', () => {
-  it('completes the byte-identical public fixture deterministically with bounded waveforms', { timeout: 30_000 }, async () => {
+  it('rejects assigned OFF and completes the native-compatible bare OFF variant', { timeout: 30_000 }, async () => {
     expect(fixtureSha256).toBe('ec6efed82593b525b1661173b3a11dbec4880449968389ff86424051d42274b5');
 
-    const first = await simulate(fixture);
-    const second = await simulate(fixture);
+    await expect(simulate(fixture)).rejects.toBeInstanceOf(ParseError);
+    const deck = fixture.replace(' off=1', ' off');
+    const first = await simulate(deck);
+    const second = await simulate(deck);
     const transient = first.transient!;
 
     expect(transient.time.at(-1)).toBeCloseTo(1e-6, 12);
@@ -106,7 +108,7 @@ describe('corpus-E BJT Schmitt transient convergence (#139)', () => {
     // ngspice. The fixture itself stores charge (#385) and completes above.
     let error: unknown;
     try {
-      await simulate(chargeFreeVariant(fixture));
+      await simulate(chargeFreeVariant(fixture.replace(' off=1', ' off')));
     } catch (caught) {
       error = caught;
     }
