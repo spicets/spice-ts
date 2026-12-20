@@ -1,3 +1,4 @@
+import { isEKV26Parameter } from '../devices/ekv.js';
 import { accumulateDigits, parseNumber } from './tokenizer.js';
 
 function parseMOSNumber(value: string): number {
@@ -47,7 +48,7 @@ export function parseMOSInstanceParams(tokens: string[], start: number): Record<
     if (eq < 0 && /^(?:OFF|THERMAL)$/i.test(token)) continue;
     if (eq <= 0 && !bare) throw new Error(`Invalid MOS instance parameter '${token}' on '${tokens[0]}'`);
     const key = (bare ? token : token.slice(0, eq)).toUpperCase();
-    if (start >= 5 && tokens[0][0].toUpperCase() === 'M' && !MOS_INSTANCE_PARAMETERS.has(key)) {
+    if (start >= 5 && tokens[0][0].toUpperCase() === 'M' && !MOS_INSTANCE_PARAMETERS.has(key) && !isEKV26Parameter(key)) {
       throw new Error(`Unknown MOS instance parameter '${key}' on '${tokens[0]}'`);
     }
     const value = bare ? tokens[++index] : token.slice(eq + 1);

@@ -40,9 +40,17 @@ describe('unknown MOS instance assignments', () => {
   });
 
   it.each(['VTO=0.8', 'COX=0.002', 'XD_GMIN=0'])('preserves EKV26 override %s', async (assignment) => {
-    const instanceDeck = deck(`L=1u W=10u ${assignment}`).replace('LEVEL=1 VTO=0.7 KP=100u', 'LEVEL=260');
-    const modelDeck = deck('L=1u W=10u').replace('LEVEL=1 VTO=0.7 KP=100u', `LEVEL=260 ${assignment}`);
-    expect((await simulate(instanceDeck)).dc?.current('Vd')).toBe((await simulate(modelDeck)).dc?.current('Vd'));
+    const instanceDeck = deck(`L=1u W=10u ${assignment}`).replace('LEVEL=1 VTO=0.7 KP=100u', 'LEVEL=260 VTO=0.6 COX=0.001');
+    const modelDeck = deck('L=1u W=10u').replace('LEVEL=1 VTO=0.7 KP=100u', `LEVEL=260 VTO=0.6 COX=0.001 ${assignment}`);
+    const actual = (await simulate(instanceDeck)).dc?.current('Vd');
+    expect(Number.isFinite(actual)).toBe(true);
+    expect(actual).toBe((await simulate(modelDeck)).dc?.current('Vd'));
+  });
+
+  it('still rejects unknown EKV26 assignments and delegates unsupported known values', async () => {
+    const ekv = (params: string) => deck(params).replace('LEVEL=1 VTO=0.7 KP=100u', 'LEVEL=260');
+    await expect(simulate(ekv('L=1u W=10u TYPO=7'))).rejects.toMatchObject({ code: 'PARSE_ERROR' });
+    await expect(simulate(ekv('L=1u W=10u XD_GMIN=1'))).rejects.toMatchObject({ code: 'UNSUPPORTED_MODEL_PARAMETER' });
   });
 
   it('passes known family-specific assignments to their model validators', async () => {
