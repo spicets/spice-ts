@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { simulate } from './simulate.js';
 import { parse } from './parser/index.js';
+import { Circuit } from './circuit.js';
 
 // Issue #2969 oracle receipt. Decks below are self-authored and MIT-licensed.
 // ngspice-47: ngspice -n -b <deck>, with .control / set numdgt=17 / op /
@@ -34,6 +35,16 @@ describe('MES level-1 IC admission', () => {
 
   it.each(['IC=', 'IC=,1', 'IC=1,', 'IC=1,,2', 'IC=(1,,2)', 'IC=(1,)', 'IC=1,2,', 'IC=(1,2,)', 'IC=1,2,3', 'IC=NaN', 'IC=1e999'])('reports invalid vector %s with element and line', (ic) => {
     expect(() => parse(deck(ic))).toThrow(expect.objectContaining({ code: 'PARSE_ERROR', line: 4, context: `Z1 d g 0 zm ${ic}` }));
+  });
+
+  it.each(['IC=1 , ,2', 'IC=(1 , )', 'IC=1 ,', 'IC=1,  ,2'])('rejects whitespace-separated empty components in %s', (ic) => {
+    expect(() => parse(deck(ic))).toThrow(expect.objectContaining({ code: 'PARSE_ERROR', line: 4, context: `Z1 d g 0 zm ${ic}` }));
+  });
+
+  it.each([{ ICVGS: 2 }, { ICVDS: Infinity }, { ICVDS: NaN }, { ICVDS: 1, ICVGS: -Infinity }, { ICVDS: 1, ICVGS: NaN }])('rejects invalid builder hints %j on serialization', (params) => {
+    const circuit = new Circuit();
+    circuit.addZDevice('Z1', 'd', 'g', '0', 'zm', params);
+    expect(() => circuit.toNetlist()).toThrow(/ICV/);
   });
 
   it('round-trips an IC vector through serialization', () => {
