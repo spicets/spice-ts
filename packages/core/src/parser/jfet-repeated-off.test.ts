@@ -15,7 +15,7 @@ const closeCurrent = (actual: number, expected: number) => {
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1e-12 + 1e-6 * Math.abs(expected));
 };
 
-// Identical decks run with ngspice-47, see jfet-repeated-off-evidence.md.
+// Identical decks run with ngspice-47, see PR #2966.
 const references = [
   { polarity: 1, currents: [-1.75000000051000e-3, -3.00000000101000e-3, -4.00000000201000e-3] },
   { polarity: -1, currents: [1.750000000509998e-3, 3.000000001010000e-3, 4.000000002010000e-3] },

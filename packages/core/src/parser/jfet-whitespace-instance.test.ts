@@ -59,7 +59,7 @@ J1 d g s JM ${param}
   it.each([
     'M', 'AREA', 'TEMP', 'DTEMP', 'M 2 X=3', 'M 2 junk', 'X 2',
     'M 0', 'M -1', 'M 1e999', 'M nope', 'AREA 0', 'AREA -1', 'AREA 1e999',
-    'M 2 OFF OFF', 'M 2 IC=1,2,3',
+    'M 2 IC=1,2,3',
   ])('rejects invalid %s with public source context', card => {
     try {
       parse(deck(card));
