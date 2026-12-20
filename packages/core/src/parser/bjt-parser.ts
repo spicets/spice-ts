@@ -71,7 +71,7 @@ const isKeywordOrFlag = (token: string): boolean =>
  * AREA, AREAB, AREAC and M are returned in `params`; the circuit scales the
  * device exactly as ngspice bjttemp.c/bjtload.c and vbicload.c (SCALE = area
  * * m) do. AREAB/AREAC are Gummel-Poon only (bjt.c); VBIC rejects them. OFF
- * (or OFF=0/1) is consumed as an initial-state hint: the solver already starts
+ * is consumed as an initial-state hint: the solver already starts
  * nonlinear devices from its zero solution, so it must not disable the
  * transistor at the converged operating point. Every other instance keyword
  * is rejected rather than ignored. TEMP/DTEMP select instance temperature. IC=vbe[,vce] is
@@ -123,7 +123,7 @@ export function parseBJTInstance(
     const key = (eqIdx < 0 ? token : token.slice(0, eqIdx)).toUpperCase();
     let value = eqIdx < 0 ? undefined : token.slice(eqIdx + 1);
     if (key === 'OFF') {
-      if (value !== undefined && value !== '0' && value !== '1') unsupported();
+      if (value !== undefined) unsupported();
       continue;
     }
     if (eqIdx >= 0) hasAssigned = true;
