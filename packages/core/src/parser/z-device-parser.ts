@@ -25,7 +25,7 @@ export function parseZInstance(
     throw new ParseError('Z-card requires drain, gate, source, and model', lineNumber, context);
   }
   const instanceContext = context.replace(/^\s*[^\s(),]+(?:[\s,]+[^\s(),]+){4}/, '');
-  if (/\bIC(?:\s*=\s*|\s+)\(?\s*(?:[^\s,()]+,\s*){0,2}(?:,|\)|$|(?=(?:AREA|OFF|IC|L|W|TEMP|DTEMP|TS|TD)\b))/i.test(instanceContext)) {
+  if (/\bIC(?:\s*=\s*|\s+)\(?\s*(?:[^\s,()]+\s*,\s*){0,2}(?:,|\)|$|(?=(?:AREA|OFF|IC|L|W|TEMP|DTEMP|TS|TD)\b))/i.test(instanceContext)) {
     throw new ParseError(`Invalid IC vector on '${tokens[0]}'`, lineNumber, context);
   }
   const normalized = tokens.slice(0, 5);

@@ -104,7 +104,19 @@ export function resolveMESModel(model: ModelParams): MESModel {
   return resolved;
 }
 
+export function validateMESInitialConditions(params: Record<string, number>): void {
+  if (params.ICVGS !== undefined && params.ICVDS === undefined) {
+    throw new Error('MES ICVGS requires ICVDS');
+  }
+  for (const name of ['ICVDS', 'ICVGS'] as const) {
+    if (params[name] !== undefined && !Number.isFinite(params[name])) {
+      throw new Error(`MES ${name} must be finite`);
+    }
+  }
+}
+
 export function resolveMESInstance(params: Record<string, number> = {}): MESInstanceParams {
+  validateMESInitialConditions(params);
   for (const name of Object.keys(params)) {
     if (!['AREA', 'OFF', 'ICVDS', 'ICVGS'].includes(name)) throw new Error(`Unsupported NMF level-1 instance parameter: '${name}'`);
   }

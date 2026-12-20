@@ -41,10 +41,20 @@ describe('MES level-1 IC admission', () => {
     expect(() => parse(deck(ic))).toThrow(expect.objectContaining({ code: 'PARSE_ERROR', line: 4, context: `Z1 d g 0 zm ${ic}` }));
   });
 
-  it.each([{ ICVGS: 2 }, { ICVDS: Infinity }, { ICVDS: NaN }, { ICVDS: 1, ICVGS: -Infinity }, { ICVDS: 1, ICVGS: NaN }])('rejects invalid builder hints %j on serialization', (params) => {
+  it.each<Record<string, number>>([{ ICVGS: 2 }, { ICVDS: Infinity }, { ICVDS: NaN }, { ICVDS: 1, ICVGS: -Infinity }, { ICVDS: 1, ICVGS: NaN }])('rejects invalid builder hints %j on serialization', (params) => {
     const circuit = new Circuit();
     circuit.addZDevice('Z1', 'd', 'g', '0', 'zm', params);
     expect(() => circuit.toNetlist()).toThrow(/ICV/);
+  });
+
+  it.each<Record<string, number>>([{ ICVGS: 2 }, { ICVDS: Infinity }, { ICVDS: NaN }, { ICVDS: 1, ICVGS: -Infinity }, { ICVDS: 1, ICVGS: NaN }])('rejects invalid builder hints %j on compilation', (params) => {
+    const circuit = parse(deck(''));
+    circuit.addZDevice('Z2', 'd', 'g', '0', 'zm', params);
+    expect(() => circuit.compile()).toThrow(/ICV/);
+  });
+
+  it.each(['IC=1 , 2', 'IC=(1 , 2)', 'IC=1,2 AREA=1', 'IC=1 , 2 OFF'])('accepts valid spaced vector %s', (ic) => {
+    expect(parse(deck(ic)).toNetlist()).toContain('IC=1,2');
   });
 
   it('round-trips an IC vector through serialization', () => {

@@ -32,6 +32,7 @@ import { JFET, resolveNJFETParams } from './devices/jfet.js';
 import { HFET1 } from './devices/hfet1.js';
 import { MESA } from './devices/mesa.js';
 import { createZDevice, expandZDevice, resolveZModel } from './devices/z-device.js';
+import { validateMESInitialConditions } from './devices/mes-model.js';
 import { BehavioralCurrentSource, BehavioralSource, BehavioralVoltageSource } from './devices/behavioral-source.js';
 import {
   behavioralControlNodes,
@@ -682,6 +683,7 @@ function formatDevice(desc: DeviceDescriptor): string {
       return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${instance ? ` ${instance}` : ''}${OFF ? ' OFF' : ''}${ic}`.trim();
     }
     case 'Z': {
+      validateMESInitialConditions(desc.params ?? {});
       const { OFF, ICVDS, ICVGS, ...scaling } = desc.params ?? {};
       const instance = formatParams(scaling);
       const ic = ICVDS === undefined ? '' : ` IC=${formatNumber(ICVDS)}${ICVGS === undefined ? '' : `,${formatNumber(ICVGS)}`}`;
