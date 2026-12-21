@@ -26,6 +26,7 @@ import type { WorkerOperation, WorkerRequest, WorkerResponse } from './worker-pr
 
 const PACKAGE_VERSION = '0.3.0';
 const DEFAULT_CHUNK_POINTS = 256;
+const WORKER_SHUTDOWN_GRACE_MS = 1000;
 const ajv = new Ajv2020({ allErrors: true, strict: true });
 for (const schema of Object.values(protocolSchemasV1)) ajv.addSchema(schema);
 const validateRequestSchema = ajv.getSchema('https://spice-ts.dev/schemas/v1/simulation-request.schema.json');
@@ -192,11 +193,19 @@ export async function createSpiceEngine(options: CreateSpiceEngineOptions): Prom
   const pendingRequests = new Set<Promise<ValidationEnvelope | SimulationEnvelope>>();
   let shutdownFailed = false;
   const terminateWorker = async (worker: WorkerLike): Promise<void> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await worker.terminate();
+      await Promise.race([
+        Promise.resolve(worker.terminate()),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Worker shutdown timed out')), WORKER_SHUTDOWN_GRACE_MS);
+        }),
+      ]);
     } catch (error) {
       shutdownFailed = true;
       throw error;
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
     }
   };
   let closed = false;
@@ -243,6 +252,7 @@ export async function createSpiceEngine(options: CreateSpiceEngineOptions): Prom
     if (!validateRequestSchema?.(request)) return invalidRequestFailure(requestId, validateRequestSchema?.errors ?? []);
     const rejected = rejectedBackend(request, requestId, manifest, backend);
     if (rejected) return rejected;
+    if (shutdownFailed) return failure(requestId, transportError('BACKEND_UNAVAILABLE', 'The module worker could not be terminated'), request, manifest, backend);
     if (jobs.has(requestId)) return failure(requestId, transportError('INVALID_REQUEST', `Request '${requestId}' is already active`), request, manifest, backend);
 
     // Keep timed requests in their worker. Only return selector errors after the
@@ -310,11 +320,11 @@ export async function createSpiceEngine(options: CreateSpiceEngineOptions): Prom
       const finish = (value: ValidationEnvelope | SimulationEnvelope, preserveJob = false): void => {
         if (settled) return;
         settled = true;
-        // Node terminate() is asynchronous. Do not resolve the operation while
-        // its worker (and MessagePort) can still outlive the caller's cleanup.
-        void cleanup(preserveJob).then(() => resolve(value), () => resolve(failure(
-          requestId, transportError('BACKEND_UNAVAILABLE', 'The module worker could not be terminated'), request, manifest, backend,
-        )));
+        // Wait for asynchronous shutdown up to the cleanup grace period.
+        void cleanup(preserveJob).then(() => resolve(value), () => {
+          if (preserveJob) jobs.delete(requestId);
+          resolve(failure(requestId, transportError('BACKEND_UNAVAILABLE', 'The module worker could not be terminated'), request, manifest, backend));
+        });
       };
       const onMessage = (event: MessageEvent): void => {
         const response = event.data as WorkerResponse;
@@ -441,10 +451,10 @@ export async function createSpiceEngine(options: CreateSpiceEngineOptions): Prom
       // them, as well as workers currently completing asynchronous shutdown.
       await Promise.allSettled(pendingRequests);
       jobs.clear();
+      verifiedWorker.dispose();
       if (shutdownFailed) {
         throw new SpiceEngineError(transportError('BACKEND_UNAVAILABLE', 'The module worker could not be terminated'));
       }
-      verifiedWorker.dispose();
     },
   };
   return engine;
