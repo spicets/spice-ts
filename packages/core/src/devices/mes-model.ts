@@ -30,6 +30,8 @@ export interface MESModel {
 export interface MESInstanceParams {
   AREA: number;
   OFF: boolean;
+  ICVDS?: number;
+  ICVGS?: number;
 }
 
 export interface MESEvaluation {
@@ -102,11 +104,25 @@ export function resolveMESModel(model: ModelParams): MESModel {
   return resolved;
 }
 
-export function resolveMESInstance(params: Record<string, number> = {}): MESInstanceParams {
-  for (const name of Object.keys(params)) {
-    if (name !== 'AREA' && name !== 'OFF') throw new Error(`Unsupported NMF level-1 instance parameter: '${name}'`);
+export function validateMESInitialConditions(params: Record<string, number>): void {
+  if (params.ICVGS !== undefined && params.ICVDS === undefined) {
+    throw new Error('MES ICVGS requires ICVDS');
   }
-  const instance = { AREA: params.AREA ?? 1, OFF: params.OFF !== undefined && params.OFF !== 0 };
+  for (const name of ['ICVDS', 'ICVGS'] as const) {
+    if (params[name] !== undefined && !Number.isFinite(params[name])) {
+      throw new Error(`MES ${name} must be finite`);
+    }
+  }
+}
+
+export function resolveMESInstance(params: Record<string, number> = {}): MESInstanceParams {
+  validateMESInitialConditions(params);
+  for (const name of Object.keys(params)) {
+    if (!['AREA', 'OFF', 'ICVDS', 'ICVGS'].includes(name)) throw new Error(`Unsupported NMF level-1 instance parameter: '${name}'`);
+  }
+  const instance = { AREA: params.AREA ?? 1, OFF: params.OFF !== undefined && params.OFF !== 0,
+    ...(params.ICVDS === undefined ? {} : { ICVDS: params.ICVDS }),
+    ...(params.ICVGS === undefined ? {} : { ICVGS: params.ICVGS }) };
   if (!(instance.AREA > 0)) throw new Error('NMF level-1 instance AREA must be positive');
   return instance;
 }
