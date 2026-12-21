@@ -1,5 +1,5 @@
 import { ParseError } from '../errors.js';
-import { parseNumber } from './tokenizer.js';
+import { parseControlledGain } from './controlled-gain.js';
 
 /** A parsed S (voltage-controlled) or W (current-controlled) switch card. */
 export interface SwitchInstance {
@@ -34,7 +34,7 @@ export function parseSwitchInstance(tokens: string[], lineNumber: number): Switc
   const fields = tokens.slice(modelIndex + 1);
   if (fields.length && fields[0].toUpperCase() !== 'ON' && fields[0].toUpperCase() !== 'OFF') {
     try {
-      if (Number.isFinite(parseNumber(fields[0]))) fields.shift();
+      if (Number.isFinite(parseControlledGain(fields[0]))) fields.shift();
     } catch {
       // The flag parser below reports the unsupported token with card context.
     }
