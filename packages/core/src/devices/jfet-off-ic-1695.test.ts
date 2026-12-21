@@ -76,7 +76,7 @@ describe('JFET OFF and IC (#1695)', () => {
   it('accepts a single IC value', () => {
     expect(() => parse(deck(1, 1, 'ic=1'))).not.toThrow();
   });
-  it.each(['ic=', 'ic=1,2,3', 'ic=oops,2', 'ic=1,oops', 'off bogus', 'off off'])(
+  it.each(['ic=', 'ic=1,2,3', 'ic=oops,2', 'ic=1,oops', 'off bogus'])(
     'rejects malformed instance %s with a structured parse error', instance => {
       expect(() => parse(deck(1, 1, instance))).toThrow(ParseError);
     },

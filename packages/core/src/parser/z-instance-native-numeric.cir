@@ -1,0 +1,7 @@
+Z instance native numeric MES operating point
+Vd d 0 1
+Vg g 0 -0.5
+Z1 d g 0 zm AREA=1k5
+.model zm NMF (level=1 vto=-2 beta=1m)
+.op
+.end

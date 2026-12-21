@@ -1,6 +1,9 @@
 import { parseNumber } from './tokenizer.js';
 
 export interface DiodeInstanceParams {
+  /** ngspice-47 stores IC but diogetic overwrites it from the terminal seed:
+   * dioparam does not set DIOinitCondGiven. Do not impose it as a node voltage. */
+  IC?: number;
   AREA?: number;
   PJ?: number;
   M?: number;
@@ -23,7 +26,7 @@ export function diodeModelIndex(tokens: string[]): number {
     && !isArea ? 4 : 3;
 }
 
-const INSTANCE_PARAMETERS = new Set(['AREA', 'PJ', 'M', 'TEMP', 'DTEMP']);
+const INSTANCE_PARAMETERS = new Set(['AREA', 'PJ', 'M', 'TEMP', 'DTEMP', 'IC']);
 
 /** Parse supported ngspice diode instance fields without ignoring tokens. */
 export function parseDiodeInstanceParams(
@@ -31,12 +34,14 @@ export function parseDiodeInstanceParams(
   startIdx: number,
 ): DiodeInstanceParams {
   const params: DiodeInstanceParams = {};
+  let hasAssignedField = false;
 
   for (let i = startIdx; i < tokens.length; i++) {
     const token = tokens[i];
     const eqIdx = token.indexOf('=');
+    const pair = eqIdx < 0 && hasAssignedField && INSTANCE_PARAMETERS.has(token.toUpperCase());
 
-    if (eqIdx < 0) {
+    if (eqIdx < 0 && !pair) {
       if (token.toUpperCase() === 'THERMAL') {
         params.THERMAL = 1;
         continue;
@@ -60,11 +65,14 @@ export function parseDiodeInstanceParams(
       continue;
     }
 
-    const key = token.slice(0, eqIdx).toUpperCase();
+    const key = (pair ? token : token.slice(0, eqIdx)).toUpperCase();
     if (!INSTANCE_PARAMETERS.has(key)) {
       throw new Error(`Unsupported diode parameter: '${token}'`);
     }
-    params[key as keyof DiodeInstanceParams] = parseNumber(token.slice(eqIdx + 1));
+    const value = parseNumber(pair ? (tokens[++i] ?? '') : token.slice(eqIdx + 1));
+    if (key === 'IC' && !Number.isFinite(value)) throw new Error('Diode IC must be finite');
+    params[key as keyof DiodeInstanceParams] = value;
+    if (!pair) hasAssignedField = true;
   }
 
   if (params.AREA !== undefined && params.AREA <= 0) {

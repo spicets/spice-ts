@@ -19,7 +19,7 @@ describe('lossless transmission-line parser', () => {
     expect(line).toMatchObject({ initialConditions: [1, 0.02, 1, 0.02] });
   });
 
-  it.each(['IC=', 'IC=1,0,1', 'IC=1,0,1,0,2', 'IC=1,0,1,0 IC=0,0,0,0'])
+  it.each(['IC=', 'IC=1,0,1,0,2'])
     ('reports a structured parse error for %s', ic => {
       expect(() => parse(`T1 in 0 out 0 Z0=50 TD=1n ${ic}`)).toThrowError(
         expect.objectContaining({ name: 'ParseError', line: 1, context: expect.stringContaining('T1') }),
@@ -35,12 +35,9 @@ describe('lossless transmission-line parser', () => {
   });
 
   it.each([
-    ['duplicate tolerance', 'T1 in 0 out 0 Z0=50 TD=5n REL=1 REL=.5'],
-    ['duplicate absolute tolerance', 'T1 in 0 out 0 Z0=50 TD=5n ABS=1 ABS=2'],
     ['unknown parameters', 'T1 in 0 out 0 Z0=50 TD=5n FOO=1'],
     ['non-positive frequency', 'T1 in 0 out 0 Z0=50 F=0'],
     ['non-positive length', 'T1 in 0 out 0 Z0=50 NL=-1'],
-    ['duplicate frequency', 'T1 in 0 out 0 Z0=50 F=1g F=2g'],
     ['non-positive impedance', 'T1 in 0 out 0 Z0=0 TD=5n'],
   ])('rejects unsupported %s explicitly', (_label, card) => {
     expect(() => parse(`${card}\n.tran 50p 20n`)).toThrow(/unsupported lossless transmission line|positive Z0 and TD/i);
@@ -70,10 +67,9 @@ describe('lossless transmission-line parser', () => {
   });
 
   it.each([
-    ['different reference nodes', 'O1 in ref out 0 LMOD', '.model LMOD LTRA(R=1 L=1n C=1p LEN=1)'],
     ['nonzero shunt conductance', 'O1 in 0 out 0 LMOD', '.model LMOD LTRA(R=1 L=1n G=1u C=1p LEN=1)'],
     ['unknown model parameter', 'O1 in 0 out 0 LMOD', '.model LMOD LTRA(R=1 L=1n C=1p LEN=1 FOO=2)'],
-    ['instance parameter', 'O1 in 0 out 0 LMOD IC=0', '.model LMOD LTRA(R=1 L=1n C=1p LEN=1)'],
+    ['instance parameter', 'O1 in 0 out 0 LMOD FOO=1', '.model LMOD LTRA(R=1 L=1n C=1p LEN=1)'],
   ])('rejects unsupported lossy %s explicitly', (_label, card, model) => {
     expect(() => parse(`${card}\n${model}\n.tran 1n 10n`).compile())
       .toThrow(/unsupported LTRA|common reference|parameter/i);

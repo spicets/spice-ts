@@ -23,7 +23,12 @@ it('preserves explicit second values', () => {
     .toEqual({ ICVDS: 0.2, ICVGS: 2 });
 });
 
-it.each(['IC=', 'IC=nan', 'IC=1e999', 'IC=1,2,3', 'IC=1 IC=2', 'IC=1,oops'])
+it('uses the last of repeated single IC values', () => {
+  expect(parseJFETInstance(['J1', 'd', 'g', '0', 'JM', 'IC=1', 'IC=2'], 2).params)
+    .toEqual({ ICVDS: 2, ICVGS: 0 });
+});
+
+it.each(['IC=', 'IC=nan', 'IC=1e999', 'IC=1,2,3', 'IC=1,oops'])
 ('rejects malformed %s with element and line context', instance => {
   const deck = `bad JFET\nJ1 d g 0 jm ${instance}\n.model jm NJF\n.end`;
   try {

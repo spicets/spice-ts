@@ -1,5 +1,18 @@
-import { parseNumber } from './tokenizer.js';
-import { parseInstanceParams } from './waveform-parser.js';
+import { accumulateDigits, parseNumber } from './tokenizer.js';
+import { ParseError } from '../errors.js';
+
+// INPdevParse uses INPevaluate for instance fields, not passive-value RKM.
+function parsePassiveInstanceNumber(token: string): number {
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?(meg|mil|[tgkmunpfa])?(?:\d+[a-z]*|[a-z\u0080-\uffff]*)$/i.exec(token);
+  if (!match || (!match[2] && !match[3])) return parseNumber(token);
+  const [, sign, integer, fraction = '', exponent, scale] = match;
+  let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
+  const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
+  const suffix = scale?.toLowerCase();
+  if (suffix === 'mil') mantissa *= 25.4;
+  const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
+  return (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+}
 
 export interface ParsedPassiveElement {
   value?: number;
@@ -64,11 +77,15 @@ function parsePassiveValueAssignment(token: string, kind: 'C' | 'L'): number | u
   const key = token.slice(0, eqIdx).toUpperCase();
   const valueToken = token.slice(eqIdx + 1);
   const isValueKey = kind === 'C'
-    ? key === 'C' || key === 'CAP'
-    : key === 'L' || key === 'IND';
+    ? key === 'C' || key === 'CAP' || key === 'CAPACITANCE'
+    : key === 'L' || key === 'INDUCTANCE';
   if (!isValueKey) return undefined;
 
-  return parsePassiveNumber(valueToken, kind);
+  try {
+    return parsePassiveInstanceNumber(valueToken);
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -92,10 +109,17 @@ export function parsePassiveElement(
   tokens: string[],
   startIdx: number,
   kind: 'C' | 'L',
+  lineNumber?: number,
+  raw?: string,
+  hasModel?: (name: string) => boolean,
 ): ParsedPassiveElement {
   let idx = startIdx;
   let value: number | undefined;
   let modelName: string | undefined;
+  let modelFirstCapacitorLead = false;
+  const whitespaceParams = kind === 'C'
+    ? ['M', 'IC', 'TEMP', 'DTEMP', 'TC1', 'TC2', 'SCALE', 'L', 'W']
+    : ['M', 'IC', 'TEMP', 'DTEMP', 'TC1', 'TC2', 'SCALE', 'NT'];
 
   const first = tokens[idx];
   if (first === undefined) {
@@ -111,8 +135,10 @@ export function parsePassiveElement(
     if (numeric) {
       value = numeric.value;
       idx += numeric.consumed;
-      if (tokens[idx] && !tokens[idx].includes('=')) {
+      if (tokens[idx] && !tokens[idx].includes('=') &&
+          (hasModel?.(tokens[idx]) || !(tokens[idx + 1] !== undefined && !tokens[idx + 1].includes('=') && whitespaceParams.includes(tokens[idx].toUpperCase())))) {
         modelName = tokens[idx++];
+        if (hasModel?.(modelName) && tokens[idx] !== undefined && parsePassiveNumber(tokens[idx], kind) !== undefined) idx++;
       }
     } else if (!first.includes('=')) {
       modelName = first;
@@ -125,14 +151,57 @@ export function parsePassiveElement(
         : undefined;
       if (lead) {
         value = lead.value;
+        modelFirstCapacitorLead = kind === 'C';
         idx += lead.consumed;
       }
     }
   }
 
-  return {
-    value,
-    modelName,
-    params: parseInstanceParams(tokens, idx),
-  };
+  const params: Record<string, number> = {};
+  // Preserve instance extensions consumed by passive-model.ts as well as native fields.
+  const commonParams = ['M', 'IC', 'SCALE', 'TEMP', 'DTEMP', 'TC1', 'TC2', 'TNOM',
+    'FREQ', 'F', 'QFREQ', 'Q', 'ESR', 'RSER', 'RS', 'RPAR', 'RP', 'GPAR'];
+  const supportedParams = kind === 'C'
+    ? [...commonParams, 'C', 'CAP', 'CAPACITANCE', 'L', 'W', 'BV_MAX',
+      'DEFL', 'DEFW', 'SHORT', 'NARROW', 'THICK', 'DI', 'CJ', 'CJSW',
+      'DF', 'D', 'TAND', 'TANDELTA', 'ESL', 'LSER', 'LS', 'RSHUNT', 'RLEAK', 'LEAKR', 'RLEAKAGE', 'LEAK', 'GLEAK']
+    : [...commonParams, 'L', 'INDUCTANCE', 'NT', 'LENGTH', 'MU', 'DIA', 'CSECT',
+      'R', 'DCR', 'RDC', 'RCORE', 'RLOSS', 'GCORE', 'GLOSS', 'CPAR', 'CP', 'CAP', 'CSELF', 'CW', 'C', 'SRF', 'FR', 'FSELF'];
+  for (; idx < tokens.length; idx++) {
+    let token = tokens[idx];
+    if (token === '(' || token === ')') continue;
+    if (whitespaceParams.includes(token.toUpperCase())) {
+      const next = tokens[++idx];
+      if (next === undefined || next.includes('=') || next === '(' || next === ')') {
+        throw new ParseError(`Missing ${kind} parameter value for '${token}' on ${tokens[0]}`, lineNumber ?? 0, raw ?? tokens.join(' '));
+      }
+      token += `=${next}`;
+    }
+    const eq = token.indexOf('=');
+    if (eq <= 0) {
+      if (lineNumber !== undefined) {
+        throw new ParseError(`Unknown ${kind} parameter '${token}' on ${tokens[0]}`, lineNumber, raw ?? tokens.join(' '));
+      }
+      continue;
+    }
+    const key = token.slice(0, eq).toUpperCase();
+    const rawValue = token.slice(eq + 1);
+    if (!supportedParams.includes(key)) {
+      throw new ParseError(`Unknown ${kind} parameter '${key}' on ${tokens[0]}`, lineNumber ?? 0, raw ?? tokens.join(' '));
+    }
+    try {
+      const assignedValue = parsePassiveValueAssignment(token, kind);
+      if (assignedValue !== undefined) {
+        if (!modelFirstCapacitorLead) value = assignedValue;
+        continue;
+      }
+      params[key] = key === 'M' || key === 'IC'
+        ? parsePassiveInstanceNumber(rawValue)
+        : parseNumber(rawValue);
+    } catch (error) {
+      if (lineNumber === undefined || !(error instanceof Error)) throw error;
+      throw new ParseError(error.message, lineNumber, raw ?? tokens.join(' '));
+    }
+  }
+  return { value, modelName, params };
 }
