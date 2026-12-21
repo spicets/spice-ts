@@ -216,6 +216,32 @@ describe('production browser step worker', () => {
     }
   });
 
+  it('retains a stderr announcement followed immediately by overflowing diagnostics', async () => {
+    const profileDirectory = await mkdtemp(join(tmpdir(), 'spice-ts-noisy-browser-'));
+    temporaryDirectories.push(profileDirectory);
+    let requests = 0;
+    const server = createServer((_request, response) => {
+      requests++;
+      response.end(JSON.stringify(requests === 1 ? [] : [
+        { type: 'page', webSocketDebuggerUrl: 'ws://example.test/noisy-page' },
+      ]));
+    });
+    await new Promise<void>(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('No test server address');
+    const child = spawn(process.execPath, ['-e', `process.stderr.write('DevTools listening on ws://127.0.0.1:${address.port}/devtools/browser/test\\n' + 'x'.repeat(8192)); setInterval(() => {}, 1000)`], {
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    try {
+      await expect(pageDebuggerUrl(profileDirectory, child, 1_000)).resolves.toBe('ws://example.test/noisy-page');
+      expect(requests).toBeGreaterThan(1);
+    } finally {
+      await terminateProcess(child);
+      server.closeAllConnections();
+      await new Promise<void>(resolveClose => server.close(() => resolveClose()));
+    }
+  });
+
   it('recovers when an initial DevTools request hangs but a later request responds', async () => {
     const profileDirectory = await mkdtemp(join(tmpdir(), 'spice-ts-stalled-browser-'));
     temporaryDirectories.push(profileDirectory);
