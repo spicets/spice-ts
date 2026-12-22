@@ -69,6 +69,7 @@ export function parseJFETInstance(tokens: string[], lineNumber: number): ParsedJ
       continue;
     }
     if (/^IC(?:=|$)/i.test(token)) {
+      if (params.ICVDS !== undefined) unsupported();
       const first = token.length === 2 ? tokens[++index] : token.slice(3);
       if (first === undefined) unsupported();
       const vds = parseJFETNumber(first);
