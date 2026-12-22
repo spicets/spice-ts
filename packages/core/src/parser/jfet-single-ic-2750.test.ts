@@ -23,10 +23,19 @@ it('preserves explicit second values', () => {
     .toEqual({ ICVDS: 0.2, ICVGS: 2 });
 });
 
-it('uses the last of repeated single IC values', () => {
-  expect(parseJFETInstance(['J1', 'd', 'g', '0', 'JM', 'IC=1', 'IC=2'], 2).params)
-    .toEqual({ ICVDS: 2, ICVGS: 0 });
-});
+it.each(['IC=1 IC=2', 'IC=1,2 OFF ic 3', 'IC 1 M=2 IC=3,4'])(
+  'rejects duplicate IC with structured element and line context: %s', instance => {
+    const card = `J1 d g 0 jm ${instance}`;
+    try {
+      parse(`bad JFET\n${card}\n.model jm NJF\n.end`);
+      expect.fail('expected a parse error');
+    } catch (error) {
+      expect(error).toBeInstanceOf(ParseError);
+      expect(error).toMatchObject({ code: 'PARSE_ERROR', line: 2 });
+      expect(String(error)).toContain('J1');
+    }
+  },
+);
 
 it.each(['IC=', 'IC=nan', 'IC=1e999', 'IC=1,2,3', 'IC=1,oops'])
 ('rejects malformed %s with element and line context', instance => {
