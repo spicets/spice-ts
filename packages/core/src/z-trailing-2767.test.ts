@@ -24,7 +24,7 @@ describe('Z-card trailing tokens (#2767)', () => {
 
   it.each([
     ['garbage', 'garbage'], ['BAD=2', 'BAD=2'], ['AREA=oops', 'AREA=oops'],
-    ['AREA=', 'AREA='], ['OFF', 'OFF'], ['IC=1,2', 'IC=1'], ['AREA=2 3', '3'],
+    ['AREA=', 'AREA='], ['IC=1,2', 'IC=1'], ['AREA=2 3', '3'],
     ['( AREA=2 ) 3', '3'], ['1e3k AREA=2 3', '3'],
   ])(
     'reports %s at the public parser boundary', (tail, offending) => {
@@ -45,6 +45,7 @@ describe('Z-card trailing tokens (#2767)', () => {
     const positional = (await simulate(deck('2'))).dc!.current('vd');
     const area = (await simulate(deck('AREA=2'))).dc!.current('vd');
     expect(positional).toBe(base);
+    expect(base).toBeCloseTo(-6.01852e-3, 7);
     expect(area).toBe(-0.012037037038057037);
   });
 

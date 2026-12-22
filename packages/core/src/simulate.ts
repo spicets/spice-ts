@@ -490,8 +490,19 @@ async function simulateControlScript(
     return result;
   };
 
+  const runOne = (directive: AnalysisDirective, saves: readonly string[]): ControlHostRun => {
+    const result = solve([directive], [], saves);
+    const savedOpVectors = new Map<string, number[]>();
+    if (directive.type === 'op') for (const name of saves) {
+      const match = /^@((?:q[^[]+|x[^[]*\.q[^[]+))\[(ic|ib|ie)\]$/.exec(name);
+      const values = match && deviceOutputVector(operatingState, match[1], match[2]);
+      if (values) savedOpVectors.set(name, values);
+    }
+    return { directive, result, savedOpVectors };
+  };
+
   const runDeck = (saves: readonly string[] = []): ControlHostRun[] => [
-    ...deckAnalyses.map(directive => ({ directive, result: solve([directive], [], saves) })),
+    ...deckAnalyses.map(directive => runOne(directive, saves)),
     ...deckPoleZero.map(analysis => ({ directive: { type: 'pz' as const }, result: solve([], [analysis]) })),
   ];
 
@@ -506,7 +517,7 @@ async function simulateControlScript(
     runAnalysis(tokens, line, saves) {
       const directive = parseControlAnalysisCard(tokens, line.lineNumber, line.text);
       if (directive.type === 'pz') return { directive, result: solve([], [directive], saves) };
-      return { directive, result: solve([directive], [], saves) };
+      return runOne(directive, saves);
     },
     runDeck(line, saves) {
       if (deckAnalyses.length === 0 && deckPoleZero.length === 0) {

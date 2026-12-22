@@ -1,6 +1,6 @@
 import { InvalidCircuitError, ParseError } from '../errors.js';
 import type { ModelParams } from '../types.js';
-import { parseNumber } from '../parser/tokenizer.js';
+import { parseControlledGain } from '../parser/controlled-gain.js';
 
 export interface UrcDevice {
   type: string;
@@ -18,7 +18,8 @@ export function parseUrcParams(tokens: string[], line: number, model = false): R
   const raw = tokens.join(' ');
   const fields = (model ? raw.replace(/[()]/g, ' ') : raw).replace(/\s*=\s*/g, '=').trim().split(/\s+/).filter(Boolean);
   const params: Record<string, number> = {};
-  for (const field of fields) {
+  for (let i = 0; i < fields.length; i++) {
+    const field = fields[i].includes('=') ? fields[i] : `${fields[i]}=${fields[++i] ?? ''}`;
     const [rawKey, value, extra] = field.toUpperCase().split('=');
     // ngspice spells URClumps as N; accept LUMPS as an API/netlist alias.
     const key = !model && rawKey === 'N' ? 'LUMPS' : rawKey;
@@ -26,7 +27,11 @@ export function parseUrcParams(tokens: string[], line: number, model = false): R
       throw new ParseError(`Unsupported or duplicate URC parameter '${field}'`, line, raw);
     }
     let number: number;
-    try { number = parseNumber(value); } catch {
+    try {
+      if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?[a-z0-9\u0080-\uffff]*$/i.test(value)) throw new Error('Invalid numeric literal');
+      number = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?$/i.test(value)
+        ? Number(value.replace(/d/i, 'e')) : parseControlledGain(value);
+    } catch {
       throw new ParseError(`Invalid URC parameter '${field}'`, line, raw);
     }
     if (!Number.isFinite(number) || number < 0

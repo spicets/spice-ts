@@ -1,6 +1,5 @@
 import { ParseError } from '../errors.js';
-import { parseInstanceParams } from './waveform-parser.js';
-import { parseNumber } from './tokenizer.js';
+import { parseMOSInstanceParams } from './mos-instance-parser.js';
 
 export interface ParsedZInstance {
   nodes: [string, string, string];
@@ -14,6 +13,7 @@ export interface ParsedZInstance {
  * family rejects the ones it does not define when the circuit is compiled.
  */
 const Z_INSTANCE_PARAMETERS = new Set(['L', 'W', 'AREA', 'TS', 'TD', 'TEMP', 'DTEMP']);
+const Z_PAIRED_PARAMETERS = new Set(['L', 'W', 'AREA', 'TS', 'TD', 'TEMP', 'DTEMP']);
 
 /** Parse `Zname drain gate source model [name=value ...]`. */
 export function parseZInstance(
@@ -24,37 +24,47 @@ export function parseZInstance(
   if (tokens.length < 5) {
     throw new ParseError('Z-card requires drain, gate, source, and model', lineNumber, context);
   }
+  const normalized = tokens.slice(0, 5);
+  let off = false;
   let firstParameter = true;
-  for (let i = 5; i < tokens.length; i++) {
-    const token = tokens[i];
+  for (let index = 5; index < tokens.length; index++) {
+    const token = tokens[index];
     if (token === '(' || token === ')') continue;
     const isFirstParameter = firstParameter;
     firstParameter = false;
-    const eq = token.indexOf('=');
-    if (eq > 0) {
-      const name = token.slice(0, eq).toUpperCase();
-      if (!Z_INSTANCE_PARAMETERS.has(name)) {
-        throw new ParseError(`Unsupported Z-card instance parameter: '${name}' on ${tokens[0]} (${token})`, lineNumber, context);
+    const name = token.toUpperCase();
+    if (name === 'OFF') {
+      off = true;
+    } else if (Z_PAIRED_PARAMETERS.has(name)) {
+      const value = tokens[++index];
+      if (value === undefined || value.includes('=') || Z_INSTANCE_PARAMETERS.has(value.toUpperCase()) || value.toUpperCase() === 'OFF') {
+        throw new ParseError(`Missing ${name} value on '${tokens[0]}'`, lineNumber, context);
       }
+      const assignment = `${name}=${value}`;
       try {
-        parseNumber(token.slice(eq + 1));
+        parseMOSInstanceParams([tokens[0], '', '', '', '', assignment], 5);
       } catch {
-        throw new ParseError(`Invalid Z-card parameter '${token}' on ${tokens[0]}`, lineNumber, context);
+        throw new ParseError(`Invalid ${name} value '${value}' on '${tokens[0]}'`, lineNumber, context);
       }
+      normalized.push(assignment);
+    } else if (token.includes('=') || (isFirstParameter && /^[+-]?(?:\d|\.\d)/.test(token))) {
+      normalized.push(token);
     } else {
-      // ngspice accepts and ignores one leading positional number on Z cards.
-      if (isFirstParameter) {
-        try {
-          // The value is ignored: remove an exponent before validating a following
-          // scale, which parseNumber intentionally rejects for evaluated values.
-          parseNumber(token.replace(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))[eE][+-]?\d+(?=[a-z\u0080-\uffff])/i, '$1'));
-          continue;
-        } catch { /* not a numeric positional argument */ }
-      }
       throw new ParseError(`Z-card ${tokens[0]} has unsupported token '${token}'`, lineNumber, context);
     }
   }
-  const params = parseInstanceParams(tokens, 5);
+  let params: Record<string, number>;
+  try {
+    params = parseMOSInstanceParams(normalized, 5);
+  } catch (error) {
+    throw new ParseError(error instanceof Error ? error.message : String(error), lineNumber, context);
+  }
+  for (const name of Object.keys(params)) {
+    if (!Z_INSTANCE_PARAMETERS.has(name)) {
+      throw new ParseError(`Unsupported Z-card instance parameter: '${name}'`, lineNumber, context);
+    }
+  }
+  if (off) params.OFF = 1;
   return {
     nodes: [tokens[1], tokens[2], tokens[3]],
     modelName: tokens[4],

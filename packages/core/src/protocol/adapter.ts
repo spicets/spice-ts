@@ -17,7 +17,7 @@ import type {
   SubcircuitV1,
   TransientResultV1,
 } from './types.js';
-import { Circuit, type CompiledCircuit } from '../circuit.js';
+import { Circuit, UnsupportedLtraInitialConditionsError, type CompiledCircuit } from '../circuit.js';
 import type { JFETInstanceParams } from '../parser/jfet-parser.js';
 import { NJF_LEVEL1_PARAMETERS, type JFETParams } from '../devices/jfet.js';
 import { VoltageSource } from '../devices/voltage-source.js';
@@ -413,6 +413,9 @@ export function mapProtocolErrorV1(error: unknown): SpiceApiErrorV1 {
     return apiError('UNSUPPORTED_FEATURE', error, 'validation', {
       reason: error.code, modelName: error.modelName, modelType: error.modelType,
     });
+  }
+  if (error instanceof UnsupportedLtraInitialConditionsError) {
+    return apiError('UNSUPPORTED_FEATURE', error, 'validation', { reason: error.code });
   }
   if (error instanceof ModelTypeMismatchError) {
     return apiError('INVALID_CIRCUIT', error, 'compile', {

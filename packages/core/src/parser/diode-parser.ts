@@ -34,12 +34,14 @@ export function parseDiodeInstanceParams(
   startIdx: number,
 ): DiodeInstanceParams {
   const params: DiodeInstanceParams = {};
+  let hasAssignedField = false;
 
   for (let i = startIdx; i < tokens.length; i++) {
     const token = tokens[i];
     const eqIdx = token.indexOf('=');
+    const pair = eqIdx < 0 && hasAssignedField && INSTANCE_PARAMETERS.has(token.toUpperCase());
 
-    if (eqIdx < 0) {
+    if (eqIdx < 0 && !pair) {
       if (token.toUpperCase() === 'THERMAL') {
         params.THERMAL = 1;
         continue;
@@ -63,14 +65,14 @@ export function parseDiodeInstanceParams(
       continue;
     }
 
-    const key = token.slice(0, eqIdx).toUpperCase();
+    const key = (pair ? token : token.slice(0, eqIdx)).toUpperCase();
     if (!INSTANCE_PARAMETERS.has(key)) {
       throw new Error(`Unsupported diode parameter: '${token}'`);
     }
-    if (key === 'IC' && params.IC !== undefined) throw new Error('Duplicate diode IC');
-    const value = parseNumber(token.slice(eqIdx + 1));
+    const value = parseNumber(pair ? (tokens[++i] ?? '') : token.slice(eqIdx + 1));
     if (key === 'IC' && !Number.isFinite(value)) throw new Error('Diode IC must be finite');
     params[key as keyof DiodeInstanceParams] = value;
+    if (!pair) hasAssignedField = true;
   }
 
   if (params.AREA !== undefined && params.AREA <= 0) {

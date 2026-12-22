@@ -29,6 +29,7 @@ export interface MESModel {
 
 export interface MESInstanceParams {
   AREA: number;
+  OFF: boolean;
 }
 
 export interface MESEvaluation {
@@ -103,9 +104,9 @@ export function resolveMESModel(model: ModelParams): MESModel {
 
 export function resolveMESInstance(params: Record<string, number> = {}): MESInstanceParams {
   for (const name of Object.keys(params)) {
-    if (name !== 'AREA') throw new Error(`Unsupported NMF level-1 instance parameter: '${name}'`);
+    if (name !== 'AREA' && name !== 'OFF') throw new Error(`Unsupported NMF level-1 instance parameter: '${name}'`);
   }
-  const instance = { AREA: params.AREA ?? 1 };
+  const instance = { AREA: params.AREA ?? 1, OFF: params.OFF !== undefined && params.OFF !== 0 };
   if (!(instance.AREA > 0)) throw new Error('NMF level-1 instance AREA must be positive');
   return instance;
 }

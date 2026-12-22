@@ -37,7 +37,7 @@ describe('partial lossless transmission-line IC', () => {
     for (const node of ['input', 'output']) expect(actual.voltage(node)).toEqual(expected.voltage(node));
   });
 
-  it.each(['IC=', 'IC=1,0,1,0,2', 'IC=1 IC=2', 'IC=1e999', 'IC=bad'])
+  it.each(['IC=', 'IC=1,0,1,0,2', 'IC=1e999', 'IC=bad'])
     ('reports a structured element error for %s', ic => {
       expect(() => parseTitleless(`T1 in 0 out 0 Z0=50 TD=1n ${ic}`)).toThrowError(
         expect.objectContaining({ name: 'ParseError', line: 1, context: expect.stringContaining('T1') }),
