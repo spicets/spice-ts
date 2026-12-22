@@ -26,8 +26,12 @@ export function parseZInstance(
   }
   const normalized = tokens.slice(0, 5);
   let off = false;
+  let firstParameter = true;
   for (let index = 5; index < tokens.length; index++) {
     const token = tokens[index];
+    if (token === '(' || token === ')') continue;
+    const isFirstParameter = firstParameter;
+    firstParameter = false;
     const name = token.toUpperCase();
     if (name === 'OFF') {
       off = true;
@@ -43,11 +47,10 @@ export function parseZInstance(
         throw new ParseError(`Invalid ${name} value '${value}' on '${tokens[0]}'`, lineNumber, context);
       }
       normalized.push(assignment);
-    } else if (token.includes('=') || token === '(' || token === ')' ||
-      (index === 5 && /^[+-]?(?:\d|\.\d)/.test(token))) {
+    } else if (token.includes('=') || (isFirstParameter && /^[+-]?(?:\d|\.\d)/.test(token))) {
       normalized.push(token);
     } else {
-      throw new ParseError(`Unsupported Z-card instance parameter: '${token}'`, lineNumber, context);
+      throw new ParseError(`Z-card ${tokens[0]} has unsupported token '${token}'`, lineNumber, context);
     }
   }
   let params: Record<string, number>;
