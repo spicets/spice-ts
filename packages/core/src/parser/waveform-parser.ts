@@ -334,7 +334,7 @@ function validateSourcePrefix(tokens: string[], startIdx: number): void {
   let bareAllowed = true;
   const isNumber = (token: string | undefined): boolean => {
     if (token === undefined) return false;
-    try { parseNumber(token); return true; } catch { return false; }
+    try { parseSourceNumber(token); return true; } catch { return false; }
   };
   while (index < tokens.length) {
     const token = tokens[index];
