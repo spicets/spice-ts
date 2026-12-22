@@ -31,6 +31,23 @@ describe('independent source trailing clauses (#2763)', () => {
     }
   });
 
+  it.each(['V', 'I'])('uses repeated %s DC and AC clauses like ngspice-47', async (kind) => {
+    const cases = [
+      ['DC 1 DC 2', { type: 'dc', value: 2 }, 2],
+      ['DC 1 DC', { type: 'dc', value: 0 }, 0],
+      ['1 DC 2 DC 3', { type: 'dc', value: 1 }, 1],
+      ['AC 1 45 AC 2', { type: 'ac', dc: 0, magnitude: 2, phase: 45 }, 0],
+      ['AC 1 45 AC 2 0 AC 3', { type: 'ac', dc: 0, magnitude: 3, phase: 0 }, 0],
+      ['DC 1 DC 2 AC 1 45 AC 2 SIN(0 1 1k)', { type: 'sin', dc: 2, ac: { magnitude: 2, phase: 45 } }, 2],
+    ] as const;
+    for (const [clause, waveform, dc] of cases) {
+      const input = deck(`${kind}1 a 0 ${clause}`);
+      const source = parse(input).compile().devices.find(d => d.name === `${kind}1`) as VoltageSource | CurrentSource;
+      expect(source.waveform, clause).toMatchObject(waveform);
+      expect((await simulate(input)).dc!.voltage('a'), clause).toBeCloseTo(kind === 'V' ? dc : -1000 * dc, 8);
+    }
+  });
+
   it.each(['V', 'I'])('retains accepted %s source values and compound clauses', async (kind) => {
     const cases = [
       ['DC 1', { type: 'dc', value: 1 }, kind === 'V' ? 1 : -1000],
