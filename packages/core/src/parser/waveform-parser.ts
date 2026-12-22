@@ -212,11 +212,14 @@ function parseBaseSourceWaveform(cardTokens: string[], startIdx: number): Source
   // excitation coexist; the DC bias must still be used for .op/.tran and as
   // the linearization point for .ac.
   const upper = tokens.slice(startIdx).map(t => t.toUpperCase());
-  const dcIdx = upper.indexOf('DC');
+  const dcIdx = upper.lastIndexOf('DC');
   const acIdx = upper.indexOf('AC');
   const waveformOffset = upper.findIndex(token => TRANSIENT_WAVEFORMS.has(token));
-  const ac = acIdx >= 0 ? parseACExcitation(tokens, startIdx + acIdx) : undefined;
-  const dc = parseOperatingPoint(tokens, startIdx, dcIdx, acIdx, waveformOffset);
+  let ac: ACExcitation | undefined;
+  for (let i = 0; i < upper.length; i++) {
+    if (upper[i] === 'AC') ac = parseACExcitation(tokens, startIdx + i, ac?.phase);
+  }
+  const dc = parseOperatingPoint(tokens, startIdx, dcIdx, waveformOffset, upper.indexOf('DC') !== dcIdx);
 
   if (ac && waveformOffset < 0) {
     return { type: 'ac', dc: dc ?? 0, ...ac };
@@ -228,7 +231,7 @@ function parseBaseSourceWaveform(cardTokens: string[], startIdx: number): Source
   const keyword = tokens[waveformIdx].toUpperCase();
 
   if (keyword === 'DC') {
-    return { type: 'dc', value: parseSourceNumber(tokens[startIdx + 1]) };
+    return { type: 'dc', value: dc ?? 0 };
   }
 
   if (keyword === 'AC') {
@@ -502,7 +505,7 @@ function parseWaveformArguments(
   return args.map(parseSourceNumber);
 }
 
-function parseACExcitation(tokens: string[], acIdx: number): ACExcitation {
+function parseACExcitation(tokens: string[], acIdx: number, previousPhase = 0): ACExcitation {
   let end = acIdx + 1;
   while (end < tokens.length && !SOURCE_KEYWORDS.has(tokens[end].toUpperCase())) end++;
   const values = tokens.slice(acIdx + 1, end);
@@ -510,7 +513,7 @@ function parseACExcitation(tokens: string[], acIdx: number): ACExcitation {
     throw new Error(`Unsupported AC source parameters: '${values.slice(2).join(' ')}'`);
   }
   const magnitude = values[0] === undefined ? 1 : parseSourceNumber(values[0]);
-  const phase = values[1] === undefined ? 0 : parseSourceNumber(values[1]);
+  const phase = values[1] === undefined ? previousPhase : parseSourceNumber(values[1]);
   return { magnitude, phase };
 }
 
@@ -518,19 +521,17 @@ function parseOperatingPoint(
   tokens: string[],
   startIdx: number,
   dcIdx: number,
-  acIdx: number,
   waveformOffset: number,
+  repeatedDc: boolean,
 ): number | undefined {
-  if (dcIdx >= 0) {
-    if (waveformOffset === dcIdx + 1) return undefined;
-    return parseSourceNumber(tokens[startIdx + dcIdx + 1]);
+  if (!SOURCE_KEYWORDS.has(tokens[startIdx].toUpperCase())) {
+    return parseSourceNumber(tokens[startIdx]);
   }
-  if (acIdx > 0 || waveformOffset > 0) {
-    try {
-      return parseSourceNumber(tokens[startIdx]);
-    } catch {
-      return undefined;
-    }
+  if (dcIdx >= 0) {
+    // Preserve the existing single `DC waveform` form; a repeated empty DC resets the value to zero.
+    if (waveformOffset === dcIdx + 1 && !repeatedDc) return undefined;
+    const value = tokens[startIdx + dcIdx + 1];
+    return value === undefined || SOURCE_KEYWORDS.has(value.toUpperCase()) ? 0 : parseSourceNumber(value);
   }
   return undefined;
 }

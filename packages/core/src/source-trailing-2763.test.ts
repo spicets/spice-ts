@@ -39,6 +39,7 @@ describe('independent source trailing clauses (#2763)', () => {
       ['AC 1 45 AC 2', { type: 'ac', dc: 0, magnitude: 2, phase: 45 }, 0],
       ['AC 1 45 AC 2 0 AC 3', { type: 'ac', dc: 0, magnitude: 3, phase: 0 }, 0],
       ['DC 1 DC 2 AC 1 45 AC 2 SIN(0 1 1k)', { type: 'sin', dc: 2, ac: { magnitude: 2, phase: 45 } }, 2],
+      ['DC 1 DC SIN(5 1 1k)', { type: 'sin', dc: 0 }, 0],
     ] as const;
     for (const [clause, waveform, dc] of cases) {
       const input = deck(`${kind}1 a 0 ${clause}`);
@@ -46,6 +47,13 @@ describe('independent source trailing clauses (#2763)', () => {
       expect(source.waveform, clause).toMatchObject(waveform);
       expect((await simulate(input)).dc!.voltage('a'), clause).toBeCloseTo(kind === 'V' ? dc : -1000 * dc, 8);
     }
+  });
+
+  it.each(['V', 'I'])('simulates repeated %s AC magnitude and retained phase', async (kind) => {
+    const input = `source test\n${kind}1 a 0 AC 1 45 AC 2\nR1 a 0 1k\n.ac lin 1 1k 1k\n.end\n`;
+    const voltage = (await simulate(input)).ac!.voltage('a')[0];
+    expect(voltage.magnitude).toBeCloseTo(kind === 'V' ? 2 : 2000, 6);
+    expect(voltage.phase).toBeCloseTo(kind === 'V' ? 45 : -135, 6);
   });
 
   it.each(['V', 'I'])('retains accepted %s source values and compound clauses', async (kind) => {
