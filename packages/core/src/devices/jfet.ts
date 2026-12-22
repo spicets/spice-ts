@@ -33,6 +33,7 @@ export interface JFETParams {
   AF: number;
   DELTA: number;
   XI: number;
+  Z: number;
   XC: number;
   ACGAM: number;
   VST: number;
@@ -47,7 +48,7 @@ export const NJF_LEVEL1_PARAMETERS = new Set<keyof JFETParams>([
 
 export const NJF_LEVEL2_PARAMETERS = new Set<keyof JFETParams>([
   'LEVEL', 'VTO', 'BETA', 'LAMBDA', 'DELTA', 'THETA', 'RD', 'RS',
-  'CGS', 'CGD', 'PB', 'IS', 'FC', 'KF', 'AF', 'TNOM', 'N', 'XI', 'XC', 'ACGAM', 'VST',
+  'CGS', 'CGD', 'PB', 'IS', 'FC', 'KF', 'AF', 'TNOM', 'N', 'XI', 'Z', 'XC', 'ACGAM', 'VST',
 ]);
 
 const K_OVER_Q = 1.38064852e-23 / 1.6021766208e-19;
@@ -131,6 +132,7 @@ export function resolveNJFETParams(params: Record<string, number>): JFETParams {
     AF: params.AF ?? 1,
     DELTA: params.DELTA ?? 0,
     XI: params.XI ?? 1000,
+    Z: params.Z ?? 1,
     XC: params.XC ?? 0,
     ACGAM: params.ACGAM ?? 0,
     VST: params.VST ?? 0,
@@ -142,7 +144,7 @@ export function resolveNJFETParams(params: Record<string, number>): JFETParams {
     ['CGS', resolved.CGS < 0], ['CGD', resolved.CGD < 0], ['PB', resolved.PB <= 0],
     ['IS', resolved.IS <= 0], ['FC', resolved.FC <= 0 || resolved.FC >= 1],
     ['DELTA', resolved.DELTA < 0], ['N', !Number.isFinite(resolved.N) || resolved.N <= 0],
-    ['XI', !Number.isFinite(resolved.XI) || resolved.XI <= 0],
+    ['XI', !Number.isFinite(resolved.XI) || resolved.XI === 0 || resolved.XI === -1],
     ['XC', !Number.isFinite(resolved.XC)], ['ACGAM', !Number.isFinite(resolved.ACGAM)],
     ['VST', !Number.isFinite(resolved.VST) || resolved.VST < 0],
   ] as const;
@@ -234,7 +236,9 @@ export class JFET implements DeviceModel {
     const csat = this.params.IS / this.multiplicity;
     const junction = vgd <= -3 * this.thermalVoltage
       ? -csat * (1 + Math.pow(3 * this.thermalVoltage / (vgd * Math.E), 3)) + gmin * vgd
-      : csat * (Math.exp(Math.min(vgd / this.thermalVoltage, 40)) - 1) + gmin * vgd;
+      : csat * (this.params.LEVEL === 2 && vgd / this.thermalVoltage > 40
+        ? Math.exp(40) * (vgd / this.thermalVoltage - 39) - 1
+        : Math.exp(vgd / this.thermalVoltage) - 1) + gmin * vgd;
     return {
       gm: channel.gm,
       cd: (vds < 0 ? -channel.current : channel.current) / this.multiplicity - junction,
@@ -408,11 +412,15 @@ export class JFET implements DeviceModel {
     const cpm = vds / vert;
     const cplus = 0.5 * (1 + cpm);
     const cminus = cplus - cpm;
-    return {
+    const result = {
       q: CGS * (2 * PB * (1 - qrt) + ext) + CGD * (veff - vert),
       cgs: cgso * (cplus + ACGAM) + CGD * (cminus + ACGAM),
       cgd: cgso * (cminus - ACGAM) + CGD * (cplus - ACGAM),
     };
+    if (XI < 0 && (!Number.isFinite(result.q) || !Number.isFinite(result.cgs) || !Number.isFinite(result.cgd))) {
+      throw new InvalidCircuitError('JFET2 negative XI gate charge exceeds finite numeric domain');
+    }
+    return result;
   }
 
   private stampGateCharge(
@@ -484,11 +492,16 @@ export class JFET implements DeviceModel {
     cathode: number,
     voltage: number,
   ): void {
-    const exponential = Math.exp(Math.min(voltage / this.thermalVoltage, 40));
+    const arg = voltage / this.thermalVoltage;
+    const exponential = Math.exp(this.params.LEVEL === 2 ? Math.min(arg, 40) : arg);
     const gmin = (ctx.gmin ?? DEVICE_GMIN) * this.multiplicity;
-    const current = this.params.IS * (exponential - 1) + gmin * voltage;
+    const current = this.params.IS * (this.params.LEVEL === 2 && arg > 40
+      ? exponential * (arg - 39) - 1 : exponential - 1) + gmin * voltage;
     const conductance = this.params.IS * exponential / this.thermalVoltage + gmin;
     const ieq = this.polarity * (current - conductance * voltage);
+    if (!Number.isFinite(conductance) || !Number.isFinite(ieq)) {
+      throw new InvalidCircuitError('JFET gate junction exceeds finite numeric range');
+    }
     stampTwoTerminal(ctx, anode, cathode, conductance, ieq);
   }
 
@@ -547,7 +560,7 @@ function channelCurrent(
  * Bounded DC subset of the Parker-Skellern model used by ngspice JFET2.
  *
  * This is the PSids Q-law path with the ngspice-47 defaults P=Q=2,
- * Z=1, MXI=MVST=LFGAM=HFETA=HFGAM=0, followed by LAMBDA/BETA
+ * MXI=MVST=LFGAM=HFETA=HFGAM=0, followed by LAMBDA/BETA
  * scaling and DELTA self-heating reduction. THETA is deliberately absent:
  * ngspice-47 reports it as unrecognized and ignores it.
  *
@@ -569,11 +582,14 @@ function parkerSkellernCurrent(
   }
 
   const xi = params.XI;
-  const z = 1;
+  const z = params.Z;
   const xiWoo = xi * (params.PB - params.VTO);
   const za = Math.sqrt(1 + z) / 2;
   const vSatFactor = vGT / xiWoo;
   const vSat = vGT / (1 + vSatFactor);
+  if (xi < 0 && (!Number.isFinite(vSatFactor) || !Number.isFinite(vSat))) {
+    throw new InvalidCircuitError('JFET2 negative XI channel exceeds finite numeric domain');
+  }
   const aa = za * vDS + vSat / 2;
   const saturationTerm = vSat * vSat * z / 4;
   const rootPositive = Math.sqrt(aa * aa + saturationTerm);
@@ -603,6 +619,9 @@ function parkerSkellernCurrent(
   gm *= derivativeScale;
   gds = gds * derivativeScale - params.DELTA * current * current;
 
+  if (xi < 0 && (!Number.isFinite(current) || !Number.isFinite(gm) || !Number.isFinite(gds))) {
+    throw new InvalidCircuitError('JFET2 negative XI channel exceeds finite numeric domain');
+  }
   return { current, gm, gds };
 }
 

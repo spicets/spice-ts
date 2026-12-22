@@ -2,6 +2,7 @@ import { Circuit } from '../circuit.js';
 import { addFourierCard, takeFourierOptions } from './dot-four.js';
 import { parseUrcParams } from '../devices/urc.js';
 import { assertControlledSourceCard, withoutNodePairParentheses } from './controlled-source.js';
+import { parseControlledGain } from './controlled-gain.js';
 import { ParseError } from '../errors.js';
 import { tokenizeNetlist, tokenizeLine, parseNumber, type ParsedLine } from './tokenizer.js';
 import { fixGndName, hasGndToken } from './gnd-alias.js';
@@ -9,13 +10,14 @@ import { parseModelCard } from './model-parser.js';
 import { assertSupportedModelType } from './model-type.js';
 import { assertSupportedResistorModel, parseResistorElement } from './resistor-parser.js';
 import {
-  extractRFPort, extractSourceMultiplier, hasSourceMultiplier, parseSourceCardWaveform, parseInstanceParams,
+  extractRFPort, extractSourceMultiplier, hasSourceMultiplier, parseSourceCardWaveform,
   VOLTAGE_SOURCE_MULTIPLIER_ERROR,
 } from './waveform-parser.js';
 import { invalidPassiveInstanceLine, parsePassiveElement } from './passive-parser.js';
 import { diodeModelIndex, parseDiodeInstanceParams } from './diode-parser.js';
 import { parseBJTInstance } from './bjt-parser.js';
 import { parseJFETInstance } from './jfet-parser.js';
+import { isBareMOSIC, parseMOSInstanceParams } from './mos-instance-parser.js';
 import { parsePoleZero } from './pole-zero-parser.js';
 import { parseSensitivity } from './sensitivity-parser.js';
 import {
@@ -46,7 +48,7 @@ import { isPspiceSwitchModel, translatePspiceSwitchModel } from './pspice-switch
 import { isNgspiceOptionField, splitXyceOptionPackage } from './xyce-option-packages.js';
 import { parseNgbehavior } from './ngbehavior.js';
 import type { AnalysisDirective, IncludeResolver, IntegrationMethod, PoleZeroAnalysis, SimulationOptions } from '../types.js';
-import type { ProtocolExecutionGuard } from '../protocol/execution-guard.js';
+import { ProtocolExecutionError, type ProtocolExecutionGuard } from '../protocol/execution-guard.js';
 import { measureCard } from '../measure/dot-measure.js';
 import { addMeasureCard, measureCards } from '../measure/registry.js';
 import { addSaveSelections } from './save-registry.js';
@@ -142,6 +144,25 @@ function parseNetlist(
   const controlStartLine = controlBlocks[0]?.startLine;
   const lines = tokenizeNetlist(extracted.netlist, { firstLineIsTitle })
     .map(line => ({ ...withGndAsGround(line), originalRaw: line.raw }));
+  const modelNames = new Set<string>();
+  const fourTerminalMosModels = new Set<string>();
+  let modelDepth = 0;
+  for (const { tokens } of lines) {
+    const directive = tokens[0]?.toUpperCase();
+    if (directive === '.SUBCKT') modelDepth++;
+    else if (directive === '.ENDS') modelDepth--;
+    else if (modelDepth === 0 && directive === '.MODEL' && tokens[1]) {
+      modelNames.add(tokens[1].toUpperCase());
+      if (tokens[1].toUpperCase() === 'IC' && ['NMOS', 'PMOS'].includes(tokens[2]?.toUpperCase())) {
+        try {
+          const model = parseModelCard(tokens, 0);
+          if ([1, 2, 3, 4, 5, 6, 8, 9, 49, 260].includes(model.params.LEVEL ?? 1)) fourTerminalMosModels.add('IC');
+        } catch { /* Model diagnostics are produced when the card is parsed. */ }
+      }
+    }
+  }
+  const reservedNames = new Set(lines.map(line => line.tokens[0]?.toUpperCase()).filter(name => name !== undefined));
+  const couplingExpansion = { pairs: 0 };
   const circuit = new Circuit();
   circuit.setParameters(parameters);
   // ngspice-47 inserts `.global gnd`; it only matters for a `gnd` that
@@ -268,10 +289,10 @@ function parseNetlist(
         if (first === '.STEP') hasStepAnalysis = true;
         parseDotCommand(circuit, tokens, lineNumber, raw);
       } else {
-        parseDevice(circuit, tokens, lineNumber, raw, originalRaw);
+        parseDevice(circuit, tokens, lineNumber, raw, originalRaw, reservedNames, couplingExpansion, modelNames, fourTerminalMosModels, guard);
       }
     } catch (e) {
-      if (e instanceof ParseError) throw e;
+      if (e instanceof ParseError || e instanceof ProtocolExecutionError) throw e;
       throw new ParseError((e as Error).message, lineNumber, raw);
     }
   }
@@ -492,14 +513,15 @@ function parseDotCommand(
         );
       }
       const source = tokens[1];
-      const start = parseNumber(tokens[2]);
-      const stop = parseNumber(tokens[3]);
-      const step = parseNumber(tokens[4]);
+      // DC sweep fields use INPevaluate, not the RKM passive-value extension.
+      const start = parseControlledGain(tokens[2]);
+      const stop = parseControlledGain(tokens[3]);
+      const step = parseControlledGain(tokens[4]);
       const secondary = tokens.length === 9 ? {
         source: tokens[5],
-        start: parseNumber(tokens[6]),
-        stop: parseNumber(tokens[7]),
-        step: parseNumber(tokens[8]),
+        start: parseControlledGain(tokens[6]),
+        stop: parseControlledGain(tokens[7]),
+        step: parseControlledGain(tokens[8]),
       } : undefined;
       circuit.addAnalysis('dc', { source, start, stop, step, secondary });
       break;
@@ -511,8 +533,8 @@ function parseDotCommand(
           lineNumber, context,
         );
       }
-      const timestep = parseNumber(tokens[1]);
-      const stopTime = parseNumber(tokens[2]);
+      const timestep = parseControlledGain(tokens[1]);
+      const stopTime = parseControlledGain(tokens[2]);
       const args = stripGnucapTraceSuffix(
         tokens.slice(3), '.tran', ['ALL', 'REJECTED'], lineNumber, context,
       );
@@ -522,8 +544,8 @@ function parseDotCommand(
       if (args.length > 2) {
         throw new ParseError(`Unsupported .tran arguments: '${args.slice(2).join(' ')}'`, lineNumber, context);
       }
-      const startTime = args[0] ? parseNumber(args[0]) : undefined;
-      const maxTimestep = args[1] ? parseNumber(args[1]) : undefined;
+      const startTime = args[0] ? parseControlledGain(args[0]) : undefined;
+      const maxTimestep = args[1] ? parseControlledGain(args[1]) : undefined;
       circuit.addAnalysis('tran', {
         timestep, stopTime, startTime, maxTimestep, useInitialConditions,
       });
@@ -542,9 +564,27 @@ function parseDotCommand(
         );
       }
       const variation = tokens[1].toLowerCase() as 'dec' | 'oct' | 'lin';
-      const points = parseInt(tokens[2], 10);
-      const startFreq = parseNumber(tokens[3]);
-      const stopFreq = parseNumber(tokens[4]);
+      const pointToken = tokens[2];
+      const pointPrefix = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?/i.exec(pointToken);
+      const pointTail = pointPrefix ? pointToken.slice(pointPrefix[0].length) : '';
+      if (!pointPrefix || pointTail.startsWith('.') || /[+\-*/^]/.test(pointTail)) {
+        throw new ParseError(`Invalid .ac point count '${pointToken}'`, lineNumber, context);
+      }
+      const points = Math.floor(0.5 + parseControlledGain(pointToken));
+      if (!Number.isSafeInteger(points) || points < 0) {
+        throw new ParseError(`Invalid .ac point count '${pointToken}'`, lineNumber, context);
+      }
+      for (const token of tokens.slice(3, 5)) {
+        const tail = token.replace(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/i, '');
+        if (tail.startsWith('.') || /[+\-*/^]/.test(tail)) {
+          throw new ParseError(`Invalid .ac frequency '${token}'`, lineNumber, context);
+        }
+      }
+      const startFreq = parseControlledGain(tokens[3]);
+      const stopFreq = parseControlledGain(tokens[4]);
+      if (!Number.isFinite(startFreq) || !Number.isFinite(stopFreq)) {
+        throw new ParseError('Invalid .ac frequency', lineNumber, context);
+      }
       circuit.addAnalysis('ac', { variation, points, startFreq, stopFreq });
       break;
     }
@@ -558,14 +598,30 @@ function parseDotCommand(
           lineNumber, context,
         );
       }
-      const points = parseNumber(tokens[2]);
-      const startFreq = parseNumber(tokens[3]);
-      const stopFreq = parseNumber(tokens[4]);
-      if (!Number.isInteger(points) || points < 1 || !(startFreq >= 0) || !(stopFreq >= startFreq)
+      // dot_sp reads points and donoise as IF_INTEGER and frequencies as IF_REAL.
+      const values = tokens.slice(2).map(token => {
+        const prefix = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?/i.exec(token);
+        const tail = prefix ? token.slice(prefix[0].length) : '';
+        if (!prefix || tail.startsWith('.') || /[+\-*/^]/.test(tail)) {
+          throw new ParseError(`Invalid .sp numeric literal '${token}'`, lineNumber, context);
+        }
+        const value = parseControlledGain(token);
+        if (!Number.isFinite(value)) {
+          throw new ParseError(`Invalid .sp numeric literal '${token}'`, lineNumber, context);
+        }
+        return value;
+      });
+      const points = Math.floor(0.5 + values[0]);
+      const [startFreq, stopFreq] = values.slice(1, 3);
+      if (!Number.isSafeInteger(points) || points < 1 || !(startFreq >= 0) || !(stopFreq >= startFreq)
           || (variation !== 'lin' && startFreq <= 0)) {
         throw new ParseError(`Invalid .sp ${variation} sweep`, lineNumber, context);
       }
-      const noise = tokens[5] === undefined ? false : parseNumber(tokens[5]) === 1;
+      const noiseValue = values[3] === undefined ? 0 : Math.floor(0.5 + values[3]);
+      if (!Number.isSafeInteger(noiseValue)) {
+        throw new ParseError('Invalid .sp donoise', lineNumber, context);
+      }
+      const noise = noiseValue === 1;
       circuit.addAnalysis('sp', { variation, points, startFreq, stopFreq, noise });
       break;
     }
@@ -586,14 +642,21 @@ function parseDotCommand(
           lineNumber, tokens.join(' '),
         );
       }
-      const points = parseInt(tokens[variationIndex + 1], 10);
+      const pointToken = tokens[variationIndex + 1];
+      const pointPrefix = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?/i.exec(pointToken);
+      const pointTail = pointPrefix ? pointToken.slice(pointPrefix[0].length) : '';
+      if (!pointPrefix || pointTail.startsWith('.') || /[+\-*/^]/.test(pointTail)) {
+        throw new ParseError(`Invalid .noise point count '${pointToken}'`, lineNumber, tokens.join(' '));
+      }
+      // ngspice INPgetValue(IF_INTEGER) rounds INPevaluate with floor(0.5 + value).
+      const points = Math.floor(0.5 + parseControlledGain(pointToken));
       const startFreq = parseNumber(tokens[variationIndex + 2]);
       const stopFreq = parseNumber(tokens[variationIndex + 3]);
       const pointsPerSummary = tokens[variationIndex + 4] === undefined
         ? undefined
         : parseNumber(tokens[variationIndex + 4]);
       const minimumPoints = variation === 'lin' ? 2 : 1;
-      if (!Number.isInteger(points) || points < minimumPoints || startFreq <= 0 || stopFreq < startFreq) {
+      if (!Number.isSafeInteger(points) || points < minimumPoints || startFreq <= 0 || stopFreq < startFreq) {
         throw new ParseError(`Invalid .noise ${variation} sweep`, lineNumber, tokens.join(' '));
       }
       if (pointsPerSummary !== undefined
@@ -862,7 +925,21 @@ function parseDotCommand(
         if (sweepMode === 'lin') {
           circuit.addStep(paramName, { mode: 'lin', start, stop, step: parseNumber(tokens[idx]) });
         } else {
-          circuit.addStep(paramName, { mode: sweepMode, start, stop, points: parseInt(tokens[idx], 10) });
+          const pointToken = tokens[idx];
+          let points: number;
+          try {
+            points = parseNumber(pointToken);
+          } catch {
+            points = NaN;
+          }
+          if (!Number.isSafeInteger(points) || points <= 0) {
+            throw new ParseError(
+              `Invalid .step ${sweepMode.toUpperCase()} point count '${pointToken ?? ''}'; expected a positive integer`,
+              lineNumber,
+              context,
+            );
+          }
+          circuit.addStep(paramName, { mode: sweepMode, start, stop, points });
         }
       }
       break;
@@ -990,6 +1067,21 @@ function parseSimulationOptions(
   const options: SimulationOptions = {};
   const unrecognised: string[] = [];
   const obsoleteNumericFields = new Set(['limpts', 'itl5', 'lvlcod']);
+  // cp_setparse uses ft_numparse: E exponents may be fractional and cannot
+  // combine with a scale suffix. Unlike INPevaluate, D is just a tail.
+  const realOptionValue = (raw: string): number => {
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:(?:e[+-]?(?:\d+(?:\.\d*)?|\.\d+))[a-z_0-9]*|d[+-]?\d*[a-z_0-9]*|[a-z_][a-z_0-9]*)?$/i.test(raw)) {
+      throw new Error(`Cannot parse number: '${raw}'`);
+    }
+    const exponent = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))[eE]([+-]?(?:\d+(?:\.\d*)?|\.\d+))/.exec(raw);
+    if (exponent) {
+      return Number.isInteger(Number(exponent[2]))
+        ? Number(`${exponent[1]}e${Number(exponent[2])}`)
+        : Number(exponent[1]) * 10 ** Number(exponent[2]);
+    }
+    const ignoredTail = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?=[eEdD])/.exec(raw);
+    return parseControlledGain(ignoredTail?.[0] ?? raw);
+  };
 
   for (const token of optionTokens) {
     const separator = token.indexOf('=');
@@ -1036,13 +1128,15 @@ function parseSimulationOptions(
     const rawValue = token.slice(separator + 1);
     if (name === 'xmu') {
       // ngspice-47 cktsopt.c:120-122 assigns XMU with no range check.
-      const value = parseNumber(rawValue);
+      const value = realOptionValue(rawValue);
       if (!Number.isFinite(value)) throw new Error(`Invalid .options xmu value: '${rawValue}'`);
       options.xmu = value;
       continue;
     }
     if (name === 'scale') {
-      options.scale = parseNumber(rawValue);
+      // cp_setparse ignores a unit suffix following an E exponent, and D tails.
+      const exponent = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+|(?=[dD]))/.exec(rawValue);
+      options.scale = parseControlledGain(exponent?.[0] ?? rawValue);
       continue;
     }
     if (name === 'tnom') {
@@ -1108,7 +1202,7 @@ function parseSimulationOptions(
       // ngspice-47 cktsopt.c OPT_ENH_RSHUNT: a value above 1e-30 enables the
       // node-to-ground shunts; anything else is ignored with a warning and
       // leaves an earlier RSHUNT in place.
-      const value = parseNumber(rawValue);
+      const value = realOptionValue(rawValue);
       if (!Number.isFinite(value)) throw new Error(`Invalid .options rshunt value: '${rawValue}'`);
       if (value > 1e-30) options.rshunt = value;
       else hooks.warn?.(`Ignored .options rshunt=${rawValue}: ngspice-47 ignores an RSHUNT of at most 1e-30 ("Rshunt option too small")`);
@@ -1138,7 +1232,7 @@ function parseSimulationOptions(
     const target = mappings[name];
     if (!target) throw new ParseError(`Unsupported .options field: '${name}'`, lineNumber, context);
 
-    const value = parseNumber(rawValue);
+    const value = name === 'itl1' || name === 'itl4' ? parseNumber(rawValue) : realOptionValue(rawValue);
     if (!Number.isFinite(value) || value < 0) {
       throw new Error(`Invalid .options ${name} value: '${rawValue}'`);
     }
@@ -1182,18 +1276,24 @@ function parseNodeInitialState(
     if (!node || !valueToken) {
       throw new ParseError(`Invalid .${kind} node-voltage assignment`, lineNumber, tokens.join(' '));
     }
-    circuit.addInitialState(kind, { node, value: parseNumber(valueToken) });
+    // Initial-state voltages use INPevaluate, not the RKM passive-value extension.
+    const value = parseControlledGain(valueToken);
+    const tail = valueToken.replace(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/i, '');
+    if (!Number.isFinite(value) || tail.startsWith('.') || /[+\-*/^]/.test(tail)) {
+      throw new ParseError(`Invalid .${kind} node-voltage value '${valueToken}'`, lineNumber, tokens.join(' '));
+    }
+    circuit.addInitialState(kind, { node, value });
   }
 }
 
-function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw: string, originalRaw: string): void {
+function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw: string, originalRaw: string, reservedNames: Set<string>, couplingExpansion: { pairs: number }, modelNames: ReadonlySet<string>, fourTerminalMosModels: ReadonlySet<string>, guard?: ProtocolExecutionGuard): void {
   const name = tokens[0];
   const type = name[0].toUpperCase();
 
   switch (type) {
     case 'R': {
       const parsed = parseResistorElement(tokens, lineNumber, tokens.join(' '),
-        warning => circuit.addParseWarning(warning.message, warning));
+        warning => circuit.addParseWarning(warning.message, warning), name => modelNames.has(name.toUpperCase()));
       if (!parsed) break;
       circuit.addResistor(name, tokens[1], tokens[2], parsed.value, parsed.params, parsed.modelName);
       break;
@@ -1206,7 +1306,7 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
         circuit.addParseWarning(`${invalid} (line ${lineNumber})`);
         break;
       }
-      const parsed = parsePassiveElement(tokens, 3, kind, lineNumber, originalRaw);
+      const parsed = parsePassiveElement(tokens, 3, kind, lineNumber, originalRaw, name => modelNames.has(name.toUpperCase()));
       const { IC: ic, ...params } = parsed.params;
       if (kind === 'C') {
         circuit.addCapacitor(name, tokens[1], tokens[2], parsed.value, parsed.modelName, params, ic);
@@ -1216,7 +1316,41 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
       break;
     }
     case 'K': {
-      circuit.addInductorCoupling(name, tokens[1], tokens[2], parseNumber(tokens[3]));
+      const windings = tokens.slice(1, -1);
+      const coefficient = tokens[tokens.length - 1];
+      if (tokens.length < 4 || !/^[+-]?(?:\d|\.\d)/.test(coefficient)
+        || windings.some(winding => /^[+\-.\d]/.test(winding))
+        || new Set(windings.map(winding => winding.toUpperCase())).size !== windings.length) {
+        throw new ParseError(`Invalid K-element '${name}'`, lineNumber, raw);
+      }
+      const coefficientValue = parseControlledGain(coefficient);
+      if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?[a-z\dµΩ°]*$/i.test(coefficient)
+        || !Number.isFinite(coefficientValue)) {
+        throw new ParseError(`Invalid K-element '${name}' coefficient`, lineNumber, raw);
+      }
+      const pairCount = couplingExpansion.pairs + windings.length * (windings.length - 1) / 2;
+      guard?.maximum('maxComponents', pairCount, 'parse');
+      if (pairCount > 100_000) {
+        throw new ParseError(`K-element '${name}' exceeds the 100000 coupling pair limit`, lineNumber, raw);
+      }
+      couplingExpansion.pairs = pairCount;
+      for (let i = 0; i < windings.length; i++) {
+        for (let j = i + 1; j < windings.length; j++) {
+          guard?.checkpoint('parse:line');
+          let pairName = name;
+          if (windings.length > 2) {
+            const base = `${name}_${i + 1}_${j + 1}`;
+            pairName = base;
+            let suffix = 1;
+            while (reservedNames.has(pairName.toUpperCase())) {
+              guard?.checkpoint('parse:line');
+              pairName = `${base}_${suffix++}`;
+            }
+            reservedNames.add(pairName.toUpperCase());
+          }
+          circuit.addInductorCoupling(pairName, windings[i], windings[j], coefficientValue, { name, line: lineNumber, raw: originalRaw });
+        }
+      }
       break;
     }
     case 'T': {
@@ -1234,11 +1368,11 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
       break;
     }
     case 'O': {
-      const { modelName } = parseLossyTransmissionLine(tokens, lineNumber);
+      const { modelName, initialConditions } = parseLossyTransmissionLine(tokens, lineNumber);
       circuit.addLossyTransmissionLine(
         name,
         tokens[1], tokens[2], tokens[3], tokens[4],
-        modelName,
+        modelName, initialConditions,
       );
       break;
     }
@@ -1281,7 +1415,7 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
       break;
     }
     case 'Q': {
-      const instance = parseBJTInstance(tokens, lineNumber);
+      const instance = parseBJTInstance(tokens, lineNumber, raw);
       circuit.addBJT(
         name,
         instance.collector,
@@ -1313,12 +1447,16 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
       let instanceParamStart: number;
       let bulkNode: string | undefined;
       let caseNode: string | undefined;
-      if (tokens[6] && !tokens[6].includes('=') && !['THERMAL', 'OFF'].includes(tokens[6].toUpperCase())) {
+      const bareIC = (index: number) => (index === 6 && tokens[index]?.toUpperCase() === 'IC' &&
+        (tokens[index + 1] === undefined || tokens[index + 1].includes('=')) && fourTerminalMosModels.has('IC') && modelNames.has(tokens[index - 1].toUpperCase())) ||
+        isBareMOSIC(tokens, index, name => modelNames.has(name.toUpperCase()));
+      if (tokens[5] && !tokens[5].includes('=') &&
+          !bareIC(5) && tokens[6] && !tokens[6].includes('=') && !bareIC(6) && !['THERMAL', 'OFF'].includes(tokens[6].toUpperCase())) {
         bulkNode = tokens[4];
         caseNode = tokens[5];
         modelName = tokens[6];
         instanceParamStart = 7;
-      } else if (tokens[5] && !tokens[5].includes('=') && tokens[5].toUpperCase() !== 'THERMAL') {
+      } else if (tokens[5] && !tokens[5].includes('=') && !bareIC(5) && tokens[5].toUpperCase() !== 'THERMAL') {
         bulkNode = tokens[4];
         modelName = tokens[5];       // 4-terminal form: D G S B model
         instanceParamStart = 6;
@@ -1326,7 +1464,7 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
         modelName = tokens[4];       // 3-terminal form: D G S model
         instanceParamStart = 5;
       }
-      const mosfetParams = parseInstanceParams(tokens, instanceParamStart);
+      const mosfetParams = parseMOSInstanceParams(tokens, instanceParamStart);
       if (tokens.slice(instanceParamStart).some(token => token.toUpperCase() === 'THERMAL')) {
         mosfetParams.THERMAL = 1;
       }
@@ -1348,10 +1486,14 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
     case 'F': {
       const fields = withoutNodePairParentheses(tokens);
       assertControlledSourceCard(fields, lineNumber, raw);
-      if (type === 'E') circuit.addVCVS(name, fields[1], fields[2], fields[3], fields[4], parseNumber(fields[5]));
-      else if (type === 'G') circuit.addVCCS(name, fields[1], fields[2], fields[3], fields[4], parseNumber(fields[5]));
-      else if (type === 'H') circuit.addCCVS(name, fields[1], fields[2], fields[3], parseNumber(fields[4]));
-      else circuit.addCCCS(name, fields[1], fields[2], fields[3], parseNumber(fields[4]));
+      const expectedFields = type === 'E' || type === 'G' ? 6 : 5;
+      if (fields.length > expectedFields) {
+        throw new ParseError(`Unexpected trailing token '${fields[expectedFields]}' on controlled source '${name}'`, lineNumber, raw);
+      }
+      if (type === 'E') circuit.addVCVS(name, fields[1], fields[2], fields[3], fields[4], parseControlledGain(fields[5]));
+      else if (type === 'G') circuit.addVCCS(name, fields[1], fields[2], fields[3], fields[4], parseControlledGain(fields[5]));
+      else if (type === 'H') circuit.addCCVS(name, fields[1], fields[2], fields[3], parseControlledGain(fields[4]));
+      else circuit.addCCCS(name, fields[1], fields[2], fields[3], parseControlledGain(fields[4]));
       break;
     }
     case 'B': {
@@ -1365,7 +1507,7 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
     }
     case 'Z': {
       const instance = parseZInstance(tokens, lineNumber, raw);
-      circuit.addZDevice(name, ...instance.nodes, instance.modelName, instance.params);
+      circuit.addZDevice(name, ...instance.nodes, instance.modelName, instance.params, { line: lineNumber, context: raw });
       break;
     }
     case 'A':

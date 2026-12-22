@@ -1,5 +1,5 @@
 import type { ModelParams } from '../types.js';
-import { parseNumber } from './tokenizer.js';
+import { accumulateDigits, parseNumber } from './tokenizer.js';
 import { parseVdmosModelCard, VDMOS_MODEL_TYPES } from '../devices/vdmos-model.js';
 import { isNgspiceBjtName, selectsNgspiceBjt } from '../devices/bjt-ngspice-parameters.js';
 import { classifyModelFlag, modelFlagParameters, UnsupportedModelFlagError } from './model-flags.js';
@@ -14,15 +14,34 @@ function tryNumber(token: string): number | undefined {
   }
 }
 
+// Model IF_REAL parameters use INPevaluate, not the tokenizer's RKM extension.
+function modelNumber(token: string): number {
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[ed]([+-]?\d*))?(meg|mil|[tgkmunpfa])?/i.exec(token);
+  if (!match || (!match[2] && !match[3]) || !/^[a-z0-9\u0080-\uffff]*$/i.test(token.slice(match[0].length))) {
+    return parseNumber(token);
+  }
+  const [, sign, integer, fraction = '', exponent, scale] = match;
+  let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
+  const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
+  const suffix = scale?.toLowerCase();
+  if (suffix === 'mil') mantissa *= 25.4;
+  const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
+  return (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+}
+
 /** `LEVEL` written as `level=N` or, ngspice-style, `level N`. */
 function modelLevel(body: readonly string[]): number | undefined {
   for (let i = 0; i < body.length; i++) {
     const token = body[i];
     const eqIdx = token.indexOf('=');
-    if (eqIdx > 0) {
-      if (token.substring(0, eqIdx).toUpperCase() === 'LEVEL') return tryNumber(token.substring(eqIdx + 1));
-    } else if (token.toUpperCase() === 'LEVEL' && i + 1 < body.length) {
-      return tryNumber(body[i + 1]);
+    let value: string | undefined;
+    if (eqIdx > 0 && token.substring(0, eqIdx).toUpperCase() === 'LEVEL') {
+      value = token.substring(eqIdx + 1);
+    } else if (eqIdx < 0 && token.toUpperCase() === 'LEVEL' && i + 1 < body.length) {
+      value = body[i + 1];
+    }
+    if (value !== undefined) {
+      try { return modelNumber(value); } catch { return undefined; }
     }
   }
   return undefined;
@@ -104,7 +123,7 @@ export function parseModelCard(
       const val = token.substring(eqIdx + 1);
       // #503: VERSION is a string (ngspice b3.c/b4.c IF_STRING), e.g. `3.3.0`, never a number.
       if (key === 'VERSION') version = val;
-      else params[key] = parseNumber(val);
+      else params[key] = key === 'LEVEL' ? parseNumber(val) : modelNumber(val);
       continue;
     }
     if (eqIdx === 0 || tryNumber(token) !== undefined) continue;
@@ -122,7 +141,8 @@ export function parseModelCard(
         i++;
         continue;
       }
-      const value = tryNumber(next);
+      let value: number | undefined;
+      try { value = key === 'LEVEL' ? parseNumber(next) : modelNumber(next); } catch { /* not a numeric value */ }
       if (value !== undefined) {
         params[key] = value;
         i++;

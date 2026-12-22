@@ -44,7 +44,7 @@ X1 c b 0 stage`);
     }
   });
 
-  it.each(['IC=', 'IC=bad', 'IC=0,1,2', 'IC=0 IC=1', 'IC=1e999'])('rejects malformed or duplicate %s', (ic) => {
+  it.each(['IC=', 'IC=bad', 'IC=0,1,2', 'IC=1e999'])('rejects malformed %s', (ic) => {
     expect(() => parse(deck(ic, true))).toThrow();
   });
 

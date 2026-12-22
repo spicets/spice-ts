@@ -34,6 +34,7 @@ export type BehavioralVariable = 'time' | 'temper' | 'hertz';
 
 export type BehavioralExpression =
   | { kind: 'number'; value: number }
+  | { kind: 'poly-repeat'; input: BehavioralExpression; count: number }
   | { kind: 'voltage'; positive: string; negative?: string }
   /** ngspice PT_CURRENT: the MNA branch current of the named source (`i(vsource)`). */
   | { kind: 'current'; source: string }
@@ -397,6 +398,14 @@ class Parser {
     while (this.accept(',')) args.push(this.parseExpression());
     this.expect(')');
     if (this.syntaxOnly) return { kind: 'number', value: 0 };
+    if (name === 'spice2poly_repeat') {
+      const [input, count] = args;
+      if (args.length !== 2 || (input.kind !== 'voltage' && input.kind !== 'current') ||
+          count.kind !== 'number' || !Number.isInteger(count.value) || count.value < 2 || count.value > 100_000) {
+        throw new ExpressionError('invalid spice2poly_repeat arguments');
+      }
+      return { kind: 'poly-repeat', input, count: count.value };
+    }
     if (name === 'pwl') {
       if (args.length < 5 || args.length % 2 !== 1) {
         throw new ExpressionError('pwl() needs at least two pairs of literal points');
@@ -590,6 +599,8 @@ export function mapBehavioralNodes(
       return expression;
     case 'current':
       return { kind: 'current', source: mapSource(expression.source) };
+    case 'poly-repeat':
+      return { ...expression, input: recurse(expression.input) };
     case 'voltage':
       return expression.negative === undefined
         ? { kind: 'voltage', positive: map(expression.positive) }
@@ -629,6 +640,8 @@ export function formatBehavioralExpression(expression: BehavioralExpression): st
         : `v(${expression.positive},${expression.negative})`;
     case 'current':
       return `i(${expression.source})`;
+    case 'poly-repeat':
+      return `spice2poly_repeat(${format(expression.input)},${expression.count})`;
     case 'negate':
       return `(-${format(expression.operand)})`;
     case 'not':
@@ -663,6 +676,9 @@ function behavioralControls(expression: BehavioralExpression): { nodes: string[]
         return;
       case 'current':
         if (!sources.includes(node.source)) sources.push(node.source);
+        return;
+      case 'poly-repeat':
+        visit(node.input);
         return;
       case 'negate':
       case 'not':
@@ -1010,6 +1026,20 @@ export function compileBehavioralExpression(expression: BehavioralExpression): C
           gradient.fill(0);
           gradient[index] = 1;
           return values[index];
+        };
+      }
+      case 'poly-repeat': {
+        const input = build(node.input);
+        const leftGradient = new Float64Array(size);
+        return (voltages, gradient, environment) => {
+          let value = input(voltages, leftGradient, environment);
+          for (let n = 1; n < node.count; n++) {
+            const right = input(voltages, gradient, environment);
+            for (let i = 0; i < size; i++) gradient[i] = leftGradient[i] * right + value * gradient[i];
+            value = checked(value * right, '*', value, right);
+            leftGradient.set(gradient);
+          }
+          return value;
         };
       }
       case 'negate': {

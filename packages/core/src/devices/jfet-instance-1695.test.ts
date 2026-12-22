@@ -59,7 +59,12 @@ J1 2 g 0 JM ${instance}
       }
     });
   }
-  it.each(['bogus=2', 'area=oops', 'area=0', 'm=-1', '2 3', 'area=2 area=3'])(
+  it('uses the last repeated AREA assignment', async () => {
+    const actual = await simulate(deck(1, 'area=2 area=3'));
+    const expected = await simulate(deck(1, 'area=3'));
+    expect(actual.dc!.current('V1')).toBe(expected.dc!.current('V1'));
+  });
+  it.each(['bogus=2', 'area=oops', 'area=0', 'm=-1', '2 3'])(
     'keeps malformed instance %s a structured parse error', instance => {
       expect(() => parse(deck(1, instance))).toThrow(ParseError);
     },
