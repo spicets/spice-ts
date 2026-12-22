@@ -1,7 +1,7 @@
 import { ParseError } from '../errors.js';
 import { parseUrcParams } from '../devices/urc.js';
 import type { ModelParams } from '../types.js';
-import { parseNumber } from './tokenizer.js';
+import { accumulateDigits, parseNumber } from './tokenizer.js';
 import type { TransmissionLineInitialConditions } from '../devices/transmission-line.js';
 
 export interface ParsedTransmissionLine {
@@ -14,6 +14,7 @@ export interface ParsedTransmissionLine {
 
 export interface ParsedLossyTransmissionLine {
   modelName: string;
+  initialConditions?: TransmissionLineInitialConditions;
 }
 
 const LTRA_NUMERIC_PARAMETERS = new Set([
@@ -29,33 +30,67 @@ export function parseLossyTransmissionLine(
   tokens: string[],
   lineNumber: number,
 ): ParsedLossyTransmissionLine {
-  if (tokens.length !== 6) {
+  if (tokens.length < 6) {
     throw new ParseError(
-      "Unsupported LTRA O-card; expected 'Oname p1+ reference p2+ reference model' without instance parameters",
+      "Unsupported LTRA O-card; expected 'Oname p1+ p1- p2+ p2- model' without instance parameters",
       lineNumber,
       tokens.join(' '),
     );
   }
-  if (tokens[2].toUpperCase() !== tokens[4].toUpperCase()) {
-    throw new ParseError(
-      'Unsupported LTRA O-card: both ports must use a common reference node',
-      lineNumber,
-      tokens.join(' '),
-    );
+
+  if (tokens.length === 6) return { modelName: tokens[5] };
+  for (let i = 6; i < tokens.length;) {
+    if (!/^IC(?:=|$)/i.test(tokens[i])) {
+      throw new ParseError(`Unsupported LTRA instance parameter '${tokens[i]}'`, lineNumber, tokens.join(' '));
+    }
+    i++;
+    while (i < tokens.length && !/^IC(?:=|$)/i.test(tokens[i]) && !tokens[i].includes('=')) {
+      if (/^(?:Z0|ZO|TD|F|NL|REL|ABS)$/i.test(tokens[i])) {
+        throw new ParseError(`Unsupported LTRA instance parameter '${tokens[i]}'`, lineNumber, tokens.join(' '));
+      }
+      i++;
+    }
   }
-  return { modelName: tokens[5] };
+  try {
+    const parsed = parseTransmissionLine([...tokens.slice(0, 5), 'Z0=1', 'TD=1', ...tokens.slice(6)], lineNumber);
+    return { modelName: tokens[5], initialConditions: parsed.initialConditions };
+  } catch {
+    throw new ParseError('Invalid LTRA IC; expected one to four finite values', lineNumber, tokens.join(' '));
+  }
 }
 
 /** Parse and validate the benchmark-bounded RLC LTRA model card. */
 export function parseLtraModelCard(tokens: string[], lineNumber: number): ModelParams {
   const params: Record<string, number> = {};
-  for (const token of tokens.slice(3)) {
+  // LTRA model IF_REAL values use INPevaluate, not passive-value RKM.
+  const modelNumber = (token: string): number => {
+    const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[ed]([+-]?\d*))?(meg|mil|[tgkmunpfa])?/i.exec(token);
+    if (!match || (!match[2] && !match[3]) || !/^[a-z0-9\u0080-\uffff]*$/i.test(token.slice(match[0].length))) {
+      return parseNumber(token);
+    }
+    const [, sign, integer, fraction = '', exponent, scale] = match;
+    if (exponent === '+' || exponent === '-') throw new Error('Invalid LTRA model exponent');
+    let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
+    const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
+    const suffix = scale?.toLowerCase();
+    if (suffix === 'mil') mantissa *= 25.4;
+    const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
+    return (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+  };
+  for (let i = 3; i < tokens.length; i++) {
+    const token = tokens[i];
     if (token === '(' || token === ')') continue;
     const separator = token.indexOf('=');
     const key = (separator < 0 ? token : token.slice(0, separator)).toUpperCase();
     if (LTRA_FLAG_PARAMETERS.has(key)) {
       // ngspice ltrampar.c selectors act on presence, including flag=0.
-      if (separator >= 0) parseNumber(token.slice(separator + 1));
+      if (separator >= 0) {
+        try {
+          parseNumber(token.slice(separator + 1));
+        } catch {
+          throw new ParseError(`Invalid LTRA model selector value: '${token}'`, lineNumber, tokens.join(' '));
+        }
+      }
       const selectors = key === 'STEPLIMIT' || key === 'NOSTEPLIMIT'
         ? ['STEPLIMIT', 'NOSTEPLIMIT']
         : ['LININTERP', 'QUADINTERP', 'MIXEDINTERP'].includes(key)
@@ -64,13 +99,20 @@ export function parseLtraModelCard(tokens: string[], lineNumber: number): ModelP
       params[key] = 1;
       continue;
     }
-    if (!LTRA_NUMERIC_PARAMETERS.has(key) || separator <= 0 || separator === token.length - 1) {
+    if (!LTRA_NUMERIC_PARAMETERS.has(key)) {
       throw new ParseError(`Unsupported LTRA model parameter: '${token}'`, lineNumber, tokens.join(' '));
     }
-    if (params[key] !== undefined) {
-      throw new ParseError(`Duplicate LTRA model parameter: '${key}'`, lineNumber, tokens.join(' '));
+    const value = separator < 0 ? tokens[++i] : token.slice(separator + 1);
+    if (!value || value === '(' || value === ')') {
+      throw new ParseError(`Missing value for LTRA model parameter: '${key}'`, lineNumber, tokens.join(' '));
     }
-    params[key] = parseNumber(token.slice(separator + 1));
+    try {
+      const parsed = modelNumber(value);
+      if (!Number.isFinite(parsed)) throw new Error('Nonfinite LTRA model parameter');
+      params[key] = parsed;
+    } catch {
+      throw new ParseError(`Invalid value '${value}' for LTRA model parameter: '${key}'`, lineNumber, tokens.join(' '));
+    }
   }
   return { name: tokens[1], type: 'LTRA', params };
 }
@@ -88,33 +130,62 @@ export function parseTransmissionLine(
     );
   }
 
+  // TRA instance values use INPevaluate, not the tokenizer's embedded RKM form.
+  const parseValue = (text: string): number => {
+    const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[ed]([+-]?\d*))?(meg|mil|[tgkmunpfa])?/i.exec(text);
+    if (!match || (!match[2] && !match[3]) || !/^[a-z0-9\u0080-\uffff]*$/i.test(text.slice(match[0].length))) {
+      return parseNumber(text);
+    }
+    const [, sign, integer, fraction = '', exponent, scale] = match;
+    let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
+    const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
+    const suffix = scale?.toLowerCase();
+    if (suffix === 'mil') mantissa *= 25.4;
+    const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
+    return (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+  };
   const params = new Map<string, number>();
   let initialConditions: TransmissionLineInitialConditions | undefined;
   for (let index = 5; index < tokens.length; index++) {
     const token = tokens[index];
     const separator = token.indexOf('=');
-    const key = separator > 0 ? token.slice(0, separator).toUpperCase() : '';
+    const spelling = (separator > 0 ? token.slice(0, separator) : token).toUpperCase();
+    const key = spelling === 'ZO' ? 'Z0' : spelling;
     if (key === 'IC') {
-      const values = [token.slice(separator + 1)];
-      while (index + 1 < tokens.length && !tokens[index + 1].includes('=')) values.push(tokens[++index]);
-      if (initialConditions || values.length > 4 || values.some(value => value === '')) {
+      const values = separator > 0 ? [token.slice(separator + 1)] : [];
+      while (index + 1 < tokens.length && !tokens[index + 1].includes('=')
+        && !/^(?:Z0|ZO|TD|F|NL|IC|REL|ABS)$/i.test(tokens[index + 1])) values.push(tokens[++index]);
+      if (values.length === 0 || values.length > 4 || values.some(value => value === '')) {
         throw new ParseError('Lossless transmission line IC requires one to four values V1,I1,V2,I2', lineNumber, tokens.join(' '));
       }
-      const parsed = values.map(value => parseNumber(value));
+      const parsed = values.map(value => parseValue(value));
       if (parsed.some(value => !Number.isFinite(value))) {
         throw new ParseError('Lossless transmission line IC values must be finite', lineNumber, tokens.join(' '));
       }
-      initialConditions = [parsed[0], parsed[1] ?? 0, parsed[2] ?? 0, parsed[3] ?? 0];
+      // ngspice updates only supplied components; omitted components retain prior values.
+      initialConditions = [parsed[0], parsed[1] ?? initialConditions?.[1] ?? 0,
+        parsed[2] ?? initialConditions?.[2] ?? 0, parsed[3] ?? initialConditions?.[3] ?? 0];
       continue;
     }
-    if (!['Z0', 'TD', 'F', 'NL', 'REL', 'ABS'].includes(key) || params.has(key)) {
+    // ngspice-47 applies each scalar assignment in order; the last value wins.
+    if (!['Z0', 'TD', 'F', 'NL', 'REL', 'ABS'].includes(key)) {
       throw new ParseError(
-        'Unsupported lossless transmission line parameter; only Z0, TD, F, NL, IC, REL and ABS are supported',
+        'Unsupported lossless transmission line parameter; only Z0/ZO, TD, F, NL, IC, REL and ABS are supported',
         lineNumber,
         tokens.join(' '),
       );
     }
-    const value = parseNumber(token.slice(separator + 1));
+    const valueText = separator > 0 ? token.slice(separator + 1) : tokens[++index];
+    if (!valueText || /^(?:Z0|ZO|TD|F|NL|IC|REL|ABS)(?:=|$)/i.test(valueText)) {
+      throw new ParseError(`Missing value for lossless transmission line parameter '${spelling}'`, lineNumber, tokens.join(' '));
+    }
+    let value: number;
+    try {
+      value = parseValue(valueText);
+    } catch (error) {
+      if (separator > 0) throw error;
+      throw new ParseError(`Invalid value '${valueText}' for lossless transmission line parameter '${spelling}'`, lineNumber, tokens.join(' '));
+    }
     if (!Number.isFinite(value)) {
       throw new ParseError('Lossless transmission line parameters must be finite', lineNumber, tokens.join(' '));
     }
@@ -172,6 +243,21 @@ function isLengthKeyword(token: string, keywords: readonly string[]): boolean {
   return keywords.some(keyword => lower === keyword || lower.startsWith(`${keyword}=`));
 }
 
+// TXL/CPL instance lengths and CPL model values use INPevaluate, not RKM.
+function parseSwecNumber(token: string): number {
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[ed]([+-]?\d+))?(meg|mil|[tgkmunpfa])?/i.exec(token);
+  if (!match || (!match[2] && !match[3]) || !/^[a-z0-9\u0080-\uffff]*$/i.test(token.slice(match[0].length))) {
+    return parseNumber(token);
+  }
+  const [, sign, integer, fraction = '', exponent, scale] = match;
+  let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
+  const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
+  const suffix = scale?.toLowerCase();
+  if (suffix === 'mil') mantissa *= 25.4;
+  const power = -fraction.length + (Number(exponent) || 0) + (suffix ? scales[suffix] : 0);
+  return (sign === '-' ? -1 : 1) * mantissa * Number(`1e${power}`);
+}
+
 /**
  * ngspice reads an instance length as `len value` or `len=value` directly
  * after the model name and ignores anything else on the card.
@@ -189,7 +275,7 @@ function parseInstanceLength(
   if (text === undefined || text === '') {
     throw new ParseError('Transmission-line length keyword has no value', lineNumber, tokens.join(' '));
   }
-  const value = parseNumber(text);
+  const value = parseSwecNumber(text);
   if (!Number.isFinite(value)) {
     throw new ParseError(`Transmission-line length must be finite, got '${text}'`, lineNumber, tokens.join(' '));
   }
@@ -266,12 +352,13 @@ export function parseCplModelCard(tokens: string[], lineNumber: number): ModelPa
   const params: Record<string, number> = {};
   const counts = new Map<string, number>();
   let current: string | undefined;
-  for (const token of tokens.slice(3)) {
-    if (token === '(' || token === ')') continue;
+  const fields = tokens.slice(3).filter(token => token !== '(' && token !== ')');
+  for (let i = 0; i < fields.length; i++) {
+    const token = fields[i];
     const separator = token.indexOf('=');
-    if (separator < 0) {
-      const flag = token.toUpperCase();
-      if (current === undefined && (flag === 'CPL' || flag === 'TXL')) continue;
+    const key = (separator < 0 ? token : token.slice(0, separator)).toUpperCase();
+    if (separator < 0 && !CPL_MATRIX_PARAMETERS.has(key) && key !== 'LENGTH') {
+      if (current === undefined && (key === 'CPL' || key === 'TXL')) continue;
       if (current === undefined) {
         throw new ParseError(`Unsupported CPL model parameter: '${token}'`, lineNumber, tokens.join(' '));
       }
@@ -280,8 +367,7 @@ export function parseCplModelCard(tokens: string[], lineNumber: number): ModelPa
       counts.set(current, index + 1);
       continue;
     }
-    const key = token.slice(0, separator).toUpperCase();
-    const value = token.slice(separator + 1);
+    const value = separator < 0 ? fields[++i] ?? '' : token.slice(separator + 1);
     if (key === 'LENGTH') {
       params.LENGTH = parseCplNumber(value, lineNumber, tokens);
       current = undefined;
@@ -295,7 +381,7 @@ export function parseCplModelCard(tokens: string[], lineNumber: number): ModelPa
     }
     current = key;
     counts.set(key, 0);
-    if (value !== '') {
+    if (value !== '' || separator < 0) {
       params[cplMatrixKey(key, 0)] = parseCplNumber(value, lineNumber, tokens);
       counts.set(key, 1);
     }
@@ -305,7 +391,7 @@ export function parseCplModelCard(tokens: string[], lineNumber: number): ModelPa
 
 function parseCplNumber(text: string, lineNumber: number, tokens: string[]): number {
   try {
-    return parseNumber(text);
+    return parseSwecNumber(text);
   } catch {
     throw new ParseError(`Invalid CPL model value: '${text}'`, lineNumber, tokens.join(' '));
   }
