@@ -1,6 +1,9 @@
 import { ParseError } from '../errors.js';
-import { polyExpression } from './spice2poly.js';
+import { compactPolyExpression, polyExpression } from './spice2poly.js';
 import { assertNoControlledTable } from './controlled-table.js';
+import { parseControlledGain } from './controlled-gain.js';
+import { formatNumber } from '../netlist-number.js';
+import { validateBehavioralExpressionSyntax } from './behavioral-expression.js';
 
 const CONTROLLED_SOURCE_FORMS: Record<string, { tokens: number; form: string }> = {
   E: { tokens: 6, form: 'Exxx n+ n- nc+ nc- gain (or Exxx n+ n- value={expr})' },
@@ -64,7 +67,19 @@ export function translatePolySource(tokens: readonly string[], lineNumber: numbe
   const type = name?.[0]?.toUpperCase();
   if (type === undefined || !(type in CONTROLLED_SOURCE_FORMS)) return undefined;
   const fields = tokens.filter(token => token !== '(' && token !== ')');
-  if (!/^poly$/i.test(fields[3] ?? '')) return undefined;
+  if (!/^poly$/i.test(fields[3] ?? '')) {
+    // ngspice translates multiple E/G coefficients as an implicit POLY(1).
+    if ((type !== 'E' && type !== 'G') || fields.length < 7 ||
+        fields.slice(3, 5).some(token => token.includes('='))) return undefined;
+    const coefficients = fields.slice(5).filter(token => !/^m=/i.test(token));
+    if (coefficients.length < 2) return undefined;
+    for (const token of coefficients) {
+      if (!/^[+-]?(?:\d|\.\d)/.test(token) && !/[{}']/.test(token)) {
+        throw new ParseError(`POLY source '${name}': invalid coefficient '${token}'`, lineNumber, raw);
+      }
+    }
+    return translatePolySource([name, fields[1], fields[2], 'poly', '1', ...fields.slice(3)], lineNumber, raw);
+  }
   const fail = (message: string): never => {
     throw new ParseError(`POLY source '${name}': ${message}`, lineNumber, raw);
   };
@@ -77,7 +92,27 @@ export function translatePolySource(tokens: readonly string[], lineNumber: numbe
   const inputs = voltageControlled
     ? Array.from({ length: dimension }, (_, i) => `v(${controls[2 * i]},${controls[2 * i + 1]})`)
     : controls.map(source => `i(${source})`);
-  const coefficients = fields.slice(5 + controls.length);
+  const coefficients = fields.slice(5 + controls.length).map(token => {
+    if (!/^[+-]?(?:\d|\.\d)/.test(token)) return token;
+    // Match the behavioral parser's numeric token, including alphabetic unit tails.
+    // Digits or punctuation in a native literal tail must not start an expression.
+    const behavioralNumber = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?[a-z]*/i.exec(token)?.[0] ?? '';
+    const signedDNative = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)d[+-]\d+[a-z]*$/i.test(token);
+    if (!signedDNative && /^[+*/^?<>=!&|~-]/.test(token.slice(behavioralNumber.length))) {
+      // Subcircuit parameters are resolved after POLY translation.
+      if (/\{[^{}]+\}|'[^']+'/.test(token)) return token;
+      try {
+        validateBehavioralExpressionSyntax(token);
+        return token;
+      } catch {
+        // Invalid expressions can be native numeric literals with ignored tails.
+      }
+    }
+    const nativeText = token.replace(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))d(?=[+-])/i, '$1');
+    const value = parseControlledGain(nativeText);
+    if (!Number.isFinite(value)) return fail(`invalid coefficient '${token}'`);
+    return formatNumber(value);
+  });
   // spice2poly's coef vector needs at least two values (ifspec.ifs Vector_Bounds [2 -]).
   if (coefficients.length < 2) {
     fail(`POLY(${dimension}) needs ${voltageControlled ? 2 * dimension : dimension} controls and at least 2 `
@@ -85,9 +120,11 @@ export function translatePolySource(tokens: readonly string[], lineNumber: numbe
   }
   const output = type === 'E' || type === 'H' ? 'v' : 'i';
   const scale = type === 'G' || type === 'F' ? multiplier : undefined;
+  const expression = polyExpression(inputs, coefficients, scale) ?? compactPolyExpression(inputs, coefficients, scale);
+  if (expression === undefined) return fail('polynomial expansion exceeds the character or work limit');
   // spice2poly=1 marks it as the XSPICE 'A' device ngspice-47 makes of it,
   // which lowers the circuit trtol (cktdojob.c, #862).
-  return `b${name} ${fields[1]} ${fields[2]} ${output} = ${polyExpression(inputs, coefficients, scale)} spice2poly=1`;
+  return `b${name} ${fields[1]} ${fields[2]} ${output} = ${expression} spice2poly=1`;
 }
 
 /**

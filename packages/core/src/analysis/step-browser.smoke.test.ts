@@ -50,6 +50,7 @@ async function pageDebuggerUrl(
 ): Promise<string> {
   const deadline = performance.now() + timeoutMs;
   let stderr = '';
+  let announcedPort: string | undefined;
   let lastError: unknown = 'No page target returned';
   let spawnError: Error | undefined;
   let pageUrl: string | undefined;
@@ -57,7 +58,14 @@ async function pageDebuggerUrl(
   const pending = new Set<Promise<void>>();
   const abort = new AbortController();
   const onError = (error: Error) => { spawnError = error; };
-  const onStderr = (data: Buffer) => { stderr = (stderr + data.toString()).slice(-4_096); };
+  const onStderr = (data: Buffer) => {
+    const combined = stderr + data.toString();
+    const announcement = /DevTools listening on (ws:\/\/[^\s]+)\s/.exec(combined)?.[1];
+    if (!announcedPort && announcement) {
+      try { announcedPort = new URL(announcement).port || undefined; } catch { /* Ignore malformed output. */ }
+    }
+    stderr = combined.slice(-4_096);
+  };
   child.on('error', onError);
   child.stderr?.on('data', onStderr);
   try {
@@ -70,10 +78,8 @@ async function pageDebuggerUrl(
       if (performance.now() >= nextProbe) {
         try {
           // Chrome may announce the browser socket before writing its port file.
-          const announcement = /DevTools listening on (ws:\/\/[^\s]+)/.exec(stderr)?.[1];
-          const port = announcement
-            ? new URL(announcement).port
-            : (await readFile(join(profileDirectory, 'DevToolsActivePort'), 'utf8')).split('\n')[0];
+          const port = announcedPort
+            ?? (await readFile(join(profileDirectory, 'DevToolsActivePort'), 'utf8')).split('\n')[0];
           // Hedge a stalled request without cancelling slow responses. All probes
           // share the overall startup deadline and are cancelled on completion.
           const probe = fetch(`http://127.0.0.1:${port}/json/list`, { signal: abort.signal })
@@ -209,6 +215,60 @@ describe('production browser step worker', () => {
     try {
       await expect(pageDebuggerUrl(profileDirectory, child, 2_000))
         .resolves.toBe('ws://example.test/stderr-page');
+    } finally {
+      await terminateProcess(child);
+      server.closeAllConnections();
+      await new Promise<void>(resolveClose => server.close(() => resolveClose()));
+    }
+  });
+
+  it('retains a stderr announcement followed immediately by overflowing diagnostics', async () => {
+    const profileDirectory = await mkdtemp(join(tmpdir(), 'spice-ts-noisy-browser-'));
+    temporaryDirectories.push(profileDirectory);
+    let requests = 0;
+    const server = createServer((_request, response) => {
+      requests++;
+      response.end(JSON.stringify(requests === 1 ? [] : [
+        { type: 'page', webSocketDebuggerUrl: 'ws://example.test/noisy-page' },
+      ]));
+    });
+    await new Promise<void>(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('No test server address');
+    const child = spawn(process.execPath, ['-e', `process.stderr.write('DevTools listening on ws://127.0.0.1:${address.port}/devtools/browser/test\\n' + 'x'.repeat(8192)); setInterval(() => {}, 1000)`], {
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    try {
+      await expect(pageDebuggerUrl(profileDirectory, child, 1_000)).resolves.toBe('ws://example.test/noisy-page');
+      expect(requests).toBeGreaterThan(1);
+    } finally {
+      await terminateProcess(child);
+      server.closeAllConnections();
+      await new Promise<void>(resolveClose => server.close(() => resolveClose()));
+    }
+  });
+
+  it('keeps overflowing stderr diagnostics bounded on timeout', async () => {
+    const profileDirectory = await mkdtemp(join(tmpdir(), 'spice-ts-noisy-timeout-'));
+    temporaryDirectories.push(profileDirectory);
+    let requests = 0;
+    const server = createServer((_request, response) => {
+      requests++;
+      response.end('[]');
+    });
+    await new Promise<void>(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('No test server address');
+    const child = spawn(process.execPath, ['-e', `process.stderr.write('DevTools listening on ws://127.0.0.1:${address.port}/devtools/browser/test\\n' + 'x'.repeat(8192)); setInterval(() => {}, 1000)`], {
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    try {
+      const error = await pageDebuggerUrl(profileDirectory, child, 500).catch((reason: unknown) => reason);
+      expect(error).toBeInstanceOf(Error);
+      if (!(error instanceof Error)) throw new Error('Expected a readiness error');
+      expect(error.message).toContain('Chrome DevTools endpoint did not become ready');
+      expect(error.message.split('\n').at(-1)).toBe('x'.repeat(4_096));
+      expect(requests).toBeGreaterThan(0);
     } finally {
       await terminateProcess(child);
       server.closeAllConnections();

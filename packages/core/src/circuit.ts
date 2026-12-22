@@ -73,6 +73,9 @@ import { DEFAULT_OPTIONS, GROUND_NODE } from './types.js';
 import { evaluateExpression } from './parser/expression.js';
 import { bindParameterRandom, parameterRandom } from './parser/statistical-functions.js';
 import { parseNumber, tokenizeLine, tokenizeNetlist } from './parser/tokenizer.js';
+// Reuse the native INPevaluate reader for controlled-source gains; it ignores
+// digits after the scale suffix rather than treating them as embedded RKM.
+import { isBareMOSIC, parseMOSInstanceParams } from './parser/mos-instance-parser.js';
 import { formatNumber } from './netlist-number.js';
 import { evaluateSubcircuitParams } from './subcircuit-params.js';
 import { behavioralCardAsBSource, formatNumber as formatNumparamNumber, selectSubcircuitConditionals, substituteExpressions, toParseError } from './parser/preprocessor.js';
@@ -80,7 +83,7 @@ import { isPspiceSwitchModel, translatePspiceSwitchModel } from './parser/pspice
 import { parseModelCard } from './parser/model-parser.js';
 import { assertDeviceModelType, normalizeModelType } from './parser/model-type.js';
 import {
-  extractRFPort, extractSourceMultiplier, hasSourceMultiplier, parseSourceWaveform, parseInstanceParams,
+  extractRFPort, extractSourceMultiplier, hasSourceMultiplier, parseSourceWaveform,
   transientNoiseWaveform, transientRandomWaveform, VOLTAGE_SOURCE_MULTIPLIER_ERROR,
 } from './parser/waveform-parser.js';
 import { invalidPassiveInstanceLine, parsePassiveElement } from './parser/passive-parser.js';
@@ -95,6 +98,7 @@ import { jfetInstanceDescriptorParams, parseJFETInstance, type JFETInstanceParam
 import {
   formatCplModelCard,
   parseCplLines,
+  parseLossyTransmissionLine,
   parseTransmissionLineModelCard,
   parseTxlLine,
 } from './parser/transmission-line-parser.js';
@@ -185,6 +189,15 @@ interface SubcircuitScope {
   params: ParameterScope;
 }
 
+export class UnsupportedLtraInitialConditionsError extends InvalidCircuitError {
+  readonly code = 'UNSUPPORTED_FEATURE';
+
+  constructor(name: string) {
+    super(`LTRA '${name}' IC with transient UIC is unsupported`);
+    this.name = 'UnsupportedLtraInitialConditionsError';
+  }
+}
+
 interface DeviceDescriptor {
   type: string;
   name: string;
@@ -196,6 +209,7 @@ interface DeviceDescriptor {
   value?: number;
   waveform?: Partial<SourceWaveform> & { dc?: number };
   modelName?: string;
+  ltraInitialConditions?: TransmissionLineInitialConditions;
   /** Resolved junction card for the two branches of an RSW diode. */
   diodeModelParams?: Record<string, number>;
   /** Resolved user-supplied series parameters before diode expansion. */
@@ -205,11 +219,13 @@ interface DeviceDescriptor {
   /** NS-absent RSW current is evaluated at the bottom prime node (ngspice-47). */
   diodeCurrentControlNode?: string;
   params?: Record<string, number>;
+  zSource?: { line: number; context: string };
   controlSource?: string;
   /** Volts for capacitors, amps for inductors. */
   ic?: number;
   coupledA?: string;
   coupledB?: string;
+  couplingSource?: { name: string; line: number; raw: string };
   /** B-card `I=`/`V=` expression; node references are already circuit node names. */
   expression?: BehavioralExpression;
   /** B-card source form and ASRC instance parameters. */
@@ -647,7 +663,7 @@ function formatDevice(desc: DeviceDescriptor): string {
     case 'T':
       return `${desc.name} ${desc.nodes.join(' ')} Z0=${formatNumber(desc.value ?? 0)} TD=${formatNumber(desc.params?.TD ?? 0)}`;
     case 'O':
-      return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}`.trim();
+      return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${desc.ltraInitialConditions ? ` IC=${desc.ltraInitialConditions.map(formatNumber).join(',')}` : ''}`.trim();
     case 'U':
       return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${tail.replace(/ LUMPS=/g, ' N=')}`;
     case 'Y':
@@ -676,8 +692,11 @@ function formatDevice(desc: DeviceDescriptor): string {
       const ic = ICVDS === undefined ? '' : ` IC=${formatNumber(ICVDS)},${formatNumber(ICVGS ?? 0)}`;
       return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${instance ? ` ${instance}` : ''}${OFF ? ' OFF' : ''}${ic}`.trim();
     }
-    case 'Z':
-      return `${desc.name} ${desc.nodes[0]} ${desc.nodes[1]} ${desc.nodes[2]} ${desc.modelName ?? ''}`.trim();
+    case 'Z': {
+      const { OFF, ...scaling } = desc.params ?? {};
+      const instance = formatParams(scaling);
+      return `${desc.name} ${desc.nodes[0]} ${desc.nodes[1]} ${desc.nodes[2]} ${desc.modelName ?? ''}${instance ? ` ${instance}` : ''}${OFF ? ' OFF' : ''}`.trim();
+    }
     case 'M':
       return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${tail}`.trim();
     case 'E':
@@ -1274,10 +1293,10 @@ export class Circuit {
   }
 
   /** Add a SPICE K-element coupling two previously declared inductors. */
-  addInductorCoupling(name: string, indA: string, indB: string, coupling: number): void {
+  addInductorCoupling(name: string, indA: string, indB: string, coupling: number, source?: DeviceDescriptor['couplingSource']): void {
     this.descriptors.push({
       type: 'K', name, nodes: [], value: coupling,
-      coupledA: indA, coupledB: indB,
+      coupledA: indA, coupledB: indB, couplingSource: source,
     });
   }
 
@@ -1330,6 +1349,7 @@ export class Circuit {
     port2Positive: string,
     port2Negative: string,
     modelName: string,
+    initialConditions?: TransmissionLineInitialConditions,
   ): void {
     for (const node of [port1Positive, port1Negative, port2Positive, port2Negative]) {
       this.nodeSet.add(node);
@@ -1339,6 +1359,7 @@ export class Circuit {
       name,
       nodes: [port1Positive, port1Negative, port2Positive, port2Negative],
       modelName,
+      ltraInitialConditions: initialConditions,
     });
   }
 
@@ -1639,12 +1660,13 @@ export class Circuit {
     nodeSource: string,
     modelName: string,
     instanceParams: Record<string, number> = {},
+    sourceContext?: { line: number; context: string },
   ): void {
     this.nodeSet.add(nodeDrain);
     this.nodeSet.add(nodeGate);
     this.nodeSet.add(nodeSource);
     this.descriptors.push({
-      type: 'Z', name, nodes: [nodeDrain, nodeGate, nodeSource], modelName, params: instanceParams,
+      type: 'Z', name, nodes: [nodeDrain, nodeGate, nodeSource], modelName, params: instanceParams, zSource: sourceContext,
     });
   }
 
@@ -2871,9 +2893,10 @@ export class Circuit {
       const indA = deviceMap.get(desc.coupledA!);
       const indB = deviceMap.get(desc.coupledB!);
       if (!(indA instanceof Inductor) || !(indB instanceof Inductor)) {
-        throw new Error(
-          `K-element '${desc.name}' references unknown or non-inductor device(s): ${desc.coupledA}, ${desc.coupledB}`,
-        );
+        const source = desc.couplingSource;
+        const message = `K-element '${source?.name ?? desc.name}' references unknown or non-inductor device(s): ${desc.coupledA}, ${desc.coupledB}`;
+        if (source) throw new ParseError(message, source.line, source.raw);
+        throw new Error(message);
       }
       devices.push(new MutualInductor(desc.name, indA, indB, desc.value!));
       deviceMap.set(desc.name, devices[devices.length - 1]);
@@ -3025,6 +3048,7 @@ export class Circuit {
   /** Expand X instances; non-X descriptors pass through unchanged. */
   private expandAllSubcircuits(globalNodes: ReadonlyMap<string, string>, guard?: ProtocolExecutionGuard): DeviceDescriptor[] {
     const result: DeviceDescriptor[] = [];
+    const couplingExpansion = { pairs: this.descriptors.filter(desc => desc.type === 'K').length };
     for (const desc of this.descriptors) {
       guard?.checkpoint('compile:device');
       if (desc.type === 'X') {
@@ -3041,8 +3065,12 @@ export class Circuit {
           1,
           this.parameterScope(),
           this._subcircuitCallCards.get(desc),
+          couplingExpansion,
         );
-        result.push(...expanded.map(device => this._subcircuitAlterations.get(device.name.toUpperCase()) ?? device));
+        for (const device of expanded) {
+          guard?.checkpoint('compile:device');
+          result.push(this._subcircuitAlterations.get(device.name.toUpperCase()) ?? device);
+        }
       } else {
         result.push(desc);
       }
@@ -3061,9 +3089,8 @@ export class Circuit {
     for (const desc of descriptors) {
       if (desc.type !== 'O') continue;
       hasLossyLine = true;
-      const [, inputReference, , outputReference] = desc.nodes;
-      if (inputReference.toUpperCase() !== outputReference.toUpperCase()) {
-        throw new Error(`Unsupported LTRA '${desc.name}': both ports must use a common reference node`);
+      if (desc.ltraInitialConditions && this._analyses.some(analysis => analysis.type === 'tran' && analysis.useInitialConditions)) {
+        throw new UnsupportedLtraInitialConditionsError(desc.name);
       }
       const model = this._models.get(desc.modelName!);
       if (!model) throw new InvalidCircuitError(`LTRA '${desc.name}' references unknown model '${desc.modelName}'`);
@@ -3488,6 +3515,7 @@ export class Circuit {
           resolveZModel(model, this._temperature, this._nominalTemperature), desc.params,
           suffix => internalNodeName(desc.name, suffix),
           this._temperature,
+          desc.zSource,
         );
         for (const resistor of expansion.resistors) result.push({ type: 'R', ...resistor });
         result.push({ ...desc, nodes: expansion.nodes });
@@ -3784,6 +3812,7 @@ export class Circuit {
     inheritedMultiplicity = 1,
     callerParams: ParameterScope = this.parameterScope(),
     rawCall?: string,
+    couplingExpansion = { pairs: 0 },
   ): DeviceDescriptor[] {
     guard?.maximum('maxSubcircuitDepth', depth, 'compile');
     const key = subcktName.toUpperCase();
@@ -3918,6 +3947,10 @@ export class Circuit {
       }
     });
 
+    const localNames = new Set(parsedLines.map(line => line.tokens[0]?.toUpperCase()));
+    const localInductors = new Set(parsedLines.filter(line => line.tokens[0]?.[0].toUpperCase() === 'L')
+      .map(line => line.tokens[0].toUpperCase()));
+
     // ngspice-47 subckt.c modtranslate: a .model card in the body becomes a
     // per-instance model `<instance>:<name>`, and the body's device cards (and
     // those of definitions nested in it) are rewritten to it. Lookup is
@@ -3955,7 +3988,7 @@ export class Circuit {
         case 'R': {
           const evaluatedTokens = tokens.map(t => evalToken(t));
           const parsed = parseResistorElement(evaluatedTokens, lineNumber, raw,
-            warning => this.addParseWarning(warning.message, warning));
+            warning => this.addParseWarning(warning.message, warning), name => this._models.has(scopeModel(name).toUpperCase()));
           if (!parsed) break;
           result.push({
             type: 'R', name: devName,
@@ -3969,7 +4002,7 @@ export class Circuit {
         case 'C': {
           if (this.dropInvalidPassiveInstance(devName, tokens, mapNode, 'C')) break;
           const evaluatedTokens = tokens.map(t => evalToken(t));
-          const parsed = parsePassiveElement(evaluatedTokens, 3, 'C');
+          const parsed = parsePassiveElement(evaluatedTokens, 3, 'C', lineNumber, raw, name => this._models.has(scopeModel(name).toUpperCase()));
           // IC= is the initial condition, as on a top-level card.
           const { IC: ic, ...params } = parsed.params;
           result.push({
@@ -3985,7 +4018,7 @@ export class Circuit {
         case 'L': {
           if (this.dropInvalidPassiveInstance(devName, tokens, mapNode, 'L')) break;
           const evaluatedTokens = tokens.map(t => evalToken(t));
-          const parsed = parsePassiveElement(evaluatedTokens, 3, 'L');
+          const parsed = parsePassiveElement(evaluatedTokens, 3, 'L', lineNumber, raw, name => this._models.has(scopeModel(name).toUpperCase()));
           // IC= is the initial condition, as on a top-level card.
           const { IC: ic, ...params } = parsed.params;
           result.push({
@@ -4037,17 +4070,13 @@ export class Circuit {
           break;
         }
         case 'O': {
-          if (tokens.length !== 6) {
-            throw new Error(`Unsupported LTRA O-card '${tokens.join(' ')}'`);
-          }
-          if (tokens[2].toUpperCase() !== tokens[4].toUpperCase()) {
-            throw new Error(`Unsupported LTRA '${devName}': both ports must use a common reference node`);
-          }
+          const parsed = parseLossyTransmissionLine(tokens.map((token, i) => i >= 6 ? evalToken(token) : token), lineNumber);
           result.push({
             type: 'O',
             name: devName,
             nodes: [mapNode(tokens[1]), mapNode(tokens[2]), mapNode(tokens[3]), mapNode(tokens[4])],
-            modelName: tokens[5],
+            modelName: parsed.modelName,
+            ltraInitialConditions: parsed.initialConditions,
           });
           break;
         }
@@ -4084,7 +4113,7 @@ export class Circuit {
         }
         case 'Q': {
           // AREA/M may be {params}; node and model tokens are never braced.
-          const instance = parseBJTInstance(tokens.map(t => evalToken(t)), lineNumber);
+          const instance = parseBJTInstance(tokens.map(t => evalToken(t)), lineNumber, raw);
           const nodes = [instance.collector, instance.base, instance.emitter];
           if (instance.substrate !== undefined) nodes.push(instance.substrate);
           if (instance.thermal !== undefined) nodes.push(instance.thermal);
@@ -4117,6 +4146,7 @@ export class Circuit {
             nodes: parsed.nodes.map(mapNode),
             modelName: parsed.modelName,
             params: parsed.params,
+            zSource: { line: lineNumber, context: raw },
           });
           break;
         }
@@ -4132,7 +4162,8 @@ export class Circuit {
             soiNode = mapNode(tokens[5]);
             modelName = tokens[6];
             instanceParamStart = 7;
-          } else if (tokens[5] && !tokens[5].includes('=')) {
+          } else if (tokens[5] && !tokens[5].includes('=') &&
+                     !isBareMOSIC(tokens, 5, name => this._models.has(scopeModel(name).toUpperCase()))) {
             bulkNode = mapNode(tokens[4]);
             modelName = tokens[5];
             instanceParamStart = 6;
@@ -4142,7 +4173,12 @@ export class Circuit {
           }
           // Evaluate {expr} in instance params
           const evaluatedTokens = tokens.map(t => evalToken(t));
-          const mParams = parseInstanceParams(evaluatedTokens, instanceParamStart);
+          let mParams: Record<string, number>;
+          try {
+            mParams = parseMOSInstanceParams(evaluatedTokens, instanceParamStart);
+          } catch (error) {
+            throw toParseError(error, lineNumber, raw);
+          }
           if (evaluatedTokens.slice(instanceParamStart).some(token => token.toUpperCase() === 'THERMAL')) {
             mParams.THERMAL = 1;
           }
@@ -4162,7 +4198,7 @@ export class Circuit {
           result.push({
             type: 'E', name: devName,
             nodes: [mapNode(fields[1]), mapNode(fields[2]), mapNode(fields[3]), mapNode(fields[4])],
-            value: parseNumber(valStr),
+            value: parseMOSInstanceParams([`gain=${valStr}`], 0).GAIN,
           });
           break;
         }
@@ -4173,7 +4209,7 @@ export class Circuit {
           result.push({
             type: 'G', name: devName,
             nodes: [mapNode(fields[1]), mapNode(fields[2]), mapNode(fields[3]), mapNode(fields[4])],
-            value: parseNumber(valStr),
+            value: parseMOSInstanceParams([`gain=${valStr}`], 0).GAIN,
           });
           break;
         }
@@ -4214,7 +4250,7 @@ export class Circuit {
             type: 'H', name: devName,
             nodes: [mapNode(fields[1]), mapNode(fields[2])],
             controlSource: `${instanceName}.${fields[3]}`,
-            value: parseNumber(valStr),
+            value: parseMOSInstanceParams([`gain=${valStr}`], 0).GAIN,
           });
           break;
         }
@@ -4226,7 +4262,7 @@ export class Circuit {
             type: 'F', name: devName,
             nodes: [mapNode(fields[1]), mapNode(fields[2])],
             controlSource: `${instanceName}.${fields[3]}`,
-            value: parseNumber(valStr),
+            value: parseMOSInstanceParams([`gain=${valStr}`], 0).GAIN,
           });
           break;
         }
@@ -4236,12 +4272,43 @@ export class Circuit {
           if (tokens.length < 4) {
             throw new ParseError(`K-element '${tokens[0]}' needs two inductors and a coupling`, lineNumber, raw);
           }
-          result.push({
-            type: 'K', name: devName, nodes: [],
-            value: parseNumber(evalToken(tokens[3])),
-            coupledA: `${instanceName}.${tokens[1]}`,
-            coupledB: `${instanceName}.${tokens[2]}`,
-          });
+          const windings = tokens.slice(1, -1);
+          const pairCount = couplingExpansion.pairs + windings.length * (windings.length - 1) / 2;
+          guard?.maximum('maxComponents', pairCount, 'compile');
+          if (pairCount > 100_000) throw new ParseError(`K-element '${tokens[0]}' exceeds the 100000 coupling pair limit`, lineNumber, raw);
+          let coefficient: number;
+          try {
+            coefficient = parseNumber(evalToken(tokens[tokens.length - 1]));
+          } catch (error) {
+            throw new ParseError(`K-element '${tokens[0]}': ${(error as Error).message}`, lineNumber, raw);
+          }
+          const seen = new Set<string>();
+          for (const winding of windings) {
+            guard?.checkpoint('compile:device');
+            const upper = winding.toUpperCase();
+            if (seen.has(upper)) throw new ParseError(`K-element '${tokens[0]}' repeats inductor '${winding}'`, lineNumber, raw);
+            if (!localInductors.has(upper)) throw new ParseError(`K-element '${tokens[0]}' references unknown inductor '${instanceName}.${winding}'`, lineNumber, raw);
+            seen.add(upper);
+          }
+          couplingExpansion.pairs = pairCount;
+          for (let i = 0; i < windings.length; i++) {
+            for (let j = i + 1; j < windings.length; j++) {
+              guard?.checkpoint('compile:device');
+              let name = tokens[0];
+              if (windings.length > 2) {
+                const base = `${name}_${i + 1}_${j + 1}`;
+                name = base;
+                let suffix = 1;
+                while (localNames.has(name.toUpperCase())) {
+                  guard?.checkpoint('compile:device');
+                  name = `${base}_${suffix++}`;
+                }
+                localNames.add(name.toUpperCase());
+              }
+              result.push({ type: 'K', name: `${instanceName}.${name}`, nodes: [], value: coefficient,
+                coupledA: `${instanceName}.${windings[i]}`, coupledB: `${instanceName}.${windings[j]}` });
+            }
+          }
           break;
         }
         case 'S':
@@ -4280,8 +4347,12 @@ export class Circuit {
             multiplicity,
             localParams,
             raw,
+            couplingExpansion,
           );
-          result.push(...nested);
+          for (const device of nested) {
+            guard?.checkpoint('compile:device');
+            result.push(device);
+          }
           break;
         }
         default:

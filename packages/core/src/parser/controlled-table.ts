@@ -1,6 +1,11 @@
 import { ParseError } from '../errors.js';
 import { endOfLineCommentStart } from './end-of-line-comment.js';
-import { parseNumber } from './tokenizer.js';
+import { parseControlledGain } from './controlled-gain.js';
+
+// Match XSPICE real parsing, including its signed D exponent behavior.
+function parseTableReal(token: string): number {
+  return parseControlledGain(token.replace(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))d(?=[+-])/i, '$1'));
+}
 
 /** Lower logical cards while retaining preprocessing scopes and source locations. */
 export function lowerControlledTables<T extends { text: string; line: number; control?: boolean }>(statements: readonly T[]): T[] {
@@ -33,26 +38,19 @@ export function lowerControlledTables<T extends { text: string; line: number; co
     // Also retain ngspice's compatibility spelling TABLE = {expr} (pairs).
     if (!leadingAssignment && !expression[3]) return fail('expected = between the input expression and table pairs');
     let rest = body.slice(expression[0].length);
-    const xs: string[] = [];
-    const ys: string[] = [];
-    const value = '(\\{[^{}]+\\}|[^\\s(),]+)';
-    const pair = new RegExp(`^\\s*\\(\\s*${value}\\s*(?:,\\s*|\\s+)${value}\\s*\\)`);
-    while (true) {
-      const match = pair.exec(rest);
-      if (!match) break;
-      xs.push(match[1]);
-      ys.push(match[2]);
-      rest = rest.slice(match[0].length);
-    }
-    const multiplier = /^\s*m\s*=\s*(\{[^{}]+\}|\S+)\s*$/i.exec(rest);
-    if (xs.length < 2 || (rest.trim() !== '' && !multiplier)) return fail('expected at least two (x,y) pairs and optional m=');
+    const multiplier = /(?:^|\s|(?<=\)))m\s*=\s*(\{[^{}]+\}|\S+)\s*$/i.exec(rest);
+    if (multiplier) rest = rest.slice(0, multiplier.index);
+    const values = rest.match(/\{[^{}]+\}|[^\s(),]+/g) ?? [];
+    if (values.length < 4 || values.length % 2 !== 0) return fail('expected at least two (x,y) pairs and optional m=');
+    const xs = values.filter((_, index) => index % 2 === 0);
+    const ys = values.filter((_, index) => index % 2 !== 0);
     try {
       for (let i = 0; i < xs.length; i++) {
         if (!xs[i].startsWith('{')) {
-          const x = parseNumber(xs[i]);
-          if (!Number.isFinite(x) || (i > 0 && !xs[i - 1].startsWith('{') && x <= parseNumber(xs[i - 1]))) return fail('x values must be finite and strictly increasing');
+          const x = parseTableReal(xs[i]);
+          if (!Number.isFinite(x) || (i > 0 && !xs[i - 1].startsWith('{') && x <= parseTableReal(xs[i - 1]))) return fail('x values must be finite and strictly increasing');
         }
-        if (!ys[i].startsWith('{') && !Number.isFinite(parseNumber(ys[i]))) return fail('y values must be finite');
+        if (!ys[i].startsWith('{') && !Number.isFinite(parseTableReal(ys[i]))) return fail('y values must be finite');
       }
     } catch (error) {
       if (error instanceof ParseError) throw error;

@@ -1,0 +1,10 @@
+CPL native literal OP, self-authored MIT
+* SPDX-License-Identifier: MIT
+* Original fixture for https://github.com/spicets/spice-ts/issues/2828
+V1 source 0 1
+RS source in 50
+P1 in 0 out 0 tl len=1m5
+RL out 0 50
+.model tl cpl R=1k5 L=1u5 G=0 C=1n5 length=1m5
+.op
+.end

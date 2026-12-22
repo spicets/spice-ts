@@ -1,5 +1,37 @@
 import type { ModelParams } from '../types.js';
-import { parseNumber } from '../parser/tokenizer.js';
+import { accumulateDigits } from '../parser/tokenizer.js';
+
+// Model IF_REAL values use INPevaluate, not the tokenizer's RKM extension.
+// Scan each part once so even a malformed long value takes linear time.
+function parseVdmosNumber(token: string): number {
+  let i = token[0] === '+' || token[0] === '-' ? 1 : 0;
+  const sign = token[0] === '-' ? -1 : 1;
+  const digit = (c: string | undefined) => c !== undefined && c >= '0' && c <= '9';
+  const start = i;
+  while (digit(token[i])) i++;
+  const integer = token.slice(start, i);
+  let fraction = '';
+  if (token[i] === '.') {
+    const begin = ++i;
+    while (digit(token[i])) i++;
+    fraction = token.slice(begin, i);
+  }
+  if (!integer && !fraction) throw new Error(`Cannot parse number: '${token}'`);
+  let exponent = -fraction.length;
+  if ('eEdD'.includes(token[i] ?? '#')) {
+    const begin = ++i;
+    if (token[i] === '+' || token[i] === '-') i++;
+    while (digit(token[i])) i++;
+    exponent += Number(token.slice(begin, i)) || 0;
+  }
+  const scales: Record<string, number> = { t: 12, g: 9, meg: 6, k: 3, m: -3, u: -6, n: -9, p: -12, f: -15, a: -18, mil: -6 };
+  const suffix = token.slice(i, i + 3).toLowerCase();
+  const scale = suffix.startsWith('meg') ? 'meg' : suffix.startsWith('mil') ? 'mil' : suffix[0];
+  let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
+  if (scale === 'mil') mantissa *= 25.4;
+  exponent += scales[scale] ?? 0;
+  return sign * mantissa * Number(`1e${exponent}`);
+}
 
 /**
  * VDMOS power MOSFET model card handling, ported from ngspice-47
@@ -27,22 +59,32 @@ const DROPPED_TOKEN_PREFIXES = ['PCHAN', 'NCHAN', 'RON=', 'VDS=', 'QG=', 'MFG=']
  * Parse a tokenized `.model <name> VDMOS ...` card as ngspice inp_vdmos_model
  * does: the type becomes VDMOSP when a `pchan` flag is present (or the type is
  * already `vdmosp`), VDMOSN otherwise, and the datasheet annotations are
- * ignored. Every other `name=value` token is a numeric model parameter.
+ * ignored. Other model parameters accept `name=value` or `name value`.
  */
 export function parseVdmosModelCard(tokens: string[]): ModelParams {
   const name = tokens[1];
   const declared = tokens[2].toUpperCase();
-  const rest = tokens.slice(3);
+  const rest = tokens.slice(3).filter(token => token !== '(' && token !== ')');
   const pchan = declared === 'VDMOSP'
     || rest.some(token => token.toUpperCase() === 'PCHAN');
   const params: Record<string, number> = {};
-  for (const token of rest) {
-    if (token === '(' || token === ')') continue;
+  for (let i = 0; i < rest.length; i++) {
+    const token = rest[i];
     const upper = token.toUpperCase();
     if (DROPPED_TOKEN_PREFIXES.some(prefix => upper.startsWith(prefix))) continue;
     const eqIdx = token.indexOf('=');
-    if (eqIdx <= 0) continue;
-    params[upper.substring(0, eqIdx)] = parseNumber(token.substring(eqIdx + 1));
+    if (eqIdx > 0) {
+      params[upper.substring(0, eqIdx)] = parseVdmosNumber(token.substring(eqIdx + 1));
+      continue;
+    }
+    const next = rest[i + 1];
+    if (KNOWN_PARAMETERS.has(upper) || Object.hasOwn(ALIASES, upper)) {
+      params[upper] = parseVdmosNumber(next ?? '');
+      i++;
+    } else if (next !== undefined && /^[+-]?(?:\d|\.\d)/.test(next)) {
+      params[upper] = parseVdmosNumber(next);
+      i++;
+    }
   }
   return { name, type: pchan ? 'VDMOSP' : 'VDMOSN', params };
 }
