@@ -1,5 +1,6 @@
 import { ParseError } from '../errors.js';
 import { parseNumber } from './tokenizer.js';
+import { parseControlledGain } from './controlled-gain.js';
 
 /** Per-instance BJT scaling; ngspice-47 bjtsetup.c/vbicsetup.c default AREA and M to 1. */
 export interface BJTInstanceParams {
@@ -39,8 +40,16 @@ export interface ParsedBJTInstance {
  * after letters are not a number, so `2N3904` stays a model name.
  */
 const STRICT_NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?[a-z]*$/i;
+const KEYWORD_SCALE_NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[ed][+-]?\d+)?[a-z]*$/i;
+
+// INPevaluate consumes the tail after the first scale suffix, unlike RKM.
+const instanceNumber = (value: string): string =>
+  /^([+-]?(?:\d+\.?\d*|\.\d+)(?:meg|mil|[tgkmunpfa]))\d+[a-z]*$/i.exec(value)?.[1] ?? value;
 
 const INSTANCE_KEYWORDS: readonly (keyof BJTInstanceParams)[] = ['AREA', 'AREAB', 'AREAC', 'M', 'TEMP', 'DTEMP'];
+
+const areaMultiplierNumber = (value: string): number =>
+  /d[+-]?\d+|e[+-]?\d+(?:meg|mil|[tgkmunpfa])/i.test(value) ? parseControlledGain(value) : parseNumber(value);
 
 const isKeywordOrFlag = (token: string): boolean =>
   token.includes('=') || token.toUpperCase() === 'OFF';
@@ -49,6 +58,9 @@ const isKeywordOrFlag = (token: string): boolean =>
  * Parse the ngspice-47 Q-card forms used by the public benchmark corpora:
  *
  *   Qname c b e [s [t]] model [area] [AREA=val] [AREAB=val] [AREAC=val] [M=val] [OFF]
+ *
+ * After an assigned parameter, supported scalar keywords may also use a
+ * separate value token, for example `AREA=2 M 3`.
  *
  * As in ngspice-47, a grounded substrate (`Qx c b e 0 MODEL`) is a node like
  * any other: the model is the last positional token (before an optional
@@ -59,7 +71,7 @@ const isKeywordOrFlag = (token: string): boolean =>
  * AREA, AREAB, AREAC and M are returned in `params`; the circuit scales the
  * device exactly as ngspice bjttemp.c/bjtload.c and vbicload.c (SCALE = area
  * * m) do. AREAB/AREAC are Gummel-Poon only (bjt.c); VBIC rejects them. OFF
- * (or OFF=0/1) is consumed as an initial-state hint: the solver already starts
+ * is consumed as an initial-state hint: the solver already starts
  * nonlinear devices from its zero solution, so it must not disable the
  * transistor at the converged operating point. Every other instance keyword
  * is rejected rather than ignored. TEMP/DTEMP select instance temperature. IC=vbe[,vce] is
@@ -74,6 +86,7 @@ const isKeywordOrFlag = (token: string): boolean =>
 export function parseBJTInstance(
   tokens: string[],
   lineNumber: number,
+  raw?: string,
 ): ParsedBJTInstance {
   const line = tokens.join(' ');
   const fail = (message: string): never => {
@@ -88,65 +101,99 @@ export function parseBJTInstance(
   const params: BJTInstanceParams = {};
   const last = positional[positional.length - 1];
   const beforeLast = positional[positional.length - 2];
+  let hasPositionalArea = false;
   if (
     positional.length >= 5
     && STRICT_NUMBER.test(last)
     && !STRICT_NUMBER.test(beforeLast)
   ) {
-    params.AREA = parseNumber(last);
+    params.AREA = areaMultiplierNumber(last);
+    hasPositionalArea = true;
     positional.pop();
   }
   // c b e model | c b e s model | c b e s t model
   if (positional.length < 4 || positional.length > 6) unsupported();
 
   const trailing = tokens.slice(firstTrailing);
+  let hasAssigned = false;
+  let invalidJunctionArea: string | undefined;
   for (let index = 0; index < trailing.length; index++) {
     const token = trailing[index];
     const eqIdx = token.indexOf('=');
     const key = (eqIdx < 0 ? token : token.slice(0, eqIdx)).toUpperCase();
-    const value = eqIdx < 0 ? undefined : token.slice(eqIdx + 1);
+    let value = eqIdx < 0 ? undefined : token.slice(eqIdx + 1);
     if (key === 'OFF') {
-      if (value !== undefined && value !== '0' && value !== '1') unsupported();
+      if (value !== undefined) unsupported();
       continue;
+    }
+    if (eqIdx >= 0) hasAssigned = true;
+    if (value === undefined && hasAssigned && (key === 'IC' || INSTANCE_KEYWORDS.includes(key as keyof BJTInstanceParams))) {
+      value = trailing[++index];
     }
     if (value === undefined) {
       fail(`Unsupported BJT instance token after the model: '${token}' in '${line}'`);
     }
     if (key === 'IC') {
-      if (params.ICVBE !== undefined) fail(`Duplicate BJT instance parameter: 'IC' in '${line}'`);
+      // Commas normally disappear during tokenization; retain empty-field errors.
+      if (raw !== undefined) {
+        let depth = 0;
+        let delimiters = '';
+        for (const char of raw) {
+          if (char === '{') depth++;
+          delimiters += depth > 0 ? 'x' : char;
+          if (char === '}') depth--;
+        }
+        if (/(?:^|\s)IC\s*=\s*[^\s,]+\s*,\s*,/i.test(delimiters)
+          || (eqIdx < 0 && /(?:^|\s)IC\s+(?:,|[^\s,]+\s*,\s*(?:,|[^\s,]+\s*,))/i.test(delimiters))) {
+          throw new ParseError(`Invalid BJT instance IC: '${raw}'`, lineNumber, raw);
+        }
+      }
       const values = value!.split(',');
       // The netlist tokenizer splits commas; direct parser callers may not.
-      if (values.length === 1 && STRICT_NUMBER.test(trailing[index + 1] ?? '')) {
+      if (values.length === 1 && STRICT_NUMBER.test(instanceNumber(trailing[index + 1] ?? ''))) {
         values.push(trailing[++index]);
       }
-      if (values.length > 2 || values.some(v => !STRICT_NUMBER.test(v) || !Number.isFinite(parseNumber(v)))) {
+      for (let i = 0; i < values.length; i++) values[i] = instanceNumber(values[i]);
+      if ((eqIdx < 0 && values.length !== 2) || values.length > 2 || values.some(v => !STRICT_NUMBER.test(v))) {
         fail(`Invalid BJT instance IC: '${line}'`);
       }
-      params.ICVBE = parseNumber(values[0]);
-      if (values.length === 2) params.ICVCE = parseNumber(values[1]);
+      let numbers: number[];
+      try {
+        numbers = values.map(v => parseNumber(v));
+      } catch {
+        throw new ParseError(`Invalid BJT instance IC: '${raw ?? line}'`, lineNumber, raw ?? line);
+      }
+      if (numbers.some(v => !Number.isFinite(v))) fail(`Invalid BJT instance IC: '${line}'`);
+      params.ICVBE = numbers[0];
+      if (numbers.length === 2) params.ICVCE = numbers[1];
       continue;
     }
     if (!INSTANCE_KEYWORDS.includes(key as keyof BJTInstanceParams)) {
       fail(`Unsupported BJT instance parameter: '${token}' in '${line}'`);
     }
     const name = key as keyof BJTInstanceParams;
-    if (params[name] !== undefined) {
-      fail(`Duplicate BJT instance parameter: '${key}' in '${line}'`);
-    }
-    // INPevaluate gobbles the token after applying the first scale suffix;
-    // unlike the generic parser, 1k5 is 1k, not RKM 1.5k.
-    const embedded = (name === 'AREA' || name === 'M')
-      ? /^([+-]?(?:\d+\.?\d*|\.\d+)(?:meg|mil|[tgkmunpfa]))\d+[a-z]*$/i.exec(value!)
-      : null;
-    const numeric = embedded ? embedded[1] : value!;
-    if (!STRICT_NUMBER.test(numeric)) {
+    const numeric = instanceNumber(value!);
+    if (!(name === 'AREA' || name === 'M' ? KEYWORD_SCALE_NUMBER : STRICT_NUMBER).test(numeric)) {
       fail(`Invalid BJT instance parameter value: '${token}' in '${line}'`);
     }
+    let parsed: number;
     try {
-      params[name] = parseNumber(numeric);
+      parsed = name === 'AREA' || name === 'M' ? areaMultiplierNumber(numeric) : parseNumber(numeric);
     } catch {
-      fail(`Invalid BJT instance parameter value: '${token}' in '${line}'`);
+      return fail(`Invalid BJT instance parameter value: '${token}' in '${line}'`);
     }
+    if (name === 'TEMP' || name === 'DTEMP') {
+      if (!Number.isFinite(parsed)) fail(`BJT ${name} must be finite: '${line}'`);
+      if (name === 'TEMP' && parsed <= -273.15) fail(`BJT TEMP must be above absolute zero: '${line}'`);
+    } else if ((name === 'AREA' || name === 'M') && !(parsed > 0 && Number.isFinite(parsed))) {
+      fail(`BJT ${name} must be a finite number greater than zero: '${line}'`);
+    } else if ((name === 'AREAB' || name === 'AREAC') && !(parsed > 0 && Number.isFinite(parsed))) {
+      invalidJunctionArea ??= name;
+    }
+    if (name !== 'AREA' || !hasPositionalArea) params[name] = parsed;
+  }
+  if (invalidJunctionArea !== undefined) {
+    fail(`BJT ${invalidJunctionArea} must be a finite number greater than zero: '${line}'`);
   }
   for (const name of INSTANCE_KEYWORDS) {
     const value = params[name];

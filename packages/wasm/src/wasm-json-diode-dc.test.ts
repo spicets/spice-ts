@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { Worker } from 'node:worker_threads';
 import { expect, it, vi } from 'vitest';
 import * as coreModule from '@spice-ts/core';
 import { Circuit, simulateProtocolV1 } from '@spice-ts/core';
@@ -94,8 +95,74 @@ it('uses native compilation and real WASM without netlist conversion or core sol
   } finally { compile.mockRestore(); conversion.mockRestore(); instantiate.mockRestore(); fallback.mockRestore(); protocol.mockRestore(); }
 });
 
-it('rejects unsupported and malformed requests with structured errors', async () => {
-  const edits: Array<(r: SimulationRequestV1) => void> = [
+it('rejects invalid native DC outputs without starting a worker', async () => {
+  const input = { ...structuredClone(request), outputs: ['v(missing)'] };
+  const baseline = await createSpiceEngine({ backend: 'spice-ts-wasm' });
+  const expected = await baseline.simulate({ ...input, options: { limits: { maxWallTimeMs: 10000 } } }, { requestId: 'invalid' });
+  await baseline.close();
+  expect(expected).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST', phase: 'validation' } });
+  let starts = 0;
+  const engine = await createSpiceEngine({ backend: 'spice-ts-wasm', workerFactory() { starts++; throw new Error('unexpected worker'); } });
+  try {
+    for (const method of ['validate', 'simulate', 'simulate'] as const) {
+      const actual = await engine[method](input, { requestId: 'invalid' });
+      expect(starts).toBe(0);
+      if (actual.ok || expected.ok) throw new Error('expected errors');
+      expect(actual.error).toEqual(expected.error);
+    }
+  } finally { await engine.close(); }
+});
+
+it.each(['model', 'limit'] as const)('preserves %s error precedence over a missing output', async kind => {
+  const input = { ...structuredClone(request), outputs: ['v(missing)'] };
+  if (kind === 'model') doc(input).models[0]!.type = 'NPN';
+  else input.options = { limits: { maxComponents: 1 } };
+  const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
+  try {
+    const actual = await engine.simulate(input, { requestId: 'precedence' });
+    const baseline = await engine.simulate({ ...input, options: { ...input.options, limits: { ...input.options?.limits, maxWallTimeMs: 10000 } } }, { requestId: 'precedence' });
+    if (actual.ok || baseline.ok) throw new Error('expected errors');
+    expect(actual.error).toEqual(baseline.error);
+    expect(actual.error.code).toBe(kind === 'limit' ? 'RESOURCE_LIMIT' : 'UNSUPPORTED_FEATURE');
+  } finally { await engine.close(); }
+});
+
+it('preflights after a timed-out worker and still runs a valid request', async () => {
+  let starts = 0;
+  const terminations: number[] = [];
+  const engine = await createSpiceEngine({ backend: 'spice-ts-wasm', workerFactory(url) {
+    const index = starts++;
+    terminations[index] = 0;
+    if (index === 0) return {
+      postMessage() {}, onMessage: () => () => {}, onError: () => () => {},
+      terminate() { terminations[index]!++; },
+    };
+    const worker = new Worker(url);
+    return {
+      postMessage: message => worker.postMessage(message),
+      onMessage(listener) { const handler = (data: unknown) => listener({ data } as MessageEvent); worker.on('message', handler); return () => { worker.off('message', handler); }; },
+      onError(listener) { const handler = (error: Error) => listener({ message: error.message } as ErrorEvent); worker.on('error', handler); return () => { worker.off('error', handler); }; },
+      terminate() { terminations[index]!++; return worker.terminate(); },
+    };
+  } });
+  try {
+    const timed = { ...structuredClone(request), options: { limits: { maxWallTimeMs: 5 } } };
+    expect(await engine.simulate(timed, { requestId: 'timeout' })).toMatchObject({ ok: false, error: { code: 'RESOURCE_LIMIT', details: { limit: 'maxWallTimeMs' } } });
+    const invalid = { ...structuredClone(request), outputs: ['v(missing)'] };
+    const a = await engine.validate(invalid, { requestId: 'invalid' });
+    const b = await engine.simulate(invalid, { requestId: 'invalid' });
+    expect(a).toEqual(b);
+    expect(a).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST', phase: 'validation', details: { path: '/outputs/0' } } });
+    expect(starts).toBe(1);
+    expect(terminations).toEqual([1]);
+    expect(await engine.simulate(request, { requestId: 'valid' })).toMatchObject({ ok: true });
+    expect(starts).toBe(2);
+    expect(terminations).toEqual([1, 1]);
+  } finally { await engine.close(); }
+  expect(terminations).toEqual([1, 1]);
+});
+
+const edits: Array<(r: SimulationRequestV1) => void> = [
     r => { doc(r).models[0]!.type = 'NPN'; },
     r => { doc(r).models[0]!.params.IKF = 1; },
     r => { doc(r).circuit.components[2]!.params.AREA = 2; },
@@ -109,19 +176,23 @@ it('rejects unsupported and malformed requests with structured errors', async ()
     r => { Object.assign(doc(r).analyses[0]!, { secondary: { source: 'V1', start: 0, stop: 1, step: 1 } }); },
     r => { Object.assign(doc(r).circuit.components[2]!, { temperature: 30 }); },
     r => { doc(r).circuit.components.push(component('C', 'C1', ['out', '0'], { capacitance: 1e-6 })); },
-  ];
+];
+
+it.each(edits.map((edit, index) => ({ edit, index })))('rejects malformed native DC case $index', async ({ edit }) => {
   const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
   try {
-    for (const edit of edits) {
-      const input = structuredClone(request); edit(input);
-      for (const execute of [engine.validate.bind(engine), engine.simulate.bind(engine)]) {
-        const result = await execute(input, { requestId: 'negative' });
-        expect(result, JSON.stringify(result)).toMatchObject({ ok: false, error: { code: expect.stringMatching(/^(UNSUPPORTED_FEATURE|INVALID_REQUEST|INVALID_CIRCUIT)$/), phase: 'validation' } });
-      }
+    const input = structuredClone(request); edit(input);
+    for (const execute of [engine.validate.bind(engine), engine.simulate.bind(engine)]) {
+      const result = await execute(input, { requestId: 'negative' });
+      expect(result, JSON.stringify(result)).toMatchObject({ ok: false, error: { code: expect.stringMatching(/^(UNSUPPORTED_FEATURE|INVALID_REQUEST|INVALID_CIRCUIT)$/), phase: 'validation' } });
     }
-    for (const limit of ['maxComponents', 'maxResultPoints', 'maxSourceBytes', 'maxSerializedResultBytes'] as const) {
-      const result = await engine.simulate({ ...structuredClone(request), options: { limits: { [limit]: 1 } } }, { requestId: 'limit' });
-      expect(result, JSON.stringify(result)).toMatchObject({ ok: false, error: { code: 'RESOURCE_LIMIT', details: { limit } } });
-    }
+  } finally { await engine.close(); }
+});
+
+it.each(['maxComponents', 'maxResultPoints', 'maxSourceBytes', 'maxSerializedResultBytes'] as const)('preserves native DC resource limit %s', async limit => {
+  const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
+  try {
+    const result = await engine.simulate({ ...structuredClone(request), options: { limits: { [limit]: 1 } } }, { requestId: 'limit' });
+    expect(result, JSON.stringify(result)).toMatchObject({ ok: false, error: { code: 'RESOURCE_LIMIT', details: { limit } } });
   } finally { await engine.close(); }
 });

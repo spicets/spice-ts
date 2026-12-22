@@ -1,6 +1,5 @@
 import { ParseError } from '../errors.js';
-import { parseNumber } from './tokenizer.js';
-import { parseInstanceParams } from './waveform-parser.js';
+import { parseMOSInstanceParams } from './mos-instance-parser.js';
 
 export interface ParsedZInstance {
   nodes: [string, string, string];
@@ -14,8 +13,7 @@ export interface ParsedZInstance {
  * family rejects the ones it does not define when the circuit is compiled.
  */
 const Z_INSTANCE_PARAMETERS = new Set(['L', 'W', 'AREA', 'M', 'TS', 'TD', 'TEMP', 'DTEMP']);
-/** Parse-only provenance stays outside the numeric instance parameter record. */
-export const zInstanceSources = new WeakMap<Record<string, number>, { line: number; context: string }>();
+const Z_PAIRED_PARAMETERS = new Set(['L', 'W', 'AREA', 'M', 'TS', 'TD', 'TEMP', 'DTEMP']);
 
 /** Parse `Zname drain gate source model [name=value ...]`. */
 export function parseZInstance(
@@ -26,26 +24,51 @@ export function parseZInstance(
   if (tokens.length < 5) {
     throw new ParseError('Z-card requires drain, gate, source, and model', lineNumber, context);
   }
-  if (tokens.slice(5).filter(token => /^m=/i.test(token)).length > 1) {
+  const normalized = tokens.slice(0, 5);
+  let off = false;
+  for (let index = 5; index < tokens.length; index++) {
+    const token = tokens[index];
+    const name = token.toUpperCase();
+    if (name === 'OFF') {
+      off = true;
+    } else if (Z_PAIRED_PARAMETERS.has(name)) {
+      const value = tokens[++index];
+      if (value === undefined || value.includes('=') || Z_INSTANCE_PARAMETERS.has(value.toUpperCase()) || value.toUpperCase() === 'OFF') {
+        throw new ParseError(`Missing ${name} value on '${tokens[0]}'`, lineNumber, context);
+      }
+      const assignment = `${name}=${value}`;
+      try {
+        parseMOSInstanceParams([tokens[0], '', '', '', '', assignment], 5);
+      } catch {
+        throw new ParseError(`Invalid ${name} value '${value}' on '${tokens[0]}'`, lineNumber, context);
+      }
+      normalized.push(assignment);
+    } else if (token.includes('=') || token === '(' || token === ')' ||
+      (index === 5 && /^[+-]?(?:\d|\.\d)/.test(token))) {
+      normalized.push(token);
+    } else {
+      throw new ParseError(`Unsupported Z-card instance parameter: '${token}'`, lineNumber, context);
+    }
+  }
+  let params: Record<string, number>;
+  if (normalized.slice(5).filter(token => /^m=/i.test(token)).length > 1) {
     throw new ParseError('Duplicate Z-card instance parameter: M', lineNumber, context);
   }
-  const multiplicity = tokens.slice(5).find(token => /^m=/i.test(token));
-  if (multiplicity) {
-    let m: number;
-    try { m = parseNumber(multiplicity.slice(2)); } catch {
-      throw new ParseError('Z-card instance M must be finite and positive', lineNumber, context);
-    }
-    if (!Number.isFinite(m) || m <= 0) {
-      throw new ParseError('Z-card instance M must be finite and positive', lineNumber, context);
-    }
+  try {
+    params = parseMOSInstanceParams(normalized, 5);
+  } catch (error) {
+    throw new ParseError(error instanceof Error ? error.message : String(error), lineNumber, context);
   }
-  const params = parseInstanceParams(tokens, 5);
-  zInstanceSources.set(params, { line: lineNumber, context });
+  if (params.M !== undefined && (!Number.isFinite(params.M) || params.M <= 0)) {
+    throw new ParseError('Z-card instance M must be finite and positive', lineNumber, context);
+  }
+
   for (const name of Object.keys(params)) {
     if (!Z_INSTANCE_PARAMETERS.has(name)) {
       throw new ParseError(`Unsupported Z-card instance parameter: '${name}'`, lineNumber, context);
     }
   }
+  if (off) params.OFF = 1;
   return {
     nodes: [tokens[1], tokens[2], tokens[3]],
     modelName: tokens[4],

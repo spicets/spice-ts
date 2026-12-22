@@ -1,0 +1,5 @@
+RF port probe
+V1 a 0 DC 1 PORTNUM=1.4 Z0=50
+R1 a 0 50
+.op
+.end

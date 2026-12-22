@@ -1,0 +1,9 @@
+K native numeric nonzero
+V1 in 0 dc 0 ac 1
+Rs in primary 10
+L1 primary 0 0.01
+L2 out 0 0.04
+R1 out 0 100
+K1 L1 L2 0.8
+.ac lin 5 100 500
+.end
