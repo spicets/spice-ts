@@ -26,10 +26,28 @@ it('preserves explicit second values', () => {
 it.each([
   ['IC=1 IC=2', 'IC=2,0'],
   ['IC=1 IC=2,-1', 'IC=2,-1'],
-  ['IC=1,-0.5 IC=2', 'IC=2,0'],
-])('uses the last IC vector for %s', (instance, final) => {
+  ['IC=1,-0.5 IC=2', 'IC=2,-0.5'],
+  ['IC=1,-0.5 IC=2,0', 'IC=2,0'],
+])('updates supplied IC components for %s', (instance, final) => {
   const deck = `JFET repeated IC\nJ1 d g 0 jm ${instance}\n.model jm NJF\n.end`;
   expect(parse(deck).toNetlist()).toContain(final);
+});
+
+it('matches ngspice-47 on unforced nodes after a partial repeated IC', async () => {
+  const result = await simulate(`JFET repeated IC
+V1 v 0 5
+R1 v d 1k
+R2 g 0 10k
+J1 d g 0 jm IC=1,-0.5 IC=2 M=2
+.model jm NJF LEVEL=1 CGS=1n CGD=0.5n
+.tran 1n 10n uic
+.end`);
+  const transient = result.transient!;
+  const index = transient.time.findIndex(time => Math.abs(time - 2e-12) < 1e-20);
+  expect(index).toBeGreaterThanOrEqual(0);
+  // ngspice-47, identical netlist at 2 ps; absolute error below 1 uV.
+  expect(transient.voltage('d')[index]).toBeCloseTo(2.0000127255117865, 6);
+  expect(transient.voltage('g')[index]).toBeCloseTo(-0.49999681567833654, 6);
 });
 
 it.each(['IC=', 'IC=nan', 'IC=1e999', 'IC=1,2,3', 'IC=1,oops'])
