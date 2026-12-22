@@ -846,8 +846,10 @@ export class Diode implements DeviceModel {
   /** Reduced RS/junction system with temperature-dependent current and power. */
   private stampThermal(ctx: StampContext): void {
     const [a, k, t] = this.nodes;
-    const voltage = (a >= 0 ? ctx.getVoltage(a) : 0) - (k >= 0 ? ctx.getVoltage(k) : 0);
-    const rise = ctx.getVoltage(t);
+    const offInit = this.instanceParams.OFF === 1
+      && (ctx.operatingPointPhase === 'junction' || ctx.operatingPointPhase === 'fixed');
+    const voltage = offInit ? 0 : (a >= 0 ? ctx.getVoltage(a) : 0) - (k >= 0 ? ctx.getVoltage(k) : 0);
+    const rise = offInit ? 0 : ctx.getVoltage(t);
     const temperature = this.ambientTemperature + rise;
     const evaluate = (temp: number) => {
       this.temperature = temp;

@@ -679,7 +679,7 @@ function formatDevice(desc: DeviceDescriptor): string {
       return `${desc.name} ${desc.nodes[0]} ${desc.nodes[1]} ${formatSourceValue(desc)}${formatRFPort(desc.port)}${multiplier}`;
     }
     case 'D':
-      return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${tail.replace(/ THERMAL=1/g, ' thermal').replace(/ OFF=1(?=\s|$)/g, ' OFF')}`.trim();
+      return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${tail.replace(/ THERMAL=1/g, ' thermal').replace(/ OFF=0(?=\s|$)/g, '').replace(/ OFF=1(?=\s|$)/g, ' OFF')}`.trim();
     case 'Q': {
       const { ICVBE, ICVCE, ...scaling } = desc.params ?? {};
       const instance = formatParams(scaling);

@@ -3,13 +3,14 @@
 // https://github.com/ngspice/ngspice/blob/ngspice-47/src/spicelib/devices/dio/dioload.c
 // OFF affects INITJCT/INITFIX; MODETRANOP+MODEUIC takes precedence in dioload.
 // ngspice-47 rejects positional `D1 a 0 dm 2 OFF`; named AREA=2 is accepted.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { simulate } from '../simulate.js';
 import { parse } from '../parser/index.js';
 import { MNAAssembler } from '../mna/assembler.js';
 import { Diode } from './diode.js';
 import { ParseError } from '../errors.js';
 import { parseDiodeInstanceParams } from '../parser/diode-parser.js';
+import { Circuit } from '../circuit.js';
 
 const deck = (fields: string, analysis = '.op') => `diode OFF regression
 V1 a 0 0.6
@@ -32,9 +33,14 @@ describe('diode OFF initialization (#2760)', () => {
       a.solution.fill(0.3);
       a.operatingPointPhase = phase;
       diode.stamp(a.getStampContext());
-      return Array.from(a.b);
+      return { rhs: Array.from(a.b), conductance: a.G.get(diode.nodes[0], diode.nodes[0]) };
     };
-    expect(stamp('junction')).toEqual(stamp('fixed'));
+    const expectedG = 1e-14 / ((1.38064852e-23 / 1.6021766208e-19) * (27 + 273.15)) + 1e-12;
+    for (const phase of ['junction', 'fixed'] as const) {
+      const result = stamp(phase);
+      expect(result.rhs.every(value => value === 0)).toBe(true);
+      expect(result.conductance).toBeCloseTo(expectedG, 20);
+    }
     expect(stamp('junction')).not.toEqual(stamp('floating'));
   });
 
@@ -66,6 +72,24 @@ describe('diode OFF initialization (#2760)', () => {
     expected.forEach((value, i) => expect(Math.abs(values[i] - value)).toBeLessThanOrEqual(Math.max(1e-12, 1e-5 * Math.abs(value))));
   });
 
+  it('initializes the first DC sweep point before floating iterations', async () => {
+    const phases: Array<string | undefined> = [];
+    const stamp = Diode.prototype.stamp;
+    const spy = vi.spyOn(Diode.prototype, 'stamp').mockImplementation(function (this: Diode, ctx) {
+      phases.push(ctx.operatingPointPhase);
+      stamp.call(this, ctx);
+    });
+    try {
+      await simulate(deck('OFF', '.dc V1 -0.6 0.6 0.3'));
+      expect(phases[0]).toBe('junction');
+      expect(phases).toContain('fixed');
+      expect(phases).toContain('floating');
+      expect(phases.filter(phase => phase === 'junction')).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('preserves self-heating operating point with OFF', async () => {
     const input = `self authored diode thermal\nV1 a 0 0.5\nD1 a 0 tj dm thermal OFF\nRt tj 0 100\n.model dm D(IS=1e-14 N=1 RTH0=100)\n.op\n.end`;
     const current = (await simulate(input)).dc!.current('V1');
@@ -88,6 +112,31 @@ describe('diode OFF initialization (#2760)', () => {
         : voltages[i - 1] + (voltages[i] - voltages[i - 1]) * (time - times[i - 1]) / (times[i] - times[i - 1]);
       expect(Math.abs(actual - samples[j])).toBeLessThan(1e-4);
     });
+  });
+
+  it('omits an inactive programmatic OFF flag during serialization', () => {
+    const circuit = new Circuit();
+    circuit.addDiode('D1', 'a', '0', 'dm', { OFF: 0 });
+    const serialized = circuit.toNetlist();
+    expect(serialized).not.toMatch(/\bOFF\b/i);
+    expect(() => parse(serialized)).not.toThrow();
+  });
+
+  it('initializes the thermal diode at zero voltage and temperature rise', () => {
+    const source = `thermal\nV1 a 0 0.5\nD1 a 0 tj dm thermal OFF\nRt tj 0 100\n.model dm D(IS=1e-14 N=1 RTH0=100)\n.op\n.end`;
+    const compiled = parse(source).compile();
+    const diode = compiled.devices.find(d => d instanceof Diode)!;
+    const stamp = (phase: 'junction' | 'fixed' | 'floating', seed: number) => {
+      const a = new MNAAssembler(compiled.nodeCount, compiled.branchCount);
+      a.solution.fill(seed);
+      a.operatingPointPhase = phase;
+      diode.stamp(a.getStampContext());
+      return { b: Array.from(a.b), g: a.G.toDense() };
+    };
+    const zero = stamp('floating', 0);
+    expect(stamp('junction', 0.3)).toEqual(zero);
+    expect(stamp('fixed', 0.3)).toEqual(zero);
+    expect(stamp('floating', 0.3)).not.toEqual(zero);
   });
 
   it('round-trips the OFF hint through the public netlist serializer', () => {
