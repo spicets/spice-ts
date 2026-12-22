@@ -74,7 +74,7 @@ export function parseJFETInstance(tokens: string[], lineNumber: number): ParsedJ
       const vds = parseJFETNumber(first);
       const next = tokens[index + 1];
       const hasVgs = next !== undefined && !/^(?:OFF|(?:AREA|M|TEMP|DTEMP|IC)(?:=|$))/i.test(next);
-      const vgs = hasVgs ? parseJFETNumber(tokens[++index]) : 0;
+      const vgs = hasVgs ? parseJFETNumber(tokens[++index]) : (params.ICVGS ?? 0);
       if (!Number.isFinite(vds) || !Number.isFinite(vgs)) unsupported();
       params.ICVDS = vds;
       params.ICVGS = vgs;
