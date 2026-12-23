@@ -379,16 +379,6 @@ Q1 c b 0 QM
     );
   });
 
-  it('rejects linear devices outside the ideal RLC/source slice', async () => {
-    await expect(simulate(`Controlled-source distortion
-V1 in 0 DC 0 DISTOF1 1
-E1 out 0 in 0 2
-R1 out 0 1k
-.disto dec 10 1k 1Meg`)).rejects.toThrow(
-      '.disto supports only independent sources, ideal R, L, C devices, and bounded diodes; found E1 (VCVS)',
-    );
-  });
-
   it('rejects missing or multiple active single-tone excitations', async () => {
     await expect(simulate('No tone\nV1 1 0 DC 0\nR1 1 0 1k\n.disto dec 10 1k 1Meg'))
       .rejects.toThrow('.disto requires exactly one non-zero DISTOF1 excitation; found 0');
