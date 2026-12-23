@@ -301,6 +301,7 @@ export class Diode implements DeviceModel {
    * fallback solves its internal junction exactly and needs no limiting.
    */
   readonly limitsOwnJunctions: boolean;
+  get initializesOperatingPoint(): boolean { return this.instanceParams.OFF === 1; }
   /** stampDynamic is a no-op without junction capacitance or transit time. */
   readonly storesCharge: boolean;
   /** Junction voltage the last `stamp` linearised at; the charge uses the same point. */
@@ -787,11 +788,15 @@ export class Diode implements DeviceModel {
     const vA = nA >= 0 ? ctx.getVoltage(nA) : 0;
     const vK = nK >= 0 ? ctx.getVoltage(nK) : 0;
     const junction = this.junction();
-    let vd = vA - vK;
+    // ngspice-47 dioload.c uses zero for OFF in INITJCT and INITFIX;
+    // subsequent floating iterations use the real junction voltage.
+    const offInit = this.instanceParams.OFF === 1
+      && (ctx.operatingPointPhase === 'junction' || ctx.operatingPointPhase === 'fixed');
+    let vd = offInit ? 0 : vA - vK;
 
     this.limited = false;
     if (this.limitsOwnJunctions) {
-      if (this.newtonJunctionVoltage !== undefined) vd = this.newtonJunctionVoltage;
+      if (!offInit && this.newtonJunctionVoltage !== undefined) vd = this.newtonJunctionVoltage;
       const predicted = this.predictJunction ? this.predictedJunctionVoltage(ctx.dt) : undefined;
       if (predicted !== undefined) vd = predicted;
       this.predictJunction = false;
@@ -811,7 +816,7 @@ export class Diode implements DeviceModel {
     // ngspice-47 dioload.c:385-388 evaluates the default-NS sidewall current
     // at the bottom voltage even with RSW. Its companion conductance is still
     // stamped at the sidewall node (also in AC), not as a transconductance.
-    const currentVoltage = this.currentControlNode === undefined ? vd
+    const currentVoltage = offInit || this.currentControlNode === undefined ? vd
       : (this.currentControlNode >= 0 ? ctx.getVoltage(this.currentControlNode) : 0) - vK;
     const { current: id, conductance, linearizationVoltage: currentLinearizationVoltage } = diodeCurrent(
       currentVoltage,
@@ -841,8 +846,10 @@ export class Diode implements DeviceModel {
   /** Reduced RS/junction system with temperature-dependent current and power. */
   private stampThermal(ctx: StampContext): void {
     const [a, k, t] = this.nodes;
-    const voltage = (a >= 0 ? ctx.getVoltage(a) : 0) - (k >= 0 ? ctx.getVoltage(k) : 0);
-    const rise = ctx.getVoltage(t);
+    const offInit = this.instanceParams.OFF === 1
+      && (ctx.operatingPointPhase === 'junction' || ctx.operatingPointPhase === 'fixed');
+    const voltage = offInit ? 0 : (a >= 0 ? ctx.getVoltage(a) : 0) - (k >= 0 ? ctx.getVoltage(k) : 0);
+    const rise = offInit ? 0 : ctx.getVoltage(t);
     const temperature = this.ambientTemperature + rise;
     const evaluate = (temp: number) => {
       this.temperature = temp;

@@ -680,7 +680,7 @@ function formatDevice(desc: DeviceDescriptor): string {
       return `${desc.name} ${desc.nodes[0]} ${desc.nodes[1]} ${formatSourceValue(desc)}${formatRFPort(desc.port)}${multiplier}`;
     }
     case 'D':
-      return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${tail.replace(/ THERMAL=1/g, ' thermal')}`.trim();
+      return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${tail.replace(/ THERMAL=1/g, ' thermal').replace(/ OFF=0(?=\s|$)/g, '').replace(/ OFF=1(?=\s|$)/g, ' OFF')}`.trim();
     case 'Q': {
       const { ICVBE, ICVCE, ...scaling } = desc.params ?? {};
       const instance = formatParams(scaling);
@@ -2145,6 +2145,13 @@ export class Circuit {
    */
   toNetlist(): string {
     const lines: string[] = ['* spice-ts generated netlist'];
+    const needsDefaultDiode = this.descriptors.some(desc => desc.type === 'D' && !desc.modelName);
+    const occupiedModels = new Set([
+      ...this._models.keys(), ...this._xspiceModels.keys(),
+      ...this.descriptors.flatMap(desc => desc.modelName ? [desc.modelName] : []),
+    ].map(name => name.toUpperCase()));
+    let defaultDiodeModel = 'spicets_default_diode';
+    while (occupiedModels.has(defaultDiodeModel.toUpperCase())) defaultDiodeModel += '_';
 
     const optionNames: Array<[keyof SimulationOptions, string, (value: unknown) => string]> = [
       ['scale', 'scale', String],
@@ -2187,6 +2194,7 @@ export class Circuit {
     for (const model of this._xspiceModels.values()) {
       if (!this._subcircuitModelNames.has(model.name.toUpperCase())) lines.push(model.raw);
     }
+    if (needsDefaultDiode) lines.push(`.model ${defaultDiodeModel} D`);
 
     if (this._globalNodes.size > 0) lines.push(`.global ${this.globalNodes.join(' ')}`);
     // Top-level parameters only reach the output through subcircuit bodies.
@@ -2200,7 +2208,8 @@ export class Circuit {
     }
 
     for (const desc of this.descriptors) {
-      lines.push(formatDevice(desc));
+      lines.push(formatDevice(desc.type === 'D' && !desc.modelName
+        ? { ...desc, modelName: defaultDiodeModel } : desc));
     }
 
     if (this._initialConditions.length > 0) {
@@ -4126,11 +4135,17 @@ export class Circuit {
           // a two-terminal diode from the optional thermal-node form.
           const modelIndex = diodeModelIndex(evaluatedTokens);
           const modelName = tokens[modelIndex];
+          let params;
+          try {
+            params = parseDiodeInstanceParams(evaluatedTokens, modelIndex + 1);
+          } catch (error) {
+            throw toParseError(error, lineNumber, raw);
+          }
           result.push({
             type: 'D', name: devName,
             nodes: tokens.slice(1, modelIndex).map(mapNode),
             modelName,
-            params: { ...parseDiodeInstanceParams(evaluatedTokens, modelIndex + 1) },
+            params: { ...params },
           });
           break;
         }
