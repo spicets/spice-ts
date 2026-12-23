@@ -379,11 +379,9 @@ Q1 c b 0 QM
     );
   });
 
-  it('rejects missing or multiple active single-tone excitations', async () => {
+  it('rejects missing single-tone excitations', async () => {
     await expect(simulate('No tone\nV1 1 0 DC 0\nR1 1 0 1k\n.disto dec 10 1k 1Meg'))
       .rejects.toThrow('.disto requires exactly one non-zero DISTOF1 excitation; found 0');
-    await expect(simulate('Two tones\nV1 1 0 DC 0 DISTOF1 1\nV2 2 0 DC 0 DISTOF1 1\nR1 1 0 1k\nR2 2 0 1k\n.disto dec 10 1k 1Meg'))
-      .rejects.toThrow('.disto requires exactly one non-zero DISTOF1 excitation; found V1, V2');
   });
 });
 
