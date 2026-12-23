@@ -285,30 +285,34 @@ export function measureResult(result: SimulationResultV1, measurements: unknown[
     if (m.kind === 'covariance') {
       if (hi === lo) return error('INVALID_MEASUREMENT', 'Covariance requires a nonzero window');
       const ref = referenceY!;
-      const xOrigin = y[0]; const yOrigin = ref[0];
-      const dx = y.map(v => v - xOrigin); const dy = ref.map(v => v - yOrigin);
-      let sx = 0; let sy = 0;
-      for (let i = 0; i < x.length; i++) { sx = Math.max(sx, Math.abs(dx[i])); sy = Math.max(sy, Math.abs(dy[i])); }
-      if (!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isFinite(hi - lo)) return error('NON_FINITE_RESULT', 'Covariance is non-finite');
+      if (!Number.isFinite(hi - lo)) return error('NON_FINITE_RESULT', 'Covariance is non-finite');
       const unit = data.unit === referenceUnit ? `${data.unit}^2` : 'V*A';
-      if (sx === 0 || sy === 0) return { value: 0, unit };
       const segments: [number, number, number, number, number][] = [];
-      let meanX = 0; let meanY = 0;
       for (let i = 1; i < x.length; i++) {
         const left = Math.max(lo, x[i - 1]); const right = Math.min(hi, x[i]);
         if (right <= left) continue;
         const a = (left - x[i - 1]) / (x[i] - x[i - 1]);
         const b = (right - x[i - 1]) / (x[i] - x[i - 1]);
-        const x0 = (dx[i - 1] / sx) * (1 - a) + (dx[i] / sx) * a;
-        const x1 = (dx[i - 1] / sx) * (1 - b) + (dx[i] / sx) * b;
-        const y0 = (dy[i - 1] / sy) * (1 - a) + (dy[i] / sy) * a;
-        const y1 = (dy[i - 1] / sy) * (1 - b) + (dy[i] / sy) * b;
-        const weight = (right - left) / (hi - lo);
-        meanX += weight * (x0 + x1) / 2; meanY += weight * (y0 + y1) / 2;
-        segments.push([weight, x0, x1, y0, y1]);
+        const interpolate = (values: number[], t: number) => values[i - 1] * (1 - t) + values[i] * t;
+        segments.push([(right - left) / (hi - lo), interpolate(y, a), interpolate(y, b), interpolate(ref, a), interpolate(ref, b)]);
+      }
+      const xOrigin = segments[0][1]; const yOrigin = segments[0][3];
+      let sx = 0; let sy = 0;
+      for (const [, x0, x1, y0, y1] of segments) {
+        sx = Math.max(sx, Math.abs(x0 - xOrigin), Math.abs(x1 - xOrigin));
+        sy = Math.max(sy, Math.abs(y0 - yOrigin), Math.abs(y1 - yOrigin));
+      }
+      if (!Number.isFinite(sx) || !Number.isFinite(sy)) return error('NON_FINITE_RESULT', 'Covariance is non-finite');
+      if (sx === 0 || sy === 0) return { value: 0, unit };
+      let meanX = 0; let meanY = 0;
+      for (const [weight, x0, x1, y0, y1] of segments) {
+        meanX += weight * ((x0 - xOrigin) / sx + (x1 - xOrigin) / sx) / 2;
+        meanY += weight * ((y0 - yOrigin) / sy + (y1 - yOrigin) / sy) / 2;
       }
       let covariance = 0;
-      for (const [weight, x0, x1, y0, y1] of segments) {
+      for (const [weight, rawX0, rawX1, rawY0, rawY1] of segments) {
+        const x0 = (rawX0 - xOrigin) / sx; const x1 = (rawX1 - xOrigin) / sx;
+        const y0 = (rawY0 - yOrigin) / sy; const y1 = (rawY1 - yOrigin) / sy;
         covariance += weight * (((x0 + x1) / 2 - meanX) * ((y0 + y1) / 2 - meanY) + (x1 - x0) * (y1 - y0) / 12);
       }
       const value = (covariance * sx) * sy;
