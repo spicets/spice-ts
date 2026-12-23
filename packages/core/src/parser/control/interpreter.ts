@@ -893,7 +893,12 @@ class ControlInterpreter {
       return;
     }
     const inputs: ControlVector[] = [];
-    for (const word of words) {
+    let expressions: string[] = [];
+    if (words.length) {
+      try { expressions = splitVectorExpressions(words.join(' ')); }
+      catch (error) { this.warnings.push(this.wrap(error, line).message); }
+    }
+    for (const word of expressions) {
       if (word.toLowerCase() === 'all') {
         throw new UnsupportedControlCommandError('cross', 'all-vector expansion is not supported', line.lineNumber, line.text);
       }
