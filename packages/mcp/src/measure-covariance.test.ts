@@ -42,6 +42,12 @@ describe('time-weighted transient covariance', () => {
     }
   });
 
+  it('preserves small clipped variations on a large offset', () => {
+    const input = trace([0, 1], [1e16, 1e16 + 2], [1e16, 1e16 + 2]);
+    expect(measureResult(input, [{ ...spec, from: 0.25, to: 0.75 }]).measurements[0])
+      .toEqual({ value: 1 / 12, unit: 'V^2' });
+  });
+
   it('supports differential selectors, currents and canonical mixed units', () => {
     const input = trace([0, 1], [0, 1], [0, -1]);
     const results = measureResult(input, [
