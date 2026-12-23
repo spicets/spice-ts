@@ -206,6 +206,7 @@ export async function simulateProtocolV1(
   const guard = protocolGuard(request, execution);
   enforceInputLimits(request, guard);
   const circuit = await requestCircuit(request, guard);
+  execution?.onAnalysesParsed?.(circuit.analyses.length + circuit.poleZeroAnalyses.length);
   let preflight: CompiledCircuit | undefined;
   let selection: OutputSelection | undefined;
   if (request.outputs !== undefined) {
@@ -282,15 +283,17 @@ export async function simulateProtocolV1(
           const measurements = nativeMeasurements(request, analysisIndex, analysis, ac, guard);
           if (measurements) completed.measurements = measurements;
         }
-        execution?.onAnalysisComplete?.(selection ? selectOutputVectors(completed, selection) : completed);
       }
-      guard.checkpoint('serialize:analysis');
       guard.maximum('maxResultPoints', resultPointCount(serialized), 'serialize');
       guard.maximum(
         'maxSerializedResultBytes',
         utf8Bytes(JSON.stringify({ status: 'complete', analyses: serialized } satisfies SimulationResultV1)),
         'serialize',
       );
+      for (const completed of completedAnalyses) {
+        execution?.onAnalysisComplete?.(selection ? selectOutputVectors(completed, selection) : completed);
+      }
+      guard.checkpoint('serialize:analysis');
     }
   }
 
@@ -328,7 +331,7 @@ function outputSelectionCircuit(request: SimulationRequestV1, compiled: Compiled
 function validateOutputSelection(request: SimulationRequestV1, compiled: CompiledCircuit): OutputSelection | undefined {
   if (request.outputs === undefined) return undefined;
   if (!Array.isArray(request.outputs) || request.outputs.length < 1 || request.outputs.length > 64) invalidNativeField('/outputs');
-  if (compiled.poleZeroAnalyses.length || compiled.analyses.some(analysis => !['op', 'dc', 'ac', 'tran'].includes(analysis.type))) invalidNativeField('/outputs');
+  if (compiled.poleZeroAnalyses.length || compiled.analyses.some(analysis => !['op', 'dc', 'ac', 'tran', 'disto'].includes(analysis.type))) invalidNativeField('/outputs');
   const selection: OutputSelection = { nodes: new Set(), branches: new Set() };
   for (let index = 0; index < request.outputs.length; index++) {
     const output = request.outputs[index];

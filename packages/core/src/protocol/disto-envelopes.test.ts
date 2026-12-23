@@ -63,6 +63,21 @@ describe('generic distortion envelopes', () => {
     expect(await simulateProtocolV1(request)).toEqual(json.data);
   });
 
+  it('selects voltage and current vectors in both harmonics', async () => {
+    const request = textRequest(source(0.4, 1000));
+    const full = await simulateProtocolV1(request);
+    const selected = await simulateProtocolV1({ ...request, outputs: ['v(out)', 'i(V1)'] });
+    const original = full.analyses[0];
+    const result = selected.analyses[0];
+    if (original.type !== 'disto' || result.type !== 'disto') throw new Error('expected disto');
+    for (const order of ['second', 'third'] as const) {
+      expect(original.harmonics[order].voltagesV.out).toBeDefined();
+      expect(original.harmonics[order].currentsA.V1).toBeDefined();
+      expect(result.harmonics[order].voltagesV).toEqual({ out: original.harmonics[order].voltagesV.out });
+      expect(result.harmonics[order].currentsA).toEqual({ V1: original.harmonics[order].currentsA.V1 });
+    }
+  });
+
   it('matches the existing ngspice-47 oracle within its established tolerance', async () => {
     const terminal = await executeProtocolV1(textRequest(source(0.4, 1000)));
     if (!terminal.ok || terminal.data.analyses[0].type !== 'disto') throw new Error('expected disto');
@@ -71,6 +86,22 @@ describe('generic distortion envelopes', () => {
     for (const [i, harmonic] of [result.harmonics.second, result.harmonics.third].entries()) for (const part of ['real', 'imaginary'] as const) {
       expect(Math.abs(harmonic.voltagesV.out[0][part] - expected[i][part])).toBeLessThanOrEqual(Math.abs(expected[i][part]) > 1e-12 ? Math.abs(expected[i][part]) * 1e-6 : 1e-12);
     }
+  });
+
+  it.each(['disto', 'op'])('does not publish an oversized %s result', async (analysis) => {
+    const deck = analysis === 'op' ? source(0.4, 1000).replace('.disto dec 1 1k 1k', '.op') : source(0.4, 1000);
+    const callbacks: unknown[] = [];
+    const terminal = await executeProtocolV1({ ...textRequest(deck), options: { limits: { maxSerializedResultBytes: 1 } } }, { onAnalysisComplete: value => callbacks.push(value) });
+    expect(terminal).toMatchObject({ ok: false, error: { code: 'RESOURCE_LIMIT' }, partial: { analyses: [] }, metadata: { counts: { completedAnalyses: 0 } } });
+    expect(callbacks).toEqual([]);
+  });
+
+  it('counts included analysis directives in execution metadata', async () => {
+    const request: SimulationRequestV1 = { apiVersion: '1', input: { format: 'spice', source: source(0.4, 1000).replace('.disto dec 1 1k 1k', '.include analysis'), virtualFiles: { analysis: '.disto dec 1 1k 1k' } } };
+    const terminal = await executeProtocolV1(request);
+    expect(terminal).toMatchObject({ ok: true, metadata: { counts: { requestedAnalyses: 1, completedAnalyses: 1 } } });
+    const limited = await executeProtocolV1({ ...request, options: { limits: { maxSerializedResultBytes: 1 } } });
+    expect(limited).toMatchObject({ ok: false, metadata: { counts: { requestedAnalyses: 1, completedAnalyses: 0 } } });
   });
 
   it('enforces point, byte, and pre-cancellation limits', async () => {
