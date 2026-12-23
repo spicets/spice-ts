@@ -60,12 +60,25 @@ describe('saved diode junction conductance', () => {
   it('saves an OP scalar, without state leaking between simulations', async () => {
     const input = deck('', '', '.op');
     const first = await simulate(input);
-    await simulate(deck('area=2 m=3', '.temp 50\n.options gmin=1e-8', '.op'));
+    const scaled = await simulate(deck('area=2 m=3', '.temp 50\n.options gmin=1e-8', '.op'));
+    expect(Math.abs(scaled.dc!.deviceVectors.get('@d1[gd]')![0] - cases[1].reference[2])).toBeLessThan(1e-13);
     const second = await simulate(input);
     const value = first.dc!.deviceVectors.get('@d1[gd]');
     expect(value).toHaveLength(1);
-    expect(Math.abs(value![0] - cases[0].reference[2])).toBeLessThanOrEqual(1e-12);
+    expect(Math.abs(value![0] - cases[0].reference[2])).toBeLessThan(1e-17);
     expect(second.dc!.deviceVectors.get('@d1[gd]')).toEqual(value);
     expect(first.dc!.deviceVectors.has('@d1[id]')).toBe(false);
+  });
+
+  it('uses the effective API gmin for a live control query', async () => {
+    const input = deck('', '', `.control\nop\nlet z = @d1[gd]\necho gd $&z\n.endc`).replace('.save @d1[gd]', '');
+    const result = await simulate(input, { deviceGmin: 1e-8 });
+    expect(Number(result.control!.output[0].split(' ')[1])).toBeCloseTo(1.0000386624089969e-8, 13);
+  });
+
+  it('reads the final temperature sweep point without an explicit save', async () => {
+    const input = deck('', '', `.control\ndc temp 27 50 23\nlet z = @d1[gd]\necho gd $&z\n.endc`).replace('.save @d1[gd]', '');
+    const result = await simulate(input);
+    expect(Number(result.control!.output[0].split(' ')[1])).toBeCloseTo(1.050515251572276e-11, 16);
   });
 });
