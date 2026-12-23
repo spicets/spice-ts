@@ -49,6 +49,24 @@ describe('independent source trailing clauses (#2763)', () => {
     }
   });
 
+  it.each(['V', 'I'])('rejects a repeated %s AC clause without a magnitude', async (kind) => {
+    const card = `${kind}1 a 0 AC 2 AC`;
+    expect(() => parse(deck(card))).toThrow(ParseError);
+    await expect(simulate(deck(card))).rejects.toMatchObject({ code: 'PARSE_ERROR', line: 2, context: card });
+  });
+
+  it.each([
+    ['DC 1 DC 2', 2],
+    ['DC 1 DC', 0],
+    ['1 DC 2', 1],
+  ] as const)('uses the effective DC value for powered RF ports with %s', async (clause, dc) => {
+    const input = deck(`V1 a 0 ${clause} portnum 1 pwr 1 freq 1k`);
+    const source = parse(input).compile().devices.find(d => d.name === 'V1') as VoltageSource;
+    expect(source.waveform).toMatchObject({ type: 'dc', value: dc });
+    expect(source.port?.power?.dc).toBe(dc);
+    expect((await simulate(input)).dc!.voltage('a')).toBeCloseTo(dc * 1000 / 1050, 8);
+  });
+
   it.each(['V', 'I'])('simulates repeated %s AC magnitude and retained phase', async (kind) => {
     const input = `source test\n${kind}1 a 0 AC 1 45 AC 2\nR1 a 0 1k\n.ac lin 1 1k 1k\n.end\n`;
     const voltage = (await simulate(input)).ac!.voltage('a')[0];

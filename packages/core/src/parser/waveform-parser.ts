@@ -177,11 +177,11 @@ export function hasSourceMultiplier(tokens: string[], startIdx: number): boolean
 /** The DC value a source card states explicitly (`DC v`, `DC=v` or a leading value), if any. */
 function explicitDcValue(tokens: string[], startIdx: number): number | undefined {
   const normalized = normalizeSourceAssignments(tokens, startIdx);
-  const dcIdx = normalized.findIndex((token, index) => index >= startIdx && token.toUpperCase() === 'DC');
-  if (dcIdx >= 0) return parseSourceNumber(normalized[dcIdx + 1]);
-  const first = normalized[startIdx];
-  if (first === undefined || SOURCE_KEYWORDS.has(first.toUpperCase())) return undefined;
-  return parseSourceNumber(first);
+  const upper = normalized.slice(startIdx).map(token => token.toUpperCase());
+  if (upper.length === 0) return undefined;
+  const dcIdx = upper.lastIndexOf('DC');
+  return parseOperatingPoint(normalized, startIdx, dcIdx,
+    upper.findIndex(token => TRANSIENT_WAVEFORMS.has(token)), upper.indexOf('DC') !== dcIdx);
 }
 
 export function parseSourceWaveform(tokens: string[], startIdx: number): SourceWaveform {
@@ -335,6 +335,7 @@ function parseBaseSourceWaveform(cardTokens: string[], startIdx: number): Source
 function validateSourcePrefix(tokens: string[], startIdx: number): void {
   let index = startIdx;
   let bareAllowed = true;
+  let seenAc = false;
   const isNumber = (token: string | undefined): boolean => {
     if (token === undefined) return false;
     try { parseSourceNumber(token); return true; } catch { return false; }
@@ -349,6 +350,8 @@ function validateSourcePrefix(tokens: string[], startIdx: number): void {
       bareAllowed = false;
     } else if (keyword === 'AC') {
       index++;
+      if (seenAc && !isNumber(tokens[index])) throw new Error('Repeated AC source clause requires a magnitude');
+      seenAc = true;
       for (let count = 0; count < 2 && isNumber(tokens[index]); count++) index++;
       bareAllowed = false;
     } else if (bareAllowed && isNumber(token)) {
