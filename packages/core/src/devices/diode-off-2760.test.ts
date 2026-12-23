@@ -117,7 +117,7 @@ describe('diode OFF initialization (#2760)', () => {
   it('round-trips an OFF diode using the default model', async () => {
     const circuit = new Circuit();
     circuit.addDiode('D1', 'a', '0', undefined, { OFF: 1 });
-    circuit.addVoltageSource('V1', 'a', '0', 0.6);
+    circuit.addVoltageSource('V1', 'a', '0', { dc: 0.6 });
     circuit.addAnalysis('op');
     const reparsed = parse(circuit.toNetlist());
     expect(() => reparsed.compile()).not.toThrow();
