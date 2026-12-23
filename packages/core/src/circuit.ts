@@ -2294,7 +2294,8 @@ export class Circuit {
       const unsupportedNoise = expandedDescriptors.find(desc => {
         if (desc.type !== 'Z') return false;
         const model = this._models.get(desc.modelName!);
-        return model?.type === 'NHFET' || (model?.type === 'NMF' && ![0, 1].includes(model.params.LEVEL ?? 1));
+        return model?.type === 'NHFET' || (model?.type === 'NMF'
+          && resolveZModel(model, this._temperature, this._nominalTemperature).kind !== 'mes');
       });
       if (unsupportedNoise) {
         const model = this._models.get(unsupportedNoise.modelName!);
