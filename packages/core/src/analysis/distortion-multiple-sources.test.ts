@@ -101,8 +101,9 @@ describe('multiple distortion sources', () => {
     }
   });
 
-  it('keeps the two-tone F1 cardinality rule', async () => {
+  it('accepts multiple F1 sources in two-tone analysis', async () => {
     const netlist = deck('vv').replace('DISTOF1 0.01 20', 'DISTOF1 0.01 20 DISTOF2 0.001 0');
-    await expect(simulate(`${netlist}.disto dec 1 100 10000 0.9\n.end`)).rejects.toThrow('exactly one non-zero DISTOF1');
+    const result = await simulate(`${netlist}.disto dec 1 100 10000 0.9\n.end`);
+    expect(result.distortion!.voltage('out', 'f1+f2')).toHaveLength(3);
   });
 });
