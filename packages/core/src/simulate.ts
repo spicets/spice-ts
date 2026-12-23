@@ -21,6 +21,7 @@ import { solveTransferFunction } from './analysis/transfer-function.js';
 
 import { Diode } from './devices/diode.js';
 import { JFET } from './devices/jfet.js';
+import { MESA } from './devices/mesa.js';
 import { MES } from './devices/mes.js';
 import { solveDCSweep } from './analysis/dc-sweep.js';
 import { solveStep, generateStepValues, resolveStepTarget } from './analysis/step.js';
@@ -184,6 +185,7 @@ export async function simulate(
     if (!device || !((device instanceof Resistor && ['i', 'p'].includes(parameter))
       || (device instanceof Inductor && parameter === 'i')
       || (device instanceof JFET && ['id', 'ig', 'is'].includes(parameter))
+      || (device instanceof MESA && ['id', 'ig', 'is'].includes(parameter))
       || (device instanceof MES && ['cd', 'cg', 'is'].includes(parameter))
       || (device instanceof CurrentSource && parameter === 'current'))) {
       // Unsupported selections historically remained metadata only.
@@ -294,6 +296,9 @@ function solveCompiledAnalyses(
       if (device instanceof JFET && (device.params.LEVEL !== 1 || !['op', 'dc'].includes(analysis.type))) {
         throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for JFET level ${device.params.LEVEL} ${analysis.type}`);
       }
+      if (device instanceof MESA && (device.model.LEVEL !== 2 || !['op', 'dc'].includes(analysis.type))) {
+        throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for MESA level ${device.model.LEVEL} ${analysis.type}`);
+      }
     }
     const run: SimulationResult = result.analyses ? { warnings: [] } : result;
     if (options.savecurrents && !['dc', 'tran'].includes(analysis.type)) {
@@ -308,7 +313,7 @@ function solveCompiledAnalyses(
         for (const name of savedDeviceVectors) {
           const match = /^@([^[]+)\[([^\]]+)\]$/.exec(name);
           const device = match && compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1]);
-          if (!(device instanceof JFET) && !(device instanceof MES)) continue;
+          if (!(device instanceof JFET) && !(device instanceof MESA) && !(device instanceof MES)) continue;
           const values = deviceOutputVector({ devices: compiled.devices, solution: assembler.solution,
             nodeCount: compiled.nodeCount, deviceGmin: opts.deviceGmin, jfetDc: true }, match![1], match![2]);
           if (values) dcResult.deviceVectors.set(name, Float64Array.from(values));

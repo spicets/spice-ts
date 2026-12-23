@@ -77,6 +77,16 @@ export class MESA implements DeviceModel {
     return { vgs, vgd, vgspp, vgdpp, point: evaluateMESA(vgs, vgd, this.state, ctx.gmin ?? this.junctionGmin) };
   }
 
+  outputCurrents(solution: Float64Array, gmin = this.junctionGmin): { id: number; ig: number; is: number } {
+    const [drain, gate, source] = this.terminals();
+    const v = (node: number): number => node >= 0 ? solution[node] : 0;
+    const point = evaluateMESA(v(gate) - v(source), v(gate) - v(drain), this.state, gmin);
+    const id = point.drainCurrent - point.gateDrainCurrent
+      - this.model.AG * (point.gateSourceCurrent - point.gateDrainCurrent);
+    const ig = point.gateSourceCurrent + point.gateDrainCurrent;
+    return { id, ig, is: -id - ig };
+  }
+
   stamp(ctx: StampContext): void {
     const [drain, gate, source] = this.terminals();
     const { vgs, vgd, point } = this.evaluate(ctx);
