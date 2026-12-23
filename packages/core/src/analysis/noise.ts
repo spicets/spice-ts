@@ -6,6 +6,8 @@ import { CurrentSource } from '../devices/current-source.js';
 import { Diode } from '../devices/diode.js';
 import { HFET1 } from '../devices/hfet1.js';
 import { JFET } from '../devices/jfet.js';
+import { MES } from '../devices/mes.js';
+import { evaluateMES } from '../devices/mes-model.js';
 import { MOS2 } from '../devices/mos2.js';
 import { MOS3 } from '../devices/mos3.js';
 import { MOSFET } from '../devices/mosfet.js';
@@ -68,6 +70,14 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
             `.noise does not support BJT model parameter '${parameter}' for '${device.name}'`,
           );
         }
+      }
+    } else if (device instanceof MES) {
+      if (device.model.RD !== 0 || device.model.RS !== 0) {
+        throw new InvalidCircuitError(`.noise does not support MES RD or RS for '${device.name}'`);
+      }
+      if (!Number.isFinite(device.model.KF) || device.model.KF < 0
+        || !Number.isFinite(device.model.AF) || device.model.AF <= 0) {
+        throw new InvalidCircuitError(`.noise requires finite MES KF >= 0 and AF > 0 for '${device.name}'`);
       }
     } else if (device instanceof JFET) {
       if (device.params.LEVEL !== 1) {
@@ -253,6 +263,24 @@ export function solveNoise(
           * Math.pow(Math.max(Math.abs(op.cd), 1e-38), device.params.AF) / frequency,
       }];
     });
+  // ngspice-47 mesnoise.c MESIDNOIZ and MESFLNOIZ are current PSDs.
+  // MEScd is cdrain - cgd (mesload.c), with AREA already in the DC state.
+  const mesSources = devices.filter((device): device is MES => device instanceof MES).flatMap(device => {
+    const [drain, gate, source] = device.nodes;
+    const voltage = (node: number): number => node >= 0 ? dcSolution[node] : 0;
+    const op = evaluateMES(voltage(gate) - voltage(source), voltage(gate) - voltage(drain),
+      device.model, device.instance, options.deviceGmin);
+    const kelvin = compiled.temperature === undefined ? DEFAULT_TEMPERATURE_KELVIN
+      : compiled.temperature + CELSIUS_TO_KELVIN;
+    return [{
+      positive: drain, negative: source,
+      currentPowerDensity: (_frequency: number) => 4 * BOLTZMANN_CONSTANT * kelvin * (2 / 3) * Math.abs(op.gm),
+    }, {
+      positive: drain, negative: source,
+      currentPowerDensity: (frequency: number) => device.model.KF
+        * Math.pow(Math.max(Math.abs(op.drainCurrent - op.gateDrainCurrent), 1e-38), device.model.AF) / frequency,
+    }];
+  });
   const mosfetSources = devices
     .filter((device): device is MOSFET => device instanceof MOSFET)
     .flatMap(mosfet => {
@@ -446,7 +474,7 @@ export function solveNoise(
             * Math.exp(op.af * Math.log(Math.max(Math.abs(op.id), 1e-38))) / (frequency * cox * cox) },
       ];
     });
-  const noiseSources = [...resistorSources, ...switchSources, ...jfetSources, ...mosfetSources, ...classicMosSources, ...vdmosSources, ...bjtSources, ...vbicSources, ...devices.flatMap(otaNoiseSources), ...devices.flatMap(gainNoiseSources)];
+  const noiseSources = [...resistorSources, ...switchSources, ...jfetSources, ...mesSources, ...mosfetSources, ...classicMosSources, ...vdmosSources, ...bjtSources, ...vbicSources, ...devices.flatMap(otaNoiseSources), ...devices.flatMap(gainNoiseSources)];
 
   const frequencies = frequencyGrid(analysis, options.reltol, 'noise');
   const hasIntegratedTotals = analysis.stopFreq > analysis.startFreq;

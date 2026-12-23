@@ -2290,15 +2290,30 @@ export class Circuit {
     }
     const hasNMF = expandedDescriptors.some(desc =>
       desc.type === 'Z' && this._models.get(desc.modelName!)?.type === 'NMF');
+    if (this._analyses.some(analysis => analysis.type === 'noise')) {
+      const unsupportedNoise = expandedDescriptors.find(desc => {
+        if (desc.type !== 'Z') return false;
+        const model = this._models.get(desc.modelName!);
+        return model?.type === 'NHFET' || (model?.type === 'NMF'
+          && resolveZModel(model, this._temperature, this._nominalTemperature).kind !== 'mes');
+      });
+      if (unsupportedNoise) {
+        const model = this._models.get(unsupportedNoise.modelName!);
+        const prefix = model?.type === 'NMF'
+          ? 'NMF MESFET supports only .op, .dc, .tran and .ac for unsupported variants; '
+          : '';
+        throw new InvalidCircuitError(`${prefix}.noise only supports NMF level 1 for '${unsupportedNoise.name}'`);
+      }
+    }
     if (hasNMF) {
       const unsupported = this._poleZeroAnalyses.length > 0
         ? 'pz'
         : this._analyses.find(analysis =>
           analysis.type !== 'op' && analysis.type !== 'dc' && analysis.type !== 'tran'
-          && analysis.type !== 'ac')?.type;
+          && analysis.type !== 'ac' && analysis.type !== 'noise')?.type;
       if (unsupported) {
         throw new InvalidCircuitError(
-          `NMF MESFET supports only .op, .dc, .tran and .ac analyses; '.${unsupported}' is unsupported`,
+          `NMF MESFET supports only .op, .dc, .tran and .ac (plus bounded .noise) analyses; '.${unsupported}' is unsupported`,
         );
       }
     }
