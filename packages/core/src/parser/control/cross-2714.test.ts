@@ -30,6 +30,14 @@ describe('cross real-vector extraction (#2714)', () => {
     expect((await simulate(deck)).control?.output).toEqual(result.control?.output);
   });
 
+  it('extracts samples from complete spaced expressions in a list', async () => {
+    const result = await simulate(withCommands(`cross x 0 a + b c
+echo spaced $&x
+cross y 1 (a + b) (b - c)
+echo groups $&y`));
+    expect(result.control?.output).toEqual(['spaced 11 4', 'groups 22 15']);
+  });
+
   it('zero-fills short vectors, including unequal source lengths', async () => {
     const result = await simulate(withCommands('compose short values 8\ncross x 2 a short b\necho result $&x'));
     expect(result.control?.output).toEqual(['result 3 0 30']);
