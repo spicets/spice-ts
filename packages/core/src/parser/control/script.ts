@@ -43,7 +43,7 @@ export const OUTPUT_ONLY_CONTROL_COMMANDS = new Set([
 /** Commands with an effect that the spice-ts interpreter executes. */
 const EXECUTED_CONTROL_COMMANDS = new Set([
   'run', 'let', 'unlet', 'set', 'unset', 'define', 'undefine', 'alter', 'altermod', 'alterparam', 'reset', 'option', 'options',
-  'setplot', 'destroy', 'remzerovec', 'compose', 'strcmp', 'strslice', 'setscale', 'meas', 'linearize', 'cutout', 'fft', 'psd', 'fourier',
+  'setplot', 'destroy', 'remzerovec', 'compose', 'cross', 'strcmp', 'strslice', 'setscale', 'meas', 'linearize', 'cutout', 'fft', 'psd', 'fourier',
   // Interactive editor: ngspice-47 batch mode warns and continues unless `interactive` is set.
   'edit', 'eprint', 'edisplay', 'reshape', 'transpose', 'mc_source', 'remcirc', 'setseed',
 ]);
@@ -65,7 +65,7 @@ const STRUCTURE_KEYWORDS = new Set(['if', 'else', 'end', 'endif', 'while', 'dowh
 
 /** The contract text listed in an unsupported-command error. */
 const CONTRACT = 'spice-ts executes the analyses op/dc/ac/tran/noise/run, set/unset, let/unlet, define, alter/altermod/alterparam, reset/mc_source, '
-  + 'option, setplot/destroy, remzerovec, compose, reshape, transpose, strcmp, strslice, setscale, meas, linearize, cutout, fft, psd, fourier, the sp and sens analyses, if/else/end, while/dowhile/repeat/foreach/break/continue, label/goto, '
+  + 'option, setplot/destroy, remzerovec, compose, cross, reshape, transpose, strcmp, strslice, setscale, meas, linearize, cutout, fft, psd, fourier, the sp and sens analyses, if/else/end, while/dowhile/repeat/foreach/break/continue, label/goto, '
   + 'and treats output-only commands (echo, print, plot, write, wrdata, save, ...) and batch-mode edit as no-ops';
 
 /** Lower-cased command word of a control line. */
