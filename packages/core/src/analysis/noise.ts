@@ -4,7 +4,6 @@ import { BSIM3v3 } from '../devices/bsim3v3.js';
 import { ClassicBsimMosfet } from '../devices/bsim12-load.js';
 import { CurrentSource } from '../devices/current-source.js';
 import { Diode } from '../devices/diode.js';
-import { HFET1 } from '../devices/hfet1.js';
 import { JFET } from '../devices/jfet.js';
 import { MES } from '../devices/mes.js';
 import { evaluateMES } from '../devices/mes-model.js';
@@ -96,9 +95,6 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
     }
     // b1noi.c / b2noi.c are not ported; reject rather than treat the channel as noiseless.
     else if (device instanceof ClassicBsimMosfet) kind = `MOSFET ${device.setup.kind}`;
-    // ngspice HFETA has no noise routine, so its RD/RS are noiseless; reject
-    // rather than add thermal noise from the expanded series resistors.
-    else if (device instanceof HFET1) kind = 'HFET';
     else if (device instanceof VDMOS) {
       if (!Number.isFinite(device.model.kf) || device.model.kf < 0 || !Number.isFinite(device.model.af)) {
         throw new InvalidCircuitError(`.noise requires finite VDMOS KF >= 0 and AF for '${device.name}'`);

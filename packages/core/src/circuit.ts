@@ -2303,7 +2303,9 @@ export class Circuit {
       const unsupportedNoise = expandedDescriptors.find(desc => {
         if (desc.type !== 'Z') return false;
         const model = this._models.get(desc.modelName!);
-        return model?.type === 'NHFET' || (model?.type === 'NMF'
+        return (model?.type === 'NHFET'
+          && resolveZModel(model, this._temperature, this._nominalTemperature).kind !== 'hfet')
+          || (model?.type === 'NMF'
           && resolveZModel(model, this._temperature, this._nominalTemperature).kind !== 'mes');
       });
       if (unsupportedNoise) {
@@ -3549,7 +3551,9 @@ export class Circuit {
           this._temperature,
           desc.zSource,
         );
-        for (const resistor of expansion.resistors) result.push({ type: 'R', ...resistor });
+        for (const resistor of expansion.resistors) {
+          result.push({ type: 'R', ...resistor, ...(resolved.kind === 'hfet' ? { params: { NOISY: 0 } } : {}) });
+        }
         result.push({ ...desc, nodes: expansion.nodes });
         continue;
       }
