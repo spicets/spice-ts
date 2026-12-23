@@ -76,6 +76,13 @@ describe('saved diode junction conductance', () => {
     expect(Number(result.control!.output[0].split(' ')[1])).toBeCloseTo(1.0000386624089969e-8, 13);
   });
 
+  it('reads the final temperature sweep conductance when area depends on temper', async () => {
+    const input = deck('area={temper}', '', `.control\ndc temp 27 50 23\nlet z = @d1[gd]\necho gd $&z\n.endc`)
+      .replace('V1 in 0 0', 'V1 in 0 0.1');
+    const result = await simulate(input);
+    expect(Number(result.control!.output[0].split(' ')[1])).toBeCloseTo(1.72398e-8, 13);
+  });
+
   it('reads the final temperature sweep point without an explicit save', async () => {
     const input = deck('', '', `.control\ndc temp 27 50 23\nlet z = @d1[gd]\necho gd $&z\n.endc`).replace('.save @d1[gd]', '');
     const result = await simulate(input);
