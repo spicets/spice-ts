@@ -6,6 +6,7 @@ import { CurrentSource } from '../devices/current-source.js';
 import { Diode } from '../devices/diode.js';
 import { JFET } from '../devices/jfet.js';
 import { MES } from '../devices/mes.js';
+import { MESA } from '../devices/mesa.js';
 import { evaluateMES } from '../devices/mes-model.js';
 import { MOS2 } from '../devices/mos2.js';
 import { MOS3 } from '../devices/mos3.js';
@@ -187,7 +188,7 @@ export function solveNoise(
 
   // Preserve the established noise treatment of other dispersive devices.
   const system = createLinearizedFrequencySystem(compiled, options, dcSolution, 'standard',
-    device => device instanceof BJT);
+    device => device instanceof BJT || device instanceof MESA);
 
   const systemSize = nodeCount + branchCount;
   const zeroImaginary = new Float64Array(systemSize);
