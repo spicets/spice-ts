@@ -9,11 +9,11 @@ export interface ParsedZInstance {
 
 /**
  * Z-card instance parameters of the supported families: L/W (HFET1, MESA),
- * TEMP/DTEMP (HFET1), TS/TD/DTEMP (MESA) and AREA (MES). Each model
+ * TEMP/DTEMP (HFET1), TS/TD/DTEMP (MESA) and AREA/M (MES). Each model
  * family rejects the ones it does not define when the circuit is compiled.
  */
-const Z_INSTANCE_PARAMETERS = new Set(['L', 'W', 'AREA', 'TS', 'TD', 'TEMP', 'DTEMP']);
-const Z_PAIRED_PARAMETERS = new Set(['L', 'W', 'AREA', 'TS', 'TD', 'TEMP', 'DTEMP']);
+const Z_INSTANCE_PARAMETERS = new Set(['L', 'W', 'AREA', 'M', 'TS', 'TD', 'TEMP', 'DTEMP']);
+const Z_PAIRED_PARAMETERS = new Set(['L', 'W', 'AREA', 'M', 'TS', 'TD', 'TEMP', 'DTEMP']);
 
 /** Parse `Zname drain gate source model [name=value ...]`. */
 export function parseZInstance(
@@ -54,11 +54,18 @@ export function parseZInstance(
     }
   }
   let params: Record<string, number>;
+  if (normalized.slice(5).filter(token => /^m=/i.test(token)).length > 1) {
+    throw new ParseError('Duplicate Z-card instance parameter: M', lineNumber, context);
+  }
   try {
     params = parseMOSInstanceParams(normalized, 5);
   } catch (error) {
     throw new ParseError(error instanceof Error ? error.message : String(error), lineNumber, context);
   }
+  if (params.M !== undefined && (!Number.isFinite(params.M) || params.M <= 0)) {
+    throw new ParseError('Z-card instance M must be finite and positive', lineNumber, context);
+  }
+
   for (const name of Object.keys(params)) {
     if (!Z_INSTANCE_PARAMETERS.has(name)) {
       throw new ParseError(`Unsupported Z-card instance parameter: '${name}'`, lineNumber, context);

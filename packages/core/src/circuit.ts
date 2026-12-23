@@ -3528,9 +3528,14 @@ export class Circuit {
         const modelName = desc.modelName!;
         const model = this._models.get(modelName);
         if (!model) throw new InvalidCircuitError(`Z-card '${desc.name}' references unknown model '${modelName}'`);
+        const resolved = resolveZModel(model, this._temperature, this._nominalTemperature);
+        const source = desc.zSource;
+        if (resolved.kind !== 'mes' && desc.params?.M !== undefined && source) {
+          throw new ParseError(`Unsupported Z-card instance parameter: 'M' for ${resolved.kind}`, source.line, source.context);
+        }
         const expansion = expandZDevice(
           desc.name, [desc.nodes[0], desc.nodes[1], desc.nodes[2]],
-          resolveZModel(model, this._temperature, this._nominalTemperature), desc.params,
+          resolved, desc.params,
           suffix => internalNodeName(desc.name, suffix),
           this._temperature,
           desc.zSource,

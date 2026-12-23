@@ -1,5 +1,5 @@
 import type {
-  ChargeIntegration, ChargeTruncation, DeviceModel, StampContext,
+  ChargeIntegration, ChargeTruncation, ConvergenceTolerances, DeviceModel, StampContext,
 } from './device.js';
 import { stampChargeBranch, stampChargeCurrent, TransientChargeState } from './charge-state.js';
 import {
@@ -29,6 +29,9 @@ export class MES implements DeviceModel {
   private acceptedVgs: number | undefined;
   private acceptedVgd: number | undefined;
   private truncating = false;
+  // MESload's current predictions include the transient companion. Voltage
+  // convergence alone can accept a gate-current solution one iteration early.
+  private lastLoad = { vgs: 0, vgd: 0, cg: 0, cd: 0, ggs: 0, ggd: 0, gm: 0, gds: 0 };
 
   constructor(
     readonly name: string,
@@ -52,6 +55,9 @@ export class MES implements DeviceModel {
       ? { vgs: this.instance.OFF ? 0 : -1, vgd: this.instance.OFF ? 0 : -1 }
       : this.voltages(ctx);
     const point = evaluateMES(vgs, vgd, this.model, this.instance, ctx.gmin ?? this.junctionGmin);
+    this.lastLoad = { vgs, vgd, cg: point.gateSourceCurrent + point.gateDrainCurrent,
+      cd: point.drainCurrent - point.gateDrainCurrent, ggs: point.gateSourceConductance,
+      ggd: point.gateDrainConductance, gm: point.gm, gds: point.gds };
     const vds = vgs - vgd;
     stampChannel(ctx, drain, gate, source, point.gm, point.gds,
       point.drainCurrent - point.gm * vgs - point.gds * vds);
@@ -107,8 +113,27 @@ export class MES implements DeviceModel {
     charges.begin(integration);
     const qgs = this.advancedCharge(GATE_SOURCE, step.gateSource);
     const qgd = this.advancedCharge(GATE_DRAIN, step.gateDrain);
-    stampChargeBranch(ctx, gate, source, charges.current(GATE_SOURCE, qgs), charges.factor * step.capGS, vgs);
-    stampChargeBranch(ctx, gate, drain, charges.current(GATE_DRAIN, qgd), charges.factor * step.capGD, vgd);
+    const igs = charges.current(GATE_SOURCE, qgs), igd = charges.current(GATE_DRAIN, qgd);
+    const ggs = charges.factor * step.capGS, ggd = charges.factor * step.capGD;
+    this.lastLoad.cg += igs + igd;
+    this.lastLoad.cd -= igd;
+    this.lastLoad.ggs += ggs;
+    this.lastLoad.ggd += ggd;
+    stampChargeBranch(ctx, gate, source, igs, ggs, vgs);
+    stampChargeBranch(ctx, gate, drain, igd, ggd, vgd);
+  }
+
+  /** MESload cghat/cdhat current checks, including integrated charge currents. */
+  convergenceTest(solution: Float64Array, { reltol, abstol }: ConvergenceTolerances): boolean {
+    const [drain, gate, source] = this.nodes;
+    const value = (node: number) => node < 0 ? 0 : solution[node];
+    const l = this.lastLoad;
+    const dgs = value(gate) - value(source) - l.vgs;
+    const dgd = value(gate) - value(drain) - l.vgd;
+    const cg = l.cg + l.ggs * dgs + l.ggd * dgd;
+    const cd = l.cd + l.gm * dgs + l.gds * (dgs - dgd) - l.ggd * dgd;
+    return Math.abs(cg - l.cg) < reltol * Math.max(Math.abs(cg), Math.abs(l.cg)) + abstol
+      && Math.abs(cd - l.cd) <= reltol * Math.max(Math.abs(cd), Math.abs(l.cd)) + abstol;
   }
 
   stampAcceptedChargeCurrent(ctx: StampContext): void {
