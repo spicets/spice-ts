@@ -56,6 +56,13 @@ export class MES implements DeviceModel {
     return { cd, cg, is: -cd - cg };
   }
 
+  outputDerivatives(solution: Float64Array): { gm: number; gds: number } {
+    const voltage = (node: number): number => node < 0 ? 0 : solution[node];
+    const [drain, gate, source] = this.nodes.map(voltage);
+    const { gm, gds } = evaluateMES(gate - source, gate - drain, this.model, this.instance);
+    return { gm, gds };
+  }
+
   stamp(ctx: StampContext): void {
     const [drain, gate, source] = this.nodes;
     const initializing = ctx.operatingPointPhase === 'junction'

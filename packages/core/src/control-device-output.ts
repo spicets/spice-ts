@@ -153,6 +153,9 @@ export function deviceOutputVector(
   if (state.jfetDc && device instanceof MES && (key === 'cd' || key === 'cg' || key === 'is')) {
     return [device.outputCurrents(solution, state.deviceGmin)[key]];
   }
+  if (state.jfetDc && device instanceof MES && (key === 'gm' || key === 'gds')) {
+    return [device.outputDerivatives(solution)[key]];
+  }
   if (device instanceof MOSFET && key === 'id') return [device.outputDrainCurrent()];
   if (device instanceof MOSFET && (key === 'gm' || key === 'gds' || key === 'gmbs')) return [device.outputDerivative(key)];
   if (device instanceof BJT && (key === 'ic' || key === 'ib' || key === 'ie')) {
