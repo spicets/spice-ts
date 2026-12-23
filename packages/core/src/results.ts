@@ -11,6 +11,8 @@ export class DCResult {
   constructor(
     private readonly voltageMap: Map<string, number>,
     private readonly currentMap: Map<string, number>,
+    /** Explicitly saved device outputs at this operating point. */
+    public readonly deviceVectors: Map<string, Float64Array> = new Map(),
   ) {}
 
   /**

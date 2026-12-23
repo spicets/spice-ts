@@ -213,6 +213,23 @@ export class JFET implements DeviceModel {
     this.integratesTransientCharge = this.storesCharge;
   }
 
+  /** ngspice-47 jfetask.c returns normalized load currents, including for PJF. */
+  outputCurrents(solution: Float64Array, gmin = DEVICE_GMIN): { id: number; ig: number; is: number } | undefined {
+    if (this.params.LEVEL !== 1) return undefined;
+    const voltage = (node: number): number => node >= 0 ? this.polarity * solution[node] : 0;
+    const [d, g, s] = this.nodes.map(voltage);
+    const vgs = g - s;
+    const vgd = g - d;
+    const gd = this.gateJunction(vgd, gmin).current;
+    const ig = this.gateJunction(vgs, gmin).current + gd;
+    const vds = d - s;
+    const channel = vds >= 0
+      ? channelCurrent(vgs, vds, this.params).current
+      : -channelCurrent(vgd, -vds, this.params).current;
+    const id = channel - gd;
+    return { id, ig, is: -id - ig };
+  }
+
   /** Reconstruct one instance from its nominal model and original environment. */
   sensitivityModel(): Readonly<Record<string, number>> {
     return { ...this.sensitivityCard };
@@ -486,18 +503,29 @@ export class JFET implements DeviceModel {
     return result;
   }
 
+  // ngspice-47 jfetload.c uses a cubic reverse-bias approximation for LEVEL=1:
+  // https://github.com/ngspice/ngspice/blob/ngspice-47/src/spicelib/devices/jfet/jfetload.c
+  private gateJunction(voltage: number, deviceGmin: number): { current: number; conductance: number } {
+    const gmin = deviceGmin * this.multiplicity;
+    if (this.params.LEVEL === 1 && voltage < -3 * this.thermalVoltage) {
+      const arg = (3 * this.thermalVoltage / (voltage * Math.E)) ** 3;
+      return { current: -this.params.IS * (1 + arg) + gmin * voltage,
+        conductance: this.params.IS * 3 * arg / voltage + gmin };
+    }
+    const arg = voltage / this.thermalVoltage;
+    const exponential = Math.exp(this.params.LEVEL === 1 ? arg : Math.min(arg, 40));
+    return { current: this.params.IS * (this.params.LEVEL === 2 && arg > 40
+      ? exponential * (arg - 39) - 1 : exponential - 1) + gmin * voltage,
+      conductance: this.params.IS * exponential / this.thermalVoltage + gmin };
+  }
+
   private stampGateJunction(
     ctx: StampContext,
     anode: number,
     cathode: number,
     voltage: number,
   ): void {
-    const arg = voltage / this.thermalVoltage;
-    const exponential = Math.exp(this.params.LEVEL === 2 ? Math.min(arg, 40) : arg);
-    const gmin = (ctx.gmin ?? DEVICE_GMIN) * this.multiplicity;
-    const current = this.params.IS * (this.params.LEVEL === 2 && arg > 40
-      ? exponential * (arg - 39) - 1 : exponential - 1) + gmin * voltage;
-    const conductance = this.params.IS * exponential / this.thermalVoltage + gmin;
+    const { current, conductance } = this.gateJunction(voltage, ctx.gmin ?? DEVICE_GMIN);
     const ieq = this.polarity * (current - conductance * voltage);
     if (!Number.isFinite(conductance) || !Number.isFinite(ieq)) {
       throw new InvalidCircuitError('JFET gate junction exceeds finite numeric range');
