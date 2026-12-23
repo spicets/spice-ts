@@ -7,7 +7,7 @@ const result = { status: 'complete' as const, analyses: [{ type: 'dc' as const, 
 const crossing = { signal: 'v(out)', threshold: 1 };
 const base = { analysis: 0, signal: 'v(out)' };
 const minimal: Record<string, Record<string, unknown>> = Object.fromEntries([
-  'min', 'max', 'avg', 'rms', 'crestFactor', 'skewness', 'kurtosis', 'totalVariation', 'pp', 'integ', 'absInteg', 'timeCentroid',
+  'min', 'max', 'avg', 'rms', 'crestFactor', 'skewness', 'kurtosis', 'totalVariation', 'linearTrend', 'pp', 'integ', 'absInteg', 'timeCentroid',
 ].map(kind => [kind, { ...base, kind }]));
 for (const kind of ['rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'covariance']) minimal[kind] = { ...base, kind, referenceSignal: 'v(out)' };
 for (const kind of ['at', 'slope']) minimal[kind] = { ...base, kind, at: 1 };
