@@ -279,6 +279,7 @@ function solveCompiledAnalyses(
   retainRuns: boolean,
   solvers: DeferredSolvers,
   savedDeviceVectors: readonly string[] = [],
+  onFinalDcPoint?: (solution: Float64Array, deviceGmin: number) => void,
 ): SimulationResult {
   const result: SimulationResult = { warnings, convergence };
   savedDeviceVectors = savedCurrentVectors({ devices: compiled.devices, simulationOptions: options }, savedDeviceVectors);
@@ -334,7 +335,8 @@ function solveCompiledAnalyses(
       }
       case 'dc': {
         const opts = resolveOptions(options);
-        result.dcSweep = run.dcSweep = solveDCSweep(compiled, analysis, opts, convergence, guard, savedDeviceVectors);
+        result.dcSweep = run.dcSweep = solveDCSweep(compiled, analysis, opts, convergence, guard, savedDeviceVectors,
+          onFinalDcPoint && (solution => onFinalDcPoint(solution, opts.deviceGmin)));
         measure(analysis, run);
         break;
       }
@@ -516,11 +518,19 @@ async function simulateControlScript(
     compiled = { ...compiled, analyses: [...analyses], poleZeroAnalyses: [...poleZero] };
     validateCircuit(compiled, warnings);
     const resolved = withNetlistOptions(compiled.simulationOptions, options);
+    const diodeConductances = new Map<Diode, number>();
     // Cleared first: a failed analysis leaves no state to read out.
     operatingState = undefined;
-    const result = solveCompiledAnalyses(circuit, compiled, resolved, warnings, convergence, guard, measures, measureValues, false, solvers, saves);
+    const result = solveCompiledAnalyses(circuit, compiled, resolved, warnings, convergence, guard, measures, measureValues, false, solvers, saves,
+      (solution, gmin) => {
+        for (const device of compiled.devices) {
+          if (!(device instanceof Diode)) continue;
+          const value = device.outputConductance(solution, gmin);
+          if (value !== undefined) diodeConductances.set(device, value);
+        }
+      });
     operatingState = analyses.length === 1 && poleZero.length === 0
-      ? controlOperatingState(compiled, analyses[0], result)
+      ? controlOperatingState(compiled, analyses[0], result, resolveOptions(resolved).deviceGmin, diodeConductances)
       : undefined;
     return result;
   };
