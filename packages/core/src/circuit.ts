@@ -31,6 +31,7 @@ import { isVdmosModelType, resolveVdmosModel } from './devices/vdmos-model.js';
 import { JFET, resolveNJFETParams } from './devices/jfet.js';
 import { HFET1 } from './devices/hfet1.js';
 import { MESA } from './devices/mesa.js';
+import { MES } from './devices/mes.js';
 import { createZDevice, expandZDevice, resolveZModel } from './devices/z-device.js';
 import { BehavioralCurrentSource, BehavioralSource, BehavioralVoltageSource } from './devices/behavioral-source.js';
 import {
@@ -2990,6 +2991,8 @@ export class Circuit {
   ): void {
     // Resistor.setTemperature preserves instance TEMP precedence and adds DTEMP
     // only when TEMP is absent (ngspice-47 restemp.c).
+    // MES level 1 has no temperature preprocessing (ngspice mestemp.c);
+    // mesload.c uses CONSTvt0, so keep its intrinsic equations unchanged.
     // SW/CSW have no temperature routine in ngspice: their resistances and
     // thresholds are temperature-independent, despite nonlinear stamping.
     for (const device of devices) {
@@ -3002,7 +3005,7 @@ export class Circuit {
         || (device instanceof VDMOS && !device.selfHeating)
         || device instanceof BSIM3v3 || device instanceof BSIM4 || device instanceof EKV26) {
         device.setTemperature(temperature);
-      } else if (device.isNonlinear && !(device instanceof JFET)
+      } else if (device.isNonlinear && !(device instanceof JFET) && !(device instanceof MES)
         && !(device instanceof VoltageSwitch) && !(device instanceof CurrentSwitch)) {
         throw new UnsupportedTemperatureError(device.name, temperature);
       }
