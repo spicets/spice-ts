@@ -106,10 +106,9 @@ function assertExcitations(compiled: CompiledCircuit, analysis: DistortionAnalys
     device instanceof VoltageSource || device instanceof CurrentSource);
   const activeF1 = sources.filter(source => source.waveform.distortionF1?.magnitude !== undefined
     && source.waveform.distortionF1.magnitude !== 0);
-  if (activeF1.length === 0 || (analysis.f2OverF1 !== undefined && activeF1.length !== 1)) {
-    const found = activeF1.length === 0 ? '0' : activeF1.map(source => source.name).join(', ');
+  if (activeF1.length === 0) {
     throw new InvalidCircuitError(
-      `.disto requires exactly one non-zero DISTOF1 excitation; found ${found}`,
+      '.disto requires exactly one non-zero DISTOF1 excitation; found 0',
     );
   }
   for (const source of activeF1) assertValidExcitation(source, 'DISTOF1');
@@ -125,13 +124,12 @@ function assertExcitations(compiled: CompiledCircuit, analysis: DistortionAnalys
     return;
   }
 
-  if (activeF2.length !== 1) {
-    const found = activeF2.length === 0 ? '0' : activeF2.map(source => source.name).join(', ');
+  if (activeF2.length === 0) {
     throw new InvalidCircuitError(
-      `.disto two-tone requires exactly one non-zero DISTOF2 excitation; found ${found}`,
+      '.disto two-tone requires exactly one non-zero DISTOF2 excitation; found 0',
     );
   }
-  assertValidExcitation(activeF2[0], 'DISTOF2');
+  for (const source of activeF2) assertValidExcitation(source, 'DISTOF2');
 }
 
 function assertValidExcitation(source: IndependentSource, field: 'DISTOF1' | 'DISTOF2'): void {
