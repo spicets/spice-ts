@@ -9,6 +9,7 @@ import { Diode } from './devices/diode.js';
 import { VDMOS } from './devices/vdmos.js';
 import { MOSFET } from './devices/mosfet.js';
 import { JFET } from './devices/jfet.js';
+import { MES } from './devices/mes.js';
 import { BJT } from './devices/bjt.js';
 import { CurrentSource } from './devices/current-source.js';
 import { VoltageSource } from './devices/voltage-source.js';
@@ -131,6 +132,9 @@ export function deviceOutputVector(
   if (state.jfetDc && device instanceof JFET && (key === 'id' || key === 'ig' || key === 'is')) {
     const currents = device.outputCurrents(solution, state.deviceGmin);
     return currents === undefined ? undefined : [currents[key]];
+  }
+  if (state.jfetDc && device instanceof MES && (key === 'cd' || key === 'cg' || key === 'is')) {
+    return [device.outputCurrents(solution, state.deviceGmin)[key]];
   }
   if (device instanceof MOSFET && key === 'id') return [device.outputDrainCurrent()];
   if (device instanceof MOSFET && (key === 'gm' || key === 'gds' || key === 'gmbs')) return [device.outputDerivative(key)];
