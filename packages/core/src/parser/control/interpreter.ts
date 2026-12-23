@@ -898,10 +898,10 @@ class ControlInterpreter {
       try { expressions = splitVectorExpressions(words.join(' ')); }
       catch (error) { this.warnings.push(this.wrap(error, line).message); }
     }
+    if (expressions.some(expression => /^(?:[^.\s]+\.)?all$/i.test(expression))) {
+      throw new UnsupportedControlCommandError('cross', 'all-vector expansion is not supported', line.lineNumber, line.text);
+    }
     for (const word of expressions) {
-      if (word.toLowerCase() === 'all') {
-        throw new UnsupportedControlCommandError('cross', 'all-vector expansion is not supported', line.lineNumber, line.text);
-      }
       try {
         inputs.push(this.evaluate(word, line));
       } catch (error) {
