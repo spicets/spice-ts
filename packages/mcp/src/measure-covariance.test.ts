@@ -34,6 +34,14 @@ describe('time-weighted transient covariance', () => {
     }
   });
 
+  it('ignores excursions outside the selected window', () => {
+    for (const excursion of [1e9, 1e16]) {
+      const input = trace([0, 1, 2, 3, 4], [excursion, 0, 0, 1, -excursion], [excursion, 0, 0, 1, -excursion]);
+      const result = measureResult(input, [{ ...spec, from: 2, to: 3 }]).measurements[0];
+      expect(result).toEqual({ value: 1 / 12, unit: 'V^2' });
+    }
+  });
+
   it('supports differential selectors, currents and canonical mixed units', () => {
     const input = trace([0, 1], [0, 1], [0, -1]);
     const results = measureResult(input, [
