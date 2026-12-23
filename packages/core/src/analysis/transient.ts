@@ -68,6 +68,10 @@ export function solveTransient(
     useInitialConditions: analysis.useInitialConditions,
     convergence,
     guard,
+    savedInductorFlux: saved.flatMap(name => {
+      const match = /^@([^\s[\]]+)\[flux\]$/i.exec(name);
+      return match ? [match[1]] : [];
+    }),
   });
 
   const timePoints: number[] = [];
@@ -101,6 +105,7 @@ export function solveTransient(
       const match = /^@([^\s[\]]+)\[([^\s[\]]+)\]$/.exec(name);
       const values = match && deviceOutputVector({
         devices: compiled.devices, solution, nodeCount: compiled.nodeCount, deviceGmin: options.gmin,
+        inductorFlux: driver.acceptedInductorFlux(),
       }, match[1], match[2]);
       if (!values) throw new InvalidCircuitError(`Unsupported saved device vector '${name}'`);
       deviceArrays.get(name)!.push(values[0]);

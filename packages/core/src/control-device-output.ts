@@ -58,6 +58,7 @@ export interface ControlOperatingState {
   readonly nodeCount: number;
   readonly deviceGmin?: number;
   readonly jfetDc?: boolean;
+  readonly inductorFlux?: ReadonlyMap<Inductor, number>;
 }
 
 /** The operating state left by one analysis, or undefined when it leaves none spice-ts can read. */
@@ -127,6 +128,10 @@ export function deviceOutputVector(
   // IND_ASK returns the adjusted single-instance inductance, not L / m.
   if (device instanceof Inductor && key === 'inductance') return [device.inductance * device.multiplier];
   if (device instanceof Inductor && key === 'i') return [branch(device.branchIndex)];
+  if (device instanceof Inductor && key === 'flux') {
+    const flux = state.inductorFlux?.get(device);
+    return flux === undefined ? undefined : [flux];
+  }
   if (device instanceof Diode && (key === 'id' || key === 'i')) {
     return [device.noiseOperatingPoint(solution, state.deviceGmin).current];
   }
