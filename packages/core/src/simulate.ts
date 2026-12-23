@@ -188,7 +188,7 @@ export async function simulate(
     }
     if (!device || !((device instanceof Resistor && ['i', 'p'].includes(parameter))
       || (device instanceof Inductor && parameter === 'i')
-      || (device instanceof JFET && ['id', 'ig', 'is'].includes(parameter))
+      || (device instanceof JFET && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
       || (device instanceof MESA && ['id', 'ig', 'is'].includes(parameter))
       || (device instanceof HFET1 && ['id', 'ig', 'is'].includes(parameter))
       || (device instanceof MES && ['cd', 'cg', 'is'].includes(parameter))
@@ -295,16 +295,16 @@ function solveCompiledAnalyses(
 
   for (const analysis of compiled.analyses) {
     for (const name of savedDeviceVectors) {
-      const match = /^@([^[]+)\[(id|ig|is)\]$/i.exec(name);
+      const match = /^@([^[]+)\[(id|ig|is|gm|gds)\]$/i.exec(name);
       if (!match) continue;
       const device = compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1].toLowerCase());
       if (device instanceof JFET && (device.params.LEVEL !== 1 || !['op', 'dc'].includes(analysis.type))) {
         throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for JFET level ${device.params.LEVEL} ${analysis.type}`);
       }
-      if (device instanceof MESA && (device.model.LEVEL !== 2 || !['op', 'dc'].includes(analysis.type))) {
+      if (device instanceof MESA && ['id', 'ig', 'is'].includes(match[2].toLowerCase()) && (device.model.LEVEL !== 2 || !['op', 'dc'].includes(analysis.type))) {
         throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for MESA level ${device.model.LEVEL} ${analysis.type}`);
       }
-      if (device instanceof HFET1 && !['op', 'dc'].includes(analysis.type)) {
+      if (device instanceof HFET1 && ['id', 'ig', 'is'].includes(match[2].toLowerCase()) && !['op', 'dc'].includes(analysis.type)) {
         throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for HFETA ${analysis.type}`);
       }
     }
