@@ -8,6 +8,7 @@ import { Diode } from '../devices/diode.js';
 import type { DeviceModel } from '../devices/device.js';
 import { Inductor } from '../devices/inductor.js';
 import { JFET } from '../devices/jfet.js';
+import { MES } from '../devices/mes.js';
 import { Resistor } from '../devices/resistor.js';
 import { VCCS } from '../devices/vccs.js';
 import { VCVS } from '../devices/vcvs.js';
@@ -39,7 +40,7 @@ interface ParameterTarget {
  * Solve the bounded `.sens` slice (primary device values plus the instance
  * multiplier and scale of R, C, L and current sources, plus positive BJT
  * IS/BF/NF/VAF/BR/NR and instance m, ordinary diode IS/N and
- * ordinary level-1 JFET VTO/BETA in DC)
+ * ordinary level-1 JFET and intrinsic MES VTO/BETA in DC)
  * by symmetric perturbation.
  * With zero AC excitation, nonlinear devices may participate in the source
  * transfer calculation; their model/instance parameter vectors are not exposed.
@@ -140,6 +141,10 @@ function collectTargets(compiled: CompiledCircuit, mode: 'dc' | 'ac'): Parameter
       targets.push(...jfetTargets(compiled, device));
       continue;
     }
+    if (mode === 'dc' && device instanceof MES) {
+      targets.push(...mesTargets(compiled, device));
+      continue;
+    }
     const target = parameterTarget(device, mode, zeroACResponse);
     if (target && (target.value !== 0 || target.parameter === 'acMagnitude')) targets.push(target);
     if (mode === 'ac' && device instanceof Resistor && device.acResistance !== undefined
@@ -152,6 +157,30 @@ function collectTargets(compiled: CompiledCircuit, mode: 'dc' | 'ac'): Parameter
   return targets.sort((left, right) =>
     left.device.localeCompare(right.device, 'en', { sensitivity: 'base' }),
   );
+}
+
+/** Perturb just one MES instance, leaving its shared model unchanged. */
+function mesTargets(compiled: CompiledCircuit, device: MES): ParameterTarget[] {
+  const model = device.model;
+  if (model.LEVEL !== 1 || model.RD !== 0 || model.RS !== 0 || device.nodes.length !== 3) {
+    throw unsupported(device, 'only intrinsic level-1 MES devices without series resistance are supported');
+  }
+  const index = compiled.devices.indexOf(device);
+  return ([['VTO', 'mes:vto'], ['BETA', 'mes:beta']] as const).map(([key, parameter]) => {
+    const value = model[key];
+    if (!Number.isFinite(value) || (key === 'BETA' && !(value > 0))) {
+      throw unsupported(device, `${key} must be finite${key === 'BETA' ? ' and positive' : ''}`);
+    }
+    return {
+      device: device.name, parameter, value,
+      step: key === 'BETA' ? value * 1e-3 : Math.max(Math.abs(value) * 1e-3, 1e-6),
+      set: (next: number) => {
+        compiled.devices[index] = next === value ? device : new MES(
+          device.name, device.nodes, { ...model, [key]: next }, device.instance, device.junctionGmin,
+        );
+      },
+    };
+  });
 }
 
 /** Perturb a single ordinary level-1 JFET instance, not its shared model. */

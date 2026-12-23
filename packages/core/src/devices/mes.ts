@@ -47,6 +47,15 @@ export class MES implements DeviceModel {
     return { vgs: vG - voltage(ctx, source), vgd: vG - voltage(ctx, drain) };
   }
 
+  outputCurrents(solution: Float64Array, gmin = this.junctionGmin): { cd: number; cg: number; is: number } {
+    const voltage = (node: number): number => node < 0 ? 0 : solution[node];
+    const [drain, gate, source] = this.nodes.map(voltage);
+    const point = evaluateMES(gate - source, gate - drain, this.model, this.instance, gmin);
+    const cd = point.drainCurrent - point.gateDrainCurrent;
+    const cg = point.gateSourceCurrent + point.gateDrainCurrent;
+    return { cd, cg, is: -cd - cg };
+  }
+
   stamp(ctx: StampContext): void {
     const [drain, gate, source] = this.nodes;
     const initializing = ctx.operatingPointPhase === 'junction'
