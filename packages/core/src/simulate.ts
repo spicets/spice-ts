@@ -187,6 +187,7 @@ export async function simulate(
       throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for HFETA`);
     }
     if (!device || !((device instanceof Resistor && ['i', 'p'].includes(parameter))
+      || (device instanceof Diode && parameter === 'gd')
       || (device instanceof Inductor && parameter === 'i')
       || (device instanceof JFET && ['id', 'ig', 'is'].includes(parameter))
       || (device instanceof MESA && ['id', 'ig', 'is'].includes(parameter))
@@ -321,7 +322,8 @@ function solveCompiledAnalyses(
         for (const name of savedDeviceVectors) {
           const match = /^@([^[]+)\[([^\]]+)\]$/.exec(name);
           const device = match && compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1]);
-          if (!(device instanceof JFET) && !(device instanceof MESA) && !(device instanceof MES) && !(device instanceof HFET1)) continue;
+          if (!(device instanceof JFET) && !(device instanceof MESA) && !(device instanceof MES) && !(device instanceof HFET1)
+            && !(device instanceof Diode && match?.[2] === 'gd')) continue;
           const values = deviceOutputVector({ devices: compiled.devices, solution: assembler.solution,
             nodeCount: compiled.nodeCount, deviceGmin: opts.deviceGmin, jfetDc: true }, match![1], match![2]);
           if (values) dcResult.deviceVectors.set(name, Float64Array.from(values));

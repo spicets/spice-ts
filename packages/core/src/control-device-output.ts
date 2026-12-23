@@ -131,6 +131,10 @@ export function deviceOutputVector(
     return [device.noiseOperatingPoint(solution, state.deviceGmin).current];
   }
   if (device instanceof Diode && key === 'cd') return [device.outputCapacitance(solution, state.deviceGmin)];
+  if (state.jfetDc && device instanceof Diode && key === 'gd') {
+    const conductance = device.outputConductance(solution, state.deviceGmin);
+    return conductance === undefined ? undefined : [conductance];
+  }
   if (state.jfetDc && device instanceof JFET && (key === 'id' || key === 'ig' || key === 'is')) {
     const currents = device.outputCurrents(solution, state.deviceGmin);
     return currents === undefined ? undefined : [currents[key]];
