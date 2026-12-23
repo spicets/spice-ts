@@ -23,6 +23,25 @@ ${analysis}
 .end`;
 }
 
+it('matches ngspice-47 noise across MESA dispersion', async () => {
+  const input = deck(1000, 27, 1, '.noise v(out) VG dec 1 1k 100k')
+    .replace('rg=10', 'rg=10 LAMBDA=0 LAMBDAHF=0.2 FLO=10k DELFO=1k');
+  const result = (await simulate(input)).noise!;
+  const expected = [
+    [2.2111941622813873e-9, 2.925820969079715e-9],
+    [2.2111931902839885e-9, 2.9258206958042392e-9],
+    [1.948431302374391e-9, 2.8443183538836385e-9],
+  ];
+  expect(result.frequencies).toHaveLength(3);
+  for (let i = 0; i < expected.length; i++) {
+    for (const [actual, reference] of [[result.outputNoiseDensity[i], expected[i][0]], [result.inputNoiseDensity[i], expected[i][1]]]) {
+      expect(Math.abs(actual - reference)).toBeLessThanOrEqual(1e-15 + 1e-4 * Math.abs(reference));
+    }
+  }
+  expect(Math.abs(result.integratedOutputNoise! / 6.446540758721118e-7 - 1)).toBeLessThan(1e-4);
+  expect(Math.abs(result.integratedInputNoise! / 9.321341800870076e-7 - 1)).toBeLessThan(1e-4);
+});
+
 it('retains noise for a user resistor with a synthetic-looking name', async () => {
   const normal = deck(1000, 27, 1, '.noise v(out) VG dec 1 1k 100k');
   const renamed = normal.replace('RL supply out', 'RZ1.RD supply out');
