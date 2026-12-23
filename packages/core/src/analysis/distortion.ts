@@ -5,6 +5,7 @@ import { CCVS } from '../devices/ccvs.js';
 import { CurrentSource } from '../devices/current-source.js';
 import { Diode, type DiodeDistortionCoefficients } from '../devices/diode.js';
 import { Inductor } from '../devices/inductor.js';
+import { MutualInductor } from '../devices/mutual-inductor.js';
 import { Resistor } from '../devices/resistor.js';
 import { VoltageSource } from '../devices/voltage-source.js';
 import { VCCS } from '../devices/vccs.js';
@@ -20,7 +21,7 @@ import {
   createLinearizedFrequencySystem, type ComplexACRHS,
 } from './ac.js';
 
-type SupportedDevice = Resistor | Capacitor | Inductor | VoltageSource | CurrentSource | Diode | VCCS | CCCS | VCVS | CCVS;
+type SupportedDevice = Resistor | Capacitor | Inductor | MutualInductor | VoltageSource | CurrentSource | Diode | VCCS | CCCS | VCVS | CCVS;
 type IndependentSource = VoltageSource | CurrentSource;
 
 interface ComplexValue {
@@ -86,6 +87,7 @@ function assertSupportedDevices(compiled: CompiledCircuit): asserts compiled is 
       device instanceof Resistor
       || device instanceof Capacitor
       || device instanceof Inductor
+      || device instanceof MutualInductor
       || device instanceof VoltageSource
       || device instanceof CurrentSource
       || device instanceof VCCS
