@@ -2299,6 +2299,13 @@ export class Circuit {
     }
     const hasNMF = expandedDescriptors.some(desc =>
       desc.type === 'Z' && this._models.get(desc.modelName!)?.type === 'NMF');
+    if (this._analyses.some(analysis => analysis.type === 'sens' && analysis.mode === 'dc')) {
+      const unsupported = expandedDescriptors.find(desc =>
+        desc.type === 'Z' && this._models.get(desc.modelName!)?.type === 'NHFET');
+      if (unsupported) {
+        throw new InvalidCircuitError(`.sens does not support NHFET '${unsupported.name}'`);
+      }
+    }
     if (this._analyses.some(analysis => analysis.type === 'noise')) {
       const unsupportedNoise = expandedDescriptors.find(desc => {
         if (desc.type !== 'Z') return false;
@@ -2321,10 +2328,11 @@ export class Circuit {
         ? 'pz'
         : this._analyses.find(analysis =>
           analysis.type !== 'op' && analysis.type !== 'dc' && analysis.type !== 'tran'
-          && analysis.type !== 'ac' && analysis.type !== 'noise')?.type;
+          && analysis.type !== 'ac' && analysis.type !== 'noise'
+          && !(analysis.type === 'sens' && analysis.mode === 'dc'))?.type;
       if (unsupported) {
         throw new InvalidCircuitError(
-          `NMF MESFET supports only .op, .dc, .tran and .ac (plus bounded .noise) analyses; '.${unsupported}' is unsupported`,
+          `NMF MESFET supports only .op, .dc, .tran and .ac (plus bounded .noise and DC .sens) analyses; '.${unsupported}' is unsupported`,
         );
       }
     }
