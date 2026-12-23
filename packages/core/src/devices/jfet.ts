@@ -230,6 +230,17 @@ export class JFET implements DeviceModel {
     return { id, ig, is: -id - ig };
   }
 
+  /** ngspice-47 jfetload/jfetask channel derivatives, including AREA and M. */
+  outputDerivatives(solution: Float64Array): { gm: number; gds: number } | undefined {
+    if (this.params.LEVEL !== 1) return undefined;
+    const voltage = (node: number): number => node >= 0 ? this.polarity * solution[node] : 0;
+    const [d, g, s] = this.nodes.map(voltage);
+    const vds = d - s;
+    const channel = channelCurrent(vds < 0 ? g - d : g - s, Math.abs(vds), this.params);
+    return vds < 0 ? { gm: -channel.gm, gds: channel.gds + channel.gm }
+      : { gm: channel.gm, gds: channel.gds };
+  }
+
   /** Reconstruct one instance from its nominal model and original environment. */
   sensitivityModel(): Readonly<Record<string, number>> {
     return { ...this.sensitivityCard };

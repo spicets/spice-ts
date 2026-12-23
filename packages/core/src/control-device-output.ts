@@ -140,6 +140,10 @@ export function deviceOutputVector(
     const currents = device.outputCurrents(solution, state.deviceGmin);
     return currents === undefined ? undefined : [currents[key]];
   }
+  if (state.jfetDc && device instanceof JFET && (key === 'gm' || key === 'gds')) {
+    const derivatives = device.outputDerivatives(solution);
+    return derivatives === undefined ? undefined : [derivatives[key]];
+  }
   if (state.jfetDc && device instanceof MESA && device.model.LEVEL === 2 && (key === 'id' || key === 'ig' || key === 'is')) {
     return [device.outputCurrents(solution, state.deviceGmin)[key]];
   }
