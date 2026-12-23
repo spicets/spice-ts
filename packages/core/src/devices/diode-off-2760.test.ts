@@ -114,6 +114,25 @@ describe('diode OFF initialization (#2760)', () => {
     });
   });
 
+  it('round-trips an OFF diode using the default model', () => {
+    const circuit = new Circuit();
+    circuit.addDiode('D1', 'a', '0', undefined, { OFF: 1 });
+    const reparsed = parse(circuit.toNetlist());
+    expect(() => reparsed.compile()).not.toThrow();
+    expect(reparsed.toNetlist()).toMatch(/\bOFF\b/);
+  });
+
+  it('reports malformed OFF in subcircuits with original line context', () => {
+    const source = `subckt error\n.subckt cell a\nD1 a 0 dm OFF OFF\n.ends\nX1 a cell\nV1 a 0 0.6\n.model dm D(IS=1e-14)\n.op\n.end`;
+    try {
+      parse(source).compile();
+      throw new Error('expected parse failure');
+    } catch (error) {
+      expect(error).toBeInstanceOf(ParseError);
+      expect(error).toMatchObject({ code: 'PARSE_ERROR', line: 3, context: 'D1 a 0 dm OFF OFF' });
+    }
+  });
+
   it('omits an inactive programmatic OFF flag during serialization', () => {
     const circuit = new Circuit();
     circuit.addDiode('D1', 'a', '0', 'dm', { OFF: 0 });
