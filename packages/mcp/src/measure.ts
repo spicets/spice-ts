@@ -1,6 +1,6 @@
 import type { AnalysisResultV1, SimulationResultV1 } from '@spice-ts/core/protocol';
 
-const kinds = ['min', 'max', 'avg', 'rms', 'crestFactor', 'skewness', 'kurtosis', 'rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'totalVariation', 'pp', 'at', 'slope', 'cross', 'when', 'crossingCount', 'integ', 'absInteg', 'timeCentroid', 'delay', 'duty', 'timeInBand', 'longestTimeInBand', 'pulseWidth', 'period', 'frequency'] as const;
+const kinds = ['min', 'max', 'avg', 'rms', 'crestFactor', 'skewness', 'kurtosis', 'rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'covariance', 'totalVariation', 'pp', 'at', 'slope', 'cross', 'when', 'crossingCount', 'integ', 'absInteg', 'timeCentroid', 'delay', 'duty', 'timeInBand', 'longestTimeInBand', 'pulseWidth', 'period', 'frequency'] as const;
 type Crossing = { signal: string; threshold: number; edge?: 'rising' | 'falling' | 'either'; occurrence?: number };
 type Measurement = {
   kind: typeof kinds[number]; signal: string; analysis: number; step?: number;
@@ -21,6 +21,7 @@ const measurementFields: Record<Measurement['kind'], { required: string[]; optio
   meanAbsoluteError: { required: ['signal', 'referenceSignal'], optional: [] },
   relativeRmsError: { required: ['signal', 'referenceSignal'], optional: [] },
   maxAbsoluteError: { required: ['signal', 'referenceSignal'], optional: [] },
+  covariance: { required: ['signal', 'referenceSignal'], optional: [] },
   totalVariation: { required: ['signal'], optional: [] }, pp: { required: ['signal'], optional: [] },
   at: { required: ['signal', 'at'], optional: [] }, slope: { required: ['signal', 'at'], optional: [] },
   cross: { required: ['signal', 'value'], optional: ['edge', 'occurrence'] },
@@ -72,7 +73,7 @@ export const measurementListSchema = {
       if: { properties: { kind: { enum: ['pulseWidth', 'period', 'frequency'] } } },
       then: { required: ['value', 'edge'], properties: { edge: { enum: ['rising', 'falling'] } }, not: { required: ['at'] } },
     }, {
-      if: { properties: { kind: { enum: ['rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError'] } } },
+      if: { properties: { kind: { enum: ['rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'covariance'] } } },
       then: { required: ['referenceSignal'], not: { anyOf: ['at', 'value', 'edge'].map(key => ({ required: [key] })) } },
       else: { not: { required: ['referenceSignal'] } },
     }, {
@@ -125,7 +126,7 @@ function valid(value: unknown): value is Measurement {
       return n === undefined || (typeof n === 'number' && Number.isFinite(n));
     })
     && Object.keys(m).every(key => ['kind', 'signal', 'analysis', 'step', 'from', 'to', 'at', 'value', 'lower', 'upper', 'edge', 'occurrence', 'trigger', 'target', 'referenceSignal'].includes(key))
-    && (['rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError'].includes(m.kind) ? typeof m.referenceSignal === 'string' && m.referenceSignal.length > 0 && m.referenceSignal.length <= 256 && m.at === undefined && m.value === undefined && m.edge === undefined : m.referenceSignal === undefined)
+    && (['rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'covariance'].includes(m.kind) ? typeof m.referenceSignal === 'string' && m.referenceSignal.length > 0 && m.referenceSignal.length <= 256 && m.at === undefined && m.value === undefined && m.edge === undefined : m.referenceSignal === undefined)
     && (m.kind !== 'delay' || (m.at === undefined && m.value === undefined && m.edge === undefined))
     && (m.kind !== 'duty' || (m.value !== undefined && m.at === undefined && m.edge === undefined))
     && (['timeInBand', 'longestTimeInBand'].includes(m.kind) ? m.lower !== undefined && m.upper !== undefined && m.lower <= m.upper && m.at === undefined && m.value === undefined && m.edge === undefined : m.lower === undefined && m.upper === undefined)
@@ -256,19 +257,21 @@ export function measureResult(result: SimulationResultV1, measurements: unknown[
       const value = target.value - trigger.value;
       return Number.isFinite(value) ? { value, unit: 's' } : error('NON_FINITE_RESULT', 'Measurement is non-finite');
     }
-    if (['integ', 'absInteg', 'timeCentroid', 'crestFactor', 'skewness', 'kurtosis', 'duty', 'timeInBand', 'longestTimeInBand', 'pulseWidth', 'period', 'frequency', 'rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'totalVariation', 'slope', 'crossingCount'].includes(m.kind) && analysis.type !== 'tran') return error('INVALID_MEASUREMENT', `${m.kind} requires a transient analysis`);
+    if (['integ', 'absInteg', 'timeCentroid', 'crestFactor', 'skewness', 'kurtosis', 'duty', 'timeInBand', 'longestTimeInBand', 'pulseWidth', 'period', 'frequency', 'rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'covariance', 'totalVariation', 'slope', 'crossingCount'].includes(m.kind) && analysis.type !== 'tran') return error('INVALID_MEASUREMENT', `${m.kind} requires a transient analysis`);
     const data = series(analysis, m.signal);
     if (!data) return error('UNKNOWN_SIGNAL', `Signal or projection ${m.signal} is unavailable`);
     let { x, y } = data;
     if (!x.length || x.length !== y.length || ![...x, ...y].every(Number.isFinite)) return error(m.kind === 'skewness' || m.kind === 'kurtosis' ? 'INVALID_MEASUREMENT' : 'NON_FINITE_RESULT', 'Signal has empty or non-finite data');
     let referenceY: number[] | undefined;
-    if (m.kind === 'rmsError' || m.kind === 'meanAbsoluteError' || m.kind === 'relativeRmsError' || m.kind === 'maxAbsoluteError') {
+    let referenceUnit: string | undefined;
+    if (m.kind === 'rmsError' || m.kind === 'meanAbsoluteError' || m.kind === 'relativeRmsError' || m.kind === 'maxAbsoluteError' || m.kind === 'covariance') {
       const reference = series(analysis, m.referenceSignal!);
       if (!reference) return error('UNKNOWN_SIGNAL', `Signal or projection ${m.referenceSignal} is unavailable`);
-      if (reference.unit !== data.unit) return error('INVALID_MEASUREMENT', 'Signals must have matching units');
+      if (m.kind !== 'covariance' && reference.unit !== data.unit) return error('INVALID_MEASUREMENT', 'Signals must have matching units');
       if (reference.y.length !== x.length || !reference.y.every(Number.isFinite)) return error('NON_FINITE_RESULT', 'Reference signal has empty, misaligned or non-finite data');
       referenceY = reference.y;
-      if (m.kind !== 'relativeRmsError') {
+      referenceUnit = reference.unit;
+      if (m.kind !== 'relativeRmsError' && m.kind !== 'covariance') {
         y = y.map((v, i) => v - reference.y[i]);
         if (!y.every(Number.isFinite)) return error('NON_FINITE_RESULT', 'Signal difference is non-finite');
       }
@@ -279,6 +282,49 @@ export function measureResult(result: SimulationResultV1, measurements: unknown[
     const lo = m.from ?? x[0];
     const hi = m.to ?? x[x.length - 1];
     if (lo < x[0] || hi > x[x.length - 1] || lo > hi || (m.at !== undefined && (m.at < lo || m.at > hi))) return error('OUT_OF_RANGE', 'Measurement lies outside the analysis window');
+    if (m.kind === 'covariance') {
+      if (hi === lo) return error('INVALID_MEASUREMENT', 'Covariance requires a nonzero window');
+      const ref = referenceY!;
+      if (!Number.isFinite(hi - lo)) return error('NON_FINITE_RESULT', 'Covariance is non-finite');
+      const unit = data.unit === referenceUnit ? `${data.unit}^2` : 'V*A';
+      const segments: [number, number, number, number, number][] = [];
+      let xOrigin: number | undefined; let yOrigin: number | undefined;
+      for (let i = 1; i < x.length; i++) {
+        const left = Math.max(lo, x[i - 1]); const right = Math.min(hi, x[i]);
+        if (right <= left) continue;
+        const a = (left - x[i - 1]) / (x[i] - x[i - 1]);
+        const b = (right - x[i - 1]) / (x[i] - x[i - 1]);
+        xOrigin ??= y[a <= 0.5 ? i - 1 : i];
+        yOrigin ??= ref[a <= 0.5 ? i - 1 : i];
+        const interpolate = (values: number[], origin: number, t: number) => (values[i - 1] - origin) * (1 - t) + (values[i] - origin) * t;
+        segments.push([(right - left) / (hi - lo), interpolate(y, xOrigin, a), interpolate(y, xOrigin, b), interpolate(ref, yOrigin, a), interpolate(ref, yOrigin, b)]);
+      }
+      const firstX = segments[0][1]; const firstY = segments[0][3];
+      for (const segment of segments) {
+        segment[1] -= firstX; segment[2] -= firstX;
+        segment[3] -= firstY; segment[4] -= firstY;
+      }
+      let sx = 0; let sy = 0;
+      for (const [, x0, x1, y0, y1] of segments) {
+        sx = Math.max(sx, Math.abs(x0), Math.abs(x1));
+        sy = Math.max(sy, Math.abs(y0), Math.abs(y1));
+      }
+      if (!Number.isFinite(sx) || !Number.isFinite(sy)) return error('NON_FINITE_RESULT', 'Covariance is non-finite');
+      if (sx === 0 || sy === 0) return { value: 0, unit };
+      let meanX = 0; let meanY = 0;
+      for (const [weight, x0, x1, y0, y1] of segments) {
+        meanX += weight * (x0 / sx + x1 / sx) / 2;
+        meanY += weight * (y0 / sy + y1 / sy) / 2;
+      }
+      let covariance = 0;
+      for (const [weight, rawX0, rawX1, rawY0, rawY1] of segments) {
+        const x0 = rawX0 / sx; const x1 = rawX1 / sx;
+        const y0 = rawY0 / sy; const y1 = rawY1 / sy;
+        covariance += weight * (((x0 + x1) / 2 - meanX) * ((y0 + y1) / 2 - meanY) + (x1 - x0) * (y1 - y0) / 12);
+      }
+      const value = (covariance * sx) * sy;
+      return Number.isFinite(value) ? { value: value === 0 ? 0 : value, unit } : error('NON_FINITE_RESULT', 'Covariance is non-finite');
+    }
     if (m.kind === 'slope') {
       if (x.length < 2) return error('INVALID_MEASUREMENT', 'Slope requires at least two samples');
       let left = 0; let right = x.length - 1;
