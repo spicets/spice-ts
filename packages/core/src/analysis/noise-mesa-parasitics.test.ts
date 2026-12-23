@@ -12,7 +12,7 @@ const refs = [
 function deck(load: number, temp: number, noisy: number, analysis: string) {
   return `MESA noise self authored
 VD supply 0 1
-RL supply out ${load} NOISY=${noisy}
+RL supply out ${load}${noisy ? '' : ' NOISY=0'}
 VG g 0 DC -0.5 AC 1
 Z1 out g 0 mod L=1u W=20u
 .model mod nmf level=2 rd=20 rs=15 rg=10
@@ -22,6 +22,20 @@ Z1 out g 0 mod L=1u W=20u
 ${analysis}
 .end`;
 }
+
+it('retains noise for a user resistor with a synthetic-looking name', async () => {
+  const normal = deck(1000, 27, 1, '.noise v(out) VG dec 1 1k 100k');
+  const renamed = normal.replace('RL supply out', 'RZ1.RD supply out');
+  const expected = (await simulate(normal)).noise!;
+  const actual = (await simulate(renamed)).noise!;
+  expect(actual.outputNoiseDensity).toEqual(expected.outputNoiseDensity);
+  expect(actual.outputNoiseDensity[0]).toBeGreaterThan(0);
+});
+
+it.each([3, 4, 5])('rejects NMF level %i noise', async level => {
+  await expect(simulate(deck(1000, 27, 1, '.noise v(out) VG dec 1 1k 100k')
+    .replace('nmf level=2', `nmf level=${level}`))).rejects.toThrow();
+});
 
 for (const ref of refs) {
   it(`baseline OP and AC ${ref.load} ${ref.temp}`, async () => {
