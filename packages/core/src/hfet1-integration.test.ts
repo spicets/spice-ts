@@ -83,7 +83,8 @@ describe('NHFET level-5 bounded analysis contract', () => {
 
     await expect(simulate(netlist)).rejects.toMatchObject({
       name: 'InvalidCircuitError',
-      message: ".noise does not support HFET noise for 'x1.z1'",
+      code: 'INVALID_CIRCUIT',
+      message: ".noise only supports NMF level 1 for 'x1.z1'",
     });
   });
 
