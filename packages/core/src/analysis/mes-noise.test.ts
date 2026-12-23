@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { simulate } from '../simulate.js';
+import { Circuit } from '../circuit.js';
 
 // Self-authored MIT deck, ngspice-47: noise v(out) Vgate dec 1 100 10k.
 // Pre-edit output density gate: 1% relative plus 1e-18 V/sqrt(Hz).
@@ -43,6 +44,20 @@ it('matches the load resistor alone with the channel in cutoff', async () => {
   for (const actual of noise.outputNoiseDensity) {
     expect(Math.abs(actual - 4.071371525415958e-9)).toBeLessThan(4.071371525415958e-11 + 1e-18);
   }
+});
+
+it('accepts a programmatic NMF level rounded to MES for noise', () => {
+  const circuit = new Circuit();
+  circuit.addVoltageSource('VDD', 'vdd', '0', { type: 'dc', value: 5 });
+  circuit.addVoltageSource('Vgate', 'gate', '0', { type: 'dc', value: -1 });
+  circuit.addResistor('Rload', 'vdd', 'out', 1000);
+  circuit.addModel({ name: 'MOD', type: 'NMF', params: { LEVEL: 1.2 } });
+  circuit.addZDevice('Z1', 'out', 'gate', '0', 'MOD');
+  circuit.addAnalysis('noise', {
+    outputNode: 'out', inputSource: 'Vgate', variation: 'dec',
+    points: 1, startFreq: 100, stopFreq: 10000,
+  });
+  expect(() => circuit.compile()).not.toThrow();
 });
 
 it.each(['NMF (LEVEL=2)', 'NHFET (LEVEL=1)'])('rejects unsupported Z-card noise model %s', async model => {
