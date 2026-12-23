@@ -60,7 +60,7 @@ it('accepts a programmatic NMF level rounded to MES for noise', () => {
   expect(() => circuit.compile()).not.toThrow();
 });
 
-it.each(['NMF (LEVEL=2)', 'NHFET (LEVEL=1)'])('rejects unsupported Z-card noise model %s', async model => {
+it.each(['NMF (LEVEL=3)', 'NHFET (LEVEL=1)'])('rejects unsupported Z-card noise model %s', async model => {
   await expect(simulate(`
     VDD vdd 0 DC 5
     Vgate gate 0 DC -1 AC 1

@@ -2313,14 +2313,15 @@ export class Circuit {
         return (model?.type === 'NHFET'
           && resolveZModel(model, this._temperature, this._nominalTemperature).kind !== 'hfet')
           || (model?.type === 'NMF'
-          && resolveZModel(model, this._temperature, this._nominalTemperature).kind !== 'mes');
+          && resolveZModel(model, this._temperature, this._nominalTemperature).kind !== 'mes'
+          && Math.floor((model.params.LEVEL ?? 1) + 0.5) !== 2);
       });
       if (unsupportedNoise) {
         const model = this._models.get(unsupportedNoise.modelName!);
         const prefix = model?.type === 'NMF'
           ? 'NMF MESFET supports only .op, .dc, .tran and .ac for unsupported variants; '
           : '';
-        throw new InvalidCircuitError(`${prefix}.noise only supports NMF level 1 for '${unsupportedNoise.name}'`);
+        throw new InvalidCircuitError(`${prefix}.noise supports NMF levels 1 and 2 only for '${unsupportedNoise.name}'`);
       }
     }
     if (hasNMF) {
@@ -3559,8 +3560,9 @@ export class Circuit {
           this._temperature,
           desc.zSource,
         );
+        // ngspice HFETA and MESA have no DEVnoise callback, including their internal resistances.
         for (const resistor of expansion.resistors) {
-          result.push({ type: 'R', ...resistor, ...(resolved.kind === 'hfet' ? { params: { NOISY: 0 } } : {}) });
+          result.push({ type: 'R', ...resistor, ...(resolved.kind === 'hfet' || resolved.kind === 'mesa' ? { params: { NOISY: 0 } } : {}) });
         }
         result.push({ ...desc, nodes: expansion.nodes });
         continue;
