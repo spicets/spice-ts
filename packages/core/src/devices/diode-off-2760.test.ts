@@ -114,12 +114,26 @@ describe('diode OFF initialization (#2760)', () => {
     });
   });
 
-  it('round-trips an OFF diode using the default model', () => {
+  it('round-trips an OFF diode using the default model', async () => {
     const circuit = new Circuit();
     circuit.addDiode('D1', 'a', '0', undefined, { OFF: 1 });
+    circuit.addVoltageSource('V1', 'a', '0', 0.6);
+    circuit.addAnalysis('op');
     const reparsed = parse(circuit.toNetlist());
     expect(() => reparsed.compile()).not.toThrow();
     expect(reparsed.toNetlist()).toMatch(/\bOFF\b/);
+    expect((await simulate(reparsed)).dc!.current('V1')).toBe((await simulate(circuit)).dc!.current('V1'));
+  });
+
+  it('avoids collisions with a user-defined default diode model name', () => {
+    const circuit = new Circuit();
+    circuit.addModel({ name: 'SPICETS_DEFAULT_DIODE', type: 'D', params: { IS: 1e-10 } });
+    circuit.addDiode('D1', 'a', '0', undefined, { OFF: 1 });
+    circuit.addDiode('D2', 'b', '0', 'SPICETS_DEFAULT_DIODE');
+    const serialized = circuit.toNetlist();
+    expect(serialized).toMatch(/D1 a 0 spicets_default_diode_ OFF/);
+    expect(() => parse(serialized).compile()).not.toThrow();
+    expect(parse(serialized).toNetlist()).toBe(serialized);
   });
 
   it('reports malformed OFF in subcircuits with original line context', () => {
@@ -153,8 +167,16 @@ describe('diode OFF initialization (#2760)', () => {
       return { b: Array.from(a.b), g: a.G.toDense() };
     };
     const zero = stamp('floating', 0);
-    expect(stamp('junction', 0.3)).toEqual(zero);
-    expect(stamp('fixed', 0.3)).toEqual(zero);
+    const expectedG = 1e-14 / ((1.38064852e-23 / 1.6021766208e-19) * (27 + 273.15));
+    for (const phase of ['junction', 'fixed'] as const) {
+      const initialized = stamp(phase, 0.3);
+      expect(initialized).toEqual(zero);
+      expect(initialized.b.every(value => value === 0)).toBe(true);
+      expect(initialized.g[diode.nodes[0]][diode.nodes[0]]).toBeCloseTo(expectedG, 20);
+      expect(initialized.g[diode.nodes[0]][diode.nodes[2]]).toBe(0);
+      expect(initialized.g[diode.nodes[2]][diode.nodes[0]]).toBe(0);
+      expect(initialized.g[diode.nodes[2]][diode.nodes[2]]).toBeCloseTo(1 / 100, 15);
+    }
     expect(stamp('floating', 0.3)).not.toEqual(zero);
   });
 
