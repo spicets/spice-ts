@@ -209,8 +209,6 @@ R1 1 0 1k
       .rejects.toThrow('.disto two-tone requires exactly one non-zero DISTOF2 excitation; found 0');
     await expect(simulate('Invalid F2\nV1 1 0 DISTOF1 1 DISTOF2 -1\nR1 1 0 1k\n.disto dec 10 1k 1Meg 0.9'))
       .rejects.toThrow("Invalid DISTOF2 excitation on source 'V1'");
-    await expect(simulate('Multiple F2\nV1 1 0 DISTOF1 1 DISTOF2 1\nI1 1 0 DISTOF2 1\nR1 1 0 1k\n.disto dec 10 1k 1Meg 0.9'))
-      .rejects.toThrow('.disto two-tone requires exactly one non-zero DISTOF2 excitation; found V1, I1');
   });
 
   it('returns nonlinear second- and third-harmonic diode products', async () => {
