@@ -1,5 +1,6 @@
 import type { CompiledCircuit } from '../circuit.js';
 import { Capacitor } from '../devices/capacitor.js';
+import { CCCS } from '../devices/cccs.js';
 import { CurrentSource } from '../devices/current-source.js';
 import { Diode, type DiodeDistortionCoefficients } from '../devices/diode.js';
 import { Inductor } from '../devices/inductor.js';
@@ -17,7 +18,7 @@ import {
   createLinearizedFrequencySystem, type ComplexACRHS,
 } from './ac.js';
 
-type SupportedDevice = Resistor | Capacitor | Inductor | VoltageSource | CurrentSource | Diode | VCCS;
+type SupportedDevice = Resistor | Capacitor | Inductor | VoltageSource | CurrentSource | Diode | VCCS | CCCS;
 type IndependentSource = VoltageSource | CurrentSource;
 
 interface ComplexValue {
@@ -91,6 +92,7 @@ function assertSupportedDevices(compiled: CompiledCircuit): asserts compiled is 
       || device instanceof VoltageSource
       || device instanceof CurrentSource
       || device instanceof VCCS
+      || device instanceof CCCS
     ) continue;
     throw new InvalidCircuitError(
       `.disto supports only independent sources, ideal R, L, C devices, and bounded diodes; found ${device.name} (${device.constructor.name})`,
