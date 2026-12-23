@@ -453,6 +453,7 @@ class ControlInterpreter {
         return;
       case 'compose': return this.compose(rest, line);
       case 'strcmp': return this.strcmp(rest, line);
+      case 'strslice': return this.strslice(rest, line);
       case 'meas': return this.meas(rest, line);
       case 'linearize': return this.linearize(rest, line);
       case 'cutout': return this.cutout(rest);
@@ -981,6 +982,22 @@ class ControlInterpreter {
     if (words.length !== 3) throw new ControlScriptError('strcmp needs a variable and two strings', line.lineNumber, line.text);
     const [name, left, right] = words;
     this.variables.set(name.toLowerCase(), String(left < right ? -1 : left > right ? 1 : 0));
+  }
+
+  private strslice(rest: string, line: ControlSourceLine): void {
+    const words = splitWords(rest).map(unquote);
+    if (words.length !== 4 || !words[0]) throw new ControlScriptError('strslice needs a variable, string, offset and length', line.lineNumber, line.text);
+    const [name, text, rawOffset, rawLength] = words;
+    // ngspice uses byte offsets. Restrict to ASCII rather than slicing UTF-16 code units.
+    if (!/^[\x00-\x7f]*$/.test(text)) throw new ControlScriptError('strslice supports ASCII strings only', line.lineNumber, line.text);
+    const integers = [rawOffset, rawLength];
+    if (integers.some(value => !/^[+-]?\d+$/.test(value) || Number(value) < -2147483648 || Number(value) > 2147483647)) {
+      throw new ControlScriptError('strslice offset and length must be signed 32-bit integers', line.lineNumber, line.text);
+    }
+    const offset = Number(rawOffset) < 0 ? text.length + Number(rawOffset) : Number(rawOffset);
+    const length = Number(rawLength);
+    const value = offset < 0 || offset >= text.length || length <= 0 ? '' : text.slice(offset, offset + length);
+    this.variables.set(name.toLowerCase(), value);
   }
 
   /**
