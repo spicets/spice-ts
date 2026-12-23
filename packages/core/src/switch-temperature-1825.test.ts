@@ -53,10 +53,26 @@ describe('temperature-independent SW/CSW (#1825)', () => {
   }
 });
 
+describe('temperature-independent MES (#2985)', () => {
+  it.each(['.temp 50', '.options TEMP=50'])('accepts %s without changing MES results', async temperature => {
+    const netlist = (card: string): string => `MES temperature
+Vd d 0 1
+Vg g 0 1
+Z1 d g 0 m
+.model m NMF LEVEL=1
+${card}
+.op
+.end
+`;
+    const nominal = await simulate(netlist('.temp 27'));
+    const actual = await simulate(netlist(temperature));
+    expect(actual.dc).toStrictEqual(nominal.dc);
+  });
+});
+
 describe('unsupported temperature laws remain rejected (#1825)', () => {
   const devices = [
     ['self-heating VDMOS', 'M1 d g 0 tj tc m thermal', 'VDMOS RTHJC=1 RTHCA=2', 'M1'],
-    ['MES', 'Z1 d g 0 m', 'NMF LEVEL=1', 'Z1'],
   ] as const;
 
   for (const [family, instance, model, deviceName] of devices) {
