@@ -106,13 +106,13 @@ function assertExcitations(compiled: CompiledCircuit, analysis: DistortionAnalys
     device instanceof VoltageSource || device instanceof CurrentSource);
   const activeF1 = sources.filter(source => source.waveform.distortionF1?.magnitude !== undefined
     && source.waveform.distortionF1.magnitude !== 0);
-  if (activeF1.length !== 1) {
+  if (activeF1.length === 0 || (analysis.f2OverF1 !== undefined && activeF1.length !== 1)) {
     const found = activeF1.length === 0 ? '0' : activeF1.map(source => source.name).join(', ');
     throw new InvalidCircuitError(
       `.disto requires exactly one non-zero DISTOF1 excitation; found ${found}`,
     );
   }
-  assertValidExcitation(activeF1[0], 'DISTOF1');
+  for (const source of activeF1) assertValidExcitation(source, 'DISTOF1');
 
   const activeF2 = sources.filter(source => source.waveform.distortionF2?.magnitude !== undefined
     && source.waveform.distortionF2.magnitude !== 0);
