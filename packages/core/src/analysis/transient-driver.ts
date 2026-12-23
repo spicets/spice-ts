@@ -18,6 +18,7 @@ import {
 } from '../convergence-telemetry.js';
 import type { ProtocolExecutionGuard } from '../protocol/execution-guard.js';
 import { Inductor } from '../devices/inductor.js';
+import { MutualInductor } from '../devices/mutual-inductor.js';
 import { VoltageSource } from '../devices/voltage-source.js';
 import { CurrentSource } from '../devices/current-source.js';
 import { MOS2 } from '../devices/mos2.js';
@@ -223,6 +224,7 @@ export async function createTransientSim(
 }
 
 interface InternalTransientConfig {
+  savedInductorFlux?: readonly string[];
   solverFactory?: () => SparseSolver;
   /** Internal history/companion experiment; not a public MAXORD option. */
   experimentalGearOrder?: 3;
@@ -247,6 +249,7 @@ interface InternalTransientConfig {
 }
 
 class TransientSimImpl implements TransientSim {
+  private readonly inductorFlux = new Map<Inductor, number>();
   private assembler: MNAAssembler;
   private options: ResolvedOptions;
   private config: InternalTransientConfig;
@@ -336,6 +339,15 @@ class TransientSimImpl implements TransientSim {
 
   constructor(compiled: CompiledCircuit, options: ResolvedOptions, config: InternalTransientConfig) {
     this.compiled = compiled;
+    if (config.savedInductorFlux?.length) {
+      const coupled = new Set(compiled.devices.flatMap(device => device instanceof MutualInductor ? [device.indA, device.indB] : []));
+      const names = new Set(config.savedInductorFlux.map(name => name.toLowerCase()));
+      for (const device of compiled.devices) {
+        if (device instanceof Inductor && !coupled.has(device) && names.has(device.name.toLowerCase())) {
+          this.inductorFlux.set(device, 0);
+        }
+      }
+    }
     this.options = options;
     this.config = config;
     // ngspice-47 dctran.c:822-831 only trials order 1 -> 2 even for MAXORD > 3.
@@ -894,6 +906,9 @@ class TransientSimImpl implements TransientSim {
    * so the first step integrates at order 1 without it.
    */
   private acceptInitialPoint(): void {
+    // IND_FLUX's observable state starts at zero even when DC current is nonzero.
+    // This is distinct from the L*I history used for truncation and integration.
+    for (const device of this.inductorFlux.keys()) this.inductorFlux.set(device, 0);
     if (this.events && this.config.useInitialConditions) {
       // ngspice-47 dctran.c:223-234 still calls EVTop with MODEUIC.
       // evtop.c:104-157 alternates event initialization and analog loads;
@@ -978,6 +993,16 @@ class TransientSimImpl implements TransientSim {
       ctx.initialUIC = undefined;
     }
     this.reactiveTruncation.accept(this.assembler.solution, integration);
+    if (integration) {
+      // Only a committed integration updates the observable, never a Newton trial.
+      for (const device of this.inductorFlux.keys()) {
+        this.inductorFlux.set(device, device.inductance * this.assembler.solution[this.compiled.nodeCount + device.branchIndex]);
+      }
+    }
+  }
+
+  acceptedInductorFlux(): ReadonlyMap<Inductor, number> {
+    return this.inductorFlux;
   }
 
   /**
@@ -1144,10 +1169,12 @@ export function createDriverFromCompiled(
     onReject?: (rejection: TransientRejection) => void;
     /** Experimental BDF3 companion/history hook; adaptive order raising is not implemented. */
     experimentalGearOrder?: 3;
+    savedInductorFlux?: readonly string[];
   },
 ): TransientSim & {
   currentSolution(): Float64Array;
   advanceSolution(): Float64Array;
+  acceptedInductorFlux(): ReadonlyMap<Inductor, number>;
 } {
   const impl = new TransientSimImpl(compiled, options, {
     solverFactory: config.solverFactory,
@@ -1161,6 +1188,7 @@ export function createDriverFromCompiled(
     guard: config.guard,
     onReject: config.onReject,
     experimentalGearOrder: config.experimentalGearOrder,
+    savedInductorFlux: config.savedInductorFlux,
   });
   return impl;
 }

@@ -452,6 +452,7 @@ class ControlInterpreter {
         }
         return;
       case 'compose': return this.compose(rest, line);
+      case 'cross': return this.cross(rest, line);
       case 'strcmp': return this.strcmp(rest, line);
       case 'strslice': return this.strslice(rest, line);
       case 'meas': return this.meas(rest, line);
@@ -874,6 +875,48 @@ class ControlInterpreter {
       this.plots.splice(this.plots.indexOf(plot), 1);
     }
     if (!this.plots.includes(this.current)) this.current = this.plots.at(-1)!;
+  }
+
+  private cross(rest: string, line: ControlSourceLine): void {
+    const [target, indexWord, ...words] = splitWords(rest);
+    if (!target || !indexWord) {
+      this.warnings.push('cross: too few args.');
+      return;
+    }
+    const index = parseControlNumber(indexWord);
+    if (index === undefined || !Number.isSafeInteger(index)) {
+      this.warnings.push(`Error: bad index value ${indexWord}`);
+      return;
+    }
+    if (index < 0) {
+      this.warnings.push(`Error: badstrchr ${index}`);
+      return;
+    }
+    const inputs: ControlVector[] = [];
+    let expressions: string[] = [];
+    if (words.length) {
+      try { expressions = splitVectorExpressions(words.join(' ')); }
+      catch (error) { this.warnings.push(this.wrap(error, line).message); }
+    }
+    if (expressions.some(expression => /^(?:[^.\s]+\.)?all$/i.test(expression))) {
+      throw new UnsupportedControlCommandError('cross', 'all-vector expansion is not supported', line.lineNumber, line.text);
+    }
+    for (const word of expressions) {
+      try {
+        inputs.push(this.evaluate(word, line));
+      } catch (error) {
+        if (!(error instanceof ControlScriptError)) throw error;
+        this.warnings.push(error.message);
+        inputs.length = 0;
+        break;
+      }
+    }
+    if (inputs.some(vector => vector.im)) {
+      throw new UnsupportedControlCommandError('cross', 'complex vectors are not supported', line.lineNumber, line.text);
+    }
+    const result = realVector(target, inputs.map(vector => vector.re[index] ?? 0));
+    if (inputs[0]?.type) result.type = inputs[0].type;
+    this.current.vectors.set(target.toLowerCase(), result);
   }
 
   private compose(rest: string, line: ControlSourceLine): void {
