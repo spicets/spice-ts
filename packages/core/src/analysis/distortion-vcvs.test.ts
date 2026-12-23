@@ -4,8 +4,8 @@ import { simulate } from '../simulate.js';
 // Self-authored MIT deck. ngspice-47, https://ngspice.sourceforge.io/,
 // ngspice -b <deck>. Control commands: set numdgt=16; op; print v(ctrl)
 // v(ref) v(out) i(e1); ac dec 1 100 10k; print frequency and those four
-// vectors; run; setplot disto1; print frequency and the four vectors;
-// setplot disto2; print frequency and the four vectors; quit.
+// vectors; run; setplot disto2; print frequency and the four vectors (HD2);
+// setplot disto3; print frequency and the four vectors (HD3); quit.
 const deck = (gain: number) => `Self-authored MIT VCVS diode distortion
 V1 in 0 DC 0.6 AC 0.01 DISTOF1 0.01
 D1 in ctrl DM
@@ -399,19 +399,26 @@ describe('linear VCVS diode distortion', () => {
       errors.push(error / magnitude);
     }
     actualOp.forEach((value, i) => compare(value, 0, [op[i], 0]));
+    expect(result.ac!.frequencies).toHaveLength(3);
+    result.ac!.frequencies.forEach((frequency, i) => {
+      expect(frequency).toBeCloseTo([100, 1000, 10000][i], 7);
+    });
     expect(result.distortion!.frequencies).toEqual([100, 1000, 10000]);
     for (let signal = 0; signal < 4; signal++) {
       const name = ['ctrl', 'ref', 'out', 'E1'][signal];
       const ac = signal === 3 ? result.ac!.current(name) : result.ac!.voltage(name);
+      expect(ac).toHaveLength(3);
       ac.forEach((value, i) => compare(value.magnitude * Math.cos(value.phase * Math.PI / 180),
         value.magnitude * Math.sin(value.phase * Math.PI / 180), vectors[signal][i]));
       for (const product of [2, 3] as const) {
         const values = signal === 3 ? result.distortion!.current(name, product)
           : result.distortion!.voltage(name, product);
+        expect(values).toHaveLength(3);
         values.forEach((value, i) => compare(value.real, value.imaginary,
           vectors[(product - 1) * 4 + signal][i]));
       }
     }
+    expect(errors).toHaveLength(40);
     console.log(`gain=${gain} comparisons=${errors.length} max-relative=${Math.max(...errors)} rms-relative=${Math.sqrt(errors.reduce((sum, e) => sum + e * e, 0) / errors.length)} losses=0`);
   });
 
