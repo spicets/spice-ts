@@ -23,6 +23,7 @@ import { NJF_LEVEL1_PARAMETERS, type JFETParams } from '../devices/jfet.js';
 import { VoltageSource } from '../devices/voltage-source.js';
 import { CurrentSource } from '../devices/current-source.js';
 import { Resistor } from '../devices/resistor.js';
+import { BJT } from '../devices/bjt.js';
 import { operatingPointReport } from '../op-report.js';
 import {
   ConvergenceError,
@@ -41,7 +42,7 @@ import { VOLTAGE_SOURCE_MULTIPLIER_ERROR } from '../parser/waveform-parser.js';
 import type { ACResult, DCSweepResult, DCResult, SimulationResult, StepResult, TransientResult } from '../results.js';
 import { simulate } from '../simulate.js';
 import type {
-  AnalysisCommand, AnalysisDirective, SimulationOptions, SourceWaveform, StepAnalysis, TransferFunctionAnalysis,
+  AnalysisCommand, AnalysisDirective, DistortionAnalysis, SimulationOptions, SourceWaveform, StepAnalysis, TransferFunctionAnalysis,
 } from '../types.js';
 import { DEFAULT_OPTIONS } from '../types.js';
 import {
@@ -216,6 +217,10 @@ export async function simulateProtocolV1(
   guard.maximum('maxAnalyses', analyses.length, 'validation');
   preflight ??= circuit.compile(guard);
 
+  if (analyses.some(analysis => analysis.type === 'disto') && (preflight.steps.length > 0 || preflight.devices.some(device => device instanceof BJT) || (request.input.format === 'spice-ts' && request.input.document.sourceSweep))) {
+    throw new UnsupportedProtocolAnalysisError('disto');
+  }
+
   validateNativeTfOutputs(request, preflight);
   validateNativeFourier(request, preflight);
   validateNativeMeasurements(request);
@@ -342,12 +347,16 @@ function selectOutputVectors(result: AnalysisResultV1, selection: OutputSelectio
   const pick = <T>(record: Record<string, T>, names: Set<string>): Record<string, T> =>
     Object.fromEntries(Object.entries(record).filter(([name]) => names.has(name)));
   if (result.type === 'tf' || result.type === 'noise') return result;
+  if (result.type === 'disto') {
+    const filter = (harmonic: typeof result.harmonics.second) => ({ voltagesV: pick(harmonic.voltagesV, selection.nodes), currentsA: pick(harmonic.currentsA, selection.branches) });
+    return { ...result, harmonics: { second: filter(result.harmonics.second), third: filter(result.harmonics.third) } };
+  }
   if (result.type === 'ac') return { ...result, voltagePhasors: pick(result.voltagePhasors, selection.nodes), currentPhasors: pick(result.currentPhasors, selection.branches) };
   if (result.type === 'op') return { ...result, voltagesV: pick(result.voltagesV, selection.nodes), currentsA: pick(result.currentsA, selection.branches) };
   return { ...result, voltagesV: pick(result.voltagesV, selection.nodes), currentsA: pick(result.currentsA, selection.branches) };
 }
 
-type ProtocolCoreAnalysis = AnalysisCommand | TransferFunctionAnalysis;
+type ProtocolCoreAnalysis = AnalysisCommand | TransferFunctionAnalysis | DistortionAnalysis;
 
 function protocolAnalysis(analysis: AnalysisDirective): ProtocolCoreAnalysis {
   switch (analysis.type) {
@@ -357,9 +366,11 @@ function protocolAnalysis(analysis: AnalysisDirective): ProtocolCoreAnalysis {
     case 'ac':
     case 'tf':
       return analysis;
+    case 'disto':
+      if (analysis.f2OverF1 !== undefined) throw new UnsupportedProtocolAnalysisError('disto');
+      return analysis;
     case 'noise':
     case 'sp':
-    case 'disto':
     case 'sens':
       throw new UnsupportedProtocolAnalysisError(analysis.type);
   }
@@ -629,6 +640,7 @@ function resultPointCount(analyses: readonly AnalysisResultV1[]): number {
       case 'tran': return total + analysis.timeS.length;
       case 'ac': return total + analysis.frequencyHz.length;
       case 'noise': return total + analysis.frequencyHz.length;
+      case 'disto': return total + analysis.frequencyHz.length;
     }
   }, 0);
 }
@@ -1535,6 +1547,14 @@ function serializeOne(
     case 'dc': return serializeDc(required(result.dcSweep, 'DC-sweep result'), analysis, analysisIndex, nodeNames, branchNames, circuit, step);
     case 'tran': return serializeTransient(required(result.transient, 'transient result'), analysisIndex, nodeNames, branchNames, step);
     case 'ac': return serializeAc(required(result.ac, 'AC result'), analysisIndex, nodeNames, branchNames, step);
+    case 'disto': {
+      const distortion = required('distortion' in result ? result.distortion : undefined, 'distortion result');
+      const harmonic = (order: 2 | 3) => ({
+        voltagesV: sortedRecord([...distortion.voltageNames(order)], name => distortion.voltage(name, order)),
+        currentsA: sortedRecord([...distortion.currentNames(order)], name => distortion.current(name, order)),
+      });
+      return { type: 'disto', analysisIndex, frequencyHz: [...distortion.frequencies], harmonics: { second: harmonic(2), third: harmonic(3) } };
+    }
     case 'tf': {
       const tf = required(result.transferFunction, 'transfer-function result');
       return withStep({ type: 'tf', analysisIndex, transferFunction: tf.transfer, inputResistanceOhm: tf.inputResistance, outputResistanceOhm: tf.outputResistance }, step);
