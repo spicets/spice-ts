@@ -384,7 +384,7 @@ export interface SensitivityEntry {
     | 'resistance' | 'acResistance' | 'capacitance' | 'inductance' | 'dc' | 'acMagnitude' | 'gain'
     | 'multiplier' | 'scale'
     | 'bjt:is' | 'bjt:bf' | 'bjt:nf' | 'bjt:vaf' | 'bjt:br' | 'bjt:nr'
-    | 'diode:is' | 'diode:n' | 'jfet:vto' | 'jfet:beta';
+    | 'diode:is' | 'diode:n' | 'jfet:vto' | 'jfet:beta' | 'mes:vto' | 'mes:beta';
   dc?: number;
   ac?: ComplexSensitivityValue[];
 }
