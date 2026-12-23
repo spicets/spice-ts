@@ -66,6 +66,10 @@ echo empty $&keep`));
     await expect(simulate(withCommands('cross result 0 a i b'))).rejects.toThrow(/cross.*complex/i);
   });
 
+  it.each(['op1.all', 'OP1.ALL', 'const.all'])('rejects qualified all expansion %s', async expression => {
+    await expect(simulate(withCommands(`cross result 0 ${expression}`))).rejects.toThrow(/cross.*all/i);
+  });
+
   it('does not silently treat the native all-vector expansion as a missing vector', async () => {
     await expect(simulate(withCommands('cross result 0 all'))).rejects.toThrow(/cross.*all/i);
   });
