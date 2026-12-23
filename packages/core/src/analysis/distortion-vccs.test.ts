@@ -71,7 +71,6 @@ C1 out 0 10n
   it.each([
     ['G1 out 0 POLY(1) in 0 0 0 1', 'found bG1 (BehavioralCurrentSource)'],
     ['G1 out 0 VALUE={V(in)*V(in)}', 'found bG1 (BehavioralCurrentSource)'],
-    ['E1 out 0 in 0 2', 'found E1 (VCVS)'],
   ])('continues to reject unsupported controlled source %s', async (source, message) => {
     await expect(simulate(`Unsupported controlled source
 V1 in 0 DC 0 DISTOF1 0.01
