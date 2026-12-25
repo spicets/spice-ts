@@ -518,15 +518,14 @@ async function simulateControlScript(
     compiled = { ...compiled, analyses: [...analyses], poleZeroAnalyses: [...poleZero] };
     validateCircuit(compiled, warnings);
     const resolved = withNetlistOptions(compiled.simulationOptions, options);
-    const diodeConductances = new Map<string, number>();
+    const diodeConductances = new Map<string, number | undefined>();
     // Cleared first: a failed analysis leaves no state to read out.
     operatingState = undefined;
     const result = solveCompiledAnalyses(circuit, compiled, resolved, warnings, convergence, guard, measures, measureValues, false, solvers, saves,
       (solution, gmin) => {
         for (const device of compiled.devices) {
           if (!(device instanceof Diode)) continue;
-          const value = device.outputConductance(solution, gmin);
-          if (value !== undefined) diodeConductances.set(device.name.toLowerCase(), value);
+          diodeConductances.set(device.name.toLowerCase(), device.outputConductance(solution, gmin));
         }
       });
     operatingState = analyses.length === 1 && poleZero.length === 0

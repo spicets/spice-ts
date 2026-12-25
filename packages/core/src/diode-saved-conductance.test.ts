@@ -86,9 +86,7 @@ describe('saved diode junction conductance', () => {
   it('does not read restored conductance when the final temperature point is unsupported', async () => {
     const input = deck('pj={temper-27}', '', `.control\ndc temp 27 50 23\nlet z = @d1[gd]\necho gd $&z\n.endc`)
       .replace('V1 in 0 0', 'V1 in 0 0.1').replace('.save @d1[gd]', '');
-    const result = await simulate(input);
-    expect(result.control!.output.join('\n')).not.toContain('1.94661e-11');
-    expect(result.warnings?.map(warning => warning.message).join('\n')).toContain('no such vector');
+    await expect(simulate(input)).rejects.toThrow("device or model parameter '@d1[gd]' is not available");
   });
 
   it('reads the final temperature sweep point without an explicit save', async () => {

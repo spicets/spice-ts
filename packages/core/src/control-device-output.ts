@@ -58,14 +58,14 @@ export interface ControlOperatingState {
   readonly nodeCount: number;
   readonly deviceGmin?: number;
   readonly jfetDc?: boolean;
-  readonly diodeConductances?: ReadonlyMap<string, number>;
+  readonly diodeConductances?: ReadonlyMap<string, number | undefined>;
   readonly inductorFlux?: ReadonlyMap<Inductor, number>;
 }
 
 /** The operating state left by one analysis, or undefined when it leaves none spice-ts can read. */
 export function controlOperatingState(
   compiled: CompiledCircuit, directive: AnalysisDirective | { type: 'pz' }, result: SimulationResult,
-  deviceGmin: number, diodeConductances?: ReadonlyMap<string, number>,
+  deviceGmin: number, diodeConductances?: ReadonlyMap<string, number | undefined>,
 ): ControlOperatingState | undefined {
   const { nodeNames, branchNames, nodeCount } = compiled;
   const solution = new Float64Array(nodeCount + branchNames.length);
@@ -139,7 +139,9 @@ export function deviceOutputVector(
   }
   if (device instanceof Diode && key === 'cd') return [device.outputCapacitance(solution, state.deviceGmin)];
   if (state.jfetDc && device instanceof Diode && key === 'gd') {
-    const conductance = state.diodeConductances?.get(device.name.toLowerCase()) ?? device.outputConductance(solution, state.deviceGmin);
+    const name = device.name.toLowerCase();
+    const conductance = state.diodeConductances?.has(name)
+      ? state.diodeConductances.get(name) : device.outputConductance(solution, state.deviceGmin);
     return conductance === undefined ? undefined : [conductance];
   }
   if (state.jfetDc && device instanceof JFET && (key === 'id' || key === 'ig' || key === 'is')) {
