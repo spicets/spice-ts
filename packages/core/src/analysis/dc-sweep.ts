@@ -36,6 +36,7 @@ export function solveDCSweep(
   convergence: ConvergenceTelemetry = createConvergenceTelemetry(),
   guard?: ProtocolExecutionGuard,
   savedDeviceVectors: readonly string[] = [],
+  onFinalPoint?: (solution: Float64Array) => void,
 ): DCSweepResult {
   const { devices, nodeCount, branchCount, nodeNames, branchNames } = compiled;
 
@@ -116,6 +117,8 @@ export function solveDCSweep(
           if (!deviceVectors.has(name)) deviceVectors.set(name, new Float64Array(numPoints));
           deviceVectors.get(name)![i] = values[0];
         }
+
+        if (i === numPoints - 1) onFinalPoint?.(assembler.solution);
 
         // Record solution
         for (let n = 0; n < nodeNames.length; n++) {

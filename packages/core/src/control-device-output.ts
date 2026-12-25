@@ -58,12 +58,14 @@ export interface ControlOperatingState {
   readonly nodeCount: number;
   readonly deviceGmin?: number;
   readonly jfetDc?: boolean;
+  readonly diodeConductances?: ReadonlyMap<string, number | undefined>;
   readonly inductorFlux?: ReadonlyMap<Inductor, number>;
 }
 
 /** The operating state left by one analysis, or undefined when it leaves none spice-ts can read. */
 export function controlOperatingState(
   compiled: CompiledCircuit, directive: AnalysisDirective | { type: 'pz' }, result: SimulationResult,
+  deviceGmin: number, diodeConductances?: ReadonlyMap<string, number | undefined>,
 ): ControlOperatingState | undefined {
   const { nodeNames, branchNames, nodeCount } = compiled;
   const solution = new Float64Array(nodeCount + branchNames.length);
@@ -91,7 +93,7 @@ export function controlOperatingState(
     const { voltages, currents } = result.transient;
     filled = fill(name => voltages.get(name)?.at(-1), name => currents.get(name)?.at(-1));
   }
-  return filled ? { devices: compiled.devices, solution, nodeCount, deviceGmin: compiled.simulationOptions.deviceGmin,
+  return filled ? { devices: compiled.devices, solution, nodeCount, deviceGmin, diodeConductances,
     jfetDc: directive.type === 'op' || directive.type === 'dc' } : undefined;
 }
 
@@ -136,6 +138,12 @@ export function deviceOutputVector(
     return [device.noiseOperatingPoint(solution, state.deviceGmin).current];
   }
   if (device instanceof Diode && key === 'cd') return [device.outputCapacitance(solution, state.deviceGmin)];
+  if (state.jfetDc && device instanceof Diode && key === 'gd') {
+    const name = device.name.toLowerCase();
+    const conductance = state.diodeConductances?.has(name)
+      ? state.diodeConductances.get(name) : device.outputConductance(solution, state.deviceGmin);
+    return conductance === undefined ? undefined : [conductance];
+  }
   if (state.jfetDc && device instanceof JFET && (key === 'id' || key === 'ig' || key === 'is')) {
     const currents = device.outputCurrents(solution, state.deviceGmin);
     return currents === undefined ? undefined : [currents[key]];

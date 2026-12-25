@@ -740,6 +740,15 @@ export class Diode implements DeviceModel {
     };
   }
 
+  /** Native DC junction derivative, including the unscaled gmin shunt. */
+  outputConductance(solution: Float64Array, gmin = DEVICE_GMIN): number | undefined {
+    if (this.selfHeating || this.nodes.length !== 2 || this.hasExternalSeriesResistance
+      || this.params.RS !== 0 || this.seriesResistanceParams.RSW !== undefined
+      || this.currentControlNode !== undefined || (this.params.LEVEL ?? 1) !== 1
+      || this.params.JSW !== 0 || (this.instanceParams.PJ ?? 0) !== 0) return undefined;
+    return this.noiseOperatingPoint(solution, gmin).junctionConductance;
+  }
+
   /** ngspice-47 dioask.c DIO_CAP (`cd`): depletion + diffusion dQ/dV,
    * at the inner junction voltage, not the terminal voltage behind RS.
    */
