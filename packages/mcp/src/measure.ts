@@ -1,7 +1,8 @@
 import type { AnalysisResultV1, SimulationResultV1 } from '@spice-ts/core/protocol';
 import { linearTrend } from './linear-trend.js';
+import { meanAbsoluteDeviation } from './mean-absolute-deviation.js';
 
-const kinds = ['min', 'max', 'avg', 'rms', 'crestFactor', 'skewness', 'kurtosis', 'rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'covariance', 'totalVariation', 'pp', 'at', 'slope', 'linearTrend', 'cross', 'when', 'crossingCount', 'integ', 'absInteg', 'timeCentroid', 'delay', 'duty', 'timeInBand', 'longestTimeInBand', 'pulseWidth', 'period', 'frequency'] as const;
+const kinds = ['min', 'max', 'avg', 'rms', 'crestFactor', 'skewness', 'kurtosis', 'rmsError', 'meanAbsoluteError', 'meanAbsoluteDeviation', 'relativeRmsError', 'maxAbsoluteError', 'covariance', 'totalVariation', 'pp', 'at', 'slope', 'linearTrend', 'cross', 'when', 'crossingCount', 'integ', 'absInteg', 'timeCentroid', 'delay', 'duty', 'timeInBand', 'longestTimeInBand', 'pulseWidth', 'period', 'frequency'] as const;
 type Crossing = { signal: string; threshold: number; edge?: 'rising' | 'falling' | 'either'; occurrence?: number };
 type Measurement = {
   kind: typeof kinds[number]; signal: string; analysis: number; step?: number;
@@ -20,6 +21,7 @@ const measurementFields: Record<Measurement['kind'], { required: string[]; optio
   crestFactor: { required: ['signal'], optional: [] }, skewness: { required: ['signal'], optional: [] }, kurtosis: { required: ['signal'], optional: [] },
   rmsError: { required: ['signal', 'referenceSignal'], optional: [] },
   meanAbsoluteError: { required: ['signal', 'referenceSignal'], optional: [] },
+  meanAbsoluteDeviation: { required: ['signal'], optional: [] },
   relativeRmsError: { required: ['signal', 'referenceSignal'], optional: [] },
   maxAbsoluteError: { required: ['signal', 'referenceSignal'], optional: [] },
   covariance: { required: ['signal', 'referenceSignal'], optional: [] },
@@ -86,7 +88,7 @@ export const measurementListSchema = {
       then: { not: { anyOf: ['at', 'value', 'edge'].map(key => ({ required: [key] })) } },
     }],
     properties: {
-      kind: { enum: kinds, description: 'linearTrend returns the uniform-time least-squares slope of a piecewise-linear transient over a nonzero window, in signal units per second. kurtosis returns dimensionless time-weighted Pearson population kurtosis (not excess) for a nonconstant piecewise-linear transient. skewness returns the dimensionless time-weighted population skewness of a piecewise-linear transient over a nonzero window; constant signals are invalid. crestFactor returns peak absolute value divided by time-weighted RMS, including DC, over a nonzero transient window; a zero signal is invalid. timeCentroid returns the absolute time in seconds weighted by |signal| over the transient window. slope returns the transient piecewise-linear segment slope at time at, using the right segment at an interior knot and the left segment at the final endpoint. maxAbsoluteError returns the maximum absolute difference from referenceSignal over the nonzero transient window, including interpolated boundaries, in the signal unit. totalVariation sums absolute successive changes of the transient waveform within the window, including interpolated boundaries, in the signal unit.' }, signal: { type: 'string', minLength: 1, maxLength: 256, description: signalDescription },
+      kind: { enum: kinds, description: 'meanAbsoluteDeviation returns the duration-weighted mean absolute deviation from the duration-weighted mean of a piecewise-linear transient, over a nonzero window in the signal unit. linearTrend returns the uniform-time least-squares slope of a piecewise-linear transient over a nonzero window, in signal units per second. kurtosis returns dimensionless time-weighted Pearson population kurtosis (not excess) for a nonconstant piecewise-linear transient. skewness returns the dimensionless time-weighted population skewness of a piecewise-linear transient over a nonzero window; constant signals are invalid. crestFactor returns peak absolute value divided by time-weighted RMS, including DC, over a nonzero transient window; a zero signal is invalid. timeCentroid returns the absolute time in seconds weighted by |signal| over the transient window. slope returns the transient piecewise-linear segment slope at time at, using the right segment at an interior knot and the left segment at the final endpoint. maxAbsoluteError returns the maximum absolute difference from referenceSignal over the nonzero transient window, including interpolated boundaries, in the signal unit. totalVariation sums absolute successive changes of the transient waveform within the window, including interpolated boundaries, in the signal unit.' }, signal: { type: 'string', minLength: 1, maxLength: 256, description: signalDescription },
       referenceSignal: { type: 'string', minLength: 1, maxLength: 256, description: signalDescription },
       analysis: { type: 'integer', minimum: 0 },
       step: { type: 'integer', minimum: 0, description: 'Zero-based step.index from SimulationResultV1; use 0 for an unstepped analysis.' },
@@ -259,11 +261,11 @@ export function measureResult(result: SimulationResultV1, measurements: unknown[
       const value = target.value - trigger.value;
       return Number.isFinite(value) ? { value, unit: 's' } : error('NON_FINITE_RESULT', 'Measurement is non-finite');
     }
-    if (['integ', 'absInteg', 'timeCentroid', 'crestFactor', 'skewness', 'kurtosis', 'duty', 'timeInBand', 'longestTimeInBand', 'pulseWidth', 'period', 'frequency', 'rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'covariance', 'totalVariation', 'slope', 'linearTrend', 'crossingCount'].includes(m.kind) && analysis.type !== 'tran') return error('INVALID_MEASUREMENT', `${m.kind} requires a transient analysis`);
+    if (['integ', 'absInteg', 'timeCentroid', 'crestFactor', 'skewness', 'kurtosis', 'duty', 'timeInBand', 'longestTimeInBand', 'pulseWidth', 'period', 'frequency', 'rmsError', 'meanAbsoluteError', 'meanAbsoluteDeviation', 'relativeRmsError', 'maxAbsoluteError', 'covariance', 'totalVariation', 'slope', 'linearTrend', 'crossingCount'].includes(m.kind) && analysis.type !== 'tran') return error('INVALID_MEASUREMENT', `${m.kind} requires a transient analysis`);
     const data = series(analysis, m.signal);
     if (!data) return error('UNKNOWN_SIGNAL', `Signal or projection ${m.signal} is unavailable`);
     let { x, y } = data;
-    if (!x.length || x.length !== y.length || ![...x, ...y].every(Number.isFinite)) return error(m.kind === 'skewness' || m.kind === 'kurtosis' ? 'INVALID_MEASUREMENT' : 'NON_FINITE_RESULT', 'Signal has empty or non-finite data');
+    if (!x.length || x.length !== y.length || ![...x, ...y].every(Number.isFinite)) return error(m.kind === 'skewness' || m.kind === 'kurtosis' || m.kind === 'meanAbsoluteDeviation' ? 'INVALID_MEASUREMENT' : 'NON_FINITE_RESULT', 'Signal has empty or non-finite data');
     let referenceY: number[] | undefined;
     let referenceUnit: string | undefined;
     if (m.kind === 'rmsError' || m.kind === 'meanAbsoluteError' || m.kind === 'relativeRmsError' || m.kind === 'maxAbsoluteError' || m.kind === 'covariance') {
@@ -284,6 +286,11 @@ export function measureResult(result: SimulationResultV1, measurements: unknown[
     const lo = m.from ?? x[0];
     const hi = m.to ?? x[x.length - 1];
     if (lo < x[0] || hi > x[x.length - 1] || lo > hi || (m.at !== undefined && (m.at < lo || m.at > hi))) return error('OUT_OF_RANGE', 'Measurement lies outside the analysis window');
+    if (m.kind === 'meanAbsoluteDeviation') {
+      if (hi === lo) return error('INVALID_MEASUREMENT', 'Mean absolute deviation requires a nonzero window');
+      const value = meanAbsoluteDeviation(x, y, lo, hi);
+      return Number.isFinite(value) ? { value, unit: data.unit } : error('INVALID_MEASUREMENT', 'Mean absolute deviation is not representable');
+    }
     if (m.kind === 'covariance') {
       if (hi === lo) return error('INVALID_MEASUREMENT', 'Covariance requires a nonzero window');
       const ref = referenceY!;
