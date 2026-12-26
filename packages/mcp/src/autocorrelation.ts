@@ -1,7 +1,9 @@
 // Pearson correlation of the two overlapping piecewise-linear traces.
 export function autocorrelation(time: number[], values: number[], from: number, to: number, lag: number): number {
   const end = to - lag;
-  const duration = end - from;
+  const wide = !Number.isFinite(end - from);
+  const distance = (a: number, b: number) => wide ? a / 2 - b / 2 : a - b;
+  const duration = distance(end, from);
   if (!Number.isFinite(duration) || duration <= 0) return NaN;
   const firstIndex = Math.max(0, time.findIndex(t => t > from) - 1);
   const last = time.findIndex(t => t >= to);
@@ -23,7 +25,9 @@ export function autocorrelation(time: number[], values: number[], from: number, 
   const interpolate = (t: number, start: number): [number, number] => {
     let i = start;
     while (i + 1 < time.length - 1 && time[i + 1] < t) i++;
-    const f = (t - time[i]) / (time[i + 1] - time[i]);
+    const span = time[i + 1] - time[i];
+    const f = Number.isFinite(span) ? (t - time[i]) / span
+      : (t / 2 - time[i] / 2) / (time[i + 1] / 2 - time[i] / 2);
     return [normalized[i] + (normalized[i + 1] - normalized[i]) * f, i];
   };
   const segments: [number, number, number, number, number][] = [];
@@ -33,7 +37,7 @@ export function autocorrelation(time: number[], values: number[], from: number, 
     if (a === b) continue;
     const [x0, i] = interpolate(a, first); const [x1, j] = interpolate(b, i); first = j;
     const [y0, p] = interpolate(a + lag, second); const [y1, q] = interpolate(b + lag, p); second = q;
-    segments.push([(b - a) / duration, x0, x1, y0, y1]);
+    segments.push([distance(b, a) / duration, x0, x1, y0, y1]);
   }
   let mx = 0; let my = 0;
   if (!segments.length || segments.every(([, a, b]) => a === segments[0][1] && b === segments[0][1])
