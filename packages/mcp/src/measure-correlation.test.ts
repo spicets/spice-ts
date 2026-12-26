@@ -26,6 +26,13 @@ describe('time-weighted transient Pearson correlation', () => {
     expect(value(trace([0, 1], [0, 1e-200], [3e-200, 5e-200]))).toBeCloseTo(1, 12);
   });
 
+  it('correlates finite signals whose differences overflow', () => {
+    const input = trace([0, 1], [-1e308, 1e308], [-1e308, 1e308]);
+    expect(value(input)).toBeCloseTo(1, 12);
+    expect(value(input, { ...spec, from: 0.25, to: 0.75 })).toBeCloseTo(1, 12);
+    expect(value(trace([0, 1], [-1e308, 1e308], [1e308, -1e308]))).toBeCloseTo(-1, 12);
+  });
+
   it('integrates a non-affine waveform in physical time, including clipped interpolated endpoints', () => {
     // x=t, y=max(0,t-1) on [0,2]: covariance=1/6, variances=1/3 and 5/48.
     const expected = 2 / Math.sqrt(5);
