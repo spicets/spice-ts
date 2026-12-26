@@ -110,6 +110,22 @@ describe('detrended RMS', () => {
         .toBeCloseTo(scalar(x, [0, 1, 0], window), 12);
     }
   });
+  it('preserves affine knots and ripple across combined binary scales', () => {
+    for (const timeExponent of [-1074, 0, 930]) {
+      for (const amplitudeExponent of [-1000, 0, 920]) {
+        const t = 2 ** timeExponent;
+        const s = 2 ** amplitudeExponent;
+        const x = [0, 93 * t, 97 * t];
+        const y = [0, 93000000000093 * s, 97000000000097 * s];
+        const ripple = 0.125 * s;
+        for (const window of [{}, { from: t, to: 96 * t }]) {
+          expect(scalar(x, y, window)).toBe(0);
+          expect(scalar(x, [0, y[1] + ripple, y[2]], window) / ripple)
+            .toBeCloseTo(scalar(x, [0, 1, 0], window), 12);
+        }
+      }
+    }
+  });
   it('handles a finite RMS despite an overflowing interior excursion', () => {
     const actual = scalar([0, 1, 2], [-1e308, 1e308, -1e308]);
     expect(actual / 1e308).toBeCloseTo(1 / Math.sqrt(3), 14);
