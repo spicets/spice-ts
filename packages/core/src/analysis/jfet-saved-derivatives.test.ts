@@ -98,13 +98,26 @@ echo dc $&lastgm $&lastgds
     expect(result.control!.output).toEqual(['op 0.01836 0.01836 0.000135', 'dc 0.01836 0.000135']);
   });
 
-  it.each(['.model JM NJF(level=2)\n.op', '.model JM NJF\n.tran 1n 2n'])('rejects unsupported saved derivatives', async directives => {
+  it('accepts saved LEVEL=2 operating-point derivatives', async () => {
+    const result = await simulate(`JFET level 2 MIT
+Vd d 0 2
+Vg g 0 -0.5
+J1 d g 0 JM
+.save @j1[gm]
+.model JM NJF(level=2)
+.op
+.end`);
+    expect(Number.isFinite(result.dc!.deviceVectors.get('@j1[gm]')![0])).toBe(true);
+  });
+
+  it('rejects unsupported saved derivatives', async () => {
     await expect(simulate(`JFET unsupported MIT
 Vd d 0 2
 Vg g 0 -0.5
 J1 d g 0 JM
 .save @j1[gm]
-${directives}
+.model JM NJF
+.tran 1n 2n
 .end`)).rejects.toThrow(/Unsupported saved device vector/i);
   });
 });

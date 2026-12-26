@@ -232,7 +232,7 @@ export class JFET implements DeviceModel {
 
   /** ngspice-47 jfetload/jfetask channel derivatives, including AREA and M. */
   outputDerivatives(solution: Float64Array): { gm: number; gds: number } | undefined {
-    if (this.params.LEVEL !== 1) return undefined;
+    if (this.params.LEVEL !== 1 && this.params.LEVEL !== 2) return undefined;
     const voltage = (node: number): number => node >= 0 ? this.polarity * solution[node] : 0;
     const [d, g, s] = this.nodes.map(voltage);
     const vds = d - s;
