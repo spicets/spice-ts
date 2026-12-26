@@ -2299,6 +2299,17 @@ export class Circuit {
     }
     const hasNMF = expandedDescriptors.some(desc =>
       desc.type === 'Z' && this._models.get(desc.modelName!)?.type === 'NMF');
+    const hasPMF = expandedDescriptors.some(desc =>
+      desc.type === 'Z' && this._models.get(desc.modelName!)?.type === 'PMF');
+    if (hasPMF) {
+      const unsupported = this._initialConditions.length > 0 ? 'initial conditions'
+        : this._analyses.some(analysis => analysis.type === 'dc'
+          && (analysis.source.toUpperCase() === 'TEMP' || analysis.secondary?.source.toUpperCase() === 'TEMP')) ? 'temperature sweep'
+        : requestedAnalysis === 'tran' ? 'tran'
+          : this._poleZeroAnalyses.length > 0 ? 'pz'
+            : this._analyses.find(analysis => analysis.type !== 'op' && analysis.type !== 'dc')?.type;
+      if (unsupported) throw new InvalidCircuitError(`PMF supports only .op and .dc; ${unsupported} is unsupported`);
+    }
     if (this._analyses.some(analysis => analysis.type === 'sens' && analysis.mode === 'dc')) {
       const unsupported = expandedDescriptors.find(desc =>
         desc.type === 'Z' && this._models.get(desc.modelName!)?.type === 'NHFET');

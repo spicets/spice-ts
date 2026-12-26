@@ -17,14 +17,10 @@ describe('Z-card model dispatch', () => {
     expect(topLevel.dc!.voltage('o')).toBe(nested.dc!.voltage('o'));
   });
 
-  it('rejects Z-card models other than NHFET and NMF', async () => {
+  it('rejects unsupported PMF MESA models', async () => {
     await expect(simulate([
       'pmf', 'vd d 0 1', 'z1 d 0 0 p', '.model p pmf level=2', '.op', '.end',
-    ].join('\n'))).rejects.toMatchObject({
-      code: 'UNSUPPORTED_MODEL_TYPE',
-      modelName: 'p',
-      modelType: 'PMF',
-    });
+    ].join('\n'))).rejects.toThrow('Unsupported PMF model level: 2');
   });
 
   it('rejects Z-card instance parameters other than L and W at parse time', async () => {
