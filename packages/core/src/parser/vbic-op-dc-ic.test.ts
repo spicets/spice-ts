@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../simulate.js';
+import { createTransientSim } from '../analysis/transient-driver.js';
 import { parse } from './index.js';
 import { parseBJTInstance } from './bjt-parser.js';
 
@@ -70,6 +71,23 @@ describe.each([4, 9])('VBIC LEVEL=%s instance IC in static analyses', level => {
       },
     );
   });
+});
+
+it('rejects interpreted transient IC after a temperature-dependent reparse', async () => {
+  const source = deck(4, 'NPN', 'IC=0.1,0.2', `.temp 27
+Raux c 0 {1000+TEMPER}
+.op
+.control
+let x=1
+tran 1n 20n uic
+.endc`);
+  await expect(simulate(source)).rejects.toThrow("VBIC 'Q1' does not support instance IC");
+});
+
+it('rejects instance IC when the transient driver receives an OP deck', async () => {
+  const source = deck(4, 'NPN', 'IC=0.1,0.2', '.op');
+  await expect(createTransientSim(source, { stopTime: 20e-9, timestep: 1e-9 }))
+    .rejects.toThrow("VBIC 'Q1' does not support instance IC");
 });
 
 it.each(['IC=', 'IC=bad', 'IC=0,1,2', 'IC=1e999'])('reports structured parse error for %s', ic => {
