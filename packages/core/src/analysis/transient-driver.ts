@@ -184,7 +184,7 @@ export async function createTransientSim(
   } else {
     circuit = input;
   }
-  const compiled = circuit.compile();
+  const compiled = circuit.compile(undefined, 'tran');
   const effectiveOptions = withNetlistOptions<TransientSimOptions>(compiled.simulationOptions, options);
 
   const found = compiled.analyses.find(a => a.type === 'tran');
