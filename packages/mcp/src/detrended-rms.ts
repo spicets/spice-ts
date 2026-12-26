@@ -4,20 +4,23 @@ export function detrendedRms(x: number[], y: number[], lo: number, hi: number): 
   const duration = hi - lo;
   if (!Number.isFinite(duration)) return NaN;
   const segments: [number, number, number, number][] = [];
-  const start = Math.max(0, x.findIndex(t => t >= lo) - 1);
+  const firstAtOrAfter = x.findIndex(t => t >= lo);
+  const start = x[firstAtOrAfter] === lo ? firstAtOrAfter : firstAtOrAfter - 1;
   const end = x.findIndex(t => t >= hi);
-  const origin = y[start];
-  // Remove an affine chord at original knots before clipping, to avoid rounding
-  // large interpolated values before subtracting the drift.
-  const driftSlope = (y[end] - origin) / (x[end] - x[start]);
+  // Remove the chord at original knots before clipping. Scale only when its
+  // amplitude difference would overflow, preserving small representable ripple.
+  const amplitudeScale = Number.isFinite(y[end] - y[start]) ? 1 : 0.5;
+  const origin = y[start] * amplitudeScale;
+  const drift = y[end] * amplitudeScale - origin;
+  const span = x[end] - x[start];
   for (let i = 1; i < x.length; i++) {
     const left = Math.max(lo, x[i - 1]); const right = Math.min(hi, x[i]);
     if (right <= left) continue;
     const width = x[i] - x[i - 1];
     if (!Number.isFinite(width)) return NaN;
     const a = (left - x[i - 1]) / width; const b = (right - x[i - 1]) / width;
-    const v0 = (y[i - 1] - origin) - driftSlope * (x[i - 1] - x[start]);
-    const v1 = (y[i] - origin) - driftSlope * (x[i] - x[start]);
+    const v0 = (y[i - 1] * amplitudeScale - origin) - drift * ((x[i - 1] - x[start]) / span);
+    const v1 = (y[i] * amplitudeScale - origin) - drift * ((x[i] - x[start]) / span);
     segments.push([(left - lo) / duration, (right - lo) / duration, v0 * (1 - a) + v1 * a, v0 * (1 - b) + v1 * b]);
   }
   let scale = 0;
@@ -38,5 +41,5 @@ export function detrendedRms(x: number[], y: number[], lo: number, hi: number): 
     const r1 = raw1 / scale - mean - slope * (b - 0.5);
     square += (b - a) * ((r0 + r1) ** 2 / 4 + (r1 - r0) ** 2 / 12);
   }
-  return Math.sqrt(square) * scale;
+  return (Math.sqrt(square) * scale) / amplitudeScale;
 }

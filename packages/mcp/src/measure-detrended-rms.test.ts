@@ -44,10 +44,17 @@ describe('detrended RMS', () => {
   it('does not invent ripple when clipping a large affine drift', () => {
     for (const to of [1.9, 1.7]) {
       expect(scalar([0, 1, 2], [0, 1e12, 2e12], { from: 0.1, to })).toBe(0);
-      expect(scalar([0, 1, 2], [0, 1e12 + 1, 2e12], { from: 0.1, to })).toBeCloseTo(
-        scalar([0, 1, 2], [0, 1, 0], { from: 0.1, to }), 12,
-      );
+      const expected = Math.sqrt(4 * 0.9 ** 3 * (to - 1) ** 3 / (3 * (to - 0.1) ** 4));
+      expect(scalar([0, 1, 2], [0, 1e12 + 1, 2e12], { from: 0.1, to })).toBeCloseTo(expected, 12);
+      expect(scalar([0, 1, 2], [0, 1, 0], { from: 0.1, to })).toBeCloseTo(expected, 12);
     }
+  });
+  it('ignores samples before an exact window boundary', () => {
+    expect(scalar([0, 2, 3, 4], [2 ** 54, 0, 1, 0], { from: 2, to: 4 })).toBeCloseTo(Math.sqrt(1 / 12), 12);
+  });
+  it('handles finite affine traces with unrepresentable slope or endpoint difference', () => {
+    expect(scalar([0, 1e-310], [0, 1])).toBe(0);
+    expect(scalar([0, 1], [-1e308, 1e308])).toBe(0);
   });
   it('uses step, voltage, differential and current selectors', () => {
     const a = trace([0, 1, 2], [0, 1, 0]).analyses[0];
