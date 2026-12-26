@@ -124,13 +124,17 @@ function rmsError(x: number[], reference: number[], actual: number[]): number {
   const scaledDuration = x[x.length - 1] * axisScale - x[0] * axisScale;
   let rms = 0;
   for (let i = 1; i < x.length; i++) {
-    const e0 = (actual[i - 1] - reference[i - 1]) / scale;
-    const e1 = (actual[i] - reference[i]) / scale;
+    const error0 = actual[i - 1] - reference[i - 1];
+    const error1 = actual[i] - reference[i];
+    const intervalScale = Math.max(Math.abs(error0), Math.abs(error1));
+    if (intervalScale === 0) continue;
+    const e0 = error0 / intervalScale;
+    const e1 = error1 / intervalScale;
     const width = x[i] - x[i - 1];
     const rootWeight = Number.isFinite(width)
       ? Math.sqrt(width) / Math.sqrt(scaledDuration) * Math.sqrt(axisScale)
       : Math.sqrt(x[i] * axisScale - x[i - 1] * axisScale) / Math.sqrt(scaledDuration);
-    const intervalRms = scale * rootWeight * Math.sqrt((e0 * e0 + e0 * e1 + e1 * e1) / 3);
+    const intervalRms = intervalScale * rootWeight * Math.sqrt((e0 * e0 + e0 * e1 + e1 * e1) / 3);
     rms = Math.hypot(rms, intervalRms);
   }
   return Math.min(scale, rms);
