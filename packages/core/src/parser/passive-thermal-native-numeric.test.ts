@@ -17,6 +17,8 @@ print v(out)
 .end`;
 
 const cases = [
+  ['DTEMP=2k5 TC1=1m', [0.002806578272493995, -0.0529027540955512], [0.7803673725919943, 0.4139977492521691]],
+  ['TEMP=77 TC2=1e-2m', [0.02354214529809748, -0.151617652972405], [0.2931713906305056, 0.4552163511411702]],
   ['TEMP=2k5 TC1=1m', [0.002857640620959128, -0.053380469378234], [0.7772526060261117, 0.4160901253956042]],
   ['TEMP=47 DTEMP=2k5 TC1=1e-3', [0.02376801711256755, -0.152325633020527], [0.2911488735088901, 0.4542919842605572]],
   ['TEMP=77 TC1=1e-2m TC2=1e-5u SCALE=2m5', [0.9998419533512258, -0.0125706670479767], [0.000001580713815998845, 0.001257263424005756]],
@@ -33,6 +35,13 @@ describe('passive thermal native numeric literals', () => {
           .toBeLessThanOrEqual(1e-6 * Math.abs(reference[i]) + 1e-10);
       });
     }
+  });
+
+  it('rejects a long malformed thermal value without quadratic backtracking', () => {
+    const line = `C1 n 0 1u TEMP=${'1'.repeat(64000)}!`;
+    const start = performance.now();
+    expect(() => parse(`bad thermal\n${line}\n.end`)).toThrow();
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 
   it.each(['C', 'L'] as const)('%s preserves malformed-value original context', async kind => {
