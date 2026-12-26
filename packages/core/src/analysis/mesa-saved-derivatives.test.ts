@@ -78,6 +78,20 @@ describe('MESA saved derivatives', () => {
     for (const key of ['id', 'ig', 'is']) expect(saved.deviceVectors.get(`@z1[${key}]`)).toEqual(plain.deviceVectors.get(`@z1[${key}]`));
   });
 
+  it('reads the final TEMPER-dependent device state after an unsaved control sweep', async () => {
+    const control = deck.replace('nmf level=2', 'nmf level=2 vto={-1.26 + 0.001*temper}')
+      .replace('.save @Z1[GM] @z1[gds]\n.op', () => `.control
+ dc temp 27 80 26.5
+ let output = @z1[gds]
+ echo result $&output
+ .endc`);
+    const result = await simulate(control);
+    const actual = Number(result.control!.output[0].split(' ')[1]);
+    const finalOp = (await simulate(deck.replace('nmf level=2', 'nmf level=2 vto={-1.26 + 0.001*temper}')
+      .replace('\n.op\n', '\n.temp 80\n.op\n'))).dc!.deviceVectors.get('@z1[gds]')![0];
+    expect(Math.abs(actual - finalOp)).toBeLessThan(1e-9);
+  });
+
   it('reads OP derivatives repeatedly through control let', async () => {
     const control = deck.replace('.save @Z1[GM] @z1[gds]\n.op', () => `.control
 op
