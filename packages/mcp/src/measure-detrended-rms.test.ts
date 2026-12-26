@@ -126,6 +126,12 @@ describe('detrended RMS', () => {
       }
     }
   });
+  it('preserves narrow pulse energy even when normalized squared weights underflow', () => {
+    for (const [width, duration] of [[1e-200, 1e200], [Number.MIN_VALUE, 1], [1e-100, 1e100]]) {
+      const expected = Math.sqrt(width) / Math.sqrt(duration) * Math.sqrt(2 / 3);
+      expect(scalar([0, width, 2 * width, duration], [0, 1, 0, 0]) / expected).toBeCloseTo(1, 13);
+    }
+  });
   it('handles a finite RMS despite an overflowing interior excursion', () => {
     const actual = scalar([0, 1, 2], [-1e308, 1e308, -1e308]);
     expect(actual / 1e308).toBeCloseTo(1 / Math.sqrt(3), 14);
