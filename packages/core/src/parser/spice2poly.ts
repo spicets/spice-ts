@@ -1,3 +1,7 @@
+import { formatNumber } from '../netlist-number.js';
+import { parseControlledGain } from './controlled-gain.js';
+import { validateBehavioralExpressionSyntax } from './behavioral-expression.js';
+
 /**
  * The polynomial of a SPICE2 `POLY(n)` controlled source, as ngspice-47
  * evaluates it in the XSPICE spice2poly code model
@@ -52,6 +56,24 @@ export function nextPowers(pwrseq: Int32Array): void {
   }
   set(k, at(k) + psum);
   set(k - 1, at(k - 1) - 1);
+}
+
+export function polyMultiplier(multiplier: string | undefined, fail: (message: string) => never): string | undefined {
+  if (multiplier === '') return fail('empty multiplier');
+  if (multiplier === undefined || !/^[+-]?(?:\d|\.\d)/.test(multiplier)) return multiplier;
+  const numeric = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?[a-z]*/i.exec(multiplier)?.[0] ?? '';
+  const signedDNative = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)d[+-]\d+[a-z]*$/i.test(multiplier);
+  if (!signedDNative && /^[+*/^?<>=!&|~-]/.test(multiplier.slice(numeric.length))) {
+    if (/\{[^{}]+\}|'[^']+'/.test(multiplier)) return multiplier;
+    try {
+      validateBehavioralExpressionSyntax(multiplier);
+      return multiplier;
+    } catch { /* Native numeric tails can contain ignored punctuation. */ }
+  }
+  const nativeText = multiplier.replace(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))d(?=[+-])/i, '$1');
+  const value = parseControlledGain(nativeText);
+  if (!Number.isFinite(value)) return fail(`invalid multiplier '${multiplier}'`);
+  return formatNumber(value);
 }
 
 const MAX_POLY_EXPRESSION_LENGTH = 100_000;
