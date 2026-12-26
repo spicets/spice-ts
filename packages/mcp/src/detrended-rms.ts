@@ -2,8 +2,13 @@
 // resampling or an iterative fit. Time is normalized to the window [0, 1].
 export function detrendedRms(x: number[], y: number[], lo: number, hi: number): number {
   const duration = hi - lo;
-  if (!Number.isFinite(duration)) return NaN;
-  const segments: [number, number, number, number, number][] = [];
+  const halfDuration = Number.isFinite(duration) ? duration / 2 : hi / 2 - lo / 2;
+  const fraction = (a: number, b: number, total: number, halfTotal: number) => {
+    const difference = a - b;
+    if (Number.isFinite(total)) return difference / total;
+    return (Number.isFinite(difference) ? difference / 2 : a / 2 - b / 2) / halfTotal;
+  };
+  const segments: [number, number, number, number, number, number][] = [];
   const firstAtOrAfter = x.findIndex(t => t >= lo);
   const start = x[firstAtOrAfter] === lo ? firstAtOrAfter : firstAtOrAfter - 1;
   const end = x.findIndex(t => t >= hi);
@@ -67,30 +72,35 @@ export function detrendedRms(x: number[], y: number[], lo: number, hi: number): 
     const left = Math.max(lo, x[i - 1]); const right = Math.min(hi, x[i]);
     if (right <= left) continue;
     const width = x[i] - x[i - 1];
-    if (!Number.isFinite(width)) return NaN;
-    const a = (left - x[i - 1]) / width; const b = (right - x[i - 1]) / width;
+    const halfWidth = Number.isFinite(width) ? width / 2 : x[i] / 2 - x[i - 1] / 2;
+    const a = fraction(left, x[i - 1], width, halfWidth);
+    const b = fraction(right, x[i - 1], width, halfWidth);
+    const clippedWidth = right - left;
+    const halfClippedWidth = Number.isFinite(clippedWidth) ? clippedWidth / 2 : right / 2 - left / 2;
+    const weight = fraction(right, left, duration, halfDuration);
+    const rootWeight = Number.isFinite(clippedWidth)
+      ? Math.sqrt(clippedWidth) / (Number.isFinite(duration) ? Math.sqrt(duration) : Math.sqrt(halfDuration)) / (Number.isFinite(duration) ? 1 : Math.SQRT2)
+      : Math.sqrt(halfClippedWidth) / Math.sqrt(halfDuration);
     const v0 = residual(i - 1); const v1 = residual(i);
-    segments.push([(left - lo) / duration, (right - lo) / duration, v0 * (1 - a) + v1 * a, v0 * (1 - b) + v1 * b, right - left]);
+    segments.push([fraction(left, lo, duration, halfDuration), fraction(right, lo, duration, halfDuration), v0 * (1 - a) + v1 * a, v0 * (1 - b) + v1 * b, weight, rootWeight]);
   }
   let scale = 0;
   for (const [, , a, b] of segments) scale = Math.max(scale, Math.abs(a), Math.abs(b));
   if (!Number.isFinite(scale)) return NaN;
   if (scale === 0) return 0;
   let mean = 0; let covariance = 0;
-  for (const [a, b, raw0, raw1, width] of segments) {
+  for (const [a, b, raw0, raw1, weight] of segments) {
     const v0 = raw0 / scale; const v1 = raw1 / scale;
-    const weight = width / duration;
     mean += weight * (v0 + v1) / 2;
     covariance += weight * ((v0 + v1) / 2 * ((a + b) / 2 - 0.5) + (v1 - v0) * weight / 12);
   }
   const slope = 12 * covariance;
   let rms = 0;
-  for (const [a, b, raw0, raw1, width] of segments) {
+  for (const [a, b, raw0, raw1, , rootWeight] of segments) {
     const r0 = raw0 / scale - mean - slope * (a - 0.5);
     const r1 = raw1 / scale - mean - slope * (b - 0.5);
     // Taking square roots before division retains representable pulse energy
     // even when width / duration or its squared contribution underflows.
-    const rootWeight = Math.sqrt(width) / Math.sqrt(duration);
     rms = Math.hypot(rms, rootWeight * ((r0 + r1) / 2), rootWeight * ((r1 - r0) / Math.sqrt(12)));
   }
   return (rms * scale) / amplitudeScale;

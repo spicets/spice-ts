@@ -12,6 +12,9 @@ const source = '* detrended triangle\nV1 out 0 PWL(0 0 1 1 2 0)\nR1 out 0 1k\n.t
 const request = { apiVersion: '1', input: { format: 'spice', source } };
 const item = { kind: 'detrendedRms', analysis: 0, signal: 'v(out)' };
 const trace = (timeS: number[], values: number[]) => ({ status: 'complete' as const, analyses: [{ type: 'tran' as const, analysisIndex: 0, timeS, voltagesV: { out: values }, currentsA: { v1: values } }] });
+// Analytic residual of a unit triangle after fitting an affine function.
+const triangleRms = (peak: number, end: number, from: number, to: number) =>
+  Math.sqrt(end ** 2 * (peak - from) ** 3 * (to - peak) ** 3 / (3 * (to - from) ** 4 * peak ** 2 * (end - peak) ** 2));
 const scalar = (x: number[], y: number[], extra = {}) => {
   const result = measureResult(trace(x, y), [{ ...item, ...extra }]).measurements[0];
   if (!('value' in result)) throw new Error(JSON.stringify(result));
@@ -54,7 +57,7 @@ describe('detrended RMS', () => {
     const x = [0, 1, 49];
     const window = { from: 0.1, to: 48.9 };
     expect(scalar(x, [0, 1e12, 49e12], window)).toBe(0);
-    expect(scalar(x, [0, 1e12 + 1, 49e12], window)).toBeCloseTo(scalar(x, [0, 1, 0], window), 12);
+    expect(scalar(x, [0, 1e12 + 1, 49e12], window)).toBeCloseTo(triangleRms(1, 49, 0.1, 48.9), 12);
   });
   it('does not invent ripple from rounded chord slopes, including clipped windows', () => {
     const x = [0, 7, 14];
@@ -62,7 +65,7 @@ describe('detrended RMS', () => {
     for (const window of [{}, { from: 1, to: 13 }]) {
       expect(scalar(x, [0, 33e12, 66e12], window)).toBe(0);
       expect(scalar(x, [0, 33e12 + ripple, 66e12], window) / ripple)
-        .toBeCloseTo(scalar(x, [0, 1, 0], window), 12);
+        .toBeCloseTo(triangleRms(x[1] / x[2], 1, (window.from ?? 0) / x[2], (window.to ?? x[2]) / x[2]), 12);
     }
   });
   it('preserves exact affine knots despite rounded chord products', () => {
@@ -72,7 +75,7 @@ describe('detrended RMS', () => {
     for (const window of [{}, { from: 1, to: 96 }]) {
       expect(scalar(x, y, window)).toBe(0);
       expect(scalar(x, [y[0], y[1] + ripple, y[2]], window) / ripple)
-        .toBeCloseTo(scalar(x, [0, 1, 0], window), 12);
+        .toBeCloseTo(triangleRms(x[1] / x[2], 1, (window.from ?? 0) / x[2], (window.to ?? x[2]) / x[2]), 12);
     }
   });
   it('preserves affine knots and ripple under large power-of-two time scaling', () => {
@@ -83,7 +86,7 @@ describe('detrended RMS', () => {
     for (const window of [{}, { from: s, to: 96 * s }]) {
       expect(scalar(x, y, window)).toBe(0);
       expect(scalar(x, [0, y[1] + ripple, y[2]], window) / ripple)
-        .toBeCloseTo(scalar(x, [0, 1, 0], window), 12);
+        .toBeCloseTo(triangleRms(x[1] / x[2], 1, (window.from ?? 0) / x[2], (window.to ?? x[2]) / x[2]), 12);
     }
   });
   it('preserves affine knots and ripple under tiny power-of-two time scaling', () => {
@@ -95,7 +98,7 @@ describe('detrended RMS', () => {
       for (const window of [{}, { from: s, to: 96 * s }]) {
         expect(scalar(x, y, window)).toBe(0);
         expect(scalar(x, [0, y[1] + ripple, y[2]], window) / ripple)
-          .toBeCloseTo(scalar(x, [0, 1, 0], window), 12);
+          .toBeCloseTo(triangleRms(x[1] / x[2], 1, (window.from ?? 0) / x[2], (window.to ?? x[2]) / x[2]), 12);
       }
     }
   });
@@ -107,7 +110,7 @@ describe('detrended RMS', () => {
     for (const window of [{}, { from: 1, to: 96 }]) {
       expect(scalar(x, y, window)).toBe(0);
       expect(scalar(x, [0, y[1] + ripple, y[2]], window) / ripple)
-        .toBeCloseTo(scalar(x, [0, 1, 0], window), 12);
+        .toBeCloseTo(triangleRms(x[1] / x[2], 1, (window.from ?? 0) / x[2], (window.to ?? x[2]) / x[2]), 12);
     }
   });
   it('preserves affine knots and ripple across combined binary scales', () => {
@@ -121,7 +124,7 @@ describe('detrended RMS', () => {
         for (const window of [{}, { from: t, to: 96 * t }]) {
           expect(scalar(x, y, window)).toBe(0);
           expect(scalar(x, [0, y[1] + ripple, y[2]], window) / ripple)
-            .toBeCloseTo(scalar(x, [0, 1, 0], window), 12);
+            .toBeCloseTo(triangleRms(x[1] / x[2], 1, (window.from ?? 0) / x[2], (window.to ?? x[2]) / x[2]), 12);
         }
       }
     }
@@ -145,6 +148,9 @@ describe('detrended RMS', () => {
   });
   it('measures a finite triangle across an overflowing time window', () => {
     expect(scalar([-1e308, 0, 1e308], [0, 1, 0])).toBeCloseTo(Math.sqrt(1 / 12), 14);
+    expect(scalar([-1e308, 8e307, 1e308], [0, 1, 0])).toBeCloseTo(triangleRms(1.8, 2, 0, 2), 14);
+    expect(scalar([-1e308, 8e307, 1e308], [0, 1, 0], { from: -9e307, to: 9e307 }))
+      .toBeCloseTo(triangleRms(1.8, 2, 0.1, 1.9), 14);
   });
   it('handles a finite clipped window whose enclosing knot span overflows', () => {
     expect(detrendedRms([-1e308, 0, 1e308], [0, 1, 0], -1e307, 1e307)).toBeCloseTo(Math.sqrt(1 / 1200), 12);
