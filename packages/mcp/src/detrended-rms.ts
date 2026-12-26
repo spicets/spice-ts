@@ -27,8 +27,12 @@ export function detrendedRms(x: number[], y: number[], lo: number, hi: number): 
   const residual = (i: number) => {
     const offset = y[i] * amplitudeScale - origin;
     if (i === start || i === end) return 0;
-    const chord = useSlope ? chordSlope * (x[i] - x[start])
-      : drift * ((x[i] * timeScale - x[start] * timeScale) / scaledSpan);
+    const distance = x[i] - x[start];
+    const product = drift * distance;
+    const chord = Number.isFinite(span) && Number.isFinite(product) && (Math.abs(product) >= 2 ** -1022 || drift === 0)
+      ? product / span
+      : useSlope ? chordSlope * distance
+        : drift * ((x[i] * timeScale - x[start] * timeScale) / scaledSpan);
     return offset - chord;
   };
   for (let i = 1; i < x.length; i++) {
