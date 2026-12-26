@@ -56,6 +56,15 @@ describe('detrended RMS', () => {
     expect(scalar(x, [0, 1e12, 49e12], window)).toBe(0);
     expect(scalar(x, [0, 1e12 + 1, 49e12], window)).toBeCloseTo(scalar(x, [0, 1, 0], window), 12);
   });
+  it('does not invent ripple from rounded chord slopes, including clipped windows', () => {
+    const x = [0, 7, 14];
+    const ripple = (33e12 + 0.125) - 33e12;
+    for (const window of [{}, { from: 1, to: 13 }]) {
+      expect(scalar(x, [0, 33e12, 66e12], window)).toBe(0);
+      expect(scalar(x, [0, 33e12 + ripple, 66e12], window) / ripple)
+        .toBeCloseTo(scalar(x, [0, 1, 0], window), 12);
+    }
+  });
   it('handles a finite RMS despite an overflowing interior excursion', () => {
     const actual = scalar([0, 1, 2], [-1e308, 1e308, -1e308]);
     expect(actual / 1e308).toBeCloseTo(1 / Math.sqrt(3), 14);
