@@ -3,7 +3,7 @@
 export function detrendedRms(x: number[], y: number[], lo: number, hi: number): number {
   const duration = hi - lo;
   if (!Number.isFinite(duration)) return NaN;
-  const segments: [number, number, number, number][] = [];
+  const segments: [number, number, number, number, number][] = [];
   const firstAtOrAfter = x.findIndex(t => t >= lo);
   const start = x[firstAtOrAfter] === lo ? firstAtOrAfter : firstAtOrAfter - 1;
   const end = x.findIndex(t => t >= hi);
@@ -70,25 +70,28 @@ export function detrendedRms(x: number[], y: number[], lo: number, hi: number): 
     if (!Number.isFinite(width)) return NaN;
     const a = (left - x[i - 1]) / width; const b = (right - x[i - 1]) / width;
     const v0 = residual(i - 1); const v1 = residual(i);
-    segments.push([(left - lo) / duration, (right - lo) / duration, v0 * (1 - a) + v1 * a, v0 * (1 - b) + v1 * b]);
+    segments.push([(left - lo) / duration, (right - lo) / duration, v0 * (1 - a) + v1 * a, v0 * (1 - b) + v1 * b, right - left]);
   }
   let scale = 0;
   for (const [, , a, b] of segments) scale = Math.max(scale, Math.abs(a), Math.abs(b));
   if (!Number.isFinite(scale)) return NaN;
   if (scale === 0) return 0;
   let mean = 0; let covariance = 0;
-  for (const [a, b, raw0, raw1] of segments) {
+  for (const [a, b, raw0, raw1, width] of segments) {
     const v0 = raw0 / scale; const v1 = raw1 / scale;
-    const weight = b - a;
+    const weight = width / duration;
     mean += weight * (v0 + v1) / 2;
     covariance += weight * ((v0 + v1) / 2 * ((a + b) / 2 - 0.5) + (v1 - v0) * weight / 12);
   }
   const slope = 12 * covariance;
-  let square = 0;
-  for (const [a, b, raw0, raw1] of segments) {
+  let rms = 0;
+  for (const [a, b, raw0, raw1, width] of segments) {
     const r0 = raw0 / scale - mean - slope * (a - 0.5);
     const r1 = raw1 / scale - mean - slope * (b - 0.5);
-    square += (b - a) * ((r0 + r1) ** 2 / 4 + (r1 - r0) ** 2 / 12);
+    // Taking square roots before division retains representable pulse energy
+    // even when width / duration or its squared contribution underflows.
+    const rootWeight = Math.sqrt(width) / Math.sqrt(duration);
+    rms = Math.hypot(rms, rootWeight * ((r0 + r1) / 2), rootWeight * ((r1 - r0) / Math.sqrt(12)));
   }
-  return (Math.sqrt(square) * scale) / amplitudeScale;
+  return (rms * scale) / amplitudeScale;
 }
