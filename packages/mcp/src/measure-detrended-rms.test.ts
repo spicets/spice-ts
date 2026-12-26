@@ -3,6 +3,7 @@ import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { measureResult } from './measure.js';
+import { detrendedRms } from './detrended-rms.js';
 import { executeTool, MCP_TOOLS } from './server.js';
 import { createMcpServer } from './index.js';
 
@@ -48,6 +49,15 @@ describe('detrended RMS', () => {
       expect(scalar([0, 1, 2], [0, 1e12 + 1, 2e12], { from: 0.1, to })).toBeCloseTo(expected, 12);
       expect(scalar([0, 1, 2], [0, 1, 0], { from: 0.1, to })).toBeCloseTo(expected, 12);
     }
+  });
+  it('preserves nonuniform affine drift and a small ripple when clipped', () => {
+    const x = [0, 1, 49];
+    const window = { from: 0.1, to: 48.9 };
+    expect(scalar(x, [0, 1e12, 49e12], window)).toBe(0);
+    expect(scalar(x, [0, 1e12 + 1, 49e12], window)).toBeCloseTo(scalar(x, [0, 1, 0], window), 12);
+  });
+  it('handles a finite clipped window whose enclosing knot span overflows', () => {
+    expect(detrendedRms([-1e308, 0, 1e308], [0, 1, 0], -1e307, 1e307)).toBeCloseTo(Math.sqrt(1 / 1200), 12);
   });
   it('ignores samples before an exact window boundary', () => {
     expect(scalar([0, 2, 3, 4], [2 ** 54, 0, 1, 0], { from: 2, to: 4 })).toBeCloseTo(Math.sqrt(1 / 12), 12);
