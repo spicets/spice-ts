@@ -29,8 +29,9 @@ export function detrendedRms(x: number[], y: number[], lo: number, hi: number): 
     if (i === start || i === end) return 0;
     const distance = x[i] - x[start];
     const product = drift * distance;
-    // Exact binary scaling keeps large time products within the splitting range.
-    const factor = span >= 2 ** 500 && Number.isFinite(span) ? 2 ** -512 : 1;
+    // Exact binary scaling keeps extreme time products within the splitting range.
+    const factor = span >= 2 ** 500 && Number.isFinite(span) ? 2 ** -512
+      : span > 0 && span < 2 ** -500 ? 2 ** 512 : 1;
     const compensatedSpan = span * factor;
     const compensatedDistance = distance * factor;
     const compensatedProduct = drift * compensatedDistance;
