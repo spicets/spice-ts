@@ -70,10 +70,10 @@ it.each([text, native])('requires the WASM solver for explicit tolerance', async
   const bytes = readFileSync(new URL('../native/dense-solver.wasm', import.meta.url));
   const real = await WebAssembly.instantiate(bytes);
   let solves = 0;
-  const instantiate = vi.spyOn(WebAssembly, 'instantiate').mockImplementation(async () => ({
+  const instantiate = vi.spyOn(WebAssembly, 'instantiate').mockImplementation((async () => ({
     module: real.module,
     instance: { exports: { ...real.instance.exports, solve_f64: () => { solves++; return 1; } } },
-  }) as WebAssembly.WebAssemblyInstantiatedSource);
+  })) as unknown as typeof WebAssembly.instantiate);
   try {
     await expect(simulateLinearOpWasmV1({ ...base, options: { trtol: 1 } }, bytes)).rejects.toThrow();
     expect(solves).toBeGreaterThan(0);
