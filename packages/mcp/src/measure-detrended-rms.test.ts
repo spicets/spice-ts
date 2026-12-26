@@ -143,6 +143,9 @@ describe('detrended RMS', () => {
     expect(detrendedRms(x, [0, 5e-16 + 1e-18, 1e-15], 0, 1e308) / ripple).toBeCloseTo(Math.sqrt(1 / 12), 14);
     expect(detrendedRms(x, [0, 1, 0], 0, 1e308)).toBeCloseTo(Math.sqrt(1 / 12), 14);
   });
+  it('measures a finite triangle across an overflowing time window', () => {
+    expect(scalar([-1e308, 0, 1e308], [0, 1, 0])).toBeCloseTo(Math.sqrt(1 / 12), 14);
+  });
   it('handles a finite clipped window whose enclosing knot span overflows', () => {
     expect(detrendedRms([-1e308, 0, 1e308], [0, 1, 0], -1e307, 1e307)).toBeCloseTo(Math.sqrt(1 / 1200), 12);
   });
