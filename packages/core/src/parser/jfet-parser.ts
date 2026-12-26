@@ -44,8 +44,8 @@ export function jfetInstanceDescriptorParams(params: JFETInstanceParams): Record
 }
 
 /**
- * Parse `Jname d g s model [area] [AREA=val] [M=val] [OFF] [IC=vds,vgs] [TEMP=val] [DTEMP=val]`.
- * AREA, M, TEMP, DTEMP and the two-value IC also accept whitespace in place of `=`.
+ * Parse `Jname d g s model [area] [AREA=val] [M=val] [OFF] [IC=vds[,vgs]] [TEMP=val] [DTEMP=val]`.
+ * AREA, M, TEMP, DTEMP and IC also accept whitespace in place of `=`.
  *
  * `TEMP` overrides circuit temperature for ngspice-47 JFET/JFET2 laws.
  * Otherwise `DTEMP` adds to circuit temperature. Unknown keywords are rejected.
@@ -65,18 +65,16 @@ export function parseJFETInstance(tokens: string[], lineNumber: number): ParsedJ
   for (let index = 5; index < tokens.length; index++) {
     const token = tokens[index];
     if (token.toUpperCase() === 'OFF') {
-      if (params.OFF !== undefined) unsupported();
       params.OFF = true;
       continue;
     }
     if (/^IC(?:=|$)/i.test(token)) {
-      if (params.ICVDS !== undefined) unsupported();
-      // The shared tokenizer separates commas, so consume the second value
-      // here; any third value is rejected as an unknown token below.
       const first = token.length === 2 ? tokens[++index] : token.slice(3);
-      if (first === undefined || index + 1 >= tokens.length) unsupported();
+      if (first === undefined) unsupported();
       const vds = parseJFETNumber(first);
-      const vgs = parseJFETNumber(tokens[++index]);
+      const next = tokens[index + 1];
+      const hasVgs = next !== undefined && !/^(?:OFF|(?:AREA|M|TEMP|DTEMP|IC)(?:=|$))/i.test(next);
+      const vgs = hasVgs ? parseJFETNumber(tokens[++index]) : (params.ICVGS ?? 0);
       if (!Number.isFinite(vds) || !Number.isFinite(vgs)) unsupported();
       params.ICVDS = vds;
       params.ICVGS = vgs;

@@ -154,7 +154,12 @@ describe('JFET whitespace initial conditions', () => {
     console.info(`polarity=${polarity} pair=${pair} matched=${count} max-relative=${max} rms-relative=${Math.sqrt(sum / count)} waveform-points=${spaced.time.length}`);
   });
 
-  it.each(['IC', 'IC 1', 'IC 1,nope', 'IC 1,2 IC 3,4', 'IC 1,2 IC=3,4', 'IC 1,2,3', 'IC 1,2 bogus'])(
+  it('accepts a single whitespace IC value', async () => {
+    const single = await simulate(deck(1, 'IC 1'));
+    const explicit = await simulate(deck(1, 'IC 1,0'));
+    expect(Array.from(single.transient!.voltage('d'))).toEqual(Array.from(explicit.transient!.voltage('d')));
+  });
+  it.each(['IC', 'IC 1,nope', 'IC 1,2,3', 'IC 1,2 bogus'])(
     'rejects malformed %s with public source context', async card => {
       await expect(simulate(deck(1, card))).rejects.toMatchObject({
         code: 'PARSE_ERROR', line: 5, context: expect.stringContaining(`J1 d g 0 JM AREA=1 ${card.replaceAll(',', ' ')}`),

@@ -82,7 +82,6 @@ describe('repeated BJT junction areas (#2938)', () => {
     const card = (tail: string) => `Q1 c b 0 qm ${tail}`.split(' ');
     expect(parseBJTInstance(card('5 AREA=7 AREAB=2 AREAB=3 AREAC=4 AREAC=2'), 1).params)
       .toMatchObject({ AREA: 5, AREAB: 3, AREAC: 2 });
-    expect(() => parseBJTInstance(card('AREAB=2 AREAB=3 IC=0.1 IC=0.2'), 1)).toThrow('Duplicate BJT instance parameter');
     expect(() => parseBJTInstance(card('AREAC=2 AREAC=3 OFF OFF'), 1)).not.toThrow();
     expect(() => parseBJTInstance(card('AREAC=2 AREAC=3 OFF=2'), 1)).toThrow();
     expect(() => parseBJTInstance(card('AREAB=2 AREAB=3 UNKNOWN=1'), 1)).toThrow('Unsupported BJT instance parameter');

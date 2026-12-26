@@ -7,19 +7,20 @@ const result = { status: 'complete' as const, analyses: [{ type: 'dc' as const, 
 const crossing = { signal: 'v(out)', threshold: 1 };
 const base = { analysis: 0, signal: 'v(out)' };
 const minimal: Record<string, Record<string, unknown>> = Object.fromEntries([
-  'min', 'max', 'avg', 'rms', 'crestFactor', 'skewness', 'totalVariation', 'pp', 'integ', 'absInteg', 'timeCentroid',
+  'min', 'max', 'avg', 'rms', 'crestFactor', 'skewness', 'kurtosis', 'meanAbsoluteDeviation', 'totalVariation', 'linearTrend', 'pp', 'integ', 'absInteg', 'timeCentroid',
 ].map(kind => [kind, { ...base, kind }]));
-for (const kind of ['rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError']) minimal[kind] = { ...base, kind, referenceSignal: 'v(out)' };
+for (const kind of ['rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'covariance', 'correlation']) minimal[kind] = { ...base, kind, referenceSignal: 'v(out)' };
 for (const kind of ['at', 'slope']) minimal[kind] = { ...base, kind, at: 1 };
 for (const kind of ['cross', 'when', 'crossingCount', 'duty']) minimal[kind] = { ...base, kind, value: 1 };
 for (const kind of ['timeInBand', 'longestTimeInBand']) minimal[kind] = { ...base, kind, lower: 0, upper: 1 };
 for (const kind of ['pulseWidth', 'period', 'frequency']) minimal[kind] = { ...base, kind, value: 1, edge: 'rising' };
 minimal.delay = { kind: 'delay', analysis: 0, trigger: crossing, target: crossing };
+minimal.autocorrelation = { ...base, kind: 'autocorrelation', lag: 0 };
 const optional: Record<string, string[]> = {
   cross: ['edge', 'occurrence'], when: ['edge', 'occurrence'], crossingCount: ['edge'],
   pulseWidth: ['occurrence'], period: ['occurrence'], frequency: ['occurrence'],
 };
-const options: Record<string, unknown> = { signal: 'v(out)', at: 1, value: 1, lower: 0, upper: 1, edge: 'rising', occurrence: 1, trigger: crossing, target: crossing, referenceSignal: 'v(out)' };
+const options: Record<string, unknown> = { signal: 'v(out)', at: 1, value: 1, lower: 0, upper: 1, edge: 'rising', occurrence: 1, trigger: crossing, target: crossing, referenceSignal: 'v(out)', lag: 0 };
 const validate = new AjvJsonSchemaValidator().getValidator({ type: 'object', properties: { measurements: measurementListSchema }, required: ['measurements'] });
 const schemaAccepts = (item: unknown) => validate({ measurements: [item] }).valid;
 const runtimeAccepts = (item: unknown) => {

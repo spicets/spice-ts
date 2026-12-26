@@ -96,7 +96,7 @@ export async function simulateLinearOpWasmV1(
   if (prepared.analysis === 'op') return simulateOp(prepared, request, exports);
   if (prepared.analysis === 'dc') return simulateDc(prepared, request, exports);
   if (prepared.analysis === 'tran') {
-    if (request.options?.integrationMethod === 'euler' || prepared.transient.startTime !== undefined || prepared.transient.maxTimestep !== undefined
+    if (request.options?.trtol !== undefined || request.options?.integrationMethod === 'euler' || prepared.transient.startTime !== undefined || prepared.transient.maxTimestep !== undefined
       || request.options?.maxTimestep !== undefined || prepared.transient.useInitialConditions
       || prepared.hierarchical || prepared.compiled.devices.some(device => {
       const waveform = (device as unknown as Partial<SweepableSource>).waveform;
@@ -797,6 +797,7 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
   if (document.analyses.length > analysisLimit) throw resourceLimit('maxAnalyses', analysisLimit, document.analyses.length);
   const nativeAnalysis = document.analyses[0];
   if (document.analyses.length !== 1 || (nativeAnalysis?.type !== 'op' && nativeAnalysis?.type !== 'dc' && nativeAnalysis?.type !== 'ac' && nativeAnalysis?.type !== 'tran')) unsupported('analysis', 'Exactly one .op, .dc, .ac or .tran analysis is supported');
+  if (request.options?.trtol !== undefined && nativeAnalysis.type !== 'tran') unsupported('trtol', 'Transient LTE control requires a transient analysis');
   const nativeDcMeasurements: WasmMeasurement[] = [];
   if (nativeAnalysis.type === 'dc') {
     if (components.some(component => !['R', 'C', 'L', 'I', 'V', 'D', 'Q', 'J', 'M'].includes(component.type.toUpperCase()))) unsupported('device', 'Native DC sweeps support R, C, L, I, V, D, Q, J and M devices only');
@@ -1007,7 +1008,8 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
       (maxTimestep !== undefined && (!Number.isFinite(maxTimestep) || maxTimestep <= 0))) {
       throw numericError('INVALID_CIRCUIT', 'Invalid transient controls', 'validation');
     }
-    if (request.options && Object.keys(request.options).some(key => key !== 'limits' && key !== 'integrationMethod')) unsupported('native-transient-options', 'Only resource limits and integration method are supported');
+    if (request.options && Object.keys(request.options).some(key => key !== 'limits' && key !== 'integrationMethod' && !(key === 'trtol' && components.every(component => ['R', 'C', 'L', 'I', 'V'].includes(component.type.toUpperCase()))))) unsupported('native-transient-options', 'Unsupported native transient option');
+    validateTrtol(request);
     validateIntegrationMethod(request);
   }
   const nets = new Set(document.circuit.nets.map(net => net.toLowerCase()));
@@ -1291,6 +1293,7 @@ function prepare(request: SimulationRequestV1): PreparedNumeric {
       ? 'ac'
       : unsupported('analysis', 'Exactly one .op, .dc, .tran, or .ac analysis is supported');
 
+  if (request.options?.trtol !== undefined && analysis !== 'tran') unsupported('trtol', 'Transient LTE control requires a transient analysis');
   if (analysis === 'dc') validateDcControls(analyses[0]!);
   if (analysis === 'tran') validateTransientControls(analyses[0]!, request);
   const measurements: WasmMeasurement[] = [];
@@ -1349,6 +1352,9 @@ function prepare(request: SimulationRequestV1): PreparedNumeric {
   const devices = ['R', 'C', 'L', 'K', 'I', 'V', 'G', 'F', 'E', 'H', 'D', 'Q', 'M', 'J', 'S', 'W'];
   if (compiled.devices.some(device => !devices.includes(deviceType(device.name) ?? ''))) {
     unsupported('device', `Only ${devices.join(', ')} devices are supported for .${analysis}`);
+  }
+  if (request.options?.trtol !== undefined && compiled.devices.some(device => !['R', 'C', 'L', 'I', 'V'].includes(deviceType(device.name) ?? ''))) {
+    unsupported('trtol', 'Transient LTE control supports passive R/C/L circuits only');
   }
   // Newly supported DC capacitors must follow core's topology policy, including
   // rejecting capacitor-only nodes before optional numerical gmin is applied.
@@ -1746,8 +1752,13 @@ function validateTransientControls(card: string, request: SimulationRequestV1): 
 
   validateIntegrationMethod(request);
 
-  if (request.options?.trtol !== undefined) {
-    unsupported('trtol', 'Transient LTE controls are not supported');
+  validateTrtol(request);
+}
+
+function validateTrtol(request: SimulationRequestV1): void {
+  const trtol = request.options?.trtol;
+  if (trtol !== undefined && (typeof trtol !== 'number' || !Number.isFinite(trtol) || trtol <= 0)) {
+    throw numericError('INVALID_REQUEST', 'Transient LTE tolerance must be finite and positive', 'validation');
   }
 }
 

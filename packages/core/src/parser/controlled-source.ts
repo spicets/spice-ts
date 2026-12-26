@@ -1,5 +1,5 @@
 import { ParseError } from '../errors.js';
-import { compactPolyExpression, polyExpression } from './spice2poly.js';
+import { compactPolyExpression, polyExpression, polyMultiplier } from './spice2poly.js';
 import { assertNoControlledTable } from './controlled-table.js';
 import { parseControlledGain } from './controlled-gain.js';
 import { formatNumber } from '../netlist-number.js';
@@ -119,7 +119,7 @@ export function translatePolySource(tokens: readonly string[], lineNumber: numbe
       + `coefficients (p0 p1 ...), found ${fields.length - 5} fields after POLY(${dimension})`);
   }
   const output = type === 'E' || type === 'H' ? 'v' : 'i';
-  const scale = type === 'G' || type === 'F' ? multiplier : undefined;
+  const scale = type === 'G' || type === 'F' ? polyMultiplier(multiplier, fail) : undefined;
   const expression = polyExpression(inputs, coefficients, scale) ?? compactPolyExpression(inputs, coefficients, scale);
   if (expression === undefined) return fail('polynomial expansion exceeds the character or work limit');
   // spice2poly=1 marks it as the XSPICE 'A' device ngspice-47 makes of it,

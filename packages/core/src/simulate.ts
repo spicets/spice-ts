@@ -20,6 +20,10 @@ import { buildACRHS, solveAC } from './analysis/ac.js';
 import { solveTransferFunction } from './analysis/transfer-function.js';
 
 import { Diode } from './devices/diode.js';
+import { JFET } from './devices/jfet.js';
+import { MESA } from './devices/mesa.js';
+import { HFET1 } from './devices/hfet1.js';
+import { MES } from './devices/mes.js';
 import { solveDCSweep } from './analysis/dc-sweep.js';
 import { solveStep, generateStepValues, resolveStepTarget } from './analysis/step.js';
 import type { StepStreamEvent, StepAnalysis } from './types.js';
@@ -179,8 +183,16 @@ export async function simulate(
     if (!match) throw new ParseError(`Malformed .save device selection '${name}'`, line, context);
     const device = compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1].toLowerCase());
     const parameter = match[2].toLowerCase();
+    if (device instanceof HFET1 && !['id', 'ig', 'is', 'gm', 'gds'].includes(parameter)) {
+      throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for HFETA`);
+    }
     if (!device || !((device instanceof Resistor && ['i', 'p'].includes(parameter))
+      || (device instanceof Diode && parameter === 'gd')
       || (device instanceof Inductor && parameter === 'i')
+      || (device instanceof JFET && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
+      || (device instanceof MESA && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
+      || (device instanceof HFET1 && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
+      || (device instanceof MES && ['cd', 'cg', 'is', 'gm', 'gds'].includes(parameter))
       || (device instanceof CurrentSource && parameter === 'current'))) {
       // Unsupported selections historically remained metadata only.
       return [];
@@ -267,6 +279,7 @@ function solveCompiledAnalyses(
   retainRuns: boolean,
   solvers: DeferredSolvers,
   savedDeviceVectors: readonly string[] = [],
+  onFinalDcPoint?: (solution: Float64Array, deviceGmin: number) => void,
 ): SimulationResult {
   const result: SimulationResult = { warnings, convergence };
   savedDeviceVectors = savedCurrentVectors({ devices: compiled.devices, simulationOptions: options }, savedDeviceVectors);
@@ -283,6 +296,23 @@ function solveCompiledAnalyses(
   };
 
   for (const analysis of compiled.analyses) {
+    for (const name of savedDeviceVectors) {
+      const match = /^@([^[]+)\[(id|ig|is|gm|gds)\]$/i.exec(name);
+      if (!match) continue;
+      const device = compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1].toLowerCase());
+      if (device instanceof JFET && (device.params.LEVEL !== 1 || !['op', 'dc'].includes(analysis.type))) {
+        throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for JFET level ${device.params.LEVEL} ${analysis.type}`);
+      }
+      if (device instanceof MES && ['gm', 'gds'].includes(match[2].toLowerCase()) && !['op', 'dc'].includes(analysis.type)) {
+        throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for MES ${analysis.type}`);
+      }
+      if (device instanceof MESA && (device.model.LEVEL !== 2 || !['op', 'dc'].includes(analysis.type))) {
+        throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for MESA level ${device.model.LEVEL} ${analysis.type}`);
+      }
+      if (device instanceof HFET1 && !['op', 'dc'].includes(analysis.type)) {
+        throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for HFETA ${analysis.type}`);
+      }
+    }
     const run: SimulationResult = result.analyses ? { warnings: [] } : result;
     if (options.savecurrents && !['dc', 'tran'].includes(analysis.type)) {
       throw new InvalidCircuitError(`.option savecurrents is not supported for '${analysis.type}' analyses`);
@@ -290,16 +320,26 @@ function solveCompiledAnalyses(
     switch (analysis.type) {
       case 'op': {
         const opts = resolveOptions(options);
-        const { result: dcResult } = solveDCOperatingPoint(
+        const { result: dcResult, assembler } = solveDCOperatingPoint(
           compiled, opts, undefined, convergence, 'operating-point', guard,
         );
+        for (const name of savedDeviceVectors) {
+          const match = /^@([^[]+)\[([^\]]+)\]$/.exec(name);
+          const device = match && compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1]);
+          if (!(device instanceof JFET) && !(device instanceof MESA) && !(device instanceof MES) && !(device instanceof HFET1)
+            && !(device instanceof Diode && match?.[2] === 'gd')) continue;
+          const values = deviceOutputVector({ devices: compiled.devices, solution: assembler.solution,
+            nodeCount: compiled.nodeCount, deviceGmin: opts.deviceGmin, jfetDc: true }, match![1], match![2]);
+          if (values) dcResult.deviceVectors.set(name, Float64Array.from(values));
+        }
         guard?.recordResultPoint();
         result.dc = run.dc = dcResult;
         break;
       }
       case 'dc': {
         const opts = resolveOptions(options);
-        result.dcSweep = run.dcSweep = solveDCSweep(compiled, analysis, opts, convergence, guard, savedDeviceVectors);
+        result.dcSweep = run.dcSweep = solveDCSweep(compiled, analysis, opts, convergence, guard, savedDeviceVectors,
+          onFinalDcPoint && (solution => onFinalDcPoint(solution, opts.deviceGmin)));
         measure(analysis, run);
         break;
       }
@@ -471,6 +511,8 @@ async function simulateControlScript(
       if (evaluated !== circuit) {
         for (const alter of runtimeAlterations) alter(evaluated);
         evaluated.setSimulationOptions(circuit.simulationOptions);
+        evaluated.analyses.splice(0, evaluated.analyses.length, ...analyses);
+        evaluated.poleZeroAnalyses.splice(0, evaluated.poleZeroAnalyses.length, ...poleZero);
       }
       compiled = evaluated.compile(guard);
     } finally {
@@ -481,12 +523,25 @@ async function simulateControlScript(
     compiled = { ...compiled, analyses: [...analyses], poleZeroAnalyses: [...poleZero] };
     validateCircuit(compiled, warnings);
     const resolved = withNetlistOptions(compiled.simulationOptions, options);
+    const diodeConductances = new Map<string, number | undefined>();
+    const mesaSweepOutputs = new Map<string, ReadonlyMap<string, number>>();
     // Cleared first: a failed analysis leaves no state to read out.
     operatingState = undefined;
-    const result = solveCompiledAnalyses(circuit, compiled, resolved, warnings, convergence, guard, measures, measureValues, false, solvers, saves);
+    const result = solveCompiledAnalyses(circuit, compiled, resolved, warnings, convergence, guard, measures, measureValues, false, solvers, saves,
+      (solution, gmin) => {
+        for (const device of compiled.devices) {
+          if (device instanceof MESA && device.model.LEVEL === 2) {
+            const values = { ...device.outputCurrents(solution, gmin), ...device.outputDerivatives(solution, gmin) };
+            mesaSweepOutputs.set(device.name.toLowerCase(), new Map(Object.entries(values)));
+          }
+          if (!(device instanceof Diode)) continue;
+          diodeConductances.set(device.name.toLowerCase(), device.outputConductance(solution, gmin));
+        }
+      });
     operatingState = analyses.length === 1 && poleZero.length === 0
-      ? controlOperatingState(compiled, analyses[0], result)
+      ? controlOperatingState(compiled, analyses[0], result, resolveOptions(resolved).deviceGmin, diodeConductances)
       : undefined;
+    if (operatingState && analyses[0].type === 'dc') operatingState = { ...operatingState, mesaSweepOutputs };
     return result;
   };
 

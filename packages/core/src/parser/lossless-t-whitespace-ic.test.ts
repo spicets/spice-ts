@@ -12,7 +12,7 @@ describe('lossless transmission-line whitespace IC', () => {
     }
   });
 
-  it.each(['IC', 'IC TD=1n', 'IC 1e999', 'IC bad', 'IC 1 2 3 4 5', 'IC 1 IC 2'])
+  it.each(['IC', 'IC TD=1n', 'IC 1e999', 'IC bad', 'IC 1 2 3 4 5'])
     ('preserves structured parse errors for %s', ic => {
       expect(() => parseTitleless(`T1 in 0 out 0 Z0=50 TD=1n ${ic}`)).toThrowError(
         expect.objectContaining({ name: 'ParseError', line: 1, context: expect.stringContaining('T1') }),

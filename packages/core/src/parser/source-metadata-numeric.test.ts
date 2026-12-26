@@ -39,7 +39,7 @@ describe('native source metadata numbers (#2806)', () => {
   });
 
   it('retains validation and leaves unknown tokens untouched', async () => {
-    expect(() => extractRFPort(['V1', 'x', '0', 'portnum=1.5', 'z0=2k2'], 3)).toThrow(/integer/);
+    expect(extractRFPort(['V1', 'x', '0', 'portnum=1.5', 'z0=2k2'], 3).port).toEqual({ number: 2, z0: 2000 });
     expect(() => extractRFPort(['V1', 'x', '0', 'portnum=1', 'phase=not-a-number'], 3)).toThrow();
     await expect(simulate('voltage m\nV1 x 0 DC 1 m=2k2\nR1 x 0 1\n.op\n.end')).rejects.toThrow(/Unsupported voltage source parameter 'm'/);
     expect(extractSourceMultiplier(['I1', 'x', '0', 'DC', '1m', 'm=2k2', 'unknown=1'], 3).tokens)

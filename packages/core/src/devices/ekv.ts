@@ -108,6 +108,10 @@ const DEFERRED = new Set([
   'TP_NJTS', 'TP_NJTSSW', 'TP_NJTSSWG',
 ]);
 
+export function isEKV26Parameter(key: string): boolean {
+  return Object.hasOwn(DEFAULTS, key) || DEFERRED.has(key) || key === 'LEVEL' || key === 'RSH' || key === 'XD_GMIN';
+}
+
 export class EKV26 implements DeviceModel {
   readonly branches: number[] = [];
   readonly isNonlinear = true;

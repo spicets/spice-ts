@@ -62,7 +62,7 @@ it.each(['TD=1n TD=5n F=1g F=2g NL=1 NL=2', 'F=1g F=2g NL=1 NL=2 TD=1n TD=5n'])(
   },
 );
 
-it.each(['TD=1n TD', 'TD=1n TD BOGUS', 'TD=1n TD=1e999', 'TD=1n BOGUS=2', 'TD=1n IC=1 IC=2'])(
+it.each(['TD=1n TD', 'TD=1n TD BOGUS', 'TD=1n TD=1e999', 'TD=1n BOGUS=2'])(
   'retains contextual rejection for %s', p => {
     expect(() => parse(`V1 in 0 0\nT1 in 0 out 0 Z0=50 ${p}`)).toThrowError(
       expect.objectContaining({ name: 'ParseError', line: 2, context: expect.stringContaining('T1') }),

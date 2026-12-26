@@ -14,6 +14,7 @@ export interface ParsedTransmissionLine {
 
 export interface ParsedLossyTransmissionLine {
   modelName: string;
+  initialConditions?: TransmissionLineInitialConditions;
 }
 
 const LTRA_NUMERIC_PARAMETERS = new Set([
@@ -29,7 +30,7 @@ export function parseLossyTransmissionLine(
   tokens: string[],
   lineNumber: number,
 ): ParsedLossyTransmissionLine {
-  if (tokens.length !== 6) {
+  if (tokens.length < 6) {
     throw new ParseError(
       "Unsupported LTRA O-card; expected 'Oname p1+ p1- p2+ p2- model' without instance parameters",
       lineNumber,
@@ -37,7 +38,25 @@ export function parseLossyTransmissionLine(
     );
   }
 
-  return { modelName: tokens[5] };
+  if (tokens.length === 6) return { modelName: tokens[5] };
+  for (let i = 6; i < tokens.length;) {
+    if (!/^IC(?:=|$)/i.test(tokens[i])) {
+      throw new ParseError(`Unsupported LTRA instance parameter '${tokens[i]}'`, lineNumber, tokens.join(' '));
+    }
+    i++;
+    while (i < tokens.length && !/^IC(?:=|$)/i.test(tokens[i]) && !tokens[i].includes('=')) {
+      if (/^(?:Z0|ZO|TD|F|NL|REL|ABS)$/i.test(tokens[i])) {
+        throw new ParseError(`Unsupported LTRA instance parameter '${tokens[i]}'`, lineNumber, tokens.join(' '));
+      }
+      i++;
+    }
+  }
+  try {
+    const parsed = parseTransmissionLine([...tokens.slice(0, 5), 'Z0=1', 'TD=1', ...tokens.slice(6)], lineNumber);
+    return { modelName: tokens[5], initialConditions: parsed.initialConditions };
+  } catch {
+    throw new ParseError('Invalid LTRA IC; expected one to four finite values', lineNumber, tokens.join(' '));
+  }
 }
 
 /** Parse and validate the benchmark-bounded RLC LTRA model card. */
@@ -136,14 +155,16 @@ export function parseTransmissionLine(
       const values = separator > 0 ? [token.slice(separator + 1)] : [];
       while (index + 1 < tokens.length && !tokens[index + 1].includes('=')
         && !/^(?:Z0|ZO|TD|F|NL|IC|REL|ABS)$/i.test(tokens[index + 1])) values.push(tokens[++index]);
-      if (initialConditions || values.length === 0 || values.length > 4 || values.some(value => value === '')) {
+      if (values.length === 0 || values.length > 4 || values.some(value => value === '')) {
         throw new ParseError('Lossless transmission line IC requires one to four values V1,I1,V2,I2', lineNumber, tokens.join(' '));
       }
       const parsed = values.map(value => parseValue(value));
       if (parsed.some(value => !Number.isFinite(value))) {
         throw new ParseError('Lossless transmission line IC values must be finite', lineNumber, tokens.join(' '));
       }
-      initialConditions = [parsed[0], parsed[1] ?? 0, parsed[2] ?? 0, parsed[3] ?? 0];
+      // ngspice updates only supplied components; omitted components retain prior values.
+      initialConditions = [parsed[0], parsed[1] ?? initialConditions?.[1] ?? 0,
+        parsed[2] ?? initialConditions?.[2] ?? 0, parsed[3] ?? initialConditions?.[3] ?? 0];
       continue;
     }
     // ngspice-47 applies each scalar assignment in order; the last value wins.

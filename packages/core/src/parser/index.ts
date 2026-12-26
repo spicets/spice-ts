@@ -1368,11 +1368,11 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
       break;
     }
     case 'O': {
-      const { modelName } = parseLossyTransmissionLine(tokens, lineNumber);
+      const { modelName, initialConditions } = parseLossyTransmissionLine(tokens, lineNumber);
       circuit.addLossyTransmissionLine(
         name,
         tokens[1], tokens[2], tokens[3], tokens[4],
-        modelName,
+        modelName, initialConditions,
       );
       break;
     }
@@ -1507,7 +1507,7 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
     }
     case 'Z': {
       const instance = parseZInstance(tokens, lineNumber, raw);
-      circuit.addZDevice(name, ...instance.nodes, instance.modelName, instance.params);
+      circuit.addZDevice(name, ...instance.nodes, instance.modelName, instance.params, { line: lineNumber, context: raw });
       break;
     }
     case 'A':

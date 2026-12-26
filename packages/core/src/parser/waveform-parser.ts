@@ -28,6 +28,13 @@ export class UnsupportedWaveformKeyword extends Error {
   }
 }
 
+/** An unconsumed token in the DC/AC part of a source card. */
+class TrailingSourceToken extends Error {
+  constructor(token: string) {
+    super(`Cannot parse number or unsupported source parameter: '${token}'`);
+  }
+}
+
 /** A V/I card uses a source waveform keyword (`EXTERNAL`) spice-ts does not implement. */
 export class UnsupportedSourceWaveformError extends ParseError {
   /** Stable machine-readable error code. */
@@ -54,6 +61,9 @@ export function parseSourceCardWaveform(
   } catch (error) {
     if (error instanceof UnsupportedWaveformKeyword) {
       throw new UnsupportedSourceWaveformError(error.keyword, error.message, line, context);
+    }
+    if (error instanceof TrailingSourceToken) {
+      throw new ParseError(`${tokens[0]}: ${error.message}`, line, context);
     }
     throw error;
   }
@@ -102,8 +112,7 @@ export function extractRFPort(tokens: string[], startIdx: number): { tokens: str
     if (raw === undefined || raw === '') throw new Error(`RF port parameter '${key.toLowerCase()}' requires a value`);
     const value = parseSourceNumber(raw);
     if (!Number.isFinite(value)) throw new Error(`RF port parameter '${key.toLowerCase()}' must be finite`);
-    if (key === 'PORTNUM' && !Number.isInteger(value)) throw new Error(`RF port number must be an integer, got ${value}`);
-    values.set(key, value);
+    values.set(key, key === 'PORTNUM' ? Math.round(value) : value);
   }
   if (values.size === 0) return { tokens: rest };
 
@@ -168,11 +177,11 @@ export function hasSourceMultiplier(tokens: string[], startIdx: number): boolean
 /** The DC value a source card states explicitly (`DC v`, `DC=v` or a leading value), if any. */
 function explicitDcValue(tokens: string[], startIdx: number): number | undefined {
   const normalized = normalizeSourceAssignments(tokens, startIdx);
-  const dcIdx = normalized.findIndex((token, index) => index >= startIdx && token.toUpperCase() === 'DC');
-  if (dcIdx >= 0) return parseSourceNumber(normalized[dcIdx + 1]);
-  const first = normalized[startIdx];
-  if (first === undefined || SOURCE_KEYWORDS.has(first.toUpperCase())) return undefined;
-  return parseSourceNumber(first);
+  const upper = normalized.slice(startIdx).map(token => token.toUpperCase());
+  if (upper.length === 0) return undefined;
+  const dcIdx = upper.lastIndexOf('DC');
+  return parseOperatingPoint(normalized, startIdx, dcIdx,
+    upper.findIndex(token => TRANSIENT_WAVEFORMS.has(token)), upper.indexOf('DC') !== dcIdx);
 }
 
 export function parseSourceWaveform(tokens: string[], startIdx: number): SourceWaveform {
@@ -196,16 +205,21 @@ function parseBaseSourceWaveform(cardTokens: string[], startIdx: number): Source
     ? extractPwlOptions(cardTokens, pwlIdx)
     : { tokens: cardTokens, delay: undefined, repeat: undefined };
 
+  validateSourcePrefix(tokens, startIdx);
+
   // Scan for AC keyword anywhere in the remaining tokens (e.g. "DC 1.5 AC 1").
   // In SPICE syntax the DC operating-point value and AC small-signal
   // excitation coexist; the DC bias must still be used for .op/.tran and as
   // the linearization point for .ac.
   const upper = tokens.slice(startIdx).map(t => t.toUpperCase());
-  const dcIdx = upper.indexOf('DC');
+  const dcIdx = upper.lastIndexOf('DC');
   const acIdx = upper.indexOf('AC');
   const waveformOffset = upper.findIndex(token => TRANSIENT_WAVEFORMS.has(token));
-  const ac = acIdx >= 0 ? parseACExcitation(tokens, startIdx + acIdx) : undefined;
-  const dc = parseOperatingPoint(tokens, startIdx, dcIdx, acIdx, waveformOffset);
+  let ac: ACExcitation | undefined;
+  for (let i = 0; i < upper.length; i++) {
+    if (upper[i] === 'AC') ac = parseACExcitation(tokens, startIdx + i, ac?.phase);
+  }
+  const dc = parseOperatingPoint(tokens, startIdx, dcIdx, waveformOffset, upper.indexOf('DC') !== dcIdx);
 
   if (ac && waveformOffset < 0) {
     return { type: 'ac', dc: dc ?? 0, ...ac };
@@ -217,7 +231,7 @@ function parseBaseSourceWaveform(cardTokens: string[], startIdx: number): Source
   const keyword = tokens[waveformIdx].toUpperCase();
 
   if (keyword === 'DC') {
-    return { type: 'dc', value: parseSourceNumber(tokens[startIdx + 1]) };
+    return { type: 'dc', value: dc ?? 0 };
   }
 
   if (keyword === 'AC') {
@@ -315,6 +329,38 @@ function parseBaseSourceWaveform(cardTokens: string[], startIdx: number): Source
   }
 
   return { type: 'dc', value: parseSourceNumber(tokens[startIdx]) };
+}
+
+/** Consume DC, bare DC, and AC clauses before the transient waveform. */
+function validateSourcePrefix(tokens: string[], startIdx: number): void {
+  let index = startIdx;
+  let bareAllowed = true;
+  let seenAc = false;
+  const isNumber = (token: string | undefined): boolean => {
+    if (token === undefined) return false;
+    try { parseSourceNumber(token); return true; } catch { return false; }
+  };
+  while (index < tokens.length) {
+    const token = tokens[index];
+    const keyword = token.toUpperCase();
+    if (TRANSIENT_WAVEFORMS.has(keyword)) return;
+    if (keyword === 'DC') {
+      index++;
+      if (isNumber(tokens[index])) index++;
+      bareAllowed = false;
+    } else if (keyword === 'AC') {
+      index++;
+      if (seenAc && !isNumber(tokens[index])) throw new Error('Repeated AC source clause requires a magnitude');
+      seenAc = true;
+      for (let count = 0; count < 2 && isNumber(tokens[index]); count++) index++;
+      bareAllowed = false;
+    } else if (bareAllowed && isNumber(token)) {
+      index++;
+      bareAllowed = false;
+    } else {
+      throw new TrailingSourceToken(token);
+    }
+  }
 }
 
 /** Assign the given coefficients to their fields, leaving omitted ones undefined. */
@@ -462,7 +508,7 @@ function parseWaveformArguments(
   return args.map(parseSourceNumber);
 }
 
-function parseACExcitation(tokens: string[], acIdx: number): ACExcitation {
+function parseACExcitation(tokens: string[], acIdx: number, previousPhase = 0): ACExcitation {
   let end = acIdx + 1;
   while (end < tokens.length && !SOURCE_KEYWORDS.has(tokens[end].toUpperCase())) end++;
   const values = tokens.slice(acIdx + 1, end);
@@ -470,7 +516,7 @@ function parseACExcitation(tokens: string[], acIdx: number): ACExcitation {
     throw new Error(`Unsupported AC source parameters: '${values.slice(2).join(' ')}'`);
   }
   const magnitude = values[0] === undefined ? 1 : parseSourceNumber(values[0]);
-  const phase = values[1] === undefined ? 0 : parseSourceNumber(values[1]);
+  const phase = values[1] === undefined ? previousPhase : parseSourceNumber(values[1]);
   return { magnitude, phase };
 }
 
@@ -478,19 +524,17 @@ function parseOperatingPoint(
   tokens: string[],
   startIdx: number,
   dcIdx: number,
-  acIdx: number,
   waveformOffset: number,
+  repeatedDc: boolean,
 ): number | undefined {
-  if (dcIdx >= 0) {
-    if (waveformOffset === dcIdx + 1) return undefined;
-    return parseSourceNumber(tokens[startIdx + dcIdx + 1]);
+  if (!SOURCE_KEYWORDS.has(tokens[startIdx].toUpperCase())) {
+    return parseSourceNumber(tokens[startIdx]);
   }
-  if (acIdx > 0 || waveformOffset > 0) {
-    try {
-      return parseSourceNumber(tokens[startIdx]);
-    } catch {
-      return undefined;
-    }
+  if (dcIdx >= 0) {
+    // Preserve the existing single `DC waveform` form; a repeated empty DC resets the value to zero.
+    if (waveformOffset === dcIdx + 1 && !repeatedDc) return undefined;
+    const value = tokens[startIdx + dcIdx + 1];
+    return value === undefined || SOURCE_KEYWORDS.has(value.toUpperCase()) ? 0 : parseSourceNumber(value);
   }
   return undefined;
 }

@@ -1,3 +1,4 @@
+import { isEKV26Parameter } from '../devices/ekv.js';
 import { accumulateDigits, parseNumber } from './tokenizer.js';
 
 function parseMOSNumber(value: string): number {
@@ -21,6 +22,19 @@ export function isBareMOSIC(tokens: string[], index: number, hasModel: (name: st
   return /^[+-]?(?:\d|\.\d)/.test(tokens[index + 1] ?? '');
 }
 
+// Union of native input parameters across the supported MOS families. Family-specific
+// validation remains downstream (including known but unsupported BSIM fields).
+const MOS_INSTANCE_PARAMETERS = new Set([
+  'ACNQSMOD', 'AD', 'AEBCP', 'AGBCP', 'AGBCP2', 'AGBCPD', 'AS', 'BJTOFF', 'CTH0',
+  'DEBUG', 'DELVT0', 'DELVTO', 'DTEMP', 'FRBODY', 'GEO', 'GEOMOD', 'HDIF', 'IC', 'ICVBS',
+  'ICVDS', 'ICVGS', 'L', 'M', 'MIN', 'MULT_FN', 'MULT_I', 'MULT_Q', 'MULU0',
+  'NBC', 'NF', 'NGCON', 'NQSMOD', 'NRB', 'NRD', 'NRS', 'NS', 'NSEG', 'OFF', 'PD',
+  'PDBCP', 'PS', 'PSBCP', 'RBDB', 'RBODYMOD', 'RBPB', 'RBPD', 'RBPS', 'RBSB',
+  'RGATEMOD', 'RGEOMOD', 'RTH0', 'SA', 'SB', 'SC', 'SCA', 'SCB', 'SCC', 'SD',
+  'SENS_L', 'SENS_W', 'SOIMOD', 'TEMP', 'THERMAL', 'TNODEOUT', 'TRNQSMOD',
+  'VBS', 'VBSUSR', 'VDS', 'VGS', 'W', 'WNFLAG', 'XGW',
+]);
+
 // MOS instance values use ngspice INPevaluate, which consumes the scale
 // suffix but ignores any remaining token text rather than interpreting RKM.
 export function parseMOSInstanceParams(tokens: string[], start: number): Record<string, number> {
@@ -34,6 +48,12 @@ export function parseMOSInstanceParams(tokens: string[], start: number): Record<
     if (eq < 0 && /^(?:OFF|THERMAL)$/i.test(token)) continue;
     if (eq <= 0 && !bare) throw new Error(`Invalid MOS instance parameter '${token}' on '${tokens[0]}'`);
     const key = (bare ? token : token.slice(0, eq)).toUpperCase();
+    if (start >= 5 && tokens[0][0].toUpperCase() === 'M' && key === 'OFF') {
+      throw new Error(`Invalid assigned MOS OFF parameter on '${tokens[0]}'`);
+    }
+    if (start >= 5 && tokens[0][0].toUpperCase() === 'M' && !MOS_INSTANCE_PARAMETERS.has(key) && !isEKV26Parameter(key)) {
+      throw new Error(`Unknown MOS instance parameter '${key}' on '${tokens[0]}'`);
+    }
     const value = bare ? tokens[++index] : token.slice(eq + 1);
     if (value === undefined || value.includes('=')) {
       throw new Error(`Missing value for MOS instance parameter '${key}' on '${tokens[0]}'`);

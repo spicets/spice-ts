@@ -29,7 +29,9 @@ export interface ProtocolExecutionOptionsV1 {
   now?: () => number;
   /** Observability hook invoked immediately before each cooperative check. */
   onSafePoint?: (safePoint: ProtocolSafePointV1) => void;
-  /** Receives each fully serialized analysis before the following cooperative check. */
+  /** Receives the number of parsed analysis directives. */
+  onAnalysesParsed?: (count: number) => void;
+  /** Receives each serialized analysis after its result limit checks. */
   onAnalysisComplete?: (analysis: AnalysisResultV1) => void;
 }
 

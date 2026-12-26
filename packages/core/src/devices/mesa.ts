@@ -43,6 +43,7 @@ export class MESA implements DeviceModel {
     readonly model: MESAModel,
     readonly instance: MESAInstanceParams,
     readonly junctionGmin = MESA_JUNCTION_GMIN,
+    private circuitTemperature = 27,
   ) {
     this.state = mesaInstanceState(model, instance);
   }
@@ -59,7 +60,12 @@ export class MESA implements DeviceModel {
       ...this.model,
       TF: this.model.defaultTF ? celsius + 273.15 : this.model.TF,
     }, instance);
+    this.circuitTemperature = celsius;
     this.small = undefined;
+  }
+
+  getTemperature(): number {
+    return this.circuitTemperature;
   }
 
   private terminals(): [number, number, number, number, number] {
@@ -75,6 +81,23 @@ export class MESA implements DeviceModel {
     const vgspp = vG - voltage(ctx, sourceCharge);
     const vgdpp = vG - voltage(ctx, drainCharge);
     return { vgs, vgd, vgspp, vgdpp, point: evaluateMESA(vgs, vgd, this.state, ctx.gmin ?? this.junctionGmin) };
+  }
+
+  outputCurrents(solution: Float64Array, gmin = this.junctionGmin): { id: number; ig: number; is: number } {
+    const [drain, gate, source] = this.terminals();
+    const v = (node: number): number => node >= 0 ? solution[node] : 0;
+    const point = evaluateMESA(v(gate) - v(source), v(gate) - v(drain), this.state, gmin);
+    const id = point.drainCurrent - point.gateDrainCurrent
+      - this.model.AG * (point.gateSourceCurrent - point.gateDrainCurrent);
+    const ig = point.gateSourceCurrent + point.gateDrainCurrent;
+    return { id, ig, is: -id - ig };
+  }
+
+  outputDerivatives(solution: Float64Array, gmin = this.junctionGmin): { gm: number; gds: number } {
+    const [drain, gate, source] = this.terminals();
+    const v = (node: number): number => node >= 0 ? solution[node] : 0;
+    const { gm, gds } = evaluateMESA(v(gate) - v(source), v(gate) - v(drain), this.state, gmin);
+    return { gm, gds };
   }
 
   stamp(ctx: StampContext): void {
