@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { measureResult } from './measure.js';
+import { executeTool, MCP_TOOLS } from './server.js';
+import { createMcpServer } from './index.js';
+
+// Self-authored PWL deck and analytic traces, MIT licensed with this repository.
+const source = '* detrended triangle\nV1 out 0 PWL(0 0 1 1 2 0)\nR1 out 0 1k\n.tran 0.01 2\n.end';
+const request = { apiVersion: '1', input: { format: 'spice', source } };
+const item = { kind: 'detrendedRms', analysis: 0, signal: 'v(out)' };
+const trace = (timeS: number[], values: number[]) => ({ status: 'complete' as const, analyses: [{ type: 'tran' as const, analysisIndex: 0, timeS, voltagesV: { out: values }, currentsA: { v1: values } }] });
+const scalar = (x: number[], y: number[], extra = {}) => {
+  const result = measureResult(trace(x, y), [{ ...item, ...extra }]).measurements[0];
+  if (!('value' in result)) throw new Error(JSON.stringify(result));
+  return result.value;
+};
+
+describe('detrended RMS', () => {
+  it('integrates the residual of an affine fit over time', () => {
+    expect(Math.abs(scalar([0, 10], [0, 10]))).toBeLessThanOrEqual(1e-12);
+    expect(Math.abs(scalar([0, 1, 2], [0, 1, 0]) - Math.sqrt(1 / 12))).toBeLessThanOrEqual(1e-12);
+  });
+  it('is invariant to linear drift and redundant nonuniform knots, including clipped windows', () => {
+    const expected = Math.sqrt(1 / 12);
+    const cases: [number[], number[], object][] = [
+      [[0, 0.25, 1, 1.5, 2], [0, 0.25, 1, 0.5, 0], {}],
+      [[0, 1, 2], [4, 8, 10], {}],
+      [[0, 1, 2], [0, 1, 0], { from: 0.5, to: 1.5 }],
+      [[0, 1, 2], [1e15, 1e15 + 1, 1e15], {}],
+      [[0, 1, 3], [0, 1, 0], {}],
+      [[0, 1, 2], [0, 1e12 + 1, 2e12], {}],
+    ];
+    // On [0,3] the asymmetric triangle's fitted mean is 1/2, slope is
+    // -1/9, and the integral of the squared residual divided by 3 is 2/27.
+    const expectedValues = [expected, expected, Math.sqrt(1 / 48), expected, Math.sqrt(2 / 27), expected];
+    const errors = cases.map(([x, y, extra], i) => Math.abs(scalar(x, y, extra) - expectedValues[i]));
+    expect(Math.max(...errors)).toBeLessThanOrEqual(1e-12);
+    expect(scalar([0, 1, 2, 3, 4], [0, 1, 0, 1, 0])).toBeCloseTo(expected, 12);
+    expect(scalar([0, 1, 2], [42, 42, 42])).toBe(0);
+    console.info('analytic detrended RMS receipt', JSON.stringify({ cases: errors.length, maxAbsoluteError: Math.max(...errors), expectedTriangle: expected }));
+  });
+  it('uses step, voltage, differential and current selectors', () => {
+    const a = trace([0, 1, 2], [0, 1, 0]).analyses[0];
+    const analyses = [0, 1].map(index => ({ ...a, step: { index, parameter: 'r', value: index }, voltagesV: { out: [2, 3, 2], ref: [2, 2, 2] } }));
+    const measured = measureResult({ status: 'complete', analyses }, [item, { ...item, step: 1, signal: 'v(out,ref)' }, { ...item, step: 1, signal: 'i(v1)' }, { ...item, step: 2 }]).measurements;
+    expect(measured[0]).toMatchObject({ error: { code: 'AMBIGUOUS_ANALYSIS' } });
+    expect(measured[3]).toMatchObject({ error: { code: 'UNKNOWN_STEP' } });
+    for (const [result, unit] of [[measured[1], 'V'], [measured[2], 'A']] as const) {
+      expect(result).toMatchObject({ unit });
+      if (!('value' in result)) throw new Error(JSON.stringify(result));
+      expect(Math.abs(result.value - Math.sqrt(1 / 12))).toBeLessThanOrEqual(1e-12);
+    }
+  });
+  it('rejects invalid measurements and nonfinite waveforms with structured errors', () => {
+    const base = trace([0, 1, 2], [0, 1, 0]);
+    const cases = [{ from: 1, to: 1 }, { from: -1 }, { from: Infinity }, { at: 1 }, { value: 1 }, { referenceSignal: 'v(out)' }, { signal: 'v(missing)' }, { analysis: 9 }];
+    const codes = ['INVALID_MEASUREMENT', 'OUT_OF_RANGE', 'INVALID_MEASUREMENT', 'INVALID_MEASUREMENT', 'INVALID_MEASUREMENT', 'INVALID_MEASUREMENT', 'UNKNOWN_SIGNAL', 'UNKNOWN_ANALYSIS'];
+    expect(measureResult(base, cases.map(c => ({ ...item, ...c }))).measurements).toMatchObject(codes.map(code => ({ error: { code } })));
+    expect(measureResult(trace([0], [1]), [item]).measurements[0]).toMatchObject({ error: { code: 'INVALID_MEASUREMENT' } });
+    expect(measureResult(trace([0, 1], [0, Infinity]), [item]).measurements[0]).toMatchObject({ error: { code: 'NON_FINITE_RESULT' } });
+    const dc = { status: 'complete' as const, analyses: [{ type: 'dc' as const, analysisIndex: 0, axis: { name: 'v1', unit: 'V' as const, values: [0, 1] }, voltagesV: { out: [0, 1] }, currentsA: {} }] };
+    expect(measureResult(dc, [item]).measurements[0]).toMatchObject({ error: { code: 'INVALID_MEASUREMENT' } });
+    const validate = new AjvJsonSchemaValidator().getValidator(MCP_TOOLS.find(t => t.name === 'spice_measure')!.inputSchema);
+    for (const extra of [{ at: 1 }, { value: 1 }, { referenceSignal: 'v(out)' }, { lag: 1 }, { edge: 'rising' }]) expect(validate({ request, measurements: [{ ...item, ...extra }] }).valid).toBe(false);
+  });
+  it('advertises and executes a real MCP request', async () => {
+    const validator = new AjvJsonSchemaValidator();
+    const tool = MCP_TOOLS.find(t => t.name === 'spice_measure')!;
+    expect(validator.getValidator(tool.inputSchema)({ request, measurements: [item] }).valid).toBe(true);
+    const response = await executeTool('spice_measure', { request, measurements: [item] });
+    const result = (response.structuredContent as { measurements: { value: number; unit: string }[] }).measurements[0];
+    expect(result.unit).toBe('V');
+    expect(Math.abs(result.value - Math.sqrt(1 / 12))).toBeLessThan(1e-8);
+    const [ct, st] = InMemoryTransport.createLinkedPair();
+    const server = createMcpServer(); const client = new Client({ name: 'detrended-rms', version: '1' });
+    try {
+      await server.connect(st); await client.connect(ct);
+      const advertised = (await client.listTools()).tools.find(t => t.name === 'spice_measure')!;
+      expect(validator.getValidator(advertised.inputSchema)({ request, measurements: [item] }).valid).toBe(true);
+      const transported = await client.callTool({ name: 'spice_measure', arguments: { request, measurements: [item] } });
+      expect(transported.structuredContent).toEqual(response.structuredContent);
+    } finally { await client.close(); await server.close(); }
+    console.info('detrended RMS MCP receipt', JSON.stringify({ expected: Math.sqrt(1 / 12), actual: result.value, absoluteError: Math.abs(result.value - Math.sqrt(1 / 12)) }));
+  }, 60000);
+});
