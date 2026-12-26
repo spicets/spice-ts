@@ -65,6 +65,16 @@ describe('detrended RMS', () => {
         .toBeCloseTo(scalar(x, [0, 1, 0], window), 12);
     }
   });
+  it('preserves exact affine knots despite rounded chord products', () => {
+    const x = [0, 93, 97];
+    const y = [0, 93000000000093, 97000000000097];
+    const ripple = 0.125;
+    for (const window of [{}, { from: 1, to: 96 }]) {
+      expect(scalar(x, y, window)).toBe(0);
+      expect(scalar(x, [y[0], y[1] + ripple, y[2]], window) / ripple)
+        .toBeCloseTo(scalar(x, [0, 1, 0], window), 12);
+    }
+  });
   it('handles a finite RMS despite an overflowing interior excursion', () => {
     const actual = scalar([0, 1, 2], [-1e308, 1e308, -1e308]);
     expect(actual / 1e308).toBeCloseTo(1 / Math.sqrt(3), 14);
