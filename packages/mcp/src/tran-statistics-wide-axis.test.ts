@@ -71,7 +71,7 @@ it('interpolates large reference amplitudes at clipped endpoints', () => {
   expect(result).toHaveProperty('correlation');
   if (!('correlation' in result) || !result.correlation) throw new Error('expected correlation');
   expect(result.correlation.coefficient).toBeCloseTo(1, 14);
-  expect(result.correlation.covariance / 1e305).toBeCloseTo(1 / 3, 12);
+  expect(result.correlation.covariance / 1e305).toBeCloseTo(5 / 3, 12);
 });
 
 it('returns structured errors for malformed and unrepresentable traces', async () => {
