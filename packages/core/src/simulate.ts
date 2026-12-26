@@ -44,6 +44,7 @@ import { evaluateMeasureCards, gettokWords, measuredAnalyses, measurePlot, type 
 import { measureCards } from './measure/registry.js';
 import { UnsupportedMeasureError } from './measure/errors.js';
 import { saveSelections } from './parser/save-registry.js';
+import { VDMOS } from './devices/vdmos.js';
 import { ParseError } from './errors.js';
 import { Resistor } from './devices/resistor.js';
 import { Inductor } from './devices/inductor.js';
@@ -193,6 +194,7 @@ export async function simulate(
       || (device instanceof MESA && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
       || (device instanceof HFET1 && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
       || (device instanceof MES && ['cd', 'cg', 'is', 'gm', 'gds'].includes(parameter))
+      || (device instanceof VDMOS && ['gm', 'gds'].includes(parameter))
       || (device instanceof CurrentSource && parameter === 'current'))) {
       // Unsupported selections historically remained metadata only.
       return [];
@@ -313,6 +315,10 @@ function solveCompiledAnalyses(
       if (device instanceof HFET1 && !['op', 'dc'].includes(analysis.type)) {
         throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for HFETA ${analysis.type}`);
       }
+      if (device instanceof VDMOS && ['gm', 'gds'].includes(match[2].toLowerCase())
+        && (device.selfHeating || !['op', 'dc'].includes(analysis.type))) {
+        throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for VDMOS ${analysis.type}`);
+      }
     }
     const run: SimulationResult = result.analyses ? { warnings: [] } : result;
     if (options.savecurrents && !['dc', 'tran'].includes(analysis.type)) {
@@ -328,6 +334,7 @@ function solveCompiledAnalyses(
           const match = /^@([^[]+)\[([^\]]+)\]$/.exec(name);
           const device = match && compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1]);
           if (!(device instanceof JFET) && !(device instanceof MESA) && !(device instanceof MES) && !(device instanceof HFET1)
+            && !(device instanceof VDMOS && (match?.[2] === 'gm' || match?.[2] === 'gds'))
             && !(device instanceof Diode && match?.[2] === 'gd')) continue;
           const values = deviceOutputVector({ devices: compiled.devices, solution: assembler.solution,
             nodeCount: compiled.nodeCount, deviceGmin: opts.deviceGmin, jfetDc: true }, match![1], match![2]);

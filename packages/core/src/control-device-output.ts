@@ -58,6 +58,7 @@ export interface ControlOperatingState {
   readonly nodeCount: number;
   readonly deviceGmin?: number;
   readonly jfetDc?: boolean;
+  readonly liveControlRead?: boolean;
   readonly diodeConductances?: ReadonlyMap<string, number | undefined>;
   readonly mesaSweepOutputs?: ReadonlyMap<string, ReadonlyMap<string, number>>;
   readonly inductorFlux?: ReadonlyMap<Inductor, number>;
@@ -95,7 +96,7 @@ export function controlOperatingState(
     filled = fill(name => voltages.get(name)?.at(-1), name => currents.get(name)?.at(-1));
   }
   return filled ? { devices: compiled.devices, solution, nodeCount, deviceGmin, diodeConductances,
-    jfetDc: directive.type === 'op' || directive.type === 'dc' } : undefined;
+    jfetDc: directive.type === 'op' || directive.type === 'dc', liveControlRead: true } : undefined;
 }
 
 /**
@@ -182,6 +183,9 @@ export function deviceOutputVector(
   }
   if (device instanceof VDMOS && (key === 'id' || key === 'cgd' || key === 'cgs' || key === 'cds')) {
     return [device.outputOperatingPoint(solution)[key]];
+  }
+  if (state.jfetDc && !state.liveControlRead && device instanceof VDMOS && !device.selfHeating && (key === 'gm' || key === 'gds')) {
+    return [device.noiseOperatingPoint(solution)[key]];
   }
   if (device instanceof Resistor && (key === 'i' || key === 'p')) {
     const [positive, negative] = device.nodes;
