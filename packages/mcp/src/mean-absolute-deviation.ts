@@ -22,7 +22,14 @@ export function meanAbsoluteDeviation(x: number[], y: number[], lo: number, hi: 
       if (fraction < Number.MIN_VALUE / Number.EPSILON && at !== x[i - 1]) {
         const distance = at - x[i - 1]; const span = x[i] - x[i - 1];
         if (Number.isFinite(distance) && Number.isFinite(span)) {
-          return v0 + (v1 / span - v0 / span) * distance;
+          const scaled = (value: number) => {
+            const slope = value / span;
+            const product = value * distance;
+            return Number.isFinite(product) &&
+              (Math.abs(product) >= 2.2250738585072014e-308 || !Number.isFinite(slope) || (slope === 0 && value !== 0))
+              ? product / span : slope * distance;
+          };
+          return v0 + (scaled(v1) - scaled(v0));
         }
       }
       return v0 * (1 - fraction) + v1 * fraction;
