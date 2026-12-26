@@ -309,8 +309,12 @@ export function measureResult(result: SimulationResultV1, measurements: unknown[
       const unit = data.unit === referenceUnit ? `${data.unit}^2` : 'V*A';
       const segments: [number, number, number, number, number][] = [];
       const safeScale = (values: number[]) => {
-        let min = values[0]; let max = values[0];
-        for (const value of values) { min = Math.min(min, value); max = Math.max(max, value); }
+        let min = Infinity; let max = -Infinity;
+        for (let i = 1; i < x.length; i++) {
+          if (x[i] <= lo || x[i - 1] >= hi) continue;
+          min = Math.min(min, values[i - 1], values[i]);
+          max = Math.max(max, values[i - 1], values[i]);
+        }
         return Number.isFinite(max - min) ? 1 : 0.5;
       };
       const xScale = m.kind === 'correlation' ? safeScale(y) : 1;
