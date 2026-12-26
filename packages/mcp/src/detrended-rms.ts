@@ -29,21 +29,27 @@ export function detrendedRms(x: number[], y: number[], lo: number, hi: number): 
     if (i === start || i === end) return 0;
     const distance = x[i] - x[start];
     const product = drift * distance;
-    const offsetProduct = offset * span;
+    // Exact binary scaling keeps large time products within the splitting range.
+    const factor = span >= 2 ** 500 && Number.isFinite(span) ? 2 ** -512 : 1;
+    const compensatedSpan = span * factor;
+    const compensatedDistance = distance * factor;
+    const compensatedProduct = drift * compensatedDistance;
+    const offsetProduct = offset * compensatedSpan;
     // Recover multiplication roundoff before subtracting nearly equal products.
     // Dekker splitting requires normal products and finite split operands.
     const splitter = 2 ** 27 + 1;
-    if (Number.isFinite(offsetProduct) && Number.isFinite(product)
-        && Math.abs(offsetProduct) >= 2 ** -969 && Math.abs(product) >= 2 ** -969
-        && Math.abs(offsetProduct) < 2 ** 970 && Math.abs(product) < 2 ** 970
-        && [offset, span, drift, distance].every(v => Math.abs(v) < 2 ** 996)) {
+    if (compensatedDistance / factor === distance
+        && Number.isFinite(offsetProduct) && Number.isFinite(compensatedProduct)
+        && Math.abs(offsetProduct) >= 2 ** -969 && Math.abs(compensatedProduct) >= 2 ** -969
+        && Math.abs(offsetProduct) < 2 ** 970 && Math.abs(compensatedProduct) < 2 ** 970
+        && [offset, compensatedSpan, drift, compensatedDistance].every(v => Math.abs(v) < 2 ** 996)) {
       const error = (a: number, b: number, p: number) => {
         const ca = splitter * a; const cb = splitter * b;
         const ah = ca - (ca - a); const bh = cb - (cb - b);
         const al = a - ah; const bl = b - bh;
         return ((ah * bh - p) + ah * bl + al * bh) + al * bl;
       };
-      return ((offsetProduct - product) + (error(offset, span, offsetProduct) - error(drift, distance, product))) / span;
+      return ((offsetProduct - compensatedProduct) + (error(offset, compensatedSpan, offsetProduct) - error(drift, compensatedDistance, compensatedProduct))) / compensatedSpan;
     }
     const chord = Number.isFinite(span) && Number.isFinite(product) && (Math.abs(product) >= 2 ** -1022 || drift === 0)
       ? product / span
