@@ -7,9 +7,15 @@ export function detrendedRms(x: number[], y: number[], lo: number, hi: number): 
   const firstAtOrAfter = x.findIndex(t => t >= lo);
   const start = x[firstAtOrAfter] === lo ? firstAtOrAfter : firstAtOrAfter - 1;
   const end = x.findIndex(t => t >= hi);
-  // Remove the chord at original knots before clipping. Scale only when its
-  // amplitude difference would overflow, preserving small representable ripple.
-  const amplitudeScale = Number.isFinite(y[end] - y[start]) ? 1 : 0.5;
+  // Remove the chord at original knots before clipping. Scale only when knot
+  // offsets are large enough for an offset or residual subtraction to overflow.
+  let amplitudeScale = 1;
+  for (let i = start; i <= end; i++) {
+    if (Math.abs(y[i] - y[start]) > Number.MAX_VALUE / 2) {
+      amplitudeScale = 0.25;
+      break;
+    }
+  }
   const origin = y[start] * amplitudeScale;
   const drift = y[end] * amplitudeScale - origin;
   const span = x[end] - x[start];
