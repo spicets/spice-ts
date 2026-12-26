@@ -9,7 +9,7 @@ const base = { analysis: 0, signal: 'v(out)' };
 const minimal: Record<string, Record<string, unknown>> = Object.fromEntries([
   'min', 'max', 'avg', 'rms', 'crestFactor', 'skewness', 'kurtosis', 'meanAbsoluteDeviation', 'totalVariation', 'linearTrend', 'pp', 'integ', 'absInteg', 'timeCentroid',
 ].map(kind => [kind, { ...base, kind }]));
-for (const kind of ['rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'covariance']) minimal[kind] = { ...base, kind, referenceSignal: 'v(out)' };
+for (const kind of ['rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'covariance', 'correlation']) minimal[kind] = { ...base, kind, referenceSignal: 'v(out)' };
 for (const kind of ['at', 'slope']) minimal[kind] = { ...base, kind, at: 1 };
 for (const kind of ['cross', 'when', 'crossingCount', 'duty']) minimal[kind] = { ...base, kind, value: 1 };
 for (const kind of ['timeInBand', 'longestTimeInBand']) minimal[kind] = { ...base, kind, lower: 0, upper: 1 };
