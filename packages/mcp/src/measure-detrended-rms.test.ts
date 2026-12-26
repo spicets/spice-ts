@@ -60,6 +60,11 @@ describe('detrended RMS', () => {
     const actual = scalar([0, 1, 2], [-1e308, 1e308, -1e308]);
     expect(actual / 1e308).toBeCloseTo(1 / Math.sqrt(3), 14);
   });
+  it('avoids quantizing a subnormal chord slope', () => {
+    const x = [0, 5e307, 1e308];
+    expect(detrendedRms(x, [0, 5e-16, 1e-15], 0, 1e308)).toBe(0);
+    expect(detrendedRms(x, [0, 1, 0], 0, 1e308)).toBeCloseTo(Math.sqrt(1 / 12), 14);
+  });
   it('handles a finite clipped window whose enclosing knot span overflows', () => {
     expect(detrendedRms([-1e308, 0, 1e308], [0, 1, 0], -1e307, 1e307)).toBeCloseTo(Math.sqrt(1 / 1200), 12);
   });
