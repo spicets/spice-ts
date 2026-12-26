@@ -53,6 +53,14 @@ describe('MESA saved derivatives', () => {
     }
   });
 
+  it('restores circuit temperature after a sweep with instance offsets', async () => {
+    const circuit = deck.replace('l=1u w=20u', 'l=1u w=20u dtemp=10')
+      .replace('\n.op\n', '\n.temp 45\n.op\n');
+    const expected = (await simulate(circuit)).dc!.deviceVectors.get('@z1[gds]')![0];
+    const result = await simulate(circuit.replace('\n.op\n', '\n.dc temp 27 80 26.5\n.op\n'));
+    expect(result.dc!.deviceVectors.get('@z1[gds]')![0]).toBeCloseTo(expected, 12);
+  });
+
   it('does not save the unrequested derivative', async () => {
     const result = await simulate(deck.replace('@Z1[GM] @z1[gds]', '@Z1[GM]'));
     expect(result.dc!.deviceVectors.has('@z1[gm]')).toBe(true);
