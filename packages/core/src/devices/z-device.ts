@@ -110,6 +110,6 @@ export function createZDevice(
     case 'mes':
       return new MES(name, nodes, resolved.model, resolveMESInstance(instanceParams), gmin);
     case 'mesa':
-      return new MESA(name, nodes, resolved.model, resolveMESAInstance(instanceParams, circuitTemperature), gmin);
+      return new MESA(name, nodes, resolved.model, resolveMESAInstance(instanceParams, circuitTemperature), gmin, circuitTemperature);
   }
 }

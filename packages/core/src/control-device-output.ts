@@ -59,6 +59,7 @@ export interface ControlOperatingState {
   readonly deviceGmin?: number;
   readonly jfetDc?: boolean;
   readonly diodeConductances?: ReadonlyMap<string, number | undefined>;
+  readonly mesaSweepOutputs?: ReadonlyMap<string, ReadonlyMap<string, number>>;
   readonly inductorFlux?: ReadonlyMap<Inductor, number>;
 }
 
@@ -153,7 +154,14 @@ export function deviceOutputVector(
     return derivatives === undefined ? undefined : [derivatives[key]];
   }
   if (state.jfetDc && device instanceof MESA && device.model.LEVEL === 2 && (key === 'id' || key === 'ig' || key === 'is')) {
+    const saved = state.mesaSweepOutputs?.get(wanted)?.get(key);
+    if (saved !== undefined) return [saved];
     return [device.outputCurrents(solution, state.deviceGmin)[key]];
+  }
+  if (state.jfetDc && device instanceof MESA && device.model.LEVEL === 2 && (key === 'gm' || key === 'gds')) {
+    const saved = state.mesaSweepOutputs?.get(wanted)?.get(key);
+    if (saved !== undefined) return [saved];
+    return [device.outputDerivatives(solution, state.deviceGmin)[key]];
   }
   if (state.jfetDc && device instanceof HFET1 && (key === 'id' || key === 'ig' || key === 'is')) {
     return [device.outputCurrents(solution, state.deviceGmin)[key]];
