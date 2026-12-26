@@ -522,11 +522,16 @@ async function simulateControlScript(
     validateCircuit(compiled, warnings);
     const resolved = withNetlistOptions(compiled.simulationOptions, options);
     const diodeConductances = new Map<string, number | undefined>();
+    const mesaSweepOutputs = new Map<string, ReadonlyMap<string, number>>();
     // Cleared first: a failed analysis leaves no state to read out.
     operatingState = undefined;
     const result = solveCompiledAnalyses(circuit, compiled, resolved, warnings, convergence, guard, measures, measureValues, false, solvers, saves,
       (solution, gmin) => {
         for (const device of compiled.devices) {
+          if (device instanceof MESA && device.model.LEVEL === 2) {
+            const values = { ...device.outputCurrents(solution, gmin), ...device.outputDerivatives(solution, gmin) };
+            mesaSweepOutputs.set(device.name.toLowerCase(), new Map(Object.entries(values)));
+          }
           if (!(device instanceof Diode)) continue;
           diodeConductances.set(device.name.toLowerCase(), device.outputConductance(solution, gmin));
         }
@@ -534,6 +539,7 @@ async function simulateControlScript(
     operatingState = analyses.length === 1 && poleZero.length === 0
       ? controlOperatingState(compiled, analyses[0], result, resolveOptions(resolved).deviceGmin, diodeConductances)
       : undefined;
+    if (operatingState && analyses[0].type === 'dc') operatingState = { ...operatingState, mesaSweepOutputs };
     return result;
   };
 

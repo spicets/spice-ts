@@ -43,6 +43,7 @@ export class MESA implements DeviceModel {
     readonly model: MESAModel,
     readonly instance: MESAInstanceParams,
     readonly junctionGmin = MESA_JUNCTION_GMIN,
+    private circuitTemperature = 27,
   ) {
     this.state = mesaInstanceState(model, instance);
   }
@@ -59,7 +60,12 @@ export class MESA implements DeviceModel {
       ...this.model,
       TF: this.model.defaultTF ? celsius + 273.15 : this.model.TF,
     }, instance);
+    this.circuitTemperature = celsius;
     this.small = undefined;
+  }
+
+  getTemperature(): number {
+    return this.circuitTemperature;
   }
 
   private terminals(): [number, number, number, number, number] {

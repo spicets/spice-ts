@@ -42,10 +42,11 @@ describe('MESA saved derivatives', () => {
     }
   });
 
-  it('matches separate operating points at every temperature sweep point', async () => {
-    const sweep = (await simulate(deck.replace('\n.op\n', '\n.dc temp 27 80 26.5\n'))).dcSweep!;
+  it.each(['', ' dtemp=10', ' ts=40 td=45'])('matches separate temperature sweep points with instance%s', async instance => {
+    const circuit = deck.replace('l=1u w=20u', `l=1u w=20u${instance}`);
+    const sweep = (await simulate(circuit.replace('\n.op\n', '\n.dc temp 27 80 26.5\n'))).dcSweep!;
     for (const [index, temperature] of [27, 53.5, 80].entries()) {
-      const op = (await simulate(deck.replace('\n.op\n', `\n.temp ${temperature}\n.op\n`))).dc!;
+      const op = (await simulate(circuit.replace('\n.op\n', `\n.temp ${temperature}\n.op\n`))).dc!;
       for (const key of ['gm', 'gds']) {
         expect(sweep.deviceVectors.get(`@z1[${key}]`)![index]).toBeCloseTo(op.deviceVectors.get(`@z1[${key}]`)![0], 12);
       }
@@ -89,6 +90,18 @@ describe('MESA saved derivatives', () => {
     const actual = Number(result.control!.output[0].split(' ')[1]);
     const finalOp = (await simulate(deck.replace('nmf level=2', 'nmf level=2 vto={-1.26 + 0.001*temper}')
       .replace('\n.op\n', '\n.temp 80\n.op\n'))).dc!.deviceVectors.get('@z1[gds]')![0];
+    expect(Math.abs(actual - finalOp)).toBeLessThan(1e-9);
+  });
+
+  it('reads the final temperature state after an unsaved control sweep', async () => {
+    const control = deck.replace('.save @Z1[GM] @z1[gds]\n.op', () => `.control
+ dc temp 27 80 26.5
+ let output = @z1[gds]
+ echo result $&output
+ .endc`);
+    const result = await simulate(control);
+    const actual = Number(result.control!.output[0].split(' ')[1]);
+    const finalOp = (await simulate(deck.replace('\n.op\n', '\n.temp 80\n.op\n'))).dc!.deviceVectors.get('@z1[gds]')![0];
     expect(Math.abs(actual - finalOp)).toBeLessThan(1e-9);
   });
 
