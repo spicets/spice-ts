@@ -11,11 +11,12 @@ const native: SimulationRequestV1 = { apiVersion: '1', input: { format: 'spice-t
 const controls = { reltol: 1e-5, abstol: 1e-14, vntol: 1e-8 };
 const text: SimulationRequestV1 = { apiVersion: '1', input: { format: 'spice', source: 'V1 in 0 PULSE(0 1 0 1u 1u 1m 2m)\nR1 in out 1k\nC1 out 0 1u\n.tran 10u 1m' } };
 
-const spy = vi.hoisted(() => ({ calls: [] as unknown[] }));
+const spy = vi.hoisted(() => ({ calls: [] as unknown[], stop: false }));
 vi.mock('@spice-ts/core', async importOriginal => {
   const core = await importOriginal<typeof import('@spice-ts/core')>();
   return { ...core, createTransientSim: (...args: Parameters<typeof core.createTransientSim>) => {
     spy.calls.push(args[1]);
+    if (spy.stop) throw new Error('captured zero controls');
     return core.createTransientSim(...args);
   } };
 });
@@ -51,6 +52,27 @@ it.each([text, native])('forwards every control to the WASM-backed adaptive driv
   } finally { instantiate.mockRestore(); }
 });
 
+it.each([text, native])('forwards zero controls without substituting defaults', async base => {
+  const bytes = readFileSync(new URL('../native/dense-solver.wasm', import.meta.url));
+  spy.calls.length = 0;
+  spy.stop = true;
+  try {
+    await expect(simulateLinearOpWasmV1({ ...base, options: { reltol: 0, abstol: 0, vntol: 0 } }, bytes)).rejects.toThrow('captured zero controls');
+    expect(spy.calls).toHaveLength(1);
+    expect(spy.calls[0]).toMatchObject({ reltol: 0, abstol: 0, vntol: 0 });
+  } finally { spy.stop = false; }
+});
+
+it.each([text, native])('keeps omitted-control traces identical to empty options', async base => {
+  const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
+  try {
+    const omitted = await engine.simulate(base, { requestId: 'omitted' });
+    const empty = await engine.simulate({ ...base, options: {} }, { requestId: 'empty' });
+    if (!omitted.ok || !empty.ok) throw new Error(JSON.stringify({ omitted, empty }));
+    expect(omitted.data.analyses).toEqual(empty.data.analyses);
+  } finally { await engine.close(); }
+});
+
 it.each([text, native])('compares RC waveform with same-core controls and analytic charging', async base => {
   const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
   try {
@@ -63,6 +85,8 @@ it.each([text, native])('compares RC waveform with same-core controls and analyt
       let matched = 0, max = 0, squared = 0, analyticMax = 0, analyticSquared = 0;
       expect(a.timeS.length).toBeGreaterThan(1);
       expect(a.timeS.every(Number.isFinite)).toBe(true);
+      expect(b.timeS.length).toBeGreaterThan(1);
+      expect(b.timeS.every(Number.isFinite)).toBe(true);
       for (let i = 0; i < a.timeS.length; i++) {
         const t = a.timeS[i]!, value = a.voltagesV.out![i]!;
         expect(Number.isFinite(value)).toBe(true);
@@ -101,6 +125,8 @@ it.each(['spice', 'spice-ts'] as const)('compares passive RLC decay against same
     let matched = 0, max = 0, squared = 0;
     expect(a.timeS.length).toBeGreaterThan(1);
     expect(a.timeS.every(Number.isFinite)).toBe(true);
+    expect(b.timeS.length).toBeGreaterThan(1);
+    expect(b.timeS.every(Number.isFinite)).toBe(true);
     a.timeS.forEach((time, i) => {
       const j = b.timeS.findIndex(t => Math.abs(t - time) < 1e-14);
       if (j < 0) return;
@@ -121,7 +147,7 @@ it('rejects invalid tolerances while preserving zero in the public schema', asyn
   const engine = await createSpiceEngine({ backend: 'spice-ts-wasm' });
   try {
     for (const base of [text, native]) for (const key of ['reltol', 'abstol', 'vntol']) {
-      for (const value of [-1, NaN, Infinity]) {
+      for (const value of [-1, NaN, Infinity, -Infinity]) {
         const input = { ...base, options: { [key]: value } };
         for (const result of [await engine.validate(input, { requestId: 'invalid' }), await engine.simulate(input, { requestId: 'invalid' })]) {
           expect(result, `${base.input.format} ${key} ${String(value)}`).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
