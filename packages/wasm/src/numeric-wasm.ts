@@ -96,7 +96,9 @@ export async function simulateLinearOpWasmV1(
   if (prepared.analysis === 'op') return simulateOp(prepared, request, exports);
   if (prepared.analysis === 'dc') return simulateDc(prepared, request, exports);
   if (prepared.analysis === 'tran') {
-    if (request.options?.trtol !== undefined || request.options?.integrationMethod === 'euler' || prepared.transient.startTime !== undefined || prepared.transient.maxTimestep !== undefined
+    if (request.options?.trtol !== undefined || (['reltol', 'abstol', 'vntol'] as const).some(key => request.options?.[key] !== undefined)
+      && prepared.compiled.devices.every(device => ['R', 'C', 'L', 'I', 'V'].includes(deviceType(device.name) ?? ''))
+      || request.options?.integrationMethod === 'euler' || prepared.transient.startTime !== undefined || prepared.transient.maxTimestep !== undefined
       || request.options?.maxTimestep !== undefined || prepared.transient.useInitialConditions
       || prepared.hierarchical || prepared.compiled.devices.some(device => {
       const waveform = (device as unknown as Partial<SweepableSource>).waveform;
@@ -1008,7 +1010,7 @@ function prepareNativeOp(request: SimulationRequestV1 & { input: Extract<Simulat
       (maxTimestep !== undefined && (!Number.isFinite(maxTimestep) || maxTimestep <= 0))) {
       throw numericError('INVALID_CIRCUIT', 'Invalid transient controls', 'validation');
     }
-    if (request.options && Object.keys(request.options).some(key => key !== 'limits' && key !== 'integrationMethod' && !(key === 'trtol' && components.every(component => ['R', 'C', 'L', 'I', 'V'].includes(component.type.toUpperCase()))))) unsupported('native-transient-options', 'Unsupported native transient option');
+    if (request.options && Object.keys(request.options).some(key => key !== 'limits' && key !== 'integrationMethod' && !(['trtol', 'reltol', 'abstol', 'vntol'].includes(key) && components.every(component => ['R', 'C', 'L', 'I', 'V'].includes(component.type.toUpperCase()))))) unsupported('native-transient-options', 'Unsupported native transient option');
     validateTrtol(request);
     validateIntegrationMethod(request);
   }
