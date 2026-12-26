@@ -35,6 +35,18 @@ describe('time-weighted transient Pearson correlation', () => {
     expect(value(trace([0, 1, 2], [1e308, 1e308 + 2e292, 1e308 + 4e292], [0, 1, 2]))).toBeCloseTo(1, 12);
   });
 
+  it('ignores excluded extremes when scaling a subnormal window', () => {
+    const times = [0, 1, 2, 3, 4];
+    const selected = [0, Number.MIN_VALUE, 2 * Number.MIN_VALUE];
+    const reference = [0, 0, 0, 1, 2];
+    const request = { ...spec, from: 2, to: 4 };
+    for (const prefix of [[-1e308, 1e308], [0, 0]]) {
+      const input = trace(times, [...prefix, ...selected], reference);
+      expect(value(input, request)).toBeCloseTo(1, 12);
+      expect(value(input, { ...request, signal: 'v(y)', referenceSignal: 'v(x)' })).toBeCloseTo(1, 12);
+    }
+  });
+
   it('integrates a non-affine waveform in physical time, including clipped interpolated endpoints', () => {
     // x=t, y=max(0,t-1) on [0,2]: covariance=1/6, variances=1/3 and 5/48.
     const expected = 2 / Math.sqrt(5);
