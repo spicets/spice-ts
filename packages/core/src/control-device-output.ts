@@ -180,6 +180,9 @@ export function deviceOutputVector(
   if (device instanceof BJT && (key === 'ic' || key === 'ib' || key === 'ie')) {
     return [device.outputTerminalCurrents()[key]];
   }
+  if (state.jfetDc && device instanceof BJT && (key === 'gm' || key === 'go' || key === 'gpi' || key === 'gmu')) {
+    return [device.outputConductances()[key]];
+  }
   if (device instanceof VDMOS && (key === 'id' || key === 'cgd' || key === 'cgs' || key === 'cds')) {
     return [device.outputOperatingPoint(solution)[key]];
   }

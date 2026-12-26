@@ -631,6 +631,11 @@ export class BJT implements DeviceModel {
     gmForward: 0, gmReverse: 0, gpi: 0, gmu: 0,
   };
   private lastSubstrateCurrent = 0;
+  outputConductances(): { gm: number; go: number; gpi: number; gmu: number } {
+    const { gmForward, gmReverse, gpi, gmu } = this.lastLoad;
+    const go = gmReverse - gmu;
+    return { gm: gmForward - go, go, gpi, gmu };
+  }
   /** ngspice BJTask readouts in the external polarity convention. */
   outputTerminalCurrents(): { ic: number; ib: number; ie: number } {
     const { polarity, SUBS } = this.params;

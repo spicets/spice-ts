@@ -9,6 +9,7 @@ import type { ControlSourceLine } from './parser/control/source.js';
 import type { ControlHost, ControlHostRun } from './parser/control/interpreter.js';
 import { ControlScriptError, UnsupportedControlCommandError } from './parser/control/errors.js';
 import { controlOperatingState, deviceOutputVector, savedCurrentVectors, type ControlOperatingState } from './control-device-output.js';
+import { BJT } from './devices/bjt.js';
 import type { ConvergenceTelemetry, SimulationOptions, SimulationWarning, TransientStep, ACPoint } from './types.js';
 import type { TransientAnalysis, ACAnalysis, ResolvedOptions, SimulatorAdapter, SimulatorBackend } from './types.js';
 import { resolveOptions, withNetlistOptions } from './types.js';
@@ -193,6 +194,7 @@ export async function simulate(
       || (device instanceof MESA && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
       || (device instanceof HFET1 && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
       || (device instanceof MES && ['cd', 'cg', 'is', 'gm', 'gds'].includes(parameter))
+      || (device instanceof BJT && ['gm', 'go', 'gpi', 'gmu'].includes(parameter))
       || (device instanceof CurrentSource && parameter === 'current'))) {
       // Unsupported selections historically remained metadata only.
       return [];
@@ -297,9 +299,12 @@ function solveCompiledAnalyses(
 
   for (const analysis of compiled.analyses) {
     for (const name of savedDeviceVectors) {
-      const match = /^@([^[]+)\[(id|ig|is|gm|gds)\]$/i.exec(name);
+      const match = /^@([^[]+)\[(id|ig|is|gm|gds|go|gpi|gmu)\]$/i.exec(name);
       if (!match) continue;
       const device = compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1].toLowerCase());
+      if (device instanceof BJT && !['op', 'dc'].includes(analysis.type)) {
+        throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for BJT ${analysis.type}`);
+      }
       if (device instanceof JFET && (device.params.LEVEL !== 1 || !['op', 'dc'].includes(analysis.type))) {
         throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for JFET level ${device.params.LEVEL} ${analysis.type}`);
       }
@@ -326,7 +331,7 @@ function solveCompiledAnalyses(
         for (const name of savedDeviceVectors) {
           const match = /^@([^[]+)\[([^\]]+)\]$/.exec(name);
           const device = match && compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1]);
-          if (!(device instanceof JFET) && !(device instanceof MESA) && !(device instanceof MES) && !(device instanceof HFET1)
+          if (!(device instanceof JFET) && !(device instanceof MESA) && !(device instanceof MES) && !(device instanceof HFET1) && !(device instanceof BJT)
             && !(device instanceof Diode && match?.[2] === 'gd')) continue;
           const values = deviceOutputVector({ devices: compiled.devices, solution: assembler.solution,
             nodeCount: compiled.nodeCount, deviceGmin: opts.deviceGmin, jfetDc: true }, match![1], match![2]);
