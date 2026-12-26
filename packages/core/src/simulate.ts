@@ -511,6 +511,8 @@ async function simulateControlScript(
       if (evaluated !== circuit) {
         for (const alter of runtimeAlterations) alter(evaluated);
         evaluated.setSimulationOptions(circuit.simulationOptions);
+        evaluated.analyses.splice(0, evaluated.analyses.length, ...analyses);
+        evaluated.poleZeroAnalyses.splice(0, evaluated.poleZeroAnalyses.length, ...poleZero);
       }
       compiled = evaluated.compile(guard);
     } finally {

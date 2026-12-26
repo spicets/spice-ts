@@ -88,6 +88,12 @@ it('rejects instance IC when the transient driver receives an OP deck', async ()
   const source = deck(4, 'NPN', 'IC=0.1,0.2', '.op');
   await expect(createTransientSim(source, { stopTime: 20e-9, timestep: 1e-9 }))
     .rejects.toThrow("VBIC 'Q1' does not support instance IC");
+  const circuit = parse(source);
+  await expect(createTransientSim(circuit, { stopTime: 20e-9, timestep: 1e-9 }))
+    .rejects.toThrow("VBIC 'Q1' does not support instance IC");
+  expect(circuit.analyses.map(analysis => analysis.type)).toEqual(['op']);
+  await expect(createTransientSim(deck(4, 'NPN', '', '.op'), { stopTime: 20e-9, timestep: 1e-9 }))
+    .resolves.toBeDefined();
 });
 
 it.each(['IC=', 'IC=bad', 'IC=0,1,2', 'IC=1e999'])('reports structured parse error for %s', ic => {

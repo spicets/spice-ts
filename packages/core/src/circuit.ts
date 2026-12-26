@@ -2244,7 +2244,7 @@ export class Circuit {
    * @throws Error if a referenced subcircuit or control source is undefined
    * @throws {@link CycleError} if subcircuit instances form a circular dependency
    */
-  compile(guard?: ProtocolExecutionGuard): CompiledCircuit {
+  compile(guard?: ProtocolExecutionGuard, requestedAnalysis?: 'tran'): CompiledCircuit {
     // Pre-expand subcircuit instances into flat device descriptors
     const globalNodes = this.collectGlobalNodes(guard);
     const geometryScale = this._simulationOptions.scale ?? 1;
@@ -2677,7 +2677,8 @@ export class Circuit {
           const polarity = model.type === 'PNP' ? -1 : 1;
           if (isVBICLevel(modelParams.LEVEL)) {
             if ((desc.params?.ICVBE !== undefined || desc.params?.ICVCE !== undefined)
-              && (this._poleZeroAnalyses.length > 0 || this._analyses.some(analysis => analysis.type !== 'op' && analysis.type !== 'dc'))) {
+              && (requestedAnalysis === 'tran'
+                || this._poleZeroAnalyses.length > 0 || this._analyses.some(analysis => analysis.type !== 'op' && analysis.type !== 'dc'))) {
               throw new InvalidCircuitError(`VBIC '${desc.name}' does not support instance IC`);
             }
             // ngspice-47 vbic.c has no areab/areac instance parameters.
