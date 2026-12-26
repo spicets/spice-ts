@@ -99,6 +99,17 @@ describe('detrended RMS', () => {
       }
     }
   });
+  it('preserves affine knots and ripple under large power-of-two amplitude scaling', () => {
+    const x = [0, 93, 97];
+    const s = 2 ** 920;
+    const y = [0, 93000000000093 * s, 97000000000097 * s];
+    const ripple = 0.125 * s;
+    for (const window of [{}, { from: 1, to: 96 }]) {
+      expect(scalar(x, y, window)).toBe(0);
+      expect(scalar(x, [0, y[1] + ripple, y[2]], window) / ripple)
+        .toBeCloseTo(scalar(x, [0, 1, 0], window), 12);
+    }
+  });
   it('handles a finite RMS despite an overflowing interior excursion', () => {
     const actual = scalar([0, 1, 2], [-1e308, 1e308, -1e308]);
     expect(actual / 1e308).toBeCloseTo(1 / Math.sqrt(3), 14);
