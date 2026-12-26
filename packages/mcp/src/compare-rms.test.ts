@@ -78,6 +78,24 @@ describe('spice_compare axis-weighted RMS error', () => {
     expect(job).toEqual(embedded.structuredContent);
   });
 
+  it('retains a representable contribution from an extremely narrow interval', () => {
+    const x = [0, 1e-200, 1e200];
+    const result = compareSignals({ ...args, reference: { x, signals: { out: [0, 0, 0] } }, actual: { x, signals: { out: [1e200, 0, 0] } } }, () => { throw new Error('unexpected job'); }, 100);
+    expect(result).toMatchObject({ comparisons: [{ rmsAbsError: expect.closeTo(1 / Math.sqrt(3), 12) }] });
+  });
+
+  it('interpolates overflowing axis spans for RMS without changing maximum metrics', () => {
+    const input = { ...args, reference: { x: [-1e308, 0, 1e308], signals: { out: [0, 0, 0] } }, actual: { x: [-1e308, 1e308], signals: { out: [0, 2] } } };
+    const resolve = () => { throw new Error('unexpected job'); };
+    const result = compareSignals(input, resolve, 100);
+    const baseline = compareSignals({ ...input, includeRmsError: false }, resolve, 100);
+    expect(result).toMatchObject({ comparisons: [{ rmsAbsError: expect.closeTo(2 / Math.sqrt(3), 12) }] });
+    if ('comparisons' in result && 'comparisons' in baseline) {
+      const { rmsAbsError: _rms, ...rest } = result.comparisons[0];
+      expect(rest).toEqual(baseline.comparisons[0]);
+    } else throw new Error('comparison failed');
+  });
+
   it('accepts a completed transient job via the tool executor', async () => {
     const { createToolExecutor } = await import('./server.js');
     const execute = createToolExecutor();
