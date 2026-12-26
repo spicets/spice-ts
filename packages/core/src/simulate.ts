@@ -300,7 +300,8 @@ function solveCompiledAnalyses(
       const match = /^@([^[]+)\[(id|ig|is|gm|gds)\]$/i.exec(name);
       if (!match) continue;
       const device = compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1].toLowerCase());
-      if (device instanceof JFET && (device.params.LEVEL !== 1 || !['op', 'dc'].includes(analysis.type))) {
+      if (device instanceof JFET && (!['op', 'dc'].includes(analysis.type)
+        || (device.params.LEVEL !== 1 && !(device.params.LEVEL === 2 && ['gm', 'gds'].includes(match[2].toLowerCase()))))) {
         throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for JFET level ${device.params.LEVEL} ${analysis.type}`);
       }
       if (device instanceof MES && ['gm', 'gds'].includes(match[2].toLowerCase()) && !['op', 'dc'].includes(analysis.type)) {
