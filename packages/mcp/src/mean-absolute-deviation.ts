@@ -5,7 +5,9 @@ export function meanAbsoluteDeviation(x: number[], y: number[], lo: number, hi: 
   const relevant: number[] = [];
   for (let i = first; i < x.length && x[i - 1] < hi; i++) relevant.push(y[i - 1], y[i]);
   const half = relevant.some(value => !Number.isFinite(value - origin));
-  const diff = (value: number) => half ? value / 2 - origin / 2 : value - origin;
+  // Lift subnormal differences before clipping so interpolation does not round them away.
+  const upscale = relevant.every(value => Math.abs(value - origin) < 2.2250738585072014e-308) ? 2 ** 52 : 1;
+  const diff = (value: number) => half ? value / 2 - origin / 2 : (value - origin) * upscale;
   const ratio = (a: number, b: number, c: number, d: number) => {
     const numerator = b - a; const denominator = d - c;
     return Number.isFinite(numerator) && Number.isFinite(denominator)
@@ -49,5 +51,5 @@ export function meanAbsoluteDeviation(x: number[], y: number[], lo: number, hi: 
       ? (p * (p / (p + q)) + q * (q / (p + q))) / 2 : (p + q) / 2;
     mad += weight * area;
   }
-  return half ? (mad * scale) * 2 : mad * scale;
+  return half ? (mad * scale) * 2 : (mad * scale) / upscale;
 }
