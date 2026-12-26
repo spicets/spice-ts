@@ -97,12 +97,20 @@ const error = (code: MetricsError['error']['code'], message: string): MetricsErr
 
 function signalStatistics(x: number[], y: number[], unit: 'V' | 'A', includeStandardDeviation?: boolean): { signalStatistics: NonNullable<TranMetrics['signalStatistics']> } | MetricsError {
   const duration = x[x.length - 1] - x[0];
+  const halfDuration = Number.isFinite(duration) ? duration / 2 : x[x.length - 1] / 2 - x[0] / 2;
+  const rootWeightAt = (i: number) => {
+    const width = x[i] - x[i - 1];
+    if (Number.isFinite(duration)) return Math.sqrt(width) / Math.sqrt(duration);
+    return Number.isFinite(width)
+      ? (Math.sqrt(width) / Math.sqrt(halfDuration)) / Math.SQRT2
+      : Math.sqrt(x[i] / 2 - x[i - 1] / 2) / Math.sqrt(halfDuration);
+  };
   let scale = 0; let min = y[0]; let max = y[0];
   for (const value of y) { scale = Math.max(scale, Math.abs(value)); min = Math.min(min, value); max = Math.max(max, value); }
   let mean = 0; let rms = 0;
   if (scale !== 0) {
     for (let i = 1; i < x.length; i++) {
-      const rootWeight = Math.sqrt(x[i] - x[i - 1]) / Math.sqrt(duration);
+      const rootWeight = rootWeightAt(i);
       const left = y[i - 1] / scale; const right = y[i] / scale;
       const midpoint = y[i - 1] + (y[i] - y[i - 1]) / 2;
       mean += (midpoint * rootWeight) * rootWeight;
@@ -122,12 +130,13 @@ function signalStatistics(x: number[], y: number[], unit: 'V' | 'A', includeStan
     const centered = peakToPeak === 0 ? y.map(() => 0) : y.map(value => (value - anchor) / peakToPeak);
     let center = 0;
     for (let i = 1; i < x.length; i++) {
-      const weight = (x[i] - x[i - 1]) / duration;
+      const rootWeight = rootWeightAt(i);
+      const weight = rootWeight * rootWeight;
       center += weight * (centered[i - 1] / 2 + centered[i] / 2);
     }
     let deviation = 0;
     for (let i = 1; i < x.length; i++) {
-      const rootWeight = Math.sqrt(x[i] - x[i - 1]) / Math.sqrt(duration);
+      const rootWeight = rootWeightAt(i);
       const left = centered[i - 1] - center; const right = centered[i] - center;
       deviation = Math.hypot(deviation, rootWeight * (left / 2 + right / 2), rootWeight * ((left - right) / Math.sqrt(12)));
     }
@@ -201,16 +210,21 @@ export function tranMetrics(result: SimulationResultV1, args: TranMetricsArgs): 
     if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end || start < x[0] || end > x[x.length - 1]) {
       throw { code: 'INVALID_REQUEST', message: 'timeRangeS must be increasing and within the selected transient trace', phase: 'validation', retryable: false, details: {} };
     }
+    const fractionAt = (time: number, i: number) => {
+      const width = x[i] - x[i - 1];
+      return Number.isFinite(width) ? (time - x[i - 1]) / width
+        : (time / 2 - x[i - 1] / 2) / (x[i] / 2 - x[i - 1] / 2);
+    };
     const sampleAt = (time: number) => {
       const i = x.findIndex(t => t >= time);
       if (x[i] === time) return y![i];
-      const fraction = (time - x[i - 1]) / (x[i] - x[i - 1]);
+      const fraction = fractionAt(time, i);
       return y![i - 1] + fraction * (y![i] - y![i - 1]);
     };
     const sampleReference = (time: number) => {
       const i = x.findIndex(t => t >= time);
       if (x[i] === time) return reference![i];
-      const fraction = (time - x[i - 1]) / (x[i] - x[i - 1]);
+      const fraction = fractionAt(time, i);
       return reference![i - 1] + fraction * (reference![i] - reference![i - 1]);
     };
     const clippedReference = reference ? [sampleReference(start)] : undefined;
