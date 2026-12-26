@@ -308,6 +308,13 @@ export function measureResult(result: SimulationResultV1, measurements: unknown[
       if (!Number.isFinite(hi - lo)) return error('NON_FINITE_RESULT', `${m.kind} is non-finite`);
       const unit = data.unit === referenceUnit ? `${data.unit}^2` : 'V*A';
       const segments: [number, number, number, number, number][] = [];
+      const safeScale = (values: number[]) => {
+        let min = values[0]; let max = values[0];
+        for (const value of values) { min = Math.min(min, value); max = Math.max(max, value); }
+        return Number.isFinite(max - min) ? 1 : 0.5;
+      };
+      const xScale = m.kind === 'correlation' ? safeScale(y) : 1;
+      const yScale = m.kind === 'correlation' ? safeScale(ref) : 1;
       let xOrigin: number | undefined; let yOrigin: number | undefined;
       for (let i = 1; i < x.length; i++) {
         const left = Math.max(lo, x[i - 1]); const right = Math.min(hi, x[i]);
@@ -316,8 +323,8 @@ export function measureResult(result: SimulationResultV1, measurements: unknown[
         const b = (right - x[i - 1]) / (x[i] - x[i - 1]);
         xOrigin ??= y[a <= 0.5 ? i - 1 : i];
         yOrigin ??= ref[a <= 0.5 ? i - 1 : i];
-        const interpolate = (values: number[], origin: number, t: number) => (values[i - 1] - origin) * (1 - t) + (values[i] - origin) * t;
-        segments.push([(right - left) / (hi - lo), interpolate(y, xOrigin, a), interpolate(y, xOrigin, b), interpolate(ref, yOrigin, a), interpolate(ref, yOrigin, b)]);
+        const interpolate = (values: number[], origin: number, scale: number, t: number) => (values[i - 1] * scale - origin * scale) * (1 - t) + (values[i] * scale - origin * scale) * t;
+        segments.push([(right - left) / (hi - lo), interpolate(y, xOrigin, xScale, a), interpolate(y, xOrigin, xScale, b), interpolate(ref, yOrigin, yScale, a), interpolate(ref, yOrigin, yScale, b)]);
       }
       const firstX = segments[0][1]; const firstY = segments[0][3];
       for (const segment of segments) {

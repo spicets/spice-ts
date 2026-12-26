@@ -31,6 +31,8 @@ describe('time-weighted transient Pearson correlation', () => {
     expect(value(input)).toBeCloseTo(1, 12);
     expect(value(input, { ...spec, from: 0.25, to: 0.75 })).toBeCloseTo(1, 12);
     expect(value(trace([0, 1], [-1e308, 1e308], [1e308, -1e308]))).toBeCloseTo(-1, 12);
+    expect(value(trace([0, 1], [-1e308, 1e308], [1e308, 1e308 + 2e292]))).toBeCloseTo(1, 12);
+    expect(value(trace([0, 1, 2], [1e308, 1e308 + 2e292, 1e308 + 4e292], [0, 1, 2]))).toBeCloseTo(1, 12);
   });
 
   it('integrates a non-affine waveform in physical time, including clipped interpolated endpoints', () => {
