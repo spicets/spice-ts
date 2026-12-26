@@ -14,6 +14,7 @@ import type { ModelParams } from '../types.js';
  */
 export interface MESModel {
   LEVEL: 1;
+  polarity: 1 | -1;
   VTO: number;
   ALPHA: number;
   BETA: number;
@@ -69,8 +70,8 @@ const E = Math.E;
 export const MES_JUNCTION_GMIN = 1e-12;
 
 export function resolveMESModel(model: ModelParams): MESModel {
-  // ngspice maps both nmf and nhfet cards at LEVEL 0/1 to MES (type NMF).
-  if (model.type !== 'NMF' && model.type !== 'NHFET') {
+  // ngspice maps NMF, PMF and NHFET cards at LEVEL 0/1 to MES.
+  if (model.type !== 'NMF' && model.type !== 'NHFET' && model.type !== 'PMF') {
     throw new Error(`Unsupported MES model type: '${model.type}'`);
   }
   for (const name of Object.keys(model.params)) {
@@ -84,6 +85,7 @@ export function resolveMESModel(model: ModelParams): MESModel {
   }
   const resolved: MESModel = {
     LEVEL: 1,
+    polarity: model.type === 'PMF' ? -1 : 1,
     VTO: p.VT0 ?? p.VTO ?? -2,
     ALPHA: p.ALPHA ?? 2,
     BETA: p.BETA ?? 2.5e-3,

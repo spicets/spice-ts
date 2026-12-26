@@ -83,10 +83,10 @@ describe('native whitespace MES AREA', () => {
     }
   });
 
-  it('preserves structured rejection of unsupported PMF models', async () => {
-    await expect(simulate(deck('PMF', 1, 'area 2'))).rejects.toMatchObject({
-      code: 'UNSUPPORTED_MODEL_TYPE', line: 5,
-    });
+  it('accepts whitespace AREA for level-1 PMF', async () => {
+    const spaced = (await simulate(deck('PMF', 1, 'area 2'))).dc!;
+    const assigned = (await simulate(deck('PMF', 1, 'area=2'))).dc!;
+    close(spaced.current('vd'), assigned.current('vd'), 1e-12);
   });
 
   it('retains model-family validation for AREA on HFET1', async () => {
