@@ -189,7 +189,7 @@ export async function simulate(
     if (!device || !((device instanceof Resistor && ['i', 'p'].includes(parameter))
       || (device instanceof Diode && parameter === 'gd')
       || (device instanceof Inductor && parameter === 'i')
-      || (device instanceof JFET && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
+      || (device instanceof JFET && ['id', 'ig', 'is', 'igd', 'gm', 'gds'].includes(parameter))
       || (device instanceof MESA && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
       || (device instanceof HFET1 && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
       || (device instanceof MES && ['cd', 'cg', 'is', 'gm', 'gds'].includes(parameter))
@@ -282,7 +282,8 @@ function solveCompiledAnalyses(
   onFinalDcPoint?: (solution: Float64Array, deviceGmin: number) => void,
 ): SimulationResult {
   const result: SimulationResult = { warnings, convergence };
-  savedDeviceVectors = savedCurrentVectors({ devices: compiled.devices, simulationOptions: options }, savedDeviceVectors);
+  savedDeviceVectors = savedCurrentVectors({ devices: compiled.devices, simulationOptions: options }, savedDeviceVectors,
+    compiled.analyses.length > 0 && compiled.analyses.every(analysis => analysis.type === 'dc'));
   if (retainRuns && compiled.analyses.length + compiled.poleZeroAnalyses.length >= 2) result.analyses = [];
   const measure = (analysis: AnalysisDirective, run: SimulationResult): void => {
     if (measures.length === 0) return;
@@ -297,7 +298,7 @@ function solveCompiledAnalyses(
 
   for (const analysis of compiled.analyses) {
     for (const name of savedDeviceVectors) {
-      const match = /^@([^[]+)\[(id|ig|is|gm|gds)\]$/i.exec(name);
+      const match = /^@([^[]+)\[(id|ig|is|igd|gm|gds)\]$/i.exec(name);
       if (!match) continue;
       const device = compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1].toLowerCase());
       if (device instanceof JFET && (!['op', 'dc'].includes(analysis.type)
