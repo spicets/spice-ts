@@ -24,6 +24,14 @@ describe('JFET DC automatic saved currents', () => {
     for (const [i, expected] of expectedIgd.entries()) {
       expect(Math.abs(sweep.deviceVectors.get('@j1[igd]')![i] - expected)).toBeLessThanOrEqual(1e-12 + 1e-6 * Math.abs(expected));
     }
+    for (const [key, values] of [
+      ['ig', [-1.21199985526982e-11, -1.06199966247748e-11, -9.11998874578117e-12]],
+      ['is', [-6.11999999694000e-3, -9.56249999769000e-3, -1.37699999984400e-2]],
+    ] as const) {
+      for (const [i, expected] of values.entries()) {
+        expect(Math.abs(sweep.deviceVectors.get(`@j1[${key}]`)![i] - expected)).toBeLessThanOrEqual(1e-12 + 1e-6 * Math.abs(expected));
+      }
+    }
   });
 
   it.each([
