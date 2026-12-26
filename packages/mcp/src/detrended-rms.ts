@@ -13,14 +13,24 @@ export function detrendedRms(x: number[], y: number[], lo: number, hi: number): 
   const origin = y[start] * amplitudeScale;
   const drift = y[end] * amplitudeScale - origin;
   const span = x[end] - x[start];
+  const chordSlope = drift / span;
+  const useSlope = Number.isFinite(chordSlope) && chordSlope !== 0;
+  const timeScale = Number.isFinite(span) ? 1 : 0.5;
+  const scaledSpan = x[end] * timeScale - x[start] * timeScale;
+  const residual = (i: number) => {
+    const offset = y[i] * amplitudeScale - origin;
+    if (i === start || i === end) return 0;
+    const chord = useSlope ? chordSlope * (x[i] - x[start])
+      : drift * ((x[i] * timeScale - x[start] * timeScale) / scaledSpan);
+    return offset - chord;
+  };
   for (let i = 1; i < x.length; i++) {
     const left = Math.max(lo, x[i - 1]); const right = Math.min(hi, x[i]);
     if (right <= left) continue;
     const width = x[i] - x[i - 1];
     if (!Number.isFinite(width)) return NaN;
     const a = (left - x[i - 1]) / width; const b = (right - x[i - 1]) / width;
-    const v0 = (y[i - 1] * amplitudeScale - origin) - drift * ((x[i - 1] - x[start]) / span);
-    const v1 = (y[i] * amplitudeScale - origin) - drift * ((x[i] - x[start]) / span);
+    const v0 = residual(i - 1); const v1 = residual(i);
     segments.push([(left - lo) / duration, (right - lo) / duration, v0 * (1 - a) + v1 * a, v0 * (1 - b) + v1 * b]);
   }
   let scale = 0;
