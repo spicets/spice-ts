@@ -2676,7 +2676,8 @@ export class Circuit {
           const modelParams = model.params;
           const polarity = model.type === 'PNP' ? -1 : 1;
           if (isVBICLevel(modelParams.LEVEL)) {
-            if (desc.params?.ICVBE !== undefined || desc.params?.ICVCE !== undefined) {
+            if ((desc.params?.ICVBE !== undefined || desc.params?.ICVCE !== undefined)
+              && (this._poleZeroAnalyses.length > 0 || this._analyses.some(analysis => analysis.type !== 'op' && analysis.type !== 'dc'))) {
               throw new InvalidCircuitError(`VBIC '${desc.name}' does not support instance IC`);
             }
             // ngspice-47 vbic.c has no areab/areac instance parameters.
