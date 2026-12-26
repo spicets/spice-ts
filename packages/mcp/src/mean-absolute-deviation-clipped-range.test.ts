@@ -12,6 +12,9 @@ const measure = (timeS: number[], x: number[], from: number, to: number) => {
 };
 
 describe('mean absolute deviation in clipped dynamic ranges', () => {
+  it('preserves a subnormal deviation through clipped interpolation', () => {
+    expect(measure([0, 1], [0, 3 * Number.MIN_VALUE], 0, 0.75)).toEqual({ value: Number.MIN_VALUE, unit: 'V' });
+  });
   it('preserves a representable affine deviation despite an extreme full span', () => {
     const result = measure([0, 1e308], [0, 1e308], 0, 1e-100);
     expect(result).toHaveProperty('unit', 'V');
