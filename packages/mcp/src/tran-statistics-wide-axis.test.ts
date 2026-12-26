@@ -45,6 +45,35 @@ it('weights nonuniform wide-axis segments and scaled signals correctly', async (
   }
 });
 
+it('retains the maximum finite constant across nonuniform wide segments', () => {
+  const data = trace([-1.7e308, -1.2e308, 2e307], [Number.MAX_VALUE, Number.MAX_VALUE, Number.MAX_VALUE]);
+  expect(tranMetrics(data, args)).toEqual({ signalStatistics: { mean: Number.MAX_VALUE, rms: Number.MAX_VALUE, peakToPeak: 0, standardDeviation: 0, unit: 'V' } });
+});
+
+it('interpolates a large affine signal at both clipped endpoints', () => {
+  const data = trace([-1e308, 1e308], [-1e308, 1e308]);
+  const result = tranMetrics(data, { ...args, timeRangeS: [-1e307, 1e307] });
+  expect('signalStatistics' in result && result.signalStatistics).toBeTruthy();
+  if (!('signalStatistics' in result) || !result.signalStatistics) throw new Error('expected statistics');
+  const s = result.signalStatistics;
+  expect(s.mean / 1e307).toBeCloseTo(0, 14);
+  expect(s.peakToPeak / 1e307).toBeCloseTo(2, 14);
+  expect(s.rms / 1e307).toBeCloseTo(1 / Math.sqrt(3), 14);
+  expect(s.standardDeviation! / 1e307).toBeCloseTo(1 / Math.sqrt(3), 14);
+});
+
+it('interpolates large reference amplitudes at clipped endpoints', () => {
+  const data = trace([-1e308, 1e308], [0, 1]);
+  if (data.analyses[0].type !== 'tran') throw new Error('expected transient');
+  data.analyses[0].voltagesV.ref = [-1e308, 1e308];
+  const options = { signal: 'v(out)', referenceSignal: 'v(ref)', timeRangeS: [-1e307, 1e307] as [number, number], settlingBandPercent: 99 };
+  const result = tranMetrics(data, options);
+  expect(result).toHaveProperty('correlation');
+  if (!('correlation' in result) || !result.correlation) throw new Error('expected correlation');
+  expect(result.correlation.coefficient).toBeCloseTo(1, 14);
+  expect(result.correlation.covariance / 1e305).toBeCloseTo(1 / 3, 12);
+});
+
 it('returns structured errors for malformed and unrepresentable traces', async () => {
   for (const data of [trace([-1e308, 0, 0], [1, 1, 1]), trace([-1e308, 1e308], [-1e308, 1e308])]) {
     expect(tranMetrics(data, args)).toMatchObject({ error: { code: 'INVALID_DATA' } });
