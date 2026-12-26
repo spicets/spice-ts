@@ -6,9 +6,6 @@ export function meanAbsoluteDeviation(x: number[], y: number[], lo: number, hi: 
   for (let i = first; i < x.length && x[i - 1] < hi; i++) relevant.push(y[i - 1], y[i]);
   const half = relevant.some(value => !Number.isFinite(value - origin));
   const diff = (value: number) => half ? value / 2 - origin / 2 : value - origin;
-  let scale = 0;
-  for (const value of relevant) scale = Math.max(scale, Math.abs(diff(value)));
-  if (scale === 0) return 0;
   const ratio = (a: number, b: number, c: number, d: number) => {
     const numerator = b - a; const denominator = d - c;
     return Number.isFinite(numerator) && Number.isFinite(denominator)
@@ -18,11 +15,24 @@ export function meanAbsoluteDeviation(x: number[], y: number[], lo: number, hi: 
   for (let i = first; i < x.length && x[i - 1] < hi; i++) {
     const left = Math.max(lo, x[i - 1]); const right = Math.min(hi, x[i]);
     if (right <= left) continue;
-    const a = ratio(x[i - 1], left, x[i - 1], x[i]);
-    const b = ratio(x[i - 1], right, x[i - 1], x[i]);
-    const v0 = diff(y[i - 1]) / scale; const v1 = diff(y[i]) / scale;
-    segments.push([ratio(left, right, lo, hi), v0 * (1 - a) + v1 * a, v0 * (1 - b) + v1 * b]);
+    const v0 = diff(y[i - 1]); const v1 = diff(y[i]);
+    const interpolate = (at: number) => {
+      const fraction = ratio(x[i - 1], at, x[i - 1], x[i]);
+      // Avoid losing a tiny interpolation fraction before it is multiplied by the signal.
+      if (fraction < Number.MIN_VALUE / Number.EPSILON && at !== x[i - 1]) {
+        const distance = at - x[i - 1]; const span = x[i] - x[i - 1];
+        if (Number.isFinite(distance) && Number.isFinite(span)) {
+          return v0 + (v1 / span - v0 / span) * distance;
+        }
+      }
+      return v0 * (1 - fraction) + v1 * fraction;
+    };
+    segments.push([ratio(left, right, lo, hi), interpolate(left), interpolate(right)]);
   }
+  let scale = 0;
+  for (const [, a, b] of segments) scale = Math.max(scale, Math.abs(a), Math.abs(b));
+  if (scale === 0) return 0;
+  for (const segment of segments) { segment[1] /= scale; segment[2] /= scale; }
   let mean = 0;
   for (const [weight, a, b] of segments) mean += weight * (a / 2 + b / 2);
   let mad = 0;
