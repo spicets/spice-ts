@@ -49,6 +49,13 @@ export class HFET1 implements DeviceModel {
     return { id, ig, is: -id - ig };
   }
 
+  outputDerivatives(solution: Float64Array, gmin = DEVICE_GMIN): { gm: number; gds: number } {
+    const [drain, gate, source] = this.nodes;
+    const v = (node: number): number => node >= 0 ? solution[node] : 0;
+    const { gm, gds } = evaluateHFET1(v(gate) - v(source), v(drain) - v(source), this.model, this.instance, gmin);
+    return { gm, gds };
+  }
+
   stamp(ctx: StampContext): void {
     const [drain, gate, source] = this.nodes;
     const vD = voltage(ctx, drain);

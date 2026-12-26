@@ -158,6 +158,9 @@ export function deviceOutputVector(
   if (state.jfetDc && device instanceof HFET1 && (key === 'id' || key === 'ig' || key === 'is')) {
     return [device.outputCurrents(solution, state.deviceGmin)[key]];
   }
+  if (state.jfetDc && device instanceof HFET1 && (key === 'gm' || key === 'gds')) {
+    return [device.outputDerivatives(solution, state.deviceGmin)[key]];
+  }
   if (state.jfetDc && device instanceof MES && (key === 'cd' || key === 'cg' || key === 'is')) {
     return [device.outputCurrents(solution, state.deviceGmin)[key]];
   }
