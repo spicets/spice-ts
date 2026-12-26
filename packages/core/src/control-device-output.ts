@@ -24,10 +24,15 @@ import { InvalidCircuitError } from './errors.js';
 export function savedCurrentVectors(
   compiled: Pick<CompiledCircuit, 'devices' | 'simulationOptions'>,
   explicit: readonly string[] = [],
+  jfetDc = false,
 ): string[] {
   const names = new Set(explicit.map(name => name.toLowerCase()));
   if (!compiled.simulationOptions.savecurrents) return [...names];
   for (const device of compiled.devices) {
+    if (jfetDc && device instanceof JFET && device.params.LEVEL === 1) {
+      for (const parameter of ['id', 'ig', 'is', 'igd']) names.add(`@${device.name.toLowerCase()}[${parameter}]`);
+      continue;
+    }
     if (device instanceof BJT) {
       for (const parameter of ['ic', 'ib', 'ie']) names.add(`@${device.name.toLowerCase()}[${parameter}]`);
       continue;
@@ -145,7 +150,7 @@ export function deviceOutputVector(
       ? state.diodeConductances.get(name) : device.outputConductance(solution, state.deviceGmin);
     return conductance === undefined ? undefined : [conductance];
   }
-  if (state.jfetDc && device instanceof JFET && (key === 'id' || key === 'ig' || key === 'is')) {
+  if (state.jfetDc && device instanceof JFET && (key === 'id' || key === 'ig' || key === 'is' || key === 'igd')) {
     const currents = device.outputCurrents(solution, state.deviceGmin);
     return currents === undefined ? undefined : [currents[key]];
   }
