@@ -21,6 +21,10 @@ describe('mean absolute deviation in clipped dynamic ranges', () => {
     const result = measure([0, 1e308], [0, 1e308], 0, 1e-12);
     expect(Math.abs((result.value - 2.5e-13) / 2.5e-13)).toBeLessThanOrEqual(1e-12);
   });
+  it('preserves a representable deviation when the segment slope overflows', () => {
+    const result = measure([0, 1e-10], [0, 1e308], 0, Number.MIN_VALUE);
+    expect(Math.abs((result.value - 1.2351641146031164e-6) / 1.2351641146031164e-6)).toBeLessThanOrEqual(1e-12);
+  });
   it('handles signs, offsets, clipping and nonuniform subdivisions', () => {
     for (const sign of [1, -1]) {
       for (const offset of [0, 2e-100, -2e-100]) {
