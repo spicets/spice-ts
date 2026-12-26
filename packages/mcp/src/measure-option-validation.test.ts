@@ -15,11 +15,12 @@ for (const kind of ['cross', 'when', 'crossingCount', 'duty']) minimal[kind] = {
 for (const kind of ['timeInBand', 'longestTimeInBand']) minimal[kind] = { ...base, kind, lower: 0, upper: 1 };
 for (const kind of ['pulseWidth', 'period', 'frequency']) minimal[kind] = { ...base, kind, value: 1, edge: 'rising' };
 minimal.delay = { kind: 'delay', analysis: 0, trigger: crossing, target: crossing };
+minimal.autocorrelation = { ...base, kind: 'autocorrelation', lag: 0 };
 const optional: Record<string, string[]> = {
   cross: ['edge', 'occurrence'], when: ['edge', 'occurrence'], crossingCount: ['edge'],
   pulseWidth: ['occurrence'], period: ['occurrence'], frequency: ['occurrence'],
 };
-const options: Record<string, unknown> = { signal: 'v(out)', at: 1, value: 1, lower: 0, upper: 1, edge: 'rising', occurrence: 1, trigger: crossing, target: crossing, referenceSignal: 'v(out)' };
+const options: Record<string, unknown> = { signal: 'v(out)', at: 1, value: 1, lower: 0, upper: 1, edge: 'rising', occurrence: 1, trigger: crossing, target: crossing, referenceSignal: 'v(out)', lag: 0 };
 const validate = new AjvJsonSchemaValidator().getValidator({ type: 'object', properties: { measurements: measurementListSchema }, required: ['measurements'] });
 const schemaAccepts = (item: unknown) => validate({ measurements: [item] }).valid;
 const runtimeAccepts = (item: unknown) => {
