@@ -87,6 +87,13 @@ export class MESA implements DeviceModel {
     return { id, ig, is: -id - ig };
   }
 
+  outputDerivatives(solution: Float64Array, gmin = this.junctionGmin): { gm: number; gds: number } {
+    const [drain, gate, source] = this.terminals();
+    const v = (node: number): number => node >= 0 ? solution[node] : 0;
+    const { gm, gds } = evaluateMESA(v(gate) - v(source), v(gate) - v(drain), this.state, gmin);
+    return { gm, gds };
+  }
+
   stamp(ctx: StampContext): void {
     const [drain, gate, source] = this.terminals();
     const { vgs, vgd, point } = this.evaluate(ctx);
