@@ -20,7 +20,8 @@ export function detrendedRms(x: number[], y: number[], lo: number, hi: number): 
   const drift = y[end] * amplitudeScale - origin;
   const span = x[end] - x[start];
   const chordSlope = drift / span;
-  const useSlope = Number.isFinite(chordSlope) && chordSlope !== 0;
+  // Subnormal slopes have too few significant bits to remove the drift accurately.
+  const useSlope = Number.isFinite(chordSlope) && Math.abs(chordSlope) >= 2 ** -1022;
   const timeScale = Number.isFinite(span) ? 1 : 0.5;
   const scaledSpan = x[end] * timeScale - x[start] * timeScale;
   const residual = (i: number) => {

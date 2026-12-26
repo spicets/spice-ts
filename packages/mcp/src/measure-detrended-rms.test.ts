@@ -63,6 +63,8 @@ describe('detrended RMS', () => {
   it('avoids quantizing a subnormal chord slope', () => {
     const x = [0, 5e307, 1e308];
     expect(detrendedRms(x, [0, 5e-16, 1e-15], 0, 1e308)).toBe(0);
+    const ripple = (5e-16 + 1e-18) - 5e-16;
+    expect(detrendedRms(x, [0, 5e-16 + 1e-18, 1e-15], 0, 1e308) / ripple).toBeCloseTo(Math.sqrt(1 / 12), 14);
     expect(detrendedRms(x, [0, 1, 0], 0, 1e308)).toBeCloseTo(Math.sqrt(1 / 12), 14);
   });
   it('handles a finite clipped window whose enclosing knot span overflows', () => {
