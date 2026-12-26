@@ -106,6 +106,7 @@ export function parseResistorElement(
   lineNumber: number,
   context: string,
   onWarning: (warning: SimulationWarning) => void,
+  hasModel: (name: string) => boolean = () => false,
 ): ParsedResistorElement | undefined {
   const name = tokens[0];
   const rest = tokens.slice(3).filter(token => token !== '(' && token !== ')');
@@ -123,8 +124,19 @@ export function parseResistorElement(
   const unsupported: string[] = [];
 
   for (let index = 0; index < rest.length; index++) {
-    const token = rest[index];
-    const eq = token.indexOf('=');
+    let token = rest[index];
+    let eq = token.indexOf('=');
+    const assigned = eq >= 0;
+    if (eq < 0 && INSTANCE_PARAMETERS.has(token.toUpperCase())
+      && !(modelName === undefined && index <= 1 && hasModel(token))) {
+      const next = rest[index + 1];
+      if (next === undefined || next.includes('=') || tryNumber(next) === undefined) {
+        throw new ParseError(`Missing resistor parameter value for '${token}'`, lineNumber, context);
+      }
+      token += `=${next}`;
+      eq = token.indexOf('=');
+      index++;
+    }
     if (eq < 0) {
       const numeric = tryNumber(token);
       if (numeric !== undefined && value === undefined && params.R === undefined) {
@@ -156,7 +168,7 @@ export function parseResistorElement(
     params[key] = key === 'NOISY' ? Math.floor(parsed + 0.5) : parsed;
     // ngspice inp2r.c rewrites `tc=a b` to `tc=a tc2=b`.
     const next = rest[index + 1];
-    if (rawKey === 'TC' && next !== undefined && !next.includes('=') && /^[+\-\d]/.test(next)) {
+    if (rawKey === 'TC' && assigned && next !== undefined && !next.includes('=') && /^[+\-\d]/.test(next)) {
       params.TC2 = parseInstanceReal(next);
       index++;
     }

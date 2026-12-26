@@ -59,22 +59,32 @@ const DROPPED_TOKEN_PREFIXES = ['PCHAN', 'NCHAN', 'RON=', 'VDS=', 'QG=', 'MFG=']
  * Parse a tokenized `.model <name> VDMOS ...` card as ngspice inp_vdmos_model
  * does: the type becomes VDMOSP when a `pchan` flag is present (or the type is
  * already `vdmosp`), VDMOSN otherwise, and the datasheet annotations are
- * ignored. Every other `name=value` token is a numeric model parameter.
+ * ignored. Other model parameters accept `name=value` or `name value`.
  */
 export function parseVdmosModelCard(tokens: string[]): ModelParams {
   const name = tokens[1];
   const declared = tokens[2].toUpperCase();
-  const rest = tokens.slice(3);
+  const rest = tokens.slice(3).filter(token => token !== '(' && token !== ')');
   const pchan = declared === 'VDMOSP'
     || rest.some(token => token.toUpperCase() === 'PCHAN');
   const params: Record<string, number> = {};
-  for (const token of rest) {
-    if (token === '(' || token === ')') continue;
+  for (let i = 0; i < rest.length; i++) {
+    const token = rest[i];
     const upper = token.toUpperCase();
     if (DROPPED_TOKEN_PREFIXES.some(prefix => upper.startsWith(prefix))) continue;
     const eqIdx = token.indexOf('=');
-    if (eqIdx <= 0) continue;
-    params[upper.substring(0, eqIdx)] = parseVdmosNumber(token.substring(eqIdx + 1));
+    if (eqIdx > 0) {
+      params[upper.substring(0, eqIdx)] = parseVdmosNumber(token.substring(eqIdx + 1));
+      continue;
+    }
+    const next = rest[i + 1];
+    if (KNOWN_PARAMETERS.has(upper) || Object.hasOwn(ALIASES, upper)) {
+      params[upper] = parseVdmosNumber(next ?? '');
+      i++;
+    } else if (next !== undefined && /^[+-]?(?:\d|\.\d)/.test(next)) {
+      params[upper] = parseVdmosNumber(next);
+      i++;
+    }
   }
   return { name, type: pchan ? 'VDMOSP' : 'VDMOSN', params };
 }

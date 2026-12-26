@@ -12,7 +12,6 @@ describe('BJT Q-card parser', () => {
     [['Q1', 'c', 'b', 'e', 'substrate', 'QMOD', 'OFF'], { substrate: 'substrate' }],
     [['Q1', 'c', 'b', 'e', '0', 'QMOD'], { substrate: '0' }],
     [['Q1', 'c', 'b', 'e', '0', 'QMOD', 'OFF'], { substrate: '0' }],
-    [['Q1', 'c', 'b', 'e', '0', 'QMOD', 'OFF=1'], { substrate: '0' }],
     [['Q1', 'c', 'b', 'e', 's', 't', 'QMOD'], { substrate: 's', thermal: 't' }],
     [['Q1', 'c', 'b', 'e', 's', 't', 'QMOD', 'OFF'], { substrate: 's', thermal: 't' }],
   ])('resolves the bounded token shape %j', (tokens, extraTerminals) => {
@@ -93,7 +92,6 @@ describe('BJT Q-card parser', () => {
     [['Q1', 'c', 'b', 'e', 'QMOD', 'area=8', 'M=2'], { params: { AREA: 8, M: 2 } }],
     [['Q1', 'c', 'b', 'e', 'QMOD', '3'], { params: { AREA: 3 } }],
     [['Q1', 'c', 'b', 'e', 'QMOD', '3', 'm=2', 'OFF'], { params: { AREA: 3, M: 2 } }],
-    [['Q1', 'c', 'b', 'e', 'QMOD', 'OFF=1'], {}],
     [['Q1', 'c', 'b', 'e', 'QMOD', 'TEMP=50'], { params: { TEMP: 50 } }],
     [['Q1', 'c', 'b', 'e', 'QMOD', 'DTEMP=2'], { params: { DTEMP: 2 } }],
     [['Q1', 'c', 'b', 'e', 'QMOD', 'TEMP=-40', 'DTEMP=-500'], { params: { TEMP: -40, DTEMP: -500 } }],
@@ -113,20 +111,30 @@ describe('BJT Q-card parser', () => {
       .toEqual({ collector: 'c', base: 'b', emitter: 'e', modelName: '2N3904' });
   });
 
+  it.each(['AREAB', 'AREAC'])('preserves unknown-key diagnostics after invalid %s', key => {
+    const prefix = `Q1 c b e QMOD ${key}=0`;
+    expect(() => parseBJTInstance(`${prefix} FOO=1`.split(' '), 1))
+      .toThrow("Unsupported BJT instance parameter: 'FOO=1'");
+  });
+
+  it.each(['AREAB', 'AREAC'])('rejects invalid %s even when followed by a valid assignment', key => {
+    const prefix = `Q1 c b e QMOD ${key}=0`;
+    expect(() => parseBJTInstance(`${prefix} ${key}=2`.split(' '), 1))
+      .toThrow(`BJT ${key} must be a finite number greater than zero`);
+  });
+
   it.each([
     ['Q1 c b e QMOD DTEMP=1e999', 'BJT DTEMP must be finite'],
     ['Q1 c b e QMOD TEMP=1e999', 'BJT TEMP must be finite'],
     ['Q1 c b e QMOD TEMP=-273.15', 'BJT TEMP must be above absolute zero'],
     ['Q1 c b e QMOD TEMP=-274', 'BJT TEMP must be above absolute zero'],
     ['Q1 c b e QMOD AREAB=0', 'BJT AREAB must be a finite number greater than zero'],
-    ['Q1 c b e QMOD AREAC=1 AREAC=2', "Duplicate BJT instance parameter: 'AREAC'"],
     ['Q1 c b e QMOD IC=0.6,1,2', 'Unsupported BJT instance token after the model'],
     ['Q1 c b e QMOD TEMP=NaN', 'Invalid BJT instance parameter value'],
     ['Q1 c b e QMOD DTEMP=Infinity', 'Invalid BJT instance parameter value'],
     ['Q1 c b e QMOD AREA=0', 'BJT AREA must be a finite number greater than zero'],
     ['Q1 c b e QMOD M=-1', 'BJT M must be a finite number greater than zero'],
-    ['Q1 c b e QMOD AREA=2 AREA=3', "Duplicate BJT instance parameter: 'AREA'"],
-    ['Q1 c b e QMOD 2 AREA=3', "Duplicate BJT instance parameter: 'AREA'"],
+
     ['Q1 c b e QMOD M=2 junk', "Unsupported BJT instance token after the model: 'junk'"],
     ['Q1 c b e QMOD OFF=2', 'Unsupported BJT Q-card form'],
     ['Q1 c b e s t u QMOD', 'Unsupported BJT Q-card form'],
@@ -139,6 +147,13 @@ describe('BJT Q-card parser', () => {
     }
     expect(error).toBeInstanceOf(ParseError);
     expect((error as Error).message).toContain(message);
+  });
+
+  it.each([
+    ['Q1 c b e QMOD AREA=2 AREA=3', 3],
+    ['Q1 c b e QMOD 2 AREA=3', 2],
+  ])('accepts native AREA precedence in %s', (card, area) => {
+    expect(parseBJTInstance(card.split(' '), 1).params).toMatchObject({ AREA: area });
   });
 
   it.each(['TEMP', 'DTEMP'])('preserves source diagnostics for malformed subcircuit %s', keyword => {

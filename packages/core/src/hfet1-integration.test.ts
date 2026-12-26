@@ -68,7 +68,7 @@ const hfetSubcircuit = [
 ].join('\n');
 
 describe('NHFET level-5 bounded analysis contract', () => {
-  it('rejects .noise because ngspice HFETA has no noise model (RD/RS stay noiseless there)', async () => {
+  it('simulates .noise with native-noiseless HFETA series resistors', async () => {
     const netlist = [
       'hfet noise',
       'vd d 0 1',
@@ -81,10 +81,11 @@ describe('NHFET level-5 bounded analysis contract', () => {
       '.end',
     ].join('\n');
 
-    await expect(simulate(netlist)).rejects.toMatchObject({
-      name: 'InvalidCircuitError',
-      message: ".noise does not support HFET noise for 'x1.z1'",
-    });
+    const noise = (await simulate(netlist)).noise!;
+    expect(noise.outputNoiseDensity.every(Number.isFinite)).toBe(true);
+    expect(noise.inputNoiseDensity.every(Number.isFinite)).toBe(true);
+    expect(noise.integratedOutputNoise).toBeGreaterThan(0);
+    expect(noise.integratedInputNoise).toBeGreaterThan(0);
   });
 
   it('rejects .step TEMP because the bounded HFET model is fixed at 27 C', async () => {

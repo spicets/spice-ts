@@ -22,8 +22,7 @@ describe('JFET2 nondefault gate charge parameters', () => {
   });
   it('rejects singular or unsupported XI and nonfinite charge parameters', () => {
     // ngspice-47 produces no OP for XI=0 and NaN currents for XI=-1.
-    // Negative XI can be finite, but is deliberately outside this bounded subset.
-    for (const value of [0, -1, -5, Infinity, NaN]) {
+    for (const value of [0, -1, Infinity, NaN]) {
       expect(() => resolveNJFETParams({ LEVEL: 2, XI: value })).toThrow(InvalidCircuitError);
     }
     for (const name of ['XC', 'ACGAM']) for (const value of [Infinity, NaN]) {

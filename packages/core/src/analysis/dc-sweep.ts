@@ -36,6 +36,7 @@ export function solveDCSweep(
   convergence: ConvergenceTelemetry = createConvergenceTelemetry(),
   guard?: ProtocolExecutionGuard,
   savedDeviceVectors: readonly string[] = [],
+  onFinalPoint?: (solution: Float64Array) => void,
 ): DCSweepResult {
   const { devices, nodeCount, branchCount, nodeNames, branchNames } = compiled;
 
@@ -72,6 +73,9 @@ export function solveDCSweep(
   });
   // ngspice dctrcurv.c solves the first point in MODEINITJCT.
   for (const device of devices) device.beginOperatingPoint?.();
+  if (devices.some(device => device.initializesOperatingPoint)) {
+    assembler.operatingPointPhase = 'junction';
+  }
   const secondarySweepValues = analysis.secondary === undefined
     ? undefined
     : new Float64Array(numPoints);
@@ -108,11 +112,13 @@ export function solveDCSweep(
         for (const name of savedDeviceVectors) {
           const match = /^@([^[]+)\[([^\]]+)\]$/.exec(name);
           const values = match && deviceOutputVector({ devices: compiled.devices,
-            solution: assembler.solution, nodeCount, deviceGmin: options.deviceGmin }, match[1], match[2]);
+            solution: assembler.solution, nodeCount, deviceGmin: options.deviceGmin, jfetDc: true }, match[1], match[2]);
           if (!values) continue;
           if (!deviceVectors.has(name)) deviceVectors.set(name, new Float64Array(numPoints));
           deviceVectors.get(name)![i] = values[0];
         }
+
+        if (i === numPoints - 1) onFinalPoint?.(assembler.solution);
 
         // Record solution
         for (let n = 0; n < nodeNames.length; n++) {

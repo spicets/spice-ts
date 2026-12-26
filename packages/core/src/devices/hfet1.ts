@@ -40,6 +40,15 @@ export class HFET1 implements DeviceModel {
     this.instance.thermalVoltage = 1.380649e-23 * kelvin / 1.602176634e-19;
   }
 
+  outputCurrents(solution: Float64Array, gmin = DEVICE_GMIN): { id: number; ig: number; is: number } {
+    const [drain, gate, source] = this.nodes;
+    const v = (node: number): number => node >= 0 ? solution[node] : 0;
+    const point = evaluateHFET1(v(gate) - v(source), v(drain) - v(source), this.model, this.instance, gmin);
+    const id = point.drainCurrent - point.gateDrainCurrent;
+    const ig = point.gateSourceCurrent + point.gateDrainCurrent;
+    return { id, ig, is: -id - ig };
+  }
+
   stamp(ctx: StampContext): void {
     const [drain, gate, source] = this.nodes;
     const vD = voltage(ctx, drain);

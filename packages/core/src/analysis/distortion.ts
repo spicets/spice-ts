@@ -1,10 +1,15 @@
 import type { CompiledCircuit } from '../circuit.js';
 import { Capacitor } from '../devices/capacitor.js';
+import { CCCS } from '../devices/cccs.js';
+import { CCVS } from '../devices/ccvs.js';
 import { CurrentSource } from '../devices/current-source.js';
 import { Diode, type DiodeDistortionCoefficients } from '../devices/diode.js';
 import { Inductor } from '../devices/inductor.js';
+import { MutualInductor } from '../devices/mutual-inductor.js';
 import { Resistor } from '../devices/resistor.js';
 import { VoltageSource } from '../devices/voltage-source.js';
+import { VCCS } from '../devices/vccs.js';
+import { VCVS } from '../devices/vcvs.js';
 import { InvalidCircuitError } from '../errors.js';
 import {
   DistortionResult, type ComplexDistortionValue, type DistortionProduct,
@@ -16,7 +21,7 @@ import {
   createLinearizedFrequencySystem, type ComplexACRHS,
 } from './ac.js';
 
-type SupportedDevice = Resistor | Capacitor | Inductor | VoltageSource | CurrentSource | Diode;
+type SupportedDevice = Resistor | Capacitor | Inductor | MutualInductor | VoltageSource | CurrentSource | Diode | VCCS | CCCS | VCVS | CCVS;
 type IndependentSource = VoltageSource | CurrentSource;
 
 interface ComplexValue {
@@ -78,17 +83,17 @@ function assertSupportedDevices(compiled: CompiledCircuit): asserts compiled is 
       device.assertDistortionSupported();
       continue;
     }
-    if (device instanceof Resistor && device.hasAcResistance) {
-      throw new InvalidCircuitError(
-        `.disto does not support a resistor with an ac= resistance; found ${device.name}`,
-      );
-    }
     if (
       device instanceof Resistor
       || device instanceof Capacitor
       || device instanceof Inductor
+      || device instanceof MutualInductor
       || device instanceof VoltageSource
       || device instanceof CurrentSource
+      || device instanceof VCCS
+      || device instanceof CCCS
+      || device instanceof CCVS
+      || device instanceof VCVS
     ) continue;
     throw new InvalidCircuitError(
       `.disto supports only independent sources, ideal R, L, C devices, and bounded diodes; found ${device.name} (${device.constructor.name})`,
@@ -101,13 +106,12 @@ function assertExcitations(compiled: CompiledCircuit, analysis: DistortionAnalys
     device instanceof VoltageSource || device instanceof CurrentSource);
   const activeF1 = sources.filter(source => source.waveform.distortionF1?.magnitude !== undefined
     && source.waveform.distortionF1.magnitude !== 0);
-  if (activeF1.length !== 1) {
-    const found = activeF1.length === 0 ? '0' : activeF1.map(source => source.name).join(', ');
+  if (activeF1.length === 0) {
     throw new InvalidCircuitError(
-      `.disto requires exactly one non-zero DISTOF1 excitation; found ${found}`,
+      '.disto requires exactly one non-zero DISTOF1 excitation; found 0',
     );
   }
-  assertValidExcitation(activeF1[0], 'DISTOF1');
+  for (const source of activeF1) assertValidExcitation(source, 'DISTOF1');
 
   const activeF2 = sources.filter(source => source.waveform.distortionF2?.magnitude !== undefined
     && source.waveform.distortionF2.magnitude !== 0);
@@ -120,13 +124,12 @@ function assertExcitations(compiled: CompiledCircuit, analysis: DistortionAnalys
     return;
   }
 
-  if (activeF2.length !== 1) {
-    const found = activeF2.length === 0 ? '0' : activeF2.map(source => source.name).join(', ');
+  if (activeF2.length === 0) {
     throw new InvalidCircuitError(
-      `.disto two-tone requires exactly one non-zero DISTOF2 excitation; found ${found}`,
+      '.disto two-tone requires exactly one non-zero DISTOF2 excitation; found 0',
     );
   }
-  assertValidExcitation(activeF2[0], 'DISTOF2');
+  for (const source of activeF2) assertValidExcitation(source, 'DISTOF2');
 }
 
 function assertValidExcitation(source: IndependentSource, field: 'DISTOF1' | 'DISTOF2'): void {
@@ -152,7 +155,15 @@ function solveDiodeDistortion(
     diode,
     diode.distortionCoefficients(dcSolution),
   ]));
-  const system = createLinearizedFrequencySystem(compiled, options, dcSolution, 'distortion');
+  // Preserve the DC operating point while selecting the resistor AC stamp for
+  // every distortion frequency; leave diode distortion-mode stamping unchanged.
+  const frequencyCircuit = {
+    ...compiled,
+    devices: compiled.devices.map(device => device instanceof Resistor && device.hasAcResistance
+      ? Object.assign(Object.create(device) as Resistor, { stamp: device.stampSmallSignal.bind(device) })
+      : device),
+  };
+  const system = createLinearizedFrequencySystem(frequencyCircuit, options, dcSolution, 'distortion');
   const products: DistortionProduct[] = analysis.f2OverF1 === undefined
     ? [2, 3]
     : ['f1+f2', 'f1-f2', '2f1-f2'];

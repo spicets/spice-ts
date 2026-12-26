@@ -21,6 +21,7 @@ import {
 } from '@spice-ts/core/protocol';
 import { bundledWorker } from './build-manifest.js';
 import { NUMERIC_WASM_LIMITS, validateNumericWasmModule } from './numeric-abi.js';
+import { NumericBackendError, validateLinearOpWasmV1 } from './numeric-wasm.js';
 import type { WorkerOperation, WorkerRequest, WorkerResponse } from './worker-protocol.js';
 
 const PACKAGE_VERSION = '0.3.0';
@@ -244,6 +245,21 @@ export async function createSpiceEngine(options: CreateSpiceEngineOptions): Prom
     if (rejected) return rejected;
     if (jobs.has(requestId)) return failure(requestId, transportError('INVALID_REQUEST', `Request '${requestId}' is already active`), request, manifest, backend);
 
+    // Keep timed requests in their worker. Only return selector errors after the
+    // normal preparation has established the same validation precedence.
+    if (backend === 'spice-ts-wasm') {
+      try {
+        if (isSmallMissingDcVoltage(request)) {
+          validateLinearOpWasmV1(request);
+        }
+      } catch (error) {
+        if (error instanceof NumericBackendError && error.error.code === 'INVALID_REQUEST'
+          && typeof error.error.details.path === 'string' && error.error.details.path.startsWith('/outputs/')) {
+          return failure(requestId, error.error, request, manifest, backend);
+        }
+      }
+    }
+
     let cancellationRequested = false;
     let cancelCurrent = (): void => {
       cancellationRequested = true;
@@ -388,6 +404,13 @@ export async function createSpiceEngine(options: CreateSpiceEngineOptions): Prom
           }, request, manifest, backend));
           return;
         }
+        if (envelope.data.analyses.some(analysis => analysis.type === 'disto')) {
+          yield failedRead(failure(streamOptions.requestId, {
+            code: 'UNSUPPORTED_FEATURE', message: 'Distortion analysis streaming is not supported',
+            retryable: false, phase: 'validation', details: { feature: 'disto-streaming' },
+          }, request, manifest, backend));
+          return;
+        }
         for (const event of resultEvents(envelope.data)) {
           if (streamState.cancelled) {
             yield cancelledRead(streamOptions.requestId, request, manifest, emitted, backend);
@@ -438,6 +461,7 @@ function resultEvents(result: SimulationResultV1): SimulationEventV1[] {
   const events: SimulationEventV1[] = [];
   for (const analysis of result.analyses) {
     if (analysis.type === 'noise') throw new Error('Noise analysis is not streamable');
+    if (analysis.type === 'disto') throw new Error('Distortion analysis is not streamable');
     const common = { analysisIndex: analysis.analysisIndex, ...(analysis.step ? { step: analysis.step } : {}) };
     events.push({ type: 'analysis-start', analysis: analysis.type, ...common });
     const points = analysisPoints(analysis);
@@ -447,7 +471,7 @@ function resultEvents(result: SimulationResultV1): SimulationEventV1[] {
   return events;
 }
 
-function analysisPoints(analysis: Exclude<AnalysisResultV1, { type: 'noise' }>): Array<Extract<SimulationEventV1, { type: 'point' }>['point']> {
+function analysisPoints(analysis: Exclude<AnalysisResultV1, { type: 'noise' | 'disto' }>): Array<Extract<SimulationEventV1, { type: 'point' }>['point']> {
   switch (analysis.type) {
     case 'op':
     case 'tf': return [];
@@ -515,6 +539,20 @@ function partialAnalyses(events: SimulationEventV1[]): PartialAnalysisV1[] {
     }
   }
   return [...analyses.values()];
+}
+
+function isSmallMissingDcVoltage(request: SimulationRequestV1): boolean {
+  if (request.input.format !== 'spice-ts' || request.options?.limits?.maxWallTimeMs !== undefined) return false;
+  const document = request.input.document;
+  // Bound synchronous preparation; larger documents stay on the worker path.
+  if (document.analyses?.length !== 1 || document.analyses[0]?.type !== 'dc'
+    || !Array.isArray(document.circuit?.components) || document.circuit.components.length > 32
+    || JSON.stringify(document).length > 4096 || !Array.isArray(request.outputs)) return false;
+  const nets = new Set(document.circuit.components.flatMap(component => component.ports.map(port => port.net.toLowerCase())));
+  return request.outputs.some(output => {
+    const match = /^v\(([^\s(),]+)\)$/i.exec(output);
+    return match !== null && !nets.has(match[1]!.toLowerCase());
+  });
 }
 
 function rejectedBackend(

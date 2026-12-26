@@ -17,7 +17,7 @@ import { invalidPassiveInstanceLine, parsePassiveElement } from './passive-parse
 import { diodeModelIndex, parseDiodeInstanceParams } from './diode-parser.js';
 import { parseBJTInstance } from './bjt-parser.js';
 import { parseJFETInstance } from './jfet-parser.js';
-import { parseMOSInstanceParams } from './mos-instance-parser.js';
+import { isBareMOSIC, parseMOSInstanceParams } from './mos-instance-parser.js';
 import { parsePoleZero } from './pole-zero-parser.js';
 import { parseSensitivity } from './sensitivity-parser.js';
 import {
@@ -48,7 +48,7 @@ import { isPspiceSwitchModel, translatePspiceSwitchModel } from './pspice-switch
 import { isNgspiceOptionField, splitXyceOptionPackage } from './xyce-option-packages.js';
 import { parseNgbehavior } from './ngbehavior.js';
 import type { AnalysisDirective, IncludeResolver, IntegrationMethod, PoleZeroAnalysis, SimulationOptions } from '../types.js';
-import type { ProtocolExecutionGuard } from '../protocol/execution-guard.js';
+import { ProtocolExecutionError, type ProtocolExecutionGuard } from '../protocol/execution-guard.js';
 import { measureCard } from '../measure/dot-measure.js';
 import { addMeasureCard, measureCards } from '../measure/registry.js';
 import { addSaveSelections } from './save-registry.js';
@@ -144,6 +144,25 @@ function parseNetlist(
   const controlStartLine = controlBlocks[0]?.startLine;
   const lines = tokenizeNetlist(extracted.netlist, { firstLineIsTitle })
     .map(line => ({ ...withGndAsGround(line), originalRaw: line.raw }));
+  const modelNames = new Set<string>();
+  const fourTerminalMosModels = new Set<string>();
+  let modelDepth = 0;
+  for (const { tokens } of lines) {
+    const directive = tokens[0]?.toUpperCase();
+    if (directive === '.SUBCKT') modelDepth++;
+    else if (directive === '.ENDS') modelDepth--;
+    else if (modelDepth === 0 && directive === '.MODEL' && tokens[1]) {
+      modelNames.add(tokens[1].toUpperCase());
+      if (tokens[1].toUpperCase() === 'IC' && ['NMOS', 'PMOS'].includes(tokens[2]?.toUpperCase())) {
+        try {
+          const model = parseModelCard(tokens, 0);
+          if ([1, 2, 3, 4, 5, 6, 8, 9, 49, 260].includes(model.params.LEVEL ?? 1)) fourTerminalMosModels.add('IC');
+        } catch { /* Model diagnostics are produced when the card is parsed. */ }
+      }
+    }
+  }
+  const reservedNames = new Set(lines.map(line => line.tokens[0]?.toUpperCase()).filter(name => name !== undefined));
+  const couplingExpansion = { pairs: 0 };
   const circuit = new Circuit();
   circuit.setParameters(parameters);
   // ngspice-47 inserts `.global gnd`; it only matters for a `gnd` that
@@ -270,10 +289,10 @@ function parseNetlist(
         if (first === '.STEP') hasStepAnalysis = true;
         parseDotCommand(circuit, tokens, lineNumber, raw);
       } else {
-        parseDevice(circuit, tokens, lineNumber, raw, originalRaw);
+        parseDevice(circuit, tokens, lineNumber, raw, originalRaw, reservedNames, couplingExpansion, modelNames, fourTerminalMosModels, guard);
       }
     } catch (e) {
-      if (e instanceof ParseError) throw e;
+      if (e instanceof ParseError || e instanceof ProtocolExecutionError) throw e;
       throw new ParseError((e as Error).message, lineNumber, raw);
     }
   }
@@ -1267,14 +1286,14 @@ function parseNodeInitialState(
   }
 }
 
-function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw: string, originalRaw: string): void {
+function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw: string, originalRaw: string, reservedNames: Set<string>, couplingExpansion: { pairs: number }, modelNames: ReadonlySet<string>, fourTerminalMosModels: ReadonlySet<string>, guard?: ProtocolExecutionGuard): void {
   const name = tokens[0];
   const type = name[0].toUpperCase();
 
   switch (type) {
     case 'R': {
       const parsed = parseResistorElement(tokens, lineNumber, tokens.join(' '),
-        warning => circuit.addParseWarning(warning.message, warning));
+        warning => circuit.addParseWarning(warning.message, warning), name => modelNames.has(name.toUpperCase()));
       if (!parsed) break;
       circuit.addResistor(name, tokens[1], tokens[2], parsed.value, parsed.params, parsed.modelName);
       break;
@@ -1287,7 +1306,7 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
         circuit.addParseWarning(`${invalid} (line ${lineNumber})`);
         break;
       }
-      const parsed = parsePassiveElement(tokens, 3, kind, lineNumber, originalRaw);
+      const parsed = parsePassiveElement(tokens, 3, kind, lineNumber, originalRaw, name => modelNames.has(name.toUpperCase()));
       const { IC: ic, ...params } = parsed.params;
       if (kind === 'C') {
         circuit.addCapacitor(name, tokens[1], tokens[2], parsed.value, parsed.modelName, params, ic);
@@ -1297,8 +1316,41 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
       break;
     }
     case 'K': {
-      // K coefficients use INPevaluate, not the generic RKM extension.
-      circuit.addInductorCoupling(name, tokens[1], tokens[2], parseControlledGain(tokens[3]));
+      const windings = tokens.slice(1, -1);
+      const coefficient = tokens[tokens.length - 1];
+      if (tokens.length < 4 || !/^[+-]?(?:\d|\.\d)/.test(coefficient)
+        || windings.some(winding => /^[+\-.\d]/.test(winding))
+        || new Set(windings.map(winding => winding.toUpperCase())).size !== windings.length) {
+        throw new ParseError(`Invalid K-element '${name}'`, lineNumber, raw);
+      }
+      const coefficientValue = parseControlledGain(coefficient);
+      if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?[a-z\dµΩ°]*$/i.test(coefficient)
+        || !Number.isFinite(coefficientValue)) {
+        throw new ParseError(`Invalid K-element '${name}' coefficient`, lineNumber, raw);
+      }
+      const pairCount = couplingExpansion.pairs + windings.length * (windings.length - 1) / 2;
+      guard?.maximum('maxComponents', pairCount, 'parse');
+      if (pairCount > 100_000) {
+        throw new ParseError(`K-element '${name}' exceeds the 100000 coupling pair limit`, lineNumber, raw);
+      }
+      couplingExpansion.pairs = pairCount;
+      for (let i = 0; i < windings.length; i++) {
+        for (let j = i + 1; j < windings.length; j++) {
+          guard?.checkpoint('parse:line');
+          let pairName = name;
+          if (windings.length > 2) {
+            const base = `${name}_${i + 1}_${j + 1}`;
+            pairName = base;
+            let suffix = 1;
+            while (reservedNames.has(pairName.toUpperCase())) {
+              guard?.checkpoint('parse:line');
+              pairName = `${base}_${suffix++}`;
+            }
+            reservedNames.add(pairName.toUpperCase());
+          }
+          circuit.addInductorCoupling(pairName, windings[i], windings[j], coefficientValue, { name, line: lineNumber, raw: originalRaw });
+        }
+      }
       break;
     }
     case 'T': {
@@ -1316,11 +1368,11 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
       break;
     }
     case 'O': {
-      const { modelName } = parseLossyTransmissionLine(tokens, lineNumber);
+      const { modelName, initialConditions } = parseLossyTransmissionLine(tokens, lineNumber);
       circuit.addLossyTransmissionLine(
         name,
         tokens[1], tokens[2], tokens[3], tokens[4],
-        modelName,
+        modelName, initialConditions,
       );
       break;
     }
@@ -1363,7 +1415,7 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
       break;
     }
     case 'Q': {
-      const instance = parseBJTInstance(tokens, lineNumber);
+      const instance = parseBJTInstance(tokens, lineNumber, raw);
       circuit.addBJT(
         name,
         instance.collector,
@@ -1395,12 +1447,16 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
       let instanceParamStart: number;
       let bulkNode: string | undefined;
       let caseNode: string | undefined;
-      if (tokens[6] && !tokens[6].includes('=') && !['THERMAL', 'OFF'].includes(tokens[6].toUpperCase())) {
+      const bareIC = (index: number) => (index === 6 && tokens[index]?.toUpperCase() === 'IC' &&
+        (tokens[index + 1] === undefined || tokens[index + 1].includes('=')) && fourTerminalMosModels.has('IC') && modelNames.has(tokens[index - 1].toUpperCase())) ||
+        isBareMOSIC(tokens, index, name => modelNames.has(name.toUpperCase()));
+      if (tokens[5] && !tokens[5].includes('=') &&
+          !bareIC(5) && tokens[6] && !tokens[6].includes('=') && !bareIC(6) && !['THERMAL', 'OFF'].includes(tokens[6].toUpperCase())) {
         bulkNode = tokens[4];
         caseNode = tokens[5];
         modelName = tokens[6];
         instanceParamStart = 7;
-      } else if (tokens[5] && !tokens[5].includes('=') && tokens[5].toUpperCase() !== 'THERMAL') {
+      } else if (tokens[5] && !tokens[5].includes('=') && !bareIC(5) && tokens[5].toUpperCase() !== 'THERMAL') {
         bulkNode = tokens[4];
         modelName = tokens[5];       // 4-terminal form: D G S B model
         instanceParamStart = 6;
@@ -1451,7 +1507,7 @@ function parseDevice(circuit: Circuit, tokens: string[], lineNumber: number, raw
     }
     case 'Z': {
       const instance = parseZInstance(tokens, lineNumber, raw);
-      circuit.addZDevice(name, ...instance.nodes, instance.modelName, instance.params);
+      circuit.addZDevice(name, ...instance.nodes, instance.modelName, instance.params, { line: lineNumber, context: raw });
       break;
     }
     case 'A':

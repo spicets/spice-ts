@@ -44,7 +44,8 @@ export function jfetInstanceDescriptorParams(params: JFETInstanceParams): Record
 }
 
 /**
- * Parse `Jname d g s model [area] [AREA=val] [M=val] [OFF] [IC=vds,vgs] [TEMP=val] [DTEMP=val]`.
+ * Parse `Jname d g s model [area] [AREA=val] [M=val] [OFF] [IC=vds[,vgs]] [TEMP=val] [DTEMP=val]`.
+ * AREA, M, TEMP, DTEMP and IC also accept whitespace in place of `=`.
  *
  * `TEMP` overrides circuit temperature for ngspice-47 JFET/JFET2 laws.
  * Otherwise `DTEMP` adds to circuit temperature. Unknown keywords are rejected.
@@ -60,33 +61,37 @@ export function parseJFETInstance(tokens: string[], lineNumber: number): ParsedJ
     throw new ParseError(`JFET card needs drain, gate, source and model: '${line}'`, lineNumber, line);
   }
   const params: JFETInstanceParams = {};
+  let positionalArea: number | undefined;
   for (let index = 5; index < tokens.length; index++) {
     const token = tokens[index];
     if (token.toUpperCase() === 'OFF') {
-      if (params.OFF !== undefined) unsupported();
       params.OFF = true;
       continue;
     }
-    if (/^IC=/i.test(token)) {
-      if (params.ICVDS !== undefined || index + 1 >= tokens.length) unsupported();
-      // The shared tokenizer separates commas, so consume the second value
-      // here; any third value is rejected as an unknown token below.
-      const vds = parseJFETNumber(token.slice(3));
-      const vgs = parseJFETNumber(tokens[++index]);
+    if (/^IC(?:=|$)/i.test(token)) {
+      const first = token.length === 2 ? tokens[++index] : token.slice(3);
+      if (first === undefined) unsupported();
+      const vds = parseJFETNumber(first);
+      const next = tokens[index + 1];
+      const hasVgs = next !== undefined && !/^(?:OFF|(?:AREA|M|TEMP|DTEMP|IC)(?:=|$))/i.test(next);
+      const vgs = hasVgs ? parseJFETNumber(tokens[++index]) : (params.ICVGS ?? 0);
       if (!Number.isFinite(vds) || !Number.isFinite(vgs)) unsupported();
       params.ICVDS = vds;
       params.ICVGS = vgs;
       continue;
     }
-    const match = /^(TEMP|DTEMP|AREA|M)=(.+)$/i.exec(token);
+    const match = /^(TEMP|DTEMP|AREA|M)(?:=(.+))?$/i.exec(token);
     const positional = index === 5 && !token.includes('=');
     if (!match && !positional) unsupported();
     const key = (match ? match[1].toUpperCase() : 'AREA') as 'TEMP' | 'DTEMP' | 'AREA' | 'M';
-    if (params[key] !== undefined) unsupported();
-    const value = parseJFETNumber(match ? match[2] : token);
+    const valueToken = match ? (match[2] ?? tokens[++index]) : token;
+    if (valueToken === undefined) unsupported();
+    const value = parseJFETNumber(valueToken);
     if (!Number.isFinite(value) || ((key === 'AREA' || key === 'M') && value <= 0)) unsupported();
+    if (positional && !match) positionalArea = value;
     params[key] = value;
   }
+  if (positionalArea !== undefined) params.AREA = positionalArea;
   return {
     drain: tokens[1],
     gate: tokens[2],

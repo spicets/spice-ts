@@ -17,12 +17,13 @@ import type {
   SubcircuitV1,
   TransientResultV1,
 } from './types.js';
-import { Circuit, type CompiledCircuit } from '../circuit.js';
+import { Circuit, UnsupportedLtraInitialConditionsError, type CompiledCircuit } from '../circuit.js';
 import type { JFETInstanceParams } from '../parser/jfet-parser.js';
 import { NJF_LEVEL1_PARAMETERS, type JFETParams } from '../devices/jfet.js';
 import { VoltageSource } from '../devices/voltage-source.js';
 import { CurrentSource } from '../devices/current-source.js';
 import { Resistor } from '../devices/resistor.js';
+import { BJT } from '../devices/bjt.js';
 import { operatingPointReport } from '../op-report.js';
 import {
   ConvergenceError,
@@ -41,7 +42,7 @@ import { VOLTAGE_SOURCE_MULTIPLIER_ERROR } from '../parser/waveform-parser.js';
 import type { ACResult, DCSweepResult, DCResult, SimulationResult, StepResult, TransientResult } from '../results.js';
 import { simulate } from '../simulate.js';
 import type {
-  AnalysisCommand, AnalysisDirective, SimulationOptions, SourceWaveform, StepAnalysis, TransferFunctionAnalysis,
+  AnalysisCommand, AnalysisDirective, DistortionAnalysis, SimulationOptions, SourceWaveform, StepAnalysis, TransferFunctionAnalysis,
 } from '../types.js';
 import { DEFAULT_OPTIONS } from '../types.js';
 import {
@@ -205,6 +206,7 @@ export async function simulateProtocolV1(
   const guard = protocolGuard(request, execution);
   enforceInputLimits(request, guard);
   const circuit = await requestCircuit(request, guard);
+  execution?.onAnalysesParsed?.(circuit.analyses.length + circuit.poleZeroAnalyses.length);
   let preflight: CompiledCircuit | undefined;
   let selection: OutputSelection | undefined;
   if (request.outputs !== undefined) {
@@ -215,6 +217,10 @@ export async function simulateProtocolV1(
   const analyses = circuit.analyses.map(protocolAnalysis);
   guard.maximum('maxAnalyses', analyses.length, 'validation');
   preflight ??= circuit.compile(guard);
+
+  if (analyses.some(analysis => analysis.type === 'disto') && (preflight.steps.length > 0 || preflight.devices.some(device => device instanceof BJT) || (request.input.format === 'spice-ts' && request.input.document.sourceSweep))) {
+    throw new UnsupportedProtocolAnalysisError('disto');
+  }
 
   validateNativeTfOutputs(request, preflight);
   validateNativeFourier(request, preflight);
@@ -277,15 +283,17 @@ export async function simulateProtocolV1(
           const measurements = nativeMeasurements(request, analysisIndex, analysis, ac, guard);
           if (measurements) completed.measurements = measurements;
         }
-        execution?.onAnalysisComplete?.(selection ? selectOutputVectors(completed, selection) : completed);
       }
-      guard.checkpoint('serialize:analysis');
       guard.maximum('maxResultPoints', resultPointCount(serialized), 'serialize');
       guard.maximum(
         'maxSerializedResultBytes',
         utf8Bytes(JSON.stringify({ status: 'complete', analyses: serialized } satisfies SimulationResultV1)),
         'serialize',
       );
+      for (const completed of completedAnalyses) {
+        execution?.onAnalysisComplete?.(selection ? selectOutputVectors(completed, selection) : completed);
+      }
+      guard.checkpoint('serialize:analysis');
     }
   }
 
@@ -323,7 +331,7 @@ function outputSelectionCircuit(request: SimulationRequestV1, compiled: Compiled
 function validateOutputSelection(request: SimulationRequestV1, compiled: CompiledCircuit): OutputSelection | undefined {
   if (request.outputs === undefined) return undefined;
   if (!Array.isArray(request.outputs) || request.outputs.length < 1 || request.outputs.length > 64) invalidNativeField('/outputs');
-  if (compiled.poleZeroAnalyses.length || compiled.analyses.some(analysis => !['op', 'dc', 'ac', 'tran'].includes(analysis.type))) invalidNativeField('/outputs');
+  if (compiled.poleZeroAnalyses.length || compiled.analyses.some(analysis => !['op', 'dc', 'ac', 'tran', 'disto'].includes(analysis.type))) invalidNativeField('/outputs');
   const selection: OutputSelection = { nodes: new Set(), branches: new Set() };
   for (let index = 0; index < request.outputs.length; index++) {
     const output = request.outputs[index];
@@ -342,12 +350,16 @@ function selectOutputVectors(result: AnalysisResultV1, selection: OutputSelectio
   const pick = <T>(record: Record<string, T>, names: Set<string>): Record<string, T> =>
     Object.fromEntries(Object.entries(record).filter(([name]) => names.has(name)));
   if (result.type === 'tf' || result.type === 'noise') return result;
+  if (result.type === 'disto') {
+    const filter = (harmonic: typeof result.harmonics.second) => ({ voltagesV: pick(harmonic.voltagesV, selection.nodes), currentsA: pick(harmonic.currentsA, selection.branches) });
+    return { ...result, harmonics: { second: filter(result.harmonics.second), third: filter(result.harmonics.third) } };
+  }
   if (result.type === 'ac') return { ...result, voltagePhasors: pick(result.voltagePhasors, selection.nodes), currentPhasors: pick(result.currentPhasors, selection.branches) };
   if (result.type === 'op') return { ...result, voltagesV: pick(result.voltagesV, selection.nodes), currentsA: pick(result.currentsA, selection.branches) };
   return { ...result, voltagesV: pick(result.voltagesV, selection.nodes), currentsA: pick(result.currentsA, selection.branches) };
 }
 
-type ProtocolCoreAnalysis = AnalysisCommand | TransferFunctionAnalysis;
+type ProtocolCoreAnalysis = AnalysisCommand | TransferFunctionAnalysis | DistortionAnalysis;
 
 function protocolAnalysis(analysis: AnalysisDirective): ProtocolCoreAnalysis {
   switch (analysis.type) {
@@ -357,9 +369,11 @@ function protocolAnalysis(analysis: AnalysisDirective): ProtocolCoreAnalysis {
     case 'ac':
     case 'tf':
       return analysis;
+    case 'disto':
+      if (analysis.f2OverF1 !== undefined) throw new UnsupportedProtocolAnalysisError('disto');
+      return analysis;
     case 'noise':
     case 'sp':
-    case 'disto':
     case 'sens':
       throw new UnsupportedProtocolAnalysisError(analysis.type);
   }
@@ -413,6 +427,9 @@ export function mapProtocolErrorV1(error: unknown): SpiceApiErrorV1 {
     return apiError('UNSUPPORTED_FEATURE', error, 'validation', {
       reason: error.code, modelName: error.modelName, modelType: error.modelType,
     });
+  }
+  if (error instanceof UnsupportedLtraInitialConditionsError) {
+    return apiError('UNSUPPORTED_FEATURE', error, 'validation', { reason: error.code });
   }
   if (error instanceof ModelTypeMismatchError) {
     return apiError('INVALID_CIRCUIT', error, 'compile', {
@@ -626,6 +643,7 @@ function resultPointCount(analyses: readonly AnalysisResultV1[]): number {
       case 'tran': return total + analysis.timeS.length;
       case 'ac': return total + analysis.frequencyHz.length;
       case 'noise': return total + analysis.frequencyHz.length;
+      case 'disto': return total + analysis.frequencyHz.length;
     }
   }, 0);
 }
@@ -1532,6 +1550,14 @@ function serializeOne(
     case 'dc': return serializeDc(required(result.dcSweep, 'DC-sweep result'), analysis, analysisIndex, nodeNames, branchNames, circuit, step);
     case 'tran': return serializeTransient(required(result.transient, 'transient result'), analysisIndex, nodeNames, branchNames, step);
     case 'ac': return serializeAc(required(result.ac, 'AC result'), analysisIndex, nodeNames, branchNames, step);
+    case 'disto': {
+      const distortion = required('distortion' in result ? result.distortion : undefined, 'distortion result');
+      const harmonic = (order: 2 | 3) => ({
+        voltagesV: sortedRecord([...distortion.voltageNames(order)], name => distortion.voltage(name, order)),
+        currentsA: sortedRecord([...distortion.currentNames(order)], name => distortion.current(name, order)),
+      });
+      return { type: 'disto', analysisIndex, frequencyHz: [...distortion.frequencies], harmonics: { second: harmonic(2), third: harmonic(3) } };
+    }
     case 'tf': {
       const tf = required(result.transferFunction, 'transfer-function result');
       return withStep({ type: 'tf', analysisIndex, transferFunction: tf.transfer, inputResistanceOhm: tf.inputResistance, outputResistanceOhm: tf.outputResistance }, step);

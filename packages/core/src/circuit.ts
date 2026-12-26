@@ -31,6 +31,7 @@ import { isVdmosModelType, resolveVdmosModel } from './devices/vdmos-model.js';
 import { JFET, resolveNJFETParams } from './devices/jfet.js';
 import { HFET1 } from './devices/hfet1.js';
 import { MESA } from './devices/mesa.js';
+import { MES } from './devices/mes.js';
 import { createZDevice, expandZDevice, resolveZModel } from './devices/z-device.js';
 import { BehavioralCurrentSource, BehavioralSource, BehavioralVoltageSource } from './devices/behavioral-source.js';
 import {
@@ -75,7 +76,7 @@ import { bindParameterRandom, parameterRandom } from './parser/statistical-funct
 import { parseNumber, tokenizeLine, tokenizeNetlist } from './parser/tokenizer.js';
 // Reuse the native INPevaluate reader for controlled-source gains; it ignores
 // digits after the scale suffix rather than treating them as embedded RKM.
-import { parseMOSInstanceParams } from './parser/mos-instance-parser.js';
+import { isBareMOSIC, parseMOSInstanceParams } from './parser/mos-instance-parser.js';
 import { formatNumber } from './netlist-number.js';
 import { evaluateSubcircuitParams } from './subcircuit-params.js';
 import { behavioralCardAsBSource, formatNumber as formatNumparamNumber, selectSubcircuitConditionals, substituteExpressions, toParseError } from './parser/preprocessor.js';
@@ -98,6 +99,7 @@ import { jfetInstanceDescriptorParams, parseJFETInstance, type JFETInstanceParam
 import {
   formatCplModelCard,
   parseCplLines,
+  parseLossyTransmissionLine,
   parseTransmissionLineModelCard,
   parseTxlLine,
 } from './parser/transmission-line-parser.js';
@@ -188,6 +190,15 @@ interface SubcircuitScope {
   params: ParameterScope;
 }
 
+export class UnsupportedLtraInitialConditionsError extends InvalidCircuitError {
+  readonly code = 'UNSUPPORTED_FEATURE';
+
+  constructor(name: string) {
+    super(`LTRA '${name}' IC with transient UIC is unsupported`);
+    this.name = 'UnsupportedLtraInitialConditionsError';
+  }
+}
+
 interface DeviceDescriptor {
   type: string;
   name: string;
@@ -199,6 +210,7 @@ interface DeviceDescriptor {
   value?: number;
   waveform?: Partial<SourceWaveform> & { dc?: number };
   modelName?: string;
+  ltraInitialConditions?: TransmissionLineInitialConditions;
   /** Resolved junction card for the two branches of an RSW diode. */
   diodeModelParams?: Record<string, number>;
   /** Resolved user-supplied series parameters before diode expansion. */
@@ -208,11 +220,13 @@ interface DeviceDescriptor {
   /** NS-absent RSW current is evaluated at the bottom prime node (ngspice-47). */
   diodeCurrentControlNode?: string;
   params?: Record<string, number>;
+  zSource?: { line: number; context: string };
   controlSource?: string;
   /** Volts for capacitors, amps for inductors. */
   ic?: number;
   coupledA?: string;
   coupledB?: string;
+  couplingSource?: { name: string; line: number; raw: string };
   /** B-card `I=`/`V=` expression; node references are already circuit node names. */
   expression?: BehavioralExpression;
   /** B-card source form and ASRC instance parameters. */
@@ -650,7 +664,7 @@ function formatDevice(desc: DeviceDescriptor): string {
     case 'T':
       return `${desc.name} ${desc.nodes.join(' ')} Z0=${formatNumber(desc.value ?? 0)} TD=${formatNumber(desc.params?.TD ?? 0)}`;
     case 'O':
-      return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}`.trim();
+      return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${desc.ltraInitialConditions ? ` IC=${desc.ltraInitialConditions.map(formatNumber).join(',')}` : ''}`.trim();
     case 'U':
       return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${tail.replace(/ LUMPS=/g, ' N=')}`;
     case 'Y':
@@ -666,7 +680,7 @@ function formatDevice(desc: DeviceDescriptor): string {
       return `${desc.name} ${desc.nodes[0]} ${desc.nodes[1]} ${formatSourceValue(desc)}${formatRFPort(desc.port)}${multiplier}`;
     }
     case 'D':
-      return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${tail.replace(/ THERMAL=1/g, ' thermal')}`.trim();
+      return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${tail.replace(/ THERMAL=1/g, ' thermal').replace(/ OFF=0(?=\s|$)/g, '').replace(/ OFF=1(?=\s|$)/g, ' OFF')}`.trim();
     case 'Q': {
       const { ICVBE, ICVCE, ...scaling } = desc.params ?? {};
       const instance = formatParams(scaling);
@@ -679,8 +693,11 @@ function formatDevice(desc: DeviceDescriptor): string {
       const ic = ICVDS === undefined ? '' : ` IC=${formatNumber(ICVDS)},${formatNumber(ICVGS ?? 0)}`;
       return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${instance ? ` ${instance}` : ''}${OFF ? ' OFF' : ''}${ic}`.trim();
     }
-    case 'Z':
-      return `${desc.name} ${desc.nodes[0]} ${desc.nodes[1]} ${desc.nodes[2]} ${desc.modelName ?? ''}`.trim();
+    case 'Z': {
+      const { OFF, ...scaling } = desc.params ?? {};
+      const instance = formatParams(scaling);
+      return `${desc.name} ${desc.nodes[0]} ${desc.nodes[1]} ${desc.nodes[2]} ${desc.modelName ?? ''}${instance ? ` ${instance}` : ''}${OFF ? ' OFF' : ''}`.trim();
+    }
     case 'M':
       return `${desc.name} ${desc.nodes.join(' ')} ${desc.modelName ?? ''}${tail}`.trim();
     case 'E':
@@ -1277,10 +1294,10 @@ export class Circuit {
   }
 
   /** Add a SPICE K-element coupling two previously declared inductors. */
-  addInductorCoupling(name: string, indA: string, indB: string, coupling: number): void {
+  addInductorCoupling(name: string, indA: string, indB: string, coupling: number, source?: DeviceDescriptor['couplingSource']): void {
     this.descriptors.push({
       type: 'K', name, nodes: [], value: coupling,
-      coupledA: indA, coupledB: indB,
+      coupledA: indA, coupledB: indB, couplingSource: source,
     });
   }
 
@@ -1333,6 +1350,7 @@ export class Circuit {
     port2Positive: string,
     port2Negative: string,
     modelName: string,
+    initialConditions?: TransmissionLineInitialConditions,
   ): void {
     for (const node of [port1Positive, port1Negative, port2Positive, port2Negative]) {
       this.nodeSet.add(node);
@@ -1342,6 +1360,7 @@ export class Circuit {
       name,
       nodes: [port1Positive, port1Negative, port2Positive, port2Negative],
       modelName,
+      ltraInitialConditions: initialConditions,
     });
   }
 
@@ -1642,12 +1661,13 @@ export class Circuit {
     nodeSource: string,
     modelName: string,
     instanceParams: Record<string, number> = {},
+    sourceContext?: { line: number; context: string },
   ): void {
     this.nodeSet.add(nodeDrain);
     this.nodeSet.add(nodeGate);
     this.nodeSet.add(nodeSource);
     this.descriptors.push({
-      type: 'Z', name, nodes: [nodeDrain, nodeGate, nodeSource], modelName, params: instanceParams,
+      type: 'Z', name, nodes: [nodeDrain, nodeGate, nodeSource], modelName, params: instanceParams, zSource: sourceContext,
     });
   }
 
@@ -2125,6 +2145,13 @@ export class Circuit {
    */
   toNetlist(): string {
     const lines: string[] = ['* spice-ts generated netlist'];
+    const needsDefaultDiode = this.descriptors.some(desc => desc.type === 'D' && !desc.modelName);
+    const occupiedModels = new Set([
+      ...this._models.keys(), ...this._xspiceModels.keys(),
+      ...this.descriptors.flatMap(desc => desc.modelName ? [desc.modelName] : []),
+    ].map(name => name.toUpperCase()));
+    let defaultDiodeModel = 'spicets_default_diode';
+    while (occupiedModels.has(defaultDiodeModel.toUpperCase())) defaultDiodeModel += '_';
 
     const optionNames: Array<[keyof SimulationOptions, string, (value: unknown) => string]> = [
       ['scale', 'scale', String],
@@ -2167,6 +2194,7 @@ export class Circuit {
     for (const model of this._xspiceModels.values()) {
       if (!this._subcircuitModelNames.has(model.name.toUpperCase())) lines.push(model.raw);
     }
+    if (needsDefaultDiode) lines.push(`.model ${defaultDiodeModel} D`);
 
     if (this._globalNodes.size > 0) lines.push(`.global ${this.globalNodes.join(' ')}`);
     // Top-level parameters only reach the output through subcircuit bodies.
@@ -2180,7 +2208,8 @@ export class Circuit {
     }
 
     for (const desc of this.descriptors) {
-      lines.push(formatDevice(desc));
+      lines.push(formatDevice(desc.type === 'D' && !desc.modelName
+        ? { ...desc, modelName: defaultDiodeModel } : desc));
     }
 
     if (this._initialConditions.length > 0) {
@@ -2270,15 +2299,41 @@ export class Circuit {
     }
     const hasNMF = expandedDescriptors.some(desc =>
       desc.type === 'Z' && this._models.get(desc.modelName!)?.type === 'NMF');
+    if (this._analyses.some(analysis => analysis.type === 'sens' && analysis.mode === 'dc')) {
+      const unsupported = expandedDescriptors.find(desc =>
+        desc.type === 'Z' && this._models.get(desc.modelName!)?.type === 'NHFET');
+      if (unsupported) {
+        throw new InvalidCircuitError(`.sens does not support NHFET '${unsupported.name}'`);
+      }
+    }
+    if (this._analyses.some(analysis => analysis.type === 'noise')) {
+      const unsupportedNoise = expandedDescriptors.find(desc => {
+        if (desc.type !== 'Z') return false;
+        const model = this._models.get(desc.modelName!);
+        return (model?.type === 'NHFET'
+          && resolveZModel(model, this._temperature, this._nominalTemperature).kind !== 'hfet')
+          || (model?.type === 'NMF'
+          && resolveZModel(model, this._temperature, this._nominalTemperature).kind !== 'mes'
+          && Math.floor((model.params.LEVEL ?? 1) + 0.5) !== 2);
+      });
+      if (unsupportedNoise) {
+        const model = this._models.get(unsupportedNoise.modelName!);
+        const prefix = model?.type === 'NMF'
+          ? 'NMF MESFET supports only .op, .dc, .tran and .ac for unsupported variants; '
+          : '';
+        throw new InvalidCircuitError(`${prefix}.noise supports NMF levels 1 and 2 only for '${unsupportedNoise.name}'`);
+      }
+    }
     if (hasNMF) {
       const unsupported = this._poleZeroAnalyses.length > 0
         ? 'pz'
         : this._analyses.find(analysis =>
           analysis.type !== 'op' && analysis.type !== 'dc' && analysis.type !== 'tran'
-          && analysis.type !== 'ac')?.type;
+          && analysis.type !== 'ac' && analysis.type !== 'noise'
+          && !(analysis.type === 'sens' && analysis.mode === 'dc'))?.type;
       if (unsupported) {
         throw new InvalidCircuitError(
-          `NMF MESFET supports only .op, .dc, .tran and .ac analyses; '.${unsupported}' is unsupported`,
+          `NMF MESFET supports only .op, .dc, .tran and .ac (plus bounded .noise and DC .sens) analyses; '.${unsupported}' is unsupported`,
         );
       }
     }
@@ -2874,9 +2929,10 @@ export class Circuit {
       const indA = deviceMap.get(desc.coupledA!);
       const indB = deviceMap.get(desc.coupledB!);
       if (!(indA instanceof Inductor) || !(indB instanceof Inductor)) {
-        throw new Error(
-          `K-element '${desc.name}' references unknown or non-inductor device(s): ${desc.coupledA}, ${desc.coupledB}`,
-        );
+        const source = desc.couplingSource;
+        const message = `K-element '${source?.name ?? desc.name}' references unknown or non-inductor device(s): ${desc.coupledA}, ${desc.coupledB}`;
+        if (source) throw new ParseError(message, source.line, source.raw);
+        throw new Error(message);
       }
       devices.push(new MutualInductor(desc.name, indA, indB, desc.value!));
       deviceMap.set(desc.name, devices[devices.length - 1]);
@@ -2970,6 +3026,8 @@ export class Circuit {
   ): void {
     // Resistor.setTemperature preserves instance TEMP precedence and adds DTEMP
     // only when TEMP is absent (ngspice-47 restemp.c).
+    // MES level 1 has no temperature preprocessing (ngspice mestemp.c);
+    // mesload.c uses CONSTvt0, so keep its intrinsic equations unchanged.
     // SW/CSW have no temperature routine in ngspice: their resistances and
     // thresholds are temperature-independent, despite nonlinear stamping.
     for (const device of devices) {
@@ -2982,7 +3040,7 @@ export class Circuit {
         || (device instanceof VDMOS && !device.selfHeating)
         || device instanceof BSIM3v3 || device instanceof BSIM4 || device instanceof EKV26) {
         device.setTemperature(temperature);
-      } else if (device.isNonlinear && !(device instanceof JFET)
+      } else if (device.isNonlinear && !(device instanceof JFET) && !(device instanceof MES)
         && !(device instanceof VoltageSwitch) && !(device instanceof CurrentSwitch)) {
         throw new UnsupportedTemperatureError(device.name, temperature);
       }
@@ -3069,9 +3127,8 @@ export class Circuit {
     for (const desc of descriptors) {
       if (desc.type !== 'O') continue;
       hasLossyLine = true;
-      const [, inputReference, , outputReference] = desc.nodes;
-      if (inputReference.toUpperCase() !== outputReference.toUpperCase()) {
-        throw new Error(`Unsupported LTRA '${desc.name}': both ports must use a common reference node`);
+      if (desc.ltraInitialConditions && this._analyses.some(analysis => analysis.type === 'tran' && analysis.useInitialConditions)) {
+        throw new UnsupportedLtraInitialConditionsError(desc.name);
       }
       const model = this._models.get(desc.modelName!);
       if (!model) throw new InvalidCircuitError(`LTRA '${desc.name}' references unknown model '${desc.modelName}'`);
@@ -3491,13 +3548,22 @@ export class Circuit {
         const modelName = desc.modelName!;
         const model = this._models.get(modelName);
         if (!model) throw new InvalidCircuitError(`Z-card '${desc.name}' references unknown model '${modelName}'`);
+        const resolved = resolveZModel(model, this._temperature, this._nominalTemperature);
+        const source = desc.zSource;
+        if (resolved.kind !== 'mes' && desc.params?.M !== undefined && source) {
+          throw new ParseError(`Unsupported Z-card instance parameter: 'M' for ${resolved.kind}`, source.line, source.context);
+        }
         const expansion = expandZDevice(
           desc.name, [desc.nodes[0], desc.nodes[1], desc.nodes[2]],
-          resolveZModel(model, this._temperature, this._nominalTemperature), desc.params,
+          resolved, desc.params,
           suffix => internalNodeName(desc.name, suffix),
           this._temperature,
+          desc.zSource,
         );
-        for (const resistor of expansion.resistors) result.push({ type: 'R', ...resistor });
+        // ngspice HFETA and MESA have no DEVnoise callback, including their internal resistances.
+        for (const resistor of expansion.resistors) {
+          result.push({ type: 'R', ...resistor, ...(resolved.kind === 'hfet' || resolved.kind === 'mesa' ? { params: { NOISY: 0 } } : {}) });
+        }
         result.push({ ...desc, nodes: expansion.nodes });
         continue;
       }
@@ -3968,7 +4034,7 @@ export class Circuit {
         case 'R': {
           const evaluatedTokens = tokens.map(t => evalToken(t));
           const parsed = parseResistorElement(evaluatedTokens, lineNumber, raw,
-            warning => this.addParseWarning(warning.message, warning));
+            warning => this.addParseWarning(warning.message, warning), name => this._models.has(scopeModel(name).toUpperCase()));
           if (!parsed) break;
           result.push({
             type: 'R', name: devName,
@@ -3982,7 +4048,7 @@ export class Circuit {
         case 'C': {
           if (this.dropInvalidPassiveInstance(devName, tokens, mapNode, 'C')) break;
           const evaluatedTokens = tokens.map(t => evalToken(t));
-          const parsed = parsePassiveElement(evaluatedTokens, 3, 'C');
+          const parsed = parsePassiveElement(evaluatedTokens, 3, 'C', lineNumber, raw, name => this._models.has(scopeModel(name).toUpperCase()));
           // IC= is the initial condition, as on a top-level card.
           const { IC: ic, ...params } = parsed.params;
           result.push({
@@ -3998,7 +4064,7 @@ export class Circuit {
         case 'L': {
           if (this.dropInvalidPassiveInstance(devName, tokens, mapNode, 'L')) break;
           const evaluatedTokens = tokens.map(t => evalToken(t));
-          const parsed = parsePassiveElement(evaluatedTokens, 3, 'L');
+          const parsed = parsePassiveElement(evaluatedTokens, 3, 'L', lineNumber, raw, name => this._models.has(scopeModel(name).toUpperCase()));
           // IC= is the initial condition, as on a top-level card.
           const { IC: ic, ...params } = parsed.params;
           result.push({
@@ -4050,17 +4116,13 @@ export class Circuit {
           break;
         }
         case 'O': {
-          if (tokens.length !== 6) {
-            throw new Error(`Unsupported LTRA O-card '${tokens.join(' ')}'`);
-          }
-          if (tokens[2].toUpperCase() !== tokens[4].toUpperCase()) {
-            throw new Error(`Unsupported LTRA '${devName}': both ports must use a common reference node`);
-          }
+          const parsed = parseLossyTransmissionLine(tokens.map((token, i) => i >= 6 ? evalToken(token) : token), lineNumber);
           result.push({
             type: 'O',
             name: devName,
             nodes: [mapNode(tokens[1]), mapNode(tokens[2]), mapNode(tokens[3]), mapNode(tokens[4])],
-            modelName: tokens[5],
+            modelName: parsed.modelName,
+            ltraInitialConditions: parsed.initialConditions,
           });
           break;
         }
@@ -4087,17 +4149,23 @@ export class Circuit {
           // a two-terminal diode from the optional thermal-node form.
           const modelIndex = diodeModelIndex(evaluatedTokens);
           const modelName = tokens[modelIndex];
+          let params;
+          try {
+            params = parseDiodeInstanceParams(evaluatedTokens, modelIndex + 1);
+          } catch (error) {
+            throw toParseError(error, lineNumber, raw);
+          }
           result.push({
             type: 'D', name: devName,
             nodes: tokens.slice(1, modelIndex).map(mapNode),
             modelName,
-            params: { ...parseDiodeInstanceParams(evaluatedTokens, modelIndex + 1) },
+            params: { ...params },
           });
           break;
         }
         case 'Q': {
           // AREA/M may be {params}; node and model tokens are never braced.
-          const instance = parseBJTInstance(tokens.map(t => evalToken(t)), lineNumber);
+          const instance = parseBJTInstance(tokens.map(t => evalToken(t)), lineNumber, raw);
           const nodes = [instance.collector, instance.base, instance.emitter];
           if (instance.substrate !== undefined) nodes.push(instance.substrate);
           if (instance.thermal !== undefined) nodes.push(instance.thermal);
@@ -4130,6 +4198,7 @@ export class Circuit {
             nodes: parsed.nodes.map(mapNode),
             modelName: parsed.modelName,
             params: parsed.params,
+            zSource: { line: lineNumber, context: raw },
           });
           break;
         }
@@ -4145,7 +4214,8 @@ export class Circuit {
             soiNode = mapNode(tokens[5]);
             modelName = tokens[6];
             instanceParamStart = 7;
-          } else if (tokens[5] && !tokens[5].includes('=')) {
+          } else if (tokens[5] && !tokens[5].includes('=') &&
+                     !isBareMOSIC(tokens, 5, name => this._models.has(scopeModel(name).toUpperCase()))) {
             bulkNode = mapNode(tokens[4]);
             modelName = tokens[5];
             instanceParamStart = 6;
@@ -4155,7 +4225,12 @@ export class Circuit {
           }
           // Evaluate {expr} in instance params
           const evaluatedTokens = tokens.map(t => evalToken(t));
-          const mParams = parseMOSInstanceParams(evaluatedTokens, instanceParamStart);
+          let mParams: Record<string, number>;
+          try {
+            mParams = parseMOSInstanceParams(evaluatedTokens, instanceParamStart);
+          } catch (error) {
+            throw toParseError(error, lineNumber, raw);
+          }
           if (evaluatedTokens.slice(instanceParamStart).some(token => token.toUpperCase() === 'THERMAL')) {
             mParams.THERMAL = 1;
           }

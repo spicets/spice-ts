@@ -51,7 +51,11 @@ export function expandZDevice(
   instanceParams: Record<string, number> | undefined,
   internalNode: (suffix: string) => string,
   circuitTemperature = 27,
+  sourceContext?: { line: number; context: string },
 ): ZDeviceExpansion {
+  if (resolved.kind !== 'mes' && instanceParams?.OFF !== undefined) {
+    throw Object.assign(new UnsupportedModelParameterError(name, 'OFF', 'OFF initialization is not implemented for this Z-card family', { model: resolved.kind.toUpperCase() }), sourceContext);
+  }
   const resistors: ZDeviceExpansion['resistors'] = [];
   const series = (from: string, suffix: string, value: number): string => {
     if (!(value > 0)) return from;

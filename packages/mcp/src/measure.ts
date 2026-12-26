@@ -1,6 +1,7 @@
 import type { AnalysisResultV1, SimulationResultV1 } from '@spice-ts/core/protocol';
+import { linearTrend } from './linear-trend.js';
 
-const kinds = ['min', 'max', 'avg', 'rms', 'crestFactor', 'skewness', 'rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'totalVariation', 'pp', 'at', 'slope', 'cross', 'when', 'crossingCount', 'integ', 'absInteg', 'timeCentroid', 'delay', 'duty', 'timeInBand', 'longestTimeInBand', 'pulseWidth', 'period', 'frequency'] as const;
+const kinds = ['min', 'max', 'avg', 'rms', 'crestFactor', 'skewness', 'kurtosis', 'rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'covariance', 'totalVariation', 'pp', 'at', 'slope', 'linearTrend', 'cross', 'when', 'crossingCount', 'integ', 'absInteg', 'timeCentroid', 'delay', 'duty', 'timeInBand', 'longestTimeInBand', 'pulseWidth', 'period', 'frequency'] as const;
 type Crossing = { signal: string; threshold: number; edge?: 'rising' | 'falling' | 'either'; occurrence?: number };
 type Measurement = {
   kind: typeof kinds[number]; signal: string; analysis: number; step?: number;
@@ -16,13 +17,15 @@ type MeasurementResult = { value: number; unit: string } | { error: { code: Meas
 const measurementFields: Record<Measurement['kind'], { required: string[]; optional: string[] }> = {
   min: { required: ['signal'], optional: [] }, max: { required: ['signal'], optional: [] },
   avg: { required: ['signal'], optional: [] }, rms: { required: ['signal'], optional: [] },
-  crestFactor: { required: ['signal'], optional: [] }, skewness: { required: ['signal'], optional: [] },
+  crestFactor: { required: ['signal'], optional: [] }, skewness: { required: ['signal'], optional: [] }, kurtosis: { required: ['signal'], optional: [] },
   rmsError: { required: ['signal', 'referenceSignal'], optional: [] },
   meanAbsoluteError: { required: ['signal', 'referenceSignal'], optional: [] },
   relativeRmsError: { required: ['signal', 'referenceSignal'], optional: [] },
   maxAbsoluteError: { required: ['signal', 'referenceSignal'], optional: [] },
+  covariance: { required: ['signal', 'referenceSignal'], optional: [] },
   totalVariation: { required: ['signal'], optional: [] }, pp: { required: ['signal'], optional: [] },
   at: { required: ['signal', 'at'], optional: [] }, slope: { required: ['signal', 'at'], optional: [] },
+  linearTrend: { required: ['signal'], optional: [] },
   cross: { required: ['signal', 'value'], optional: ['edge', 'occurrence'] },
   when: { required: ['signal', 'value'], optional: ['edge', 'occurrence'] },
   crossingCount: { required: ['signal', 'value'], optional: ['edge'] },
@@ -72,18 +75,18 @@ export const measurementListSchema = {
       if: { properties: { kind: { enum: ['pulseWidth', 'period', 'frequency'] } } },
       then: { required: ['value', 'edge'], properties: { edge: { enum: ['rising', 'falling'] } }, not: { required: ['at'] } },
     }, {
-      if: { properties: { kind: { enum: ['rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError'] } } },
+      if: { properties: { kind: { enum: ['rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'covariance'] } } },
       then: { required: ['referenceSignal'], not: { anyOf: ['at', 'value', 'edge'].map(key => ({ required: [key] })) } },
       else: { not: { required: ['referenceSignal'] } },
     }, {
       if: { properties: { kind: { const: 'slope' } } },
       then: { required: ['at'], not: { anyOf: ['value', 'edge', 'occurrence', 'trigger', 'target', 'referenceSignal'].map(key => ({ required: [key] })) } },
     }, {
-      if: { properties: { kind: { enum: ['totalVariation', 'timeCentroid', 'crestFactor', 'skewness'] } } },
+      if: { properties: { kind: { enum: ['totalVariation', 'timeCentroid', 'crestFactor', 'skewness', 'kurtosis'] } } },
       then: { not: { anyOf: ['at', 'value', 'edge'].map(key => ({ required: [key] })) } },
     }],
     properties: {
-      kind: { enum: kinds, description: 'skewness returns the dimensionless time-weighted population skewness of a piecewise-linear transient over a nonzero window; constant signals are invalid. crestFactor returns peak absolute value divided by time-weighted RMS, including DC, over a nonzero transient window; a zero signal is invalid. timeCentroid returns the absolute time in seconds weighted by |signal| over the transient window. slope returns the transient piecewise-linear segment slope at time at, using the right segment at an interior knot and the left segment at the final endpoint. maxAbsoluteError returns the maximum absolute difference from referenceSignal over the nonzero transient window, including interpolated boundaries, in the signal unit. totalVariation sums absolute successive changes of the transient waveform within the window, including interpolated boundaries, in the signal unit.' }, signal: { type: 'string', minLength: 1, maxLength: 256, description: signalDescription },
+      kind: { enum: kinds, description: 'linearTrend returns the uniform-time least-squares slope of a piecewise-linear transient over a nonzero window, in signal units per second. kurtosis returns dimensionless time-weighted Pearson population kurtosis (not excess) for a nonconstant piecewise-linear transient. skewness returns the dimensionless time-weighted population skewness of a piecewise-linear transient over a nonzero window; constant signals are invalid. crestFactor returns peak absolute value divided by time-weighted RMS, including DC, over a nonzero transient window; a zero signal is invalid. timeCentroid returns the absolute time in seconds weighted by |signal| over the transient window. slope returns the transient piecewise-linear segment slope at time at, using the right segment at an interior knot and the left segment at the final endpoint. maxAbsoluteError returns the maximum absolute difference from referenceSignal over the nonzero transient window, including interpolated boundaries, in the signal unit. totalVariation sums absolute successive changes of the transient waveform within the window, including interpolated boundaries, in the signal unit.' }, signal: { type: 'string', minLength: 1, maxLength: 256, description: signalDescription },
       referenceSignal: { type: 'string', minLength: 1, maxLength: 256, description: signalDescription },
       analysis: { type: 'integer', minimum: 0 },
       step: { type: 'integer', minimum: 0, description: 'Zero-based step.index from SimulationResultV1; use 0 for an unstepped analysis.' },
@@ -125,7 +128,7 @@ function valid(value: unknown): value is Measurement {
       return n === undefined || (typeof n === 'number' && Number.isFinite(n));
     })
     && Object.keys(m).every(key => ['kind', 'signal', 'analysis', 'step', 'from', 'to', 'at', 'value', 'lower', 'upper', 'edge', 'occurrence', 'trigger', 'target', 'referenceSignal'].includes(key))
-    && (['rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError'].includes(m.kind) ? typeof m.referenceSignal === 'string' && m.referenceSignal.length > 0 && m.referenceSignal.length <= 256 && m.at === undefined && m.value === undefined && m.edge === undefined : m.referenceSignal === undefined)
+    && (['rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'covariance'].includes(m.kind) ? typeof m.referenceSignal === 'string' && m.referenceSignal.length > 0 && m.referenceSignal.length <= 256 && m.at === undefined && m.value === undefined && m.edge === undefined : m.referenceSignal === undefined)
     && (m.kind !== 'delay' || (m.at === undefined && m.value === undefined && m.edge === undefined))
     && (m.kind !== 'duty' || (m.value !== undefined && m.at === undefined && m.edge === undefined))
     && (['timeInBand', 'longestTimeInBand'].includes(m.kind) ? m.lower !== undefined && m.upper !== undefined && m.lower <= m.upper && m.at === undefined && m.value === undefined && m.edge === undefined : m.lower === undefined && m.upper === undefined)
@@ -135,13 +138,13 @@ function valid(value: unknown): value is Measurement {
     && (m.from === undefined || m.to === undefined || m.from <= m.to)
     && (m.kind !== 'at' || m.at !== undefined)
     && (m.kind !== 'slope' || (m.at !== undefined && m.value === undefined && m.edge === undefined))
-    && (!['totalVariation', 'timeCentroid', 'crestFactor', 'skewness'].includes(m.kind) || (m.at === undefined && m.value === undefined && m.edge === undefined))
+    && (!['totalVariation', 'timeCentroid', 'crestFactor', 'skewness', 'kurtosis'].includes(m.kind) || (m.at === undefined && m.value === undefined && m.edge === undefined))
     && (!['cross', 'when', 'crossingCount'].includes(m.kind) || m.value !== undefined)
     && (m.kind !== 'crossingCount' || m.at === undefined);
 }
 
 function series(a: AnalysisResultV1, signal: string): { x: number[]; y: number[]; unit: string; axisUnit: string } | undefined {
-  if (a.type === 'tf' || a.type === 'noise') return undefined;
+  if (a.type === 'tf' || a.type === 'noise' || a.type === 'disto') return undefined;
   const match = /^(?:(db|mag|phase)\()?([vi])\(([^()]+)\)\)?$/i.exec(signal);
   if (!match) return undefined;
   const [, transform, quantity, name] = match;
@@ -256,19 +259,21 @@ export function measureResult(result: SimulationResultV1, measurements: unknown[
       const value = target.value - trigger.value;
       return Number.isFinite(value) ? { value, unit: 's' } : error('NON_FINITE_RESULT', 'Measurement is non-finite');
     }
-    if (['integ', 'absInteg', 'timeCentroid', 'crestFactor', 'skewness', 'duty', 'timeInBand', 'longestTimeInBand', 'pulseWidth', 'period', 'frequency', 'rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'totalVariation', 'slope', 'crossingCount'].includes(m.kind) && analysis.type !== 'tran') return error('INVALID_MEASUREMENT', `${m.kind} requires a transient analysis`);
+    if (['integ', 'absInteg', 'timeCentroid', 'crestFactor', 'skewness', 'kurtosis', 'duty', 'timeInBand', 'longestTimeInBand', 'pulseWidth', 'period', 'frequency', 'rmsError', 'meanAbsoluteError', 'relativeRmsError', 'maxAbsoluteError', 'covariance', 'totalVariation', 'slope', 'linearTrend', 'crossingCount'].includes(m.kind) && analysis.type !== 'tran') return error('INVALID_MEASUREMENT', `${m.kind} requires a transient analysis`);
     const data = series(analysis, m.signal);
     if (!data) return error('UNKNOWN_SIGNAL', `Signal or projection ${m.signal} is unavailable`);
     let { x, y } = data;
-    if (!x.length || x.length !== y.length || ![...x, ...y].every(Number.isFinite)) return error(m.kind === 'skewness' ? 'INVALID_MEASUREMENT' : 'NON_FINITE_RESULT', 'Signal has empty or non-finite data');
+    if (!x.length || x.length !== y.length || ![...x, ...y].every(Number.isFinite)) return error(m.kind === 'skewness' || m.kind === 'kurtosis' ? 'INVALID_MEASUREMENT' : 'NON_FINITE_RESULT', 'Signal has empty or non-finite data');
     let referenceY: number[] | undefined;
-    if (m.kind === 'rmsError' || m.kind === 'meanAbsoluteError' || m.kind === 'relativeRmsError' || m.kind === 'maxAbsoluteError') {
+    let referenceUnit: string | undefined;
+    if (m.kind === 'rmsError' || m.kind === 'meanAbsoluteError' || m.kind === 'relativeRmsError' || m.kind === 'maxAbsoluteError' || m.kind === 'covariance') {
       const reference = series(analysis, m.referenceSignal!);
       if (!reference) return error('UNKNOWN_SIGNAL', `Signal or projection ${m.referenceSignal} is unavailable`);
-      if (reference.unit !== data.unit) return error('INVALID_MEASUREMENT', 'Signals must have matching units');
+      if (m.kind !== 'covariance' && reference.unit !== data.unit) return error('INVALID_MEASUREMENT', 'Signals must have matching units');
       if (reference.y.length !== x.length || !reference.y.every(Number.isFinite)) return error('NON_FINITE_RESULT', 'Reference signal has empty, misaligned or non-finite data');
       referenceY = reference.y;
-      if (m.kind !== 'relativeRmsError') {
+      referenceUnit = reference.unit;
+      if (m.kind !== 'relativeRmsError' && m.kind !== 'covariance') {
         y = y.map((v, i) => v - reference.y[i]);
         if (!y.every(Number.isFinite)) return error('NON_FINITE_RESULT', 'Signal difference is non-finite');
       }
@@ -279,6 +284,54 @@ export function measureResult(result: SimulationResultV1, measurements: unknown[
     const lo = m.from ?? x[0];
     const hi = m.to ?? x[x.length - 1];
     if (lo < x[0] || hi > x[x.length - 1] || lo > hi || (m.at !== undefined && (m.at < lo || m.at > hi))) return error('OUT_OF_RANGE', 'Measurement lies outside the analysis window');
+    if (m.kind === 'covariance') {
+      if (hi === lo) return error('INVALID_MEASUREMENT', 'Covariance requires a nonzero window');
+      const ref = referenceY!;
+      if (!Number.isFinite(hi - lo)) return error('NON_FINITE_RESULT', 'Covariance is non-finite');
+      const unit = data.unit === referenceUnit ? `${data.unit}^2` : 'V*A';
+      const segments: [number, number, number, number, number][] = [];
+      let xOrigin: number | undefined; let yOrigin: number | undefined;
+      for (let i = 1; i < x.length; i++) {
+        const left = Math.max(lo, x[i - 1]); const right = Math.min(hi, x[i]);
+        if (right <= left) continue;
+        const a = (left - x[i - 1]) / (x[i] - x[i - 1]);
+        const b = (right - x[i - 1]) / (x[i] - x[i - 1]);
+        xOrigin ??= y[a <= 0.5 ? i - 1 : i];
+        yOrigin ??= ref[a <= 0.5 ? i - 1 : i];
+        const interpolate = (values: number[], origin: number, t: number) => (values[i - 1] - origin) * (1 - t) + (values[i] - origin) * t;
+        segments.push([(right - left) / (hi - lo), interpolate(y, xOrigin, a), interpolate(y, xOrigin, b), interpolate(ref, yOrigin, a), interpolate(ref, yOrigin, b)]);
+      }
+      const firstX = segments[0][1]; const firstY = segments[0][3];
+      for (const segment of segments) {
+        segment[1] -= firstX; segment[2] -= firstX;
+        segment[3] -= firstY; segment[4] -= firstY;
+      }
+      let sx = 0; let sy = 0;
+      for (const [, x0, x1, y0, y1] of segments) {
+        sx = Math.max(sx, Math.abs(x0), Math.abs(x1));
+        sy = Math.max(sy, Math.abs(y0), Math.abs(y1));
+      }
+      if (!Number.isFinite(sx) || !Number.isFinite(sy)) return error('NON_FINITE_RESULT', 'Covariance is non-finite');
+      if (sx === 0 || sy === 0) return { value: 0, unit };
+      let meanX = 0; let meanY = 0;
+      for (const [weight, x0, x1, y0, y1] of segments) {
+        meanX += weight * (x0 / sx + x1 / sx) / 2;
+        meanY += weight * (y0 / sy + y1 / sy) / 2;
+      }
+      let covariance = 0;
+      for (const [weight, rawX0, rawX1, rawY0, rawY1] of segments) {
+        const x0 = rawX0 / sx; const x1 = rawX1 / sx;
+        const y0 = rawY0 / sy; const y1 = rawY1 / sy;
+        covariance += weight * (((x0 + x1) / 2 - meanX) * ((y0 + y1) / 2 - meanY) + (x1 - x0) * (y1 - y0) / 12);
+      }
+      const value = (covariance * sx) * sy;
+      return Number.isFinite(value) ? { value: value === 0 ? 0 : value, unit } : error('NON_FINITE_RESULT', 'Covariance is non-finite');
+    }
+    if (m.kind === 'linearTrend') {
+      if (x.length < 2 || lo === hi) return error('INVALID_MEASUREMENT', 'Linear trend requires at least two samples and a nonzero window');
+      const value = linearTrend(x, y, lo, hi);
+      return Number.isFinite(value) ? { value, unit: `${data.unit}/s` } : error('NON_FINITE_RESULT', 'Linear trend is non-finite');
+    }
     if (m.kind === 'slope') {
       if (x.length < 2) return error('INVALID_MEASUREMENT', 'Slope requires at least two samples');
       let left = 0; let right = x.length - 1;
@@ -378,7 +431,7 @@ export function measureResult(result: SimulationResultV1, measurements: unknown[
       const i = left;
       if (i === 0 || x[i] === at) return values[i];
       const width = x[i] - x[i - 1];
-      const fraction = (m.kind === 'timeCentroid' || m.kind === 'crestFactor' || m.kind === 'skewness') && !Number.isFinite(width)
+      const fraction = (m.kind === 'timeCentroid' || m.kind === 'crestFactor' || m.kind === 'skewness' || m.kind === 'kurtosis') && !Number.isFinite(width)
         ? (at / 2 - x[i - 1] / 2) / (x[i] / 2 - x[i - 1] / 2)
         : (at - x[i - 1]) / width;
       const delta = values[i] - values[i - 1];
@@ -420,9 +473,9 @@ export function measureResult(result: SimulationResultV1, measurements: unknown[
       return error('NO_CROSSING', 'No crossing in the selected window');
     }
     const points = [lo, ...x.filter(v => v > lo && v < hi), ...(hi > lo ? [hi] : [])];
-    const samples = points.map(point => interpolate(point));
-    if (m.kind === 'skewness') {
-      if (hi === lo) return error('INVALID_MEASUREMENT', 'Skewness requires a nonzero window');
+    const samples = m.kind === 'kurtosis' ? [] : points.map(point => interpolate(point));
+    if (m.kind === 'skewness' || m.kind === 'kurtosis') {
+      if (hi === lo) return error('INVALID_MEASUREMENT', `${m.kind} requires a nonzero window`);
       // Center at an observed value before scaling, preserving small variations
       // on a large DC offset. Halve first only when a difference overflows.
       // Anchor near the longest segment so a brief outlier cannot erase the
@@ -435,9 +488,11 @@ export function measureResult(result: SimulationResultV1, measurements: unknown[
       const anchor = y[anchorIndex];
       let centered = y.map(sample => sample - anchor);
       if (centered.some(v => !Number.isFinite(v))) centered = y.map(sample => sample / 2 - anchor / 2);
-      const differences = points.map(point => interpolate(point, centered));
+      const differences = m.kind === 'kurtosis'
+        ? [interpolate(lo, centered), ...centered.filter((_, i) => x[i] > lo && x[i] < hi), interpolate(hi, centered)]
+        : points.map(point => interpolate(point, centered));
       const scale = differences.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
-      if (!Number.isFinite(scale) || scale === 0) return error('INVALID_MEASUREMENT', 'Skewness requires a finite nonconstant signal');
+      if (!Number.isFinite(scale) || scale === 0) return error('INVALID_MEASUREMENT', `${m.kind} requires a finite nonconstant signal`);
       const normalized = differences.map(v => v / scale);
       const wide = !Number.isFinite(hi - lo);
       const span = wide ? hi / 2 - lo / 2 : hi - lo;
@@ -447,6 +502,21 @@ export function measureResult(result: SimulationResultV1, measurements: unknown[
       };
       let mean = 0;
       for (let i = 1; i < points.length; i++) mean += weight(i) * ((normalized[i - 1] + normalized[i]) / 2);
+      if (m.kind === 'kurtosis') {
+        let variance = 0; let fourth = 0;
+        for (let i = 1; i < points.length; i++) {
+          const a = normalized[i - 1] - mean; const b = normalized[i] - mean;
+          const mid = (a + b) / 2; const half = (b - a) / 2;
+          const w = weight(i); const mid2 = mid * mid; const half2 = half * half;
+          const secondShape = mid2 + half2 / 3;
+          const fourthShape = mid2 * mid2 + 2 * mid2 * half2 + half2 * half2 / 5;
+          const second = w * secondShape; const term = w * fourthShape;
+          if ((a !== 0 || b !== 0) && (w === 0 || second === 0 || term === 0)) return error('INVALID_MEASUREMENT', 'Kurtosis is not representable');
+          variance += second; fourth += term;
+        }
+        const value = (fourth / variance) / variance;
+        return variance > 0 && Number.isFinite(value) ? { value, unit: '1' } : error('INVALID_MEASUREMENT', 'Kurtosis is undefined or not representable');
+      }
       let variance = 0; let third = 0; let momentUnderflow = false;
       const minNormal = 2 ** -1022;
       for (let i = 1; i < points.length; i++) {
