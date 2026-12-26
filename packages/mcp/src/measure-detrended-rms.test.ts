@@ -56,6 +56,10 @@ describe('detrended RMS', () => {
     expect(scalar(x, [0, 1e12, 49e12], window)).toBe(0);
     expect(scalar(x, [0, 1e12 + 1, 49e12], window)).toBeCloseTo(scalar(x, [0, 1, 0], window), 12);
   });
+  it('handles a finite RMS despite an overflowing interior excursion', () => {
+    const actual = scalar([0, 1, 2], [-1e308, 1e308, -1e308]);
+    expect(actual / 1e308).toBeCloseTo(1 / Math.sqrt(3), 14);
+  });
   it('handles a finite clipped window whose enclosing knot span overflows', () => {
     expect(detrendedRms([-1e308, 0, 1e308], [0, 1, 0], -1e307, 1e307)).toBeCloseTo(Math.sqrt(1 / 1200), 12);
   });
