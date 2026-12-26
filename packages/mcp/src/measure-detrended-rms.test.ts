@@ -41,6 +41,14 @@ describe('detrended RMS', () => {
     expect(scalar([0, 1, 2], [42, 42, 42])).toBe(0);
     console.info('analytic detrended RMS receipt', JSON.stringify({ cases: errors.length, maxAbsoluteError: Math.max(...errors), expectedTriangle: expected }));
   });
+  it('does not invent ripple when clipping a large affine drift', () => {
+    for (const to of [1.9, 1.7]) {
+      expect(scalar([0, 1, 2], [0, 1e12, 2e12], { from: 0.1, to })).toBe(0);
+      expect(scalar([0, 1, 2], [0, 1e12 + 1, 2e12], { from: 0.1, to })).toBeCloseTo(
+        scalar([0, 1, 2], [0, 1, 0], { from: 0.1, to }), 12,
+      );
+    }
+  });
   it('uses step, voltage, differential and current selectors', () => {
     const a = trace([0, 1, 2], [0, 1, 0]).analyses[0];
     const analyses = [0, 1].map(index => ({ ...a, step: { index, parameter: 'r', value: index }, voltagesV: { out: [2, 3, 2], ref: [2, 2, 2] } }));
