@@ -90,7 +90,7 @@ describe('spice_compare axis-weighted RMS error', () => {
     const result = compareSignals(input, resolve, 100);
     const baseline = compareSignals({ ...input, includeRmsError: false }, resolve, 100);
     expect(result).toMatchObject({ comparisons: [{ rmsAbsError: expect.closeTo(2 / Math.sqrt(3), 12) }] });
-    if ('comparisons' in result && 'comparisons' in baseline) {
+    if (result.comparisons && baseline.comparisons) {
       const { rmsAbsError: _rms, ...rest } = result.comparisons[0];
       expect(rest).toEqual(baseline.comparisons[0]);
     } else throw new Error('comparison failed');
