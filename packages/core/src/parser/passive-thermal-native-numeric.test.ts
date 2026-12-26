@@ -25,7 +25,7 @@ const cases = [
 ] as const;
 
 describe('passive thermal native numeric literals', () => {
-  it.each(['C', 'L'] as const)('%s agrees with ngspice-47 complex AC for three settings', async kind => {
+  it.each(['C', 'L'] as const)('%s agrees with ngspice-47 complex AC for thermal settings', async kind => {
     for (const [parameters, capacitor, inductor] of cases) {
       const point = (await simulate(deck(kind, parameters))).ac!.voltage('out')[0];
       const actual = [point.magnitude * Math.cos(point.phase * Math.PI / 180), point.magnitude * Math.sin(point.phase * Math.PI / 180)];
