@@ -42,6 +42,16 @@ describe('MESA saved derivatives', () => {
     }
   });
 
+  it('matches separate operating points at every temperature sweep point', async () => {
+    const sweep = (await simulate(deck.replace('\n.op\n', '\n.dc temp 27 80 26.5\n'))).dcSweep!;
+    for (const [index, temperature] of [27, 53.5, 80].entries()) {
+      const op = (await simulate(deck.replace('\n.op\n', `\n.temp ${temperature}\n.op\n`))).dc!;
+      for (const key of ['gm', 'gds']) {
+        expect(sweep.deviceVectors.get(`@z1[${key}]`)![index]).toBeCloseTo(op.deviceVectors.get(`@z1[${key}]`)![0], 12);
+      }
+    }
+  });
+
   it('does not save the unrequested derivative', async () => {
     const result = await simulate(deck.replace('@Z1[GM] @z1[gds]', '@Z1[GM]'));
     expect(result.dc!.deviceVectors.has('@z1[gm]')).toBe(true);
