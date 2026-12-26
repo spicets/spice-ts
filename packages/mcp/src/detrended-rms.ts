@@ -29,6 +29,22 @@ export function detrendedRms(x: number[], y: number[], lo: number, hi: number): 
     if (i === start || i === end) return 0;
     const distance = x[i] - x[start];
     const product = drift * distance;
+    const offsetProduct = offset * span;
+    // Recover multiplication roundoff before subtracting nearly equal products.
+    // Dekker splitting requires normal products and finite split operands.
+    const splitter = 2 ** 27 + 1;
+    if (Number.isFinite(offsetProduct) && Number.isFinite(product)
+        && Math.abs(offsetProduct) >= 2 ** -969 && Math.abs(product) >= 2 ** -969
+        && Math.abs(offsetProduct) < 2 ** 970 && Math.abs(product) < 2 ** 970
+        && [offset, span, drift, distance].every(v => Math.abs(v) < 2 ** 996)) {
+      const error = (a: number, b: number, p: number) => {
+        const ca = splitter * a; const cb = splitter * b;
+        const ah = ca - (ca - a); const bh = cb - (cb - b);
+        const al = a - ah; const bl = b - bh;
+        return ((ah * bh - p) + ah * bl + al * bh) + al * bl;
+      };
+      return ((offsetProduct - product) + (error(offset, span, offsetProduct) - error(drift, distance, product))) / span;
+    }
     const chord = Number.isFinite(span) && Number.isFinite(product) && (Math.abs(product) >= 2 ** -1022 || drift === 0)
       ? product / span
       : useSlope ? chordSlope * distance
