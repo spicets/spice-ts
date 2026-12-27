@@ -1,0 +1,18 @@
+Original BSIM4 bottom TAT strong asymmetric 27 C (MIT)
+.model N NMOS LEVEL=54 VERSION=4.8 JTSS=100 JTSD=200 NJTS=12 NJTSD=17 XTSS=0.3 XTSD=0.5 TNJTS=0.1 TNJTSD=0.2 VTSS=4 VTSD=5
+.model P PMOS LEVEL=54 VERSION=4.8 JTSS=100 JTSD=200 NJTS=12 NJTSD=17 XTSS=0.3 XTSD=0.5 TNJTS=0.1 TNJTSD=0.2 VTSS=4 VTSD=5
+Vbias bias 0 -0.5
+Enb nb 0 bias 0 1
+Epb pb 0 bias 0 -1
+Vnd nd 0 0
+Vns ns 0 0
+Vpd pd 0 0
+Vps ps 0 0
+Mn nd 0 ns nb N L=1u W=10u AD=2p AS=3p PD=0 PS=0
+Mp pd 0 ps pb P L=1u W=10u AD=2p AS=3p PD=0 PS=0
+.temp 27
+.options reltol=1e-10 abstol=1e-18 vntol=1e-12
+.save v(bias) v(nb) v(pb) i(Vbias) i(Vnd) i(Vns) i(Vpd) i(Vps)
+.op
+.dc Vbias -1 0 0.05
+.end
