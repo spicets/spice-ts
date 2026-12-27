@@ -35,7 +35,7 @@ Provenance, licences, upstream/adapted SHA256 and selection are in [SOURCES.md](
 The earlier unseeded receipt drifted between runs for r-12 (#1780). For each statistical fixture, the sampled instance parameters are checked against two native ngspice probes. The fine-reference starts from the same staged input before its documented timestep adaptation. No tolerance or metric changed.
 
 - r-12: sampled inputs verified equal (maximum relative delta 0).
-- r-13: sampled-input equality is NOT established. Both engines failed before parameter evaluation.
+- r-13: sampled-input equality is NOT established. Both sampling evaluations failed.
 
 ## Measurement and losses
 

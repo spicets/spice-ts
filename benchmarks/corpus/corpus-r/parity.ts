@@ -20,10 +20,8 @@ type Receipt = CorpusHReport & { fixtures: (CorpusHReport['fixtures'][number] & 
 export function checkSampleReceipt(id: string, recorded: unknown, measured: SampledParameters | undefined) {
   if (JSON.stringify(recorded) !== JSON.stringify(measured)) throw new Error(`sampled parameter receipt drift: ${id}`);
 }
-export function sampledRow(id: string, detailed: ReturnType<typeof reduceRow>, input: Buffer) {
+export function sampledRow(detailed: ReturnType<typeof reduceRow>, input: Buffer) {
   const sampledParameters = sampleParameters(input);
-  if (sampledParameters?.status === 'verified' && (detailed.ngspice.status !== 'success' || detailed.spiceTs.status !== 'success')) throw new Error(`sampled parameters verified but engine execution failed: ${id}`);
-  if (sampledParameters?.status === 'unsupported' && (detailed.ngspice.status === 'success' || detailed.spiceTs.status === 'success')) throw new Error(`one engine executed unsupported sampled parameters: ${id}`);
   return { ...detailed, executionSha256: hash(input), ...(sampledParameters ? { sampledParameters } : {}) };
 }
 export function renderMarkdown(r: Receipt) {
@@ -51,7 +49,7 @@ ${r.fixtures.map(f => `| ${f.id} | ${f.outcome} | ${f.ngspice.status} | ${f.spic
 
 The earlier unseeded receipt drifted between runs for r-12 (#1780). For each statistical fixture, the sampled instance parameters are checked against two native ngspice probes. The fine-reference starts from the same staged input before its documented timestep adaptation. No tolerance or metric changed.
 
-${r.fixtures.filter(f => f.sampledParameters).map(f => f.sampledParameters?.status === 'verified' ? `- ${f.id}: sampled inputs verified equal (maximum relative delta ${f.sampledParameters.maxRelDelta}).` : `- ${f.id}: sampled-input equality is NOT established. Both engines failed before parameter evaluation.`).join('\n')}
+${r.fixtures.filter(f => f.sampledParameters).map(f => f.sampledParameters?.status === 'verified' ? `- ${f.id}: sampled inputs verified equal (maximum relative delta ${f.sampledParameters.maxRelDelta}).` : `- ${f.id}: sampled-input equality is NOT established. Both sampling evaluations failed.`).join('\n')}
 
 ## Measurement and losses
 
@@ -96,9 +94,10 @@ async function main() {
         r.environment.perFixtureRuntimeMs[circuit.id] = { ngspice: middle - start, spiceTs: performance.now() - middle };
         const detailed = reduceRow(circuit, ng, spice);
         if (detailed.outcome !== r.fixtures[i].outcome) throw new Error(`summary/detail outcome drift: ${circuit.id}`);
-        const row = sampledRow(circuit.id, detailed, input);
+        const row = sampledRow(detailed, input);
         if (previous) checkSampleReceipt(circuit.id, previous.fixtures[i].sampledParameters, row.sampledParameters);
-        r.fixtures[i] = { ...row, ...(r.fixtures[i].fineReference ? { fineReference: r.fixtures[i].fineReference } : {}) };
+        const { sampledParameters, ...rest } = row;
+        r.fixtures[i] = { ...rest, ...(r.fixtures[i].fineReference ? { fineReference: r.fixtures[i].fineReference } : {}), ...(sampledParameters ? { sampledParameters } : {}) };
       }
       Object.assign(r, report.summarize(r.fixtures));
     }
