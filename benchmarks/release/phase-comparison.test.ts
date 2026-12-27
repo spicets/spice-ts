@@ -67,6 +67,8 @@ test('plain Node worker arguments exclude loaders and a small real OP child retu
     const adapter = prepareAdapter(dir);
     const receipt = bounded({ input: Buffer.from('* smoke\nV1 a 0 1\nR1 a 0 1k\n.op\n.end\n'), circuit: { id: 'smoke', localPath: 'smoke.cir', analyses: ['op'] } as ClassicCircuit, engine: 'candidate', coreModule: pathToFileURL(resolve('packages/core/dist/index.js')).href, phases: true }, dir, 30000, adapter);
     assert.equal(receipt.execution.status, 'success', receipt.execution.error);
+    assert.deepEqual(receipt.execution.analyses.map(analysis => analysis.type), ['op']);
+    assert.deepEqual(receipt.execution.analyses[0].series.signals['v(a)'], [{ re: 1, im: 0 }]);
     for (const phase of ['importMs', 'parseMs', 'simulateMs', 'mapMs'] as const) assert.ok(Number.isFinite(receipt.phases?.[phase]) && receipt.phases![phase] >= 0);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

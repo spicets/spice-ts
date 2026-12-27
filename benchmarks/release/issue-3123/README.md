@@ -16,9 +16,10 @@ Reproduce from the repository root, with Node and pnpm installed:
 ```sh
 pnpm install --frozen-lockfile
 pnpm build
-mkdir -p "$TMPDIR/spice-3123-npm"
-npm install --prefix "$TMPDIR/spice-3123-npm" --ignore-scripts --no-audit --no-fund @spice-ts/core@0.4.0
-spice-heavy pnpm exec tsx benchmarks/release/phase-comparison.ts --m2 "$TMPDIR/spice-3123-npm/node_modules/@spice-ts/core" benchmarks/release/issue-3123/receipt.json
+BASELINE_DIR="${TMPDIR:-/tmp}/spice-3123-npm"
+mkdir -p "$BASELINE_DIR"
+npm install --prefix "$BASELINE_DIR" --ignore-scripts --no-audit --no-fund @spice-ts/core@0.4.0
+spice-heavy pnpm exec tsx benchmarks/release/phase-comparison.ts --m2 "$BASELINE_DIR/node_modules/@spice-ts/core" benchmarks/release/issue-3123/receipt.json
 pnpm exec tsx benchmarks/release/phase-comparison.ts --m2-check benchmarks/release/issue-3123/receipt.json
 pnpm exec tsx --test benchmarks/release/phase-comparison.test.ts
 ```

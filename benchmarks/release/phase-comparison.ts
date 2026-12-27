@@ -46,7 +46,7 @@ const M2_WORKLOADS = [
 ] as const;
 export function* m2Schedule() {
   for (let round = 0; round < 9; round++) for (let index = 0; index < M2_WORKLOADS.length; index++) {
-    for (const name of rotatedOrder(round + index)) {
+    for (const name of rotatedOrder(round)) {
       yield { round, workload: (index + round) % M2_WORKLOADS.length, name };
     }
   }
