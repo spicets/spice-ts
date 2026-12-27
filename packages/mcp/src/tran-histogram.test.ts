@@ -33,6 +33,13 @@ it('clips the original segment without rounding its endpoint onto an edge', () =
   expect(durations(result)).toEqual([0.25, 0.125]);
 });
 
+it('preserves narrow-bin occupancy across a wide amplitude range', () => {
+  const n = 2 ** 53;
+  for (const [times, samples] of [[[0, n], [-n, 2]], [[0, n], [2, -n]]]) {
+    durations(calculate(trace(times, samples), { edges: [0, 1, 2] })).forEach(value => expect(value).toBeCloseTo(1, 12));
+  }
+});
+
 it('assigns constants on edges and partitions underflow and overflow', () => {
   for (const [value, bucket] of [[-1, 0], [0, 1], [1, 2], [3, 3], [4, 3], [5, 4]]) {
     const result = calculate(trace([0, 1], [value, value]));
