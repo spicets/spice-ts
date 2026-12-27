@@ -48,6 +48,17 @@ it('clips accurately when crossing near zero between widely separated times', ()
   expect(durations(result)).toEqual([0, 1]);
 });
 
+it('keeps buckets finite when a clipped segment spans extreme times', () => {
+  const m = Number.MAX_VALUE;
+  const result = calculate(trace([-m, m], [-1, 1]), { edges: [-1, 0, 1], timeRangeS: [m / 2, m] });
+  if ('error' in result) throw new Error(result.error.message);
+  expect([result.underflow, ...result.bins, result.overflow]).toEqual([
+    { durationS: 0, fraction: 0 }, { durationS: 0, fraction: 0 },
+    { durationS: m / 2, fraction: 1 }, { durationS: 0, fraction: 0 },
+  ]);
+  expect(JSON.stringify(result)).not.toContain('null');
+});
+
 it('assigns constants on edges and partitions underflow and overflow', () => {
   for (const [value, bucket] of [[-1, 0], [0, 1], [1, 2], [3, 3], [4, 3], [5, 4]]) {
     const result = calculate(trace([0, 1], [value, value]));
