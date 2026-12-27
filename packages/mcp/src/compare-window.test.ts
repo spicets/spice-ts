@@ -29,6 +29,20 @@ describe('spice_compare window', () => {
     expect(result.comparisons?.[0].maxAbsError! / 2e-14).toBeCloseTo(1, 14);
   });
 
+  it('preserves right endpoint contributions when the weight rounds to one', () => {
+    const reference = { x: [-1e308, 0], signals: { out: [1e308, 0] } };
+    const actual = { x: [-1e308, 0], signals: { out: [0, 0] } };
+    expect(compareSignals({ reference, actual, signals: ['out'], window: { start: -2e-16, end: -1e-16 } }, resolve, 100))
+      .toMatchObject({ pass: false, comparisons: [{ maxAbsError: 2e-16, xAtWorstError: -2e-16 }] });
+  });
+
+  it('preserves unwindowed RMS interpolation behavior', () => {
+    const reference = { x: [0, 1e308], signals: { out: [0, 1e308] } };
+    const actual = { x: [1e-16, 2e-16], signals: { out: [0, 0] } };
+    expect(compareSignals({ reference, actual, signals: ['out'], includeRmsError: true }, resolve, 100))
+      .toMatchObject({ pass: true, comparisons: [{ maxAbsError: 0, rmsAbsError: 0 }] });
+  });
+
   it('compares interpolated real endpoints on an axis whose span overflows', () => {
     const reference = { x: [-1e308, 1e308], signals: { out: [0, 2] } };
     const actual = { x: [-1e308, 1e308], signals: { out: [0, 0] } };

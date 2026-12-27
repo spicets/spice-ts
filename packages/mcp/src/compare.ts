@@ -90,7 +90,7 @@ function source(value: unknown, resolveJob: (id: string) => SimulationResultV1):
   return value as SignalSet;
 }
 
-function interpolate(x: number[], y: number[], at: number, safeAxis = false): number {
+function interpolate(x: number[], y: number[], at: number, safeAxis = false, stableWeights = safeAxis): number {
   let lo = 0; let hi = x.length - 1;
   while (lo < hi) { const mid = (lo + hi) >>> 1; if (x[mid] < at) lo = mid + 1; else hi = mid; }
   if (x[lo] === at || lo === 0) return y[lo];
@@ -98,14 +98,18 @@ function interpolate(x: number[], y: number[], at: number, safeAxis = false): nu
   const distance = at * axisScale - x[lo - 1] * axisScale;
   const span = x[lo] * axisScale - x[lo - 1] * axisScale;
   const weight = distance / span;
-  if (safeAxis && weight < 2.2250738585072014e-308 && distance > 0) {
+  if (stableWeights && (weight < 2.2250738585072014e-308 || weight === 1)) {
+    const nearRight = weight === 1;
+    const gap = nearRight ? x[lo] * axisScale - at * axisScale : distance;
     const contribution = (value: number) => {
-      const product = value * distance;
+      const product = value * gap;
       const slope = value / span;
       return Number.isFinite(product) && (Math.abs(product) >= 2.2250738585072014e-308 || !Number.isFinite(slope) || (slope === 0 && value !== 0))
-        ? product / span : slope * distance;
+        ? product / span : slope * gap;
     };
-    return y[lo - 1] + contribution(y[lo]) - contribution(y[lo - 1]);
+    return nearRight
+      ? y[lo] + (contribution(y[lo - 1]) - contribution(y[lo]))
+      : y[lo - 1] + (contribution(y[lo]) - contribution(y[lo - 1]));
   }
   return y[lo - 1] * (1 - weight) + y[lo] * weight;
 }
@@ -179,7 +183,7 @@ export function compareSignals(args: unknown, resolveJob: (id: string) => Simula
       const rv = x.map(v => interpolate(reference.x, ry, v, window !== undefined)); const av = x.map(v => interpolate(actual.x, ay, v, window !== undefined));
       const comparison: Comparison = { signal, ...metrics(x, rv, av, args.absTolerance as number ?? 0, args.relTolerance as number ?? 0) };
       if (args.includeRmsError) comparison.rmsAbsError = rmsError(x,
-        x.map(v => interpolate(reference.x, ry, v, true)), x.map(v => interpolate(actual.x, ay, v, true)));
+        x.map(v => interpolate(reference.x, ry, v, true, window !== undefined)), x.map(v => interpolate(actual.x, ay, v, true, window !== undefined)));
       if (complex) {
         const rp = phases(r as Phasor[]); const ap = phases(a as Phasor[]);
         comparison.phase = metrics(x, x.map(v => interpolate(reference.x, rp, v, window !== undefined)), x.map(v => interpolate(actual.x, ap, v, window !== undefined)), args.phaseToleranceDegrees as number ?? 0, 0, true);
