@@ -35,8 +35,10 @@ it('clips the original segment without rounding its endpoint onto an edge', () =
 
 it('preserves narrow-bin occupancy across a wide amplitude range', () => {
   const n = 2 ** 53;
-  for (const [times, samples] of [[[0, n], [-n, 2]], [[0, n], [2, -n]]]) {
-    durations(calculate(trace(times, samples), { edges: [0, 1, 2] })).forEach(value => expect(value).toBeCloseTo(1, 12));
+  for (const [times, samples, window] of [[[0, n], [-n, 2], [n - 2, n]], [[0, n], [2, -n], [0, 2]]]) {
+    for (const timeRangeS of [undefined, window]) {
+      durations(calculate(trace(times, samples), { edges: [0, 1, 2], timeRangeS })).forEach(value => expect(value).toBeCloseTo(1, 12));
+    }
   }
 });
 

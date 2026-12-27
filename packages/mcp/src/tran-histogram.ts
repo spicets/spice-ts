@@ -24,14 +24,9 @@ export function histogramArgs(raw: unknown): HistogramArgs {
   return { ...tranMetricsArgs(selectors), edges };
 }
 const failure = (code: string, message: string) => ({ error: { code, message } });
-// Compute a position without overflowing when opposite endpoints are near Number.MAX_VALUE.
-const position = (value: number, left: number, right: number) => {
-  const width = right - left;
-  return Number.isFinite(width) ? (value - left) / width : (value / 2 - left / 2) / (right / 2 - left / 2);
-};
-const interpolate = (left: number, right: number, t: number) => {
-  const delta = right - left;
-  return Number.isFinite(delta) ? left + t * delta : (1 - t) * left + t * right;
+const spanRatio = (a: number, b: number, low: number, high: number) => {
+  const width = high - low;
+  return Number.isFinite(width) ? (b - a) / width : (b / 2 - a / 2) / (high / 2 - low / 2);
 };
 
 export function tranHistogram(result: SimulationResultV1, args: HistogramArgs) {
@@ -81,11 +76,23 @@ export function tranHistogram(result: SimulationResultV1, args: HistogramArgs) {
       const low = Math.min(left, right); const high = Math.max(left, right);
       const lowTime = left < right ? x[i - 1] : x[i];
       const highTime = left < right ? x[i] : x[i - 1];
-      let previous = lowTime;
+      const segmentWidth = x[i] - x[i - 1];
+      const scaled = (ratio: number) => Number.isFinite(segmentWidth) ? ratio * segmentWidth : ratio * (x[i] / 2 - x[i - 1] / 2) * 2;
+      const distanceFrom = (amplitude: number, time: number) => {
+        const fromLow = spanRatio(low, amplitude, low, high);
+        const fromHigh = spanRatio(amplitude, high, low, high);
+        return fromLow <= fromHigh
+          ? (lowTime - time) + Math.sign(highTime - lowTime) * scaled(fromLow)
+          : (highTime - time) - Math.sign(highTime - lowTime) * scaled(fromHigh);
+      };
+      // Measure each bin's width directly; subtracting two crossing times can erase narrow bins.
+      let previous = low;
       for (let j = 0; j <= args.edges.length; j++) {
-        const edge = args.edges[j];
-        const next = j === args.edges.length || edge >= high ? highTime : edge <= low ? lowTime : interpolate(lowTime, highTime, position(edge, low, high));
-        durations[j] += Math.max(0, Math.min(hi, Math.max(previous, next)) - Math.max(lo, Math.min(previous, next)));
+        const next = j === args.edges.length ? high : Math.max(low, Math.min(high, args.edges[j]));
+        const first = left < right ? previous : next;
+        const last = left < right ? next : previous;
+        const occupancy = Math.min(scaled(spanRatio(previous, next, low, high)), -distanceFrom(first, hi), distanceFrom(last, lo), width);
+        durations[j] += Math.max(0, occupancy);
         previous = next;
       }
     }
