@@ -58,6 +58,20 @@ describe('spice_compare signed mean error', () => {
     expect(mean(response)).toBeCloseTo(1 / 6, 14);
   });
 
+  it.each([
+    { x: [0, 1, 2, 3], y: Array(4).fill(Number.MAX_VALUE), expected: Number.MAX_VALUE },
+    { x: [0, 1, 2], y: [2 ** 54, 1, -(2 ** 54)], expected: 0.5 },
+    { x: [0, 1, 2, 3, 4, 5, 6], y: [2 ** -1022, 2 ** -1022, 0, 6 * Number.MIN_VALUE, 0, -(2 ** -1022), -(2 ** -1022)], expected: Number.MIN_VALUE },
+  ])('preserves finite signed mean for extreme cancellation: $expected', async ({ x, y, expected }) => {
+    const response = await executeTool('spice_compare', { reference: wave(x, x.map(() => 0)), actual: wave(x, y), signals: ['out'], includeMeanError: true });
+    expect(mean(response)).toBe(expected);
+  });
+
+  it('uses stable interpolation for a mean without an explicit window', async () => {
+    const response = await executeTool('spice_compare', { reference: wave([1e-16, 2e-16], [0, 0]), actual: wave([0, 1e308], [0, 1e308]), signals: ['out'], includeMeanError: true });
+    expect(mean(response) / 1.5e-16).toBeCloseTo(1, 14);
+  });
+
   it('retains a constant subnormal signed bias', async () => {
     const response = await executeTool('spice_compare', { reference: wave([0, 1], [0, 0]), actual: wave([0, 1], [Number.MIN_VALUE, Number.MIN_VALUE]), signals: ['out'], includeMeanError: true });
     expect(mean(response)).toBe(Number.MIN_VALUE);
