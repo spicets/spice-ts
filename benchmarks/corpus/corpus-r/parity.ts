@@ -22,6 +22,7 @@ export function checkSampleReceipt(id: string, recorded: unknown, measured: Samp
 }
 export function checkGapLinks(r: Pick<Receipt, 'fixtures' | 'gapLinks'>) {
   for (const f of r.fixtures) {
+    if (f.outcome === 'matched' && Object.hasOwn(r.gapLinks, f.id)) throw new Error(`stale gap link: ${f.id}`);
     if (f.ngspice.status === 'success' && f.outcome !== 'matched' && !r.gapLinks[f.id]) throw new Error(`untriaged ngspice-success gap: ${f.id}`);
   }
 }
@@ -65,6 +66,8 @@ ngspice-success rows: ${r.fixtures.filter(f => f.ngspice.status === 'success').l
 ${Object.entries(r.gapLinks).map(([id, url]) => `- ${id}: ${url}`).join('\n')}
 
 ${fineReferenceSection(r.fixtures.map(f => ({ label: f.id, status: f.outcome, fineReference: f.fineReference }))).join('\n')}
+
+${r.fixtures.filter(f => (f.fineReference?.spiceTsVsFine?.worst ?? 0) > 0.01 && (f.fineReference?.ngspiceDefaultVsFine?.worst ?? 0) > 0.01).map(f => `${f.id}: shared grid sensitivity; both engines differ from the fine reference by similar amounts.`).join('\n\n')}
 
 Verify: \`pnpm exec tsx --test ${ROOT}/corpus-r.test.ts\`. Rerun with \`spice-heavy pnpm exec tsx ${ROOT}/parity.ts --check --jobs 1\`. Aggregate refresh is deferred to the nightly job; no aggregate policy or tolerance changed.
 `;

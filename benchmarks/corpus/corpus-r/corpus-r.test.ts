@@ -180,3 +180,16 @@ test('corpus-r renders every fixture and fine-reference section reproducibly', a
   for (const f of receipt.fixtures) assert.ok(markdown.includes(`| ${f.id} |`));
   assert.ok(!markdown.includes('undefined'));
 });
+
+test('grid sensitivity notes are generated for every row exceeding both diagnostic thresholds', async () => {
+  const receipt = JSON.parse(await readFile(`${ROOT}/outcomes.json`, 'utf8'));
+  const template = receipt.fixtures.find((f: { fineReference?: { status: string } }) => f.fineReference?.status === 'compared');
+  assert.ok(template);
+  receipt.fixtures = [
+    { ...template, id: 'high', fineReference: { ...template.fineReference, spiceTsVsFine: { worst: 0.02, signal: 'v(a)' }, ngspiceDefaultVsFine: { worst: 0.03, signal: 'v(a)' } } },
+    { ...template, id: 'low', fineReference: { ...template.fineReference, spiceTsVsFine: { worst: 0.01, signal: 'v(a)' }, ngspiceDefaultVsFine: { worst: 0.03, signal: 'v(a)' } } },
+  ];
+  const markdown = renderMarkdown(receipt);
+  assert.match(markdown, /high: shared grid sensitivity; both engines differ from the fine reference by similar amounts/);
+  assert.doesNotMatch(markdown, /low: shared grid sensitivity/);
+});

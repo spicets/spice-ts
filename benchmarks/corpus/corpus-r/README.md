@@ -11,8 +11,8 @@ Provenance, licences, upstream/adapted SHA256 and selection are in [SOURCES.md](
 - spice-ts: {"success":4,"failed":2,"unsupported":7}
 - Outcomes: {"matched":2,"mismatch":1,"not-compared":0,"spice-ts-loss":0,"ngspice-failed":1,"both-failed":9}
 - Classified (spice-ts unsupported/failed split out): {"unsupported":7,"failed":2,"ngspice-failed":1,"matched":2,"mismatch":1}
-- Outcome SHA256: `d1f3431d9134d670d6ce5a965e0979b68c8027e4c04f15731249654acada53bc`
-- Core tree: `67b378bf746a59f092139a538ef3239f6deb0819`
+- Outcome SHA256: `d32531e84e871d1d283d5cf947a2b4418fa2ccffcce600aad1921f72bf01f61d`
+- Core tree: `aec7fa09af9071ea9c65c9a84f3fd753c187173c`
 
 | ID | Outcome | ngspice | spice-ts | Worst normalized error | First error (ngspice / spice-ts) |
 |---|---|---|---|---|---|
@@ -44,7 +44,6 @@ Unchanged corpus-f runner, corpus-h owned-child orchestration, 1% normalized pea
 ngspice-success rows: 3; matched: 2; gaps requiring issues: 1. Rejected decks do not provide successful device or analysis parity evidence. Reference rejections and both-failed rows remain visible; null is not zero error.
 
 - r-8: https://github.com/spicets/spice-ts/issues/1698
-- r-12: https://github.com/spicets/spice-ts/issues/1780
 
 ## Transient fine-step reference (#592)
 
@@ -57,5 +56,9 @@ ngspice-success rows: 3; matched: 2; gaps requiring issues: 1. Rejected decks do
 | r-8 | mismatch | 0.356 (i(vds1)) | 0.254 (i(vgs)) | 0.264 (i(vgs)) | 1e-10 |  |
 | r-12 | matched | 0.00741 (i(vin1)) | 0.127 (i(vdddev)) | 0.129 (i(vdddev)) | 2e-9 |  |
 
+
+r-8: shared grid sensitivity; both engines differ from the fine reference by similar amounts.
+
+r-12: shared grid sensitivity; both engines differ from the fine reference by similar amounts.
 
 Verify: `pnpm exec tsx --test benchmarks/corpus/corpus-r/corpus-r.test.ts`. Rerun with `spice-heavy pnpm exec tsx benchmarks/corpus/corpus-r/parity.ts --check --jobs 1`. Aggregate refresh is deferred to the nightly job; no aggregate policy or tolerance changed.
