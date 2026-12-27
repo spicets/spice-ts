@@ -197,6 +197,10 @@ export function deviceOutputVector(
   if (device instanceof CurrentSource && key === 'current') {
     return device.lastCurrent === undefined ? undefined : [device.lastCurrent];
   }
+  // ngspice-47 binds the first source terminal to ISRCnegNode (isrcdefs.h).
+  if (device instanceof CurrentSource && key === 'v') {
+    return [voltage(device.nodes[1]) - voltage(device.nodes[0])];
+  }
   // ngspice-47 reports current-source power from the *unscaled DC parameter*,
   // not ISRCcurrent. In particular m and time-dependent loads do not affect it.
   if (device instanceof CurrentSource && key === 'p') {
