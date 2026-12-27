@@ -57,8 +57,8 @@ ngspice-success rows: 3; matched: 2; gaps requiring issues: 1. Rejected decks do
 | r-12 | matched | 0.00741 (i(vin1)) | 0.127 (i(vdddev)) | 0.129 (i(vdddev)) | 2e-9 |  |
 
 
-r-8: shared grid sensitivity; both engines differ from the fine reference by similar amounts.
+r-8: both engines differ from the fine reference by more than 0.01.
 
-r-12: shared grid sensitivity; both engines differ from the fine reference by similar amounts.
+r-12: both engines differ from the fine reference by more than 0.01.
 
 Verify: `pnpm exec tsx --test benchmarks/corpus/corpus-r/corpus-r.test.ts`. Rerun with `spice-heavy pnpm exec tsx benchmarks/corpus/corpus-r/parity.ts --check --jobs 1`. Aggregate refresh is deferred to the nightly job; no aggregate policy or tolerance changed.

@@ -67,7 +67,7 @@ ${Object.entries(r.gapLinks).map(([id, url]) => `- ${id}: ${url}`).join('\n')}
 
 ${fineReferenceSection(r.fixtures.map(f => ({ label: f.id, status: f.outcome, fineReference: f.fineReference }))).join('\n')}
 
-${r.fixtures.filter(f => (f.fineReference?.spiceTsVsFine?.worst ?? 0) > 0.01 && (f.fineReference?.ngspiceDefaultVsFine?.worst ?? 0) > 0.01).map(f => `${f.id}: shared grid sensitivity; both engines differ from the fine reference by similar amounts.`).join('\n\n')}
+${r.fixtures.filter(f => (f.fineReference?.spiceTsVsFine?.worst ?? 0) > 0.01 && (f.fineReference?.ngspiceDefaultVsFine?.worst ?? 0) > 0.01).map(f => `${f.id}: both engines differ from the fine reference by more than 0.01.`).join('\n\n')}
 
 Verify: \`pnpm exec tsx --test ${ROOT}/corpus-r.test.ts\`. Rerun with \`spice-heavy pnpm exec tsx ${ROOT}/parity.ts --check --jobs 1\`. Aggregate refresh is deferred to the nightly job; no aggregate policy or tolerance changed.
 `;
