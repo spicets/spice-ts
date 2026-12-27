@@ -15,6 +15,22 @@ describe('spice_compare window', () => {
     });
   });
 
+  it('compares interpolated real endpoints on an axis whose span overflows', () => {
+    const reference = { x: [-1e308, 1e308], signals: { out: [0, 2] } };
+    const actual = { x: [-1e308, 1e308], signals: { out: [0, 0] } };
+    const input = { reference, actual, signals: ['out'], window: { start: -5e307, end: 5e307 }, includeRmsError: true };
+    expect(compareSignals(input, resolve, 100)).toMatchObject({
+      pass: false, comparisons: [{ maxAbsError: 1.5, xAtWorstError: 5e307, rmsAbsError: expect.closeTo(Math.sqrt(13 / 12), 12) }],
+    });
+  });
+
+  it('compares interpolated complex magnitude and phase on an overflowing axis', () => {
+    const reference = { x: [-1e308, 1e308], signals: { out: [{ magnitude: 0, phaseDegrees: 0 }, { magnitude: 2, phaseDegrees: 20 }] } };
+    const actual = { x: [-1e308, 1e308], signals: { out: [{ magnitude: 0, phaseDegrees: 0 }, { magnitude: 0, phaseDegrees: 0 }] } };
+    expect(compareSignals({ reference, actual, signals: ['out'], window: { start: -5e307, end: 5e307 } }, resolve, 100))
+      .toMatchObject({ pass: false, comparisons: [{ maxAbsError: 1.5, phase: { maxAbsError: 15, pass: false } }] });
+  });
+
   it('keeps only clipped irregular union knots and deduplicates exact endpoints', () => {
     const r = { x: [0, 0.5, 1, 2], signals: { out: [0, 0.5, 1, 2] } };
     const a = { x: [0.25, 0.5, 1.25, 1.75], signals: { out: [0, 0, 0, 0] } };
