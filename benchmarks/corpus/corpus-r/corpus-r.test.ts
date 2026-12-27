@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import { checkSampleReceipt, renderMarkdown } from './parity.js';
+import { sampleParameters } from './oracle/sampled-parameters.js';
 import { PATHS } from './ingest.js';
 import { outcomeDigest } from '../corpus-f/outcomes.js';
 import { stageSeedPolicy } from '../corpus-f/seed-policy.js';
@@ -140,6 +141,20 @@ test('statistical fixtures report verified samples or explicit unsupported error
 test('rejects unsupported samples falsely marked verified', () => {
   const measured = { status: 'unsupported', ngspiceError: 'ngspice failed', spiceTsError: 'spice-ts failed' } as const;
   assert.throws(() => checkSampleReceipt('fixture', { status: 'verified', equal: true }, measured), /sampled parameter receipt drift/);
+});
+
+test('rejects missing, unknown, and divergent sampled parameter receipts', () => {
+  const measured = { status: 'verified', values: { '@m1[l]': { ngspice: 1, spiceTs: 1 } }, maxRelDelta: 0, equal: true } as const;
+  for (const recorded of [undefined, { status: 'unknown' }, { ...measured, values: {} },
+    { ...measured, values: { '@m1[l]': { ngspice: 1, spiceTs: 2 } } }, { ...measured, equal: false }]) {
+    assert.throws(() => checkSampleReceipt('fixture', recorded, measured), /sampled parameter receipt drift/);
+  }
+});
+
+test('all random function spellings trigger the same mapping rule', () => {
+  for (const name of ['agauss', 'gauss', 'aunif', 'unif', 'limit']) {
+    assert.throws(() => sampleParameters(Buffer.from(`title\n.param x=${name}(1,2,3)\n.end\n`)), /random expression cannot be mapped/);
+  }
 });
 
 test('corpus-r renders every fixture and fine-reference section reproducibly', async () => {

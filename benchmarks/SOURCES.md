@@ -3045,6 +3045,8 @@ Seven transient decks, five DC device sweeps and one noise deck. Selected by dev
 
 Pinned per-file URLs, original/committed SHA256, licence hashes and static selection are in [corpus-r/SOURCES.md](corpus/corpus-r/SOURCES.md) and [manifest.json](corpus/corpus-r/manifest.json). Every outcome and full metrics are published in [README.md](corpus/corpus-r/README.md) and [outcomes.json](corpus/corpus-r/outcomes.json). The original 100-fixture aggregate is unchanged, as requested in #1777.
 
+Statistical input receipts compare sampled instance parameters using two ngspice-47 probes and the spice-ts parse/compile API. For the inserted seed=1, r-12's sampled parameters agree; r-13 retains its explicit seed and fails before parameter evaluation in both engines, so sampled-input equality is not established. Existing explicit seeds remain unchanged. The per-fixture status and errors are retained in the receipt; waveform parity alone does not establish sampled-input equality.
+
 ## BSIM1/BSIM2 circuit temperature (#1821)
 
 - Source: original project-authored decks, generator and test-consumed oracle vectors in [fixtures/issue-1821](fixtures/issue-1821/), MIT under the repository licence. No third-party netlists copied.
