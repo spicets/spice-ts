@@ -154,12 +154,14 @@ function meanError(x: number[], reference: number[], actual: number[]): number {
       ? Math.sqrt(width) / Math.sqrt(duration) * Math.sqrt(axisScale)
       : Math.sqrt(x[i] * axisScale - x[i - 1] * axisScale) / Math.sqrt(duration);
     const average = (actual[i - 1] - reference[i - 1]) / 2 + (actual[i] - reference[i]) / 2;
-    const contribution = (average * rootWeight) * rootWeight - correction;
+    const contribution = (average * rootWeight) * rootWeight;
     const next = sum + contribution;
-    correction = (next - sum) - contribution;
+    correction += Math.abs(sum) >= Math.abs(contribution)
+      ? (sum - next) + contribution
+      : (contribution - next) + sum;
     sum = next;
   }
-  return Math.max(-scale, Math.min(scale, sum));
+  return Math.max(-scale, Math.min(scale, sum + correction));
 }
 
 /** Compare only union samples in the common window. Never extrapolate. */
