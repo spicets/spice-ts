@@ -70,8 +70,8 @@ export function tranHistogram(result: SimulationResultV1, args: HistogramArgs) {
   for (let i = 1; i < x.length; i++) {
     const lo = Math.max(start, x[i - 1]); const hi = Math.min(end, x[i]);
     if (hi <= lo) continue;
-    const left = interpolate(y[i - 1], y[i], position(lo, x[i - 1], x[i]));
-    const right = interpolate(y[i - 1], y[i], position(hi, x[i - 1], x[i]));
+    const left = y[i - 1];
+    const right = y[i];
     const width = hi - lo;
     if (left === right) {
       let bucket = args.edges.findIndex(edge => left < edge);
@@ -79,13 +79,15 @@ export function tranHistogram(result: SimulationResultV1, args: HistogramArgs) {
       durations[bucket] += width;
     } else {
       const low = Math.min(left, right); const high = Math.max(left, right);
-      let previous = 0;
-      for (let j = 0; j < args.edges.length; j++) {
+      const lowTime = left < right ? x[i - 1] : x[i];
+      const highTime = left < right ? x[i] : x[i - 1];
+      let previous = lowTime;
+      for (let j = 0; j <= args.edges.length; j++) {
         const edge = args.edges[j];
-        const next = edge <= low ? 0 : edge >= high ? 1 : position(edge, low, high);
-        durations[j] += width * (next - previous); previous = next;
+        const next = j === args.edges.length || edge >= high ? highTime : edge <= low ? lowTime : interpolate(lowTime, highTime, position(edge, low, high));
+        durations[j] += Math.max(0, Math.min(hi, Math.max(previous, next)) - Math.max(lo, Math.min(previous, next)));
+        previous = next;
       }
-      durations[args.edges.length] += width * (1 - previous);
     }
   }
   const bucket = (duration: number): Bucket => ({ durationS: duration, fraction: duration / durationS });
