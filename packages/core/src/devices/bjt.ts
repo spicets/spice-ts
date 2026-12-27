@@ -127,7 +127,7 @@ const CHARGE_STORAGE_PARAMETERS = [
 const UNSUPPORTED_TEMPERATURE_PARAMETERS = [
   'TRB', 'TRC', 'TRE',
   'TLEV', 'TLEVC',
-  'TBF1', 'TBF2', 'TBR1', 'TBR2', 'TIKF1', 'TIKF2', 'TIKR1', 'TIKR2', 'TIRB1', 'TIRB2',
+  'TIKF1', 'TIKF2', 'TIKR1', 'TIKR2', 'TIRB1', 'TIRB2',
   'TNC1', 'TNC2', 'TNE1', 'TNE2', 'TNF1', 'TNF2', 'TNR1', 'TNR2', 'TNS1', 'TNS2',
   'TVAF1', 'TVAF2', 'TVAR1', 'TVAR2', 'TITF1', 'TITF2', 'TTF1', 'TTF2', 'TTR1', 'TTR2',
   'TMJE1', 'TMJE2', 'TMJC1', 'TMJC2', 'TMJS1', 'TMJS2', 'TIS1', 'TIS2', 'TISE1', 'TISE2',
@@ -149,7 +149,7 @@ const SUPPORTED_MODEL_PARAMETERS = new Set<string>([
   'LEVEL', 'BF', 'BR', 'IS', 'IBE', 'IBC', 'NF', 'NR', 'VAF', 'IKF', 'ISE', 'NE', 'VAR', 'IKR', 'ISC', 'NC',
   'NKF', 'RB', 'RBM', 'IRB', 'RC', 'RE', 'KF', 'AF', 'ISS', 'NS', 'TNOM', 'EG', 'XTI', 'XTB',
   'RCO', 'VO', 'GAMMA', 'QCO', 'QUASIMOD', 'VG', 'CN', 'D',
-  'TRE1', 'TRE2', 'TRC1', 'TRC2', 'TRB1', 'TRB2', 'TRM1', 'TRM2',
+  'TRE1', 'TRE2', 'TRC1', 'TRC2', 'TRB1', 'TRB2', 'TRM1', 'TRM2', 'TBF1', 'TBF2', 'TBR1', 'TBR2',
   ...CHARGE_STORAGE_PARAMETERS, ...Object.keys(MODEL_PARAMETER_ALIASES),
   ...UNSUPPORTED_TEMPERATURE_PARAMETERS, ...INERT_MODEL_PARAMETERS,
 ]);
@@ -763,7 +763,9 @@ export class BJT implements DeviceModel {
   /**
    * ngspice-47 bjttemp.c (TLEV = TLEVC = 0) at the device temperature:
    * IS and ISS scale by exp(factlog), factlog = (T/TNOM - 1)*EG/vt +
-   * XTI*ln(T/TNOM); BF and BR by bfactor = (T/TNOM)^XTB; ISE by
+   * XTI*ln(T/TNOM); BF and BR by bfactor = (T/TNOM)^XTB unless their
+   * respective TBF1/TBF2 or TBR1/TBR2 was given, in which case use the
+   * corresponding polynomial in delta T, including explicitly given zeros. ISE by
    * exp(factlog/NE)/bfactor and ISC by exp(factlog/NC)/bfactor; the B-E, B-C
    * and substrate junction potentials and capacitances by the REFTEMP-mapped
    * band-gap law. VAF, VAR, IKF, IKR, IRB, the transit times and the
@@ -807,8 +809,12 @@ export class BJT implements DeviceModel {
     params.ISS = nominal.ISS * Math.exp(split ? factlog / nominal.NR : factlog);
     params.ISE = nominal.ISE * Math.exp(factlog / nominal.NE) / bfactor;
     params.ISC = nominal.ISC * Math.exp(factlog / nominal.NC) / bfactor;
-    params.BF = nominal.BF * bfactor;
-    params.BR = nominal.BR * bfactor;
+    // ngspice tests Given, not nonzero; the leakage-current bfactor remains XTB-based.
+    const { TBF1, TBF2, TBR1, TBR2 } = this.suppliedParams;
+    params.BF = nominal.BF * (TBF1 !== undefined || TBF2 !== undefined
+      ? 1 + (TBF1 ?? 0) * dt + (TBF2 ?? 0) * dt * dt : bfactor);
+    params.BR = nominal.BR * (TBR1 !== undefined || TBR2 !== undefined
+      ? 1 + (TBR1 ?? 0) * dt + (TBR2 ?? 0) * dt * dt : bfactor);
     // bjttemp.c: QUASIMOD=0 keeps the epi parameters temperature independent.
     const ratio = kelvin / nominalKelvin;
     const quasiTemperature = this.suppliedParams.QUASIMOD === 1;
