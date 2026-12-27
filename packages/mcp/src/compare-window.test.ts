@@ -15,6 +15,13 @@ describe('spice_compare window', () => {
     });
   });
 
+  it('preserves endpoint contributions when the interpolation weight underflows', () => {
+    const reference = { x: [0, 1e308], signals: { out: [0, 1e308] } };
+    const actual = { x: [0, 1e308], signals: { out: [0, 0] } };
+    expect(compareSignals({ reference, actual, signals: ['out'], window: { start: 1e-16, end: 2e-16 } }, resolve, 100))
+      .toMatchObject({ pass: false, comparisons: [{ maxAbsError: 2e-16, xAtWorstError: 2e-16 }] });
+  });
+
   it('compares interpolated real endpoints on an axis whose span overflows', () => {
     const reference = { x: [-1e308, 1e308], signals: { out: [0, 2] } };
     const actual = { x: [-1e308, 1e308], signals: { out: [0, 0] } };
