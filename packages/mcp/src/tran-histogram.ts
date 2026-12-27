@@ -100,6 +100,10 @@ export function tranHistogram(result: SimulationResultV1, args: HistogramArgs) {
       }
     }
   }
-  const bucket = (duration: number): Bucket => ({ durationS: duration, fraction: duration / durationS });
+  // Every bucket is a subset of the finite selected interval, even if summation rounds up or overflows.
+  const bucket = (duration: number): Bucket => {
+    const bounded = Math.min(duration, durationS);
+    return { durationS: bounded, fraction: bounded / durationS };
+  };
   return { edges: args.edges, bins: durations.slice(1, -1).map(bucket), underflow: bucket(durations[0]), overflow: bucket(durations[durations.length - 1]), durationS, unit: match?.[1].toLowerCase() === 'v' ? 'V' : 'A' };
 }
