@@ -3,7 +3,7 @@ import type { SimulationResultV1 } from '@spice-ts/core/protocol';
 type Phasor = { magnitude: number; phaseDegrees: number };
 type SignalSet = { x: number[]; signals: Record<string, (number | Phasor)[]>; axisUnit?: string };
 type Metrics = { maxAbsError: number; maxRelError: number | null; xAtWorstError: number; firstExceededX: number | null; pass: boolean };
-type Comparison = Metrics & { signal: string; phase?: Metrics; rmsAbsError?: number };
+type Comparison = Metrics & { signal: string; phase?: Metrics; rmsAbsError?: number; meanSignedError?: number };
 type ErrorCode = 'INVALID_REQUEST' | 'AXIS_MISMATCH' | 'UNKNOWN_SIGNAL' | 'NON_MONOTONIC_AXIS' | 'EMPTY_OVERLAP' | 'UNKNOWN_ANALYSIS' | 'AMBIGUOUS_ANALYSIS' | 'UNKNOWN_STEP' | 'RESOURCE_LIMIT';
 class ComparisonError extends Error {
   constructor(readonly code: ErrorCode, message: string) { super(message); }
@@ -31,7 +31,7 @@ export const compareInputSchema = {
   properties: {
     reference: sourceSchema, actual: sourceSchema,
     signals: { type: 'array', minItems: 1, maxItems: 128, uniqueItems: true, items: { type: 'string', minLength: 1, maxLength: 256 } },
-    absTolerance: { type: 'number', minimum: 0 }, relTolerance: { type: 'number', minimum: 0 }, phaseToleranceDegrees: { type: 'number', minimum: 0 }, includeRmsError: { type: 'boolean' },
+    absTolerance: { type: 'number', minimum: 0 }, relTolerance: { type: 'number', minimum: 0 }, phaseToleranceDegrees: { type: 'number', minimum: 0 }, includeRmsError: { type: 'boolean' }, includeMeanError: { type: 'boolean' },
   },
 };
 
@@ -45,7 +45,7 @@ export const compareOutputSchema = {
     pass: { type: 'boolean' }, overlap: { ...numbers, minItems: 2, maxItems: 2 }, pointsCompared: { type: 'integer', minimum: 1 },
     comparisons: { type: 'array', minItems: 1, maxItems: 128, items: {
       type: 'object', required: ['signal', ...Object.keys(metricProperties)], additionalProperties: false,
-      properties: { signal: { type: 'string' }, ...metricProperties, rmsAbsError: { type: 'number', minimum: 0 }, phase: {
+      properties: { signal: { type: 'string' }, ...metricProperties, rmsAbsError: { type: 'number', minimum: 0 }, meanSignedError: { type: 'number' }, phase: {
         type: 'object', required: Object.keys(metricProperties), additionalProperties: false, properties: metricProperties,
       } },
     } },
@@ -140,19 +140,43 @@ function rmsError(x: number[], reference: number[], actual: number[]): number {
   return Math.min(scale, rms);
 }
 
+function meanError(x: number[], reference: number[], actual: number[]): number {
+  const scale = reference.reduce((peak, value, i) => Math.max(peak, Math.abs(actual[i] - value)), 0);
+  if (!finite(scale)) return fail('INVALID_REQUEST', 'Comparison overflowed finite arithmetic');
+  if (scale === 0) return 0;
+  const axisScale = Number.isFinite(x[x.length - 1] - x[0]) ? 1 : 0.5;
+  const duration = x[x.length - 1] * axisScale - x[0] * axisScale;
+  let sum = 0;
+  let correction = 0;
+  for (let i = 1; i < x.length; i++) {
+    const width = x[i] - x[i - 1];
+    const rootWeight = Number.isFinite(width)
+      ? Math.sqrt(width) / Math.sqrt(duration) * Math.sqrt(axisScale)
+      : Math.sqrt(x[i] * axisScale - x[i - 1] * axisScale) / Math.sqrt(duration);
+    const average = (actual[i - 1] - reference[i - 1]) / 2 + (actual[i] - reference[i]) / 2;
+    const contribution = (average * rootWeight) * rootWeight - correction;
+    const next = sum + contribution;
+    correction = (next - sum) - contribution;
+    sum = next;
+  }
+  return Math.max(-scale, Math.min(scale, sum));
+}
+
 /** Compare only union samples in the common window. Never extrapolate. */
 export function compareSignals(args: unknown, resolveJob: (id: string) => SimulationResultV1, maxPoints: number) {
   try {
-    if (!record(args) || !fields(args, ['reference', 'actual', 'signals', 'absTolerance', 'relTolerance', 'phaseToleranceDegrees', 'includeRmsError'])
+    if (!record(args) || !fields(args, ['reference', 'actual', 'signals', 'absTolerance', 'relTolerance', 'phaseToleranceDegrees', 'includeRmsError', 'includeMeanError'])
       || !Array.isArray(args.signals) || args.signals.length < 1 || args.signals.length > 128
       || !args.signals.every(s => typeof s === 'string' && s.length > 0 && s.length <= 256) || new Set(args.signals).size !== args.signals.length
       || (args.includeRmsError !== undefined && typeof args.includeRmsError !== 'boolean')
+      || (args.includeMeanError !== undefined && typeof args.includeMeanError !== 'boolean')
       || !['absTolerance', 'relTolerance', 'phaseToleranceDegrees'].every(k => args[k] === undefined || (finite(args[k]) && args[k] >= 0))) return fail('INVALID_REQUEST', 'Invalid signal selection or nonnegative tolerances');
     const reference = source(args.reference, resolveJob); const actual = source(args.actual, resolveJob);
     if (reference.axisUnit !== undefined && actual.axisUnit !== undefined && reference.axisUnit !== actual.axisUnit) return fail('AXIS_MISMATCH', 'Axis units differ');
     const lo = Math.max(reference.x[0], actual.x[0]); const hi = Math.min(reference.x.at(-1)!, actual.x.at(-1)!);
     if (lo > hi) return fail('EMPTY_OVERLAP', 'Axes have no common window');
     if (args.includeRmsError && lo === hi) return fail('INVALID_REQUEST', 'RMS error requires a positive-duration overlap');
+    if (args.includeMeanError && lo === hi) return fail('INVALID_REQUEST', 'Mean error requires a positive-duration overlap');
     const x = [...new Set([...reference.x, ...actual.x].filter(v => v >= lo && v <= hi))].sort((a, b) => a - b);
     if (x.length * args.signals.length > maxPoints) return fail('RESOURCE_LIMIT', 'Comparison exceeds maxResultPoints');
     const comparisons: Comparison[] = args.signals.map(signal => {
@@ -161,10 +185,13 @@ export function compareSignals(args: unknown, resolveJob: (id: string) => Simula
       if (typeof r[0] !== typeof a[0]) return fail('AXIS_MISMATCH', 'Real and complex signals cannot be compared');
       const complex = typeof r[0] !== 'number';
       if (complex && args.includeRmsError) return fail('INVALID_REQUEST', 'RMS error requires real signals');
+      if (complex && args.includeMeanError) return fail('INVALID_REQUEST', 'Mean error requires real signals');
       const ry = r.map(v => typeof v === 'number' ? v : v.magnitude); const ay = a.map(v => typeof v === 'number' ? v : v.magnitude);
       const rv = x.map(v => interpolate(reference.x, ry, v)); const av = x.map(v => interpolate(actual.x, ay, v));
       const comparison: Comparison = { signal, ...metrics(x, rv, av, args.absTolerance as number ?? 0, args.relTolerance as number ?? 0) };
       if (args.includeRmsError) comparison.rmsAbsError = rmsError(x,
+        x.map(v => interpolate(reference.x, ry, v, true)), x.map(v => interpolate(actual.x, ay, v, true)));
+      if (args.includeMeanError) comparison.meanSignedError = meanError(x,
         x.map(v => interpolate(reference.x, ry, v, true)), x.map(v => interpolate(actual.x, ay, v, true)));
       if (complex) {
         const rp = phases(r as Phasor[]); const ap = phases(a as Phasor[]);
