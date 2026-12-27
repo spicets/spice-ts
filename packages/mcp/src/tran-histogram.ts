@@ -81,9 +81,12 @@ export function tranHistogram(result: SimulationResultV1, args: HistogramArgs) {
       const distanceFrom = (amplitude: number, time: number) => {
         const fromLow = spanRatio(low, amplitude, low, high);
         const fromHigh = spanRatio(amplitude, high, low, high);
-        return fromLow <= fromHigh
-          ? (lowTime - time) + Math.sign(highTime - lowTime) * scaled(fromLow)
-          : (highTime - time) - Math.sign(highTime - lowTime) * scaled(fromHigh);
+        const endpoint = fromLow <= fromHigh ? lowTime : highTime;
+        const offset = (fromLow <= fromHigh ? 1 : -1) * Math.sign(highTime - lowTime) * scaled(Math.min(fromLow, fromHigh));
+        const difference = endpoint - time;
+        const virtual = difference - endpoint;
+        const error = (endpoint - (difference - virtual)) + (-time - virtual);
+        return (difference + offset) + error;
       };
       // Measure each bin's width directly; subtracting two crossing times can erase narrow bins.
       let previous = low;
