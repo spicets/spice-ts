@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../simulate.js';
-import { UnsupportedModelParameterError } from '../errors.js';
 
 // Original MIT decks, generated with installed ngspice-47 on identical netlists.
 // spice-heavy ngspice -b <deck>, .control: set numdgt=17; set wr_singlescale;
@@ -40,11 +39,8 @@ describe('BJT quasi-saturation small-signal AC (#1605)', () => {
     expect(charged.ac!.voltage('4')).toEqual(uncharged.ac!.voltage('4'));
   });
 
-  it('continues rejecting transient QCO integration with the same typed error', async () => {
+  it('accepts transient QCO integration', async () => {
     const deck = oracle[1].deck.replace('.ac dec 5 1k 1g', '.tran 1n 10n');
-    await expect(simulate(deck)).rejects.toBeInstanceOf(UnsupportedModelParameterError);
-    await expect(simulate(deck)).rejects.toThrow(
-      'BJT quasi-saturation supports only static op/dc; tran is unsupported',
-    );
+    expect((await simulate(deck)).transient!.time.length).toBeGreaterThan(1);
   });
 });

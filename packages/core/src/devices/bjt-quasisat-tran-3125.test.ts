@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../simulate.js';
-import { UnsupportedModelParameterError } from '../errors.js';
 
 type Oracle = { name: string; time: number[]; signals: Record<string, number[]> };
 const dir = new URL('./fixtures/bjt-quasisat-tran-3125/', import.meta.url);
@@ -37,9 +36,9 @@ describe('BJT zero-QCO quasi-saturation transient (#3125)', () => {
     for (const [signal, metric] of Object.entries(errors)) expect(metric.max, signal).toBeLessThanOrEqual(0.01);
   });
 
-  it('rejects positive QCO even after an uncharged quasi-saturation device', async () => {
+  it('supports positive QCO after an uncharged quasi-saturation device', async () => {
     const input = deck('npn-active').replace('Q1 c b e mod', 'Q1 c b e mod\nQ2 c b e charged\n.model charged npn (RCO=50 VO=10 GAMMA=1e-11 QCO=1p)');
-    await expect(simulate(input)).rejects.toBeInstanceOf(UnsupportedModelParameterError);
+    expect((await simulate(input)).transient!.time.length).toBeGreaterThan(1);
   });
 
   it('leaves RCO=0 transient outputs identical', async () => {

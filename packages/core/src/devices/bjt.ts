@@ -614,11 +614,11 @@ export class BJT implements DeviceModel {
    * NIintegrates them.
    */
   readonly integratesTransientCharge: boolean;
-  private readonly charges = new TransientChargeState(4);
+  private readonly charges = new TransientChargeState(5);
   private readonly chargePoint: BJTChargePoint = {
     nodeVBE: 0, nodeVBC: 0, vSub: 0, substrateNode: -1,
     qBE: 0, capBE: 0, crossCapacitance: 0, qBC: 0, capBC: 0, qSub: 0, capSub: 0,
-    nodeVBX: 0, qBX: 0, capBX: 0,
+    nodeVBX: 0, qBX: 0, capBX: 0, qBCX: 0, capBCX: 0,
   };
   private readonly junction: JunctionPoint = { current: 0, conductance: 0 };
   private readonly dcPoint: BJTDCPoint = {
@@ -722,8 +722,9 @@ export class BJT implements DeviceModel {
       );
     }
     const { CJE, CJC, CJS, TF, TR } = this.params;
-    this.integratesTransientCharge = CJE > 0 || CJC > 0 || CJS > 0 || TF > 0 || TR > 0;
-    if (this.integratesTransientCharge || (this.params.RCO > 0 && this.params.QCO !== 0)) {
+    this.integratesTransientCharge = CJE > 0 || CJC > 0 || CJS > 0 || TF > 0 || TR > 0
+      || (this.params.RCO > 0 && this.params.QCO !== 0);
+    if (this.integratesTransientCharge) {
       this.stampDynamic = ctx => this.stampChargeStorage(ctx);
     }
   }
@@ -846,7 +847,7 @@ export class BJT implements DeviceModel {
   }
 
   stampTransientCharge(ctx: StampContext, integration: ChargeIntegration): void {
-    const point = this.evaluateCharges(ctx, this.chargesAtLimitedJunctions);
+    const point = this.evaluateCharges(ctx, this.chargesAtLimitedJunctions, true);
     const charges = this.charges;
     charges.begin(integration);
     const { polarity } = this.params;
@@ -903,6 +904,22 @@ export class BJT implements DeviceModel {
       ctx, this.externalBaseNode, nC, polarity * charges.current(EXTERNAL_BASE_COLLECTOR, point.qBX),
       factor * point.capBX, polarity * point.nodeVBX,
     );
+    if (this.params.RCO > 0 && this.params.QCO !== 0) {
+      const cx = this.nodes[5];
+      const conductance = factor * point.capBCX;
+      const current = charges.current(EPI_COLLECTOR, point.qBCX);
+      // bjtload.c stamps cqbcx directly as RHS, without a polarity or geq*vbcx correction.
+      if (nB >= 0) {
+        ctx.stampG(nB, nB, conductance);
+        if (cx >= 0) ctx.stampG(nB, cx, -conductance);
+        ctx.stampB(nB, -current);
+      }
+      if (cx >= 0) {
+        ctx.stampG(cx, cx, conductance);
+        if (nB >= 0) ctx.stampG(cx, nB, -conductance);
+        ctx.stampB(cx, current);
+      }
+    }
   }
 
   stampAcceptedChargeCurrent(ctx: StampContext): void {
@@ -918,6 +935,9 @@ export class BJT implements DeviceModel {
     stampChargeCurrent(
       ctx, this.externalBaseNode, nC, polarity * charges.acceptedChargeCurrent(EXTERNAL_BASE_COLLECTOR),
     );
+    if (this.params.RCO > 0 && this.params.QCO !== 0) {
+      stampChargeCurrent(ctx, nB, this.nodes[5], charges.acceptedChargeCurrent(EPI_COLLECTOR));
+    }
   }
 
   acceptTransientStep(ctx: StampContext): void {
@@ -990,12 +1010,13 @@ export class BJT implements DeviceModel {
 
   private acceptCharges(ctx: StampContext): void {
     if (!this.integratesTransientCharge) return;
-    const point = this.evaluateCharges(ctx, false);
+    const point = this.evaluateCharges(ctx, false, true);
     const charges = this.charges;
     charges.accept(BASE_EMITTER, point.qBE);
     charges.accept(BASE_COLLECTOR, point.qBC);
     charges.accept(SUBSTRATE, point.qSub);
     charges.accept(EXTERNAL_BASE_COLLECTOR, point.qBX);
+    charges.accept(EPI_COLLECTOR, point.qBCX);
     charges.commit();
   }
 
@@ -1440,7 +1461,7 @@ export class BJT implements DeviceModel {
     if (this.params.RCO > 0 && this.params.QCO !== 0) {
       // bjtload.c adds Qbci_Vbci to capbc and saves Qbcx_Vbcx for
       // bjtacld.c. RCO/QCO are not AREA-scaled; M multiplies both branches.
-      // Both epi charges vanish for vrci <= 0. Transient remains unsupported.
+      // Both epi charges vanish for vrci <= 0.
       const cx = this.nodes[5];
       const voltage = (node: number): number => node >= 0 ? ctx.getVoltage(node) : 0;
       const { polarity, GAMMA, QCO } = this.params;
@@ -1472,7 +1493,7 @@ export class BJT implements DeviceModel {
    * their capacitances dQ/dV and the dQbe/dVbc cross capacitance, at the
    * present terminal voltages. Writes into a reused object.
    */
-  private evaluateCharges(ctx: StampContext, atLimitedJunctions = false): BJTChargePoint {
+  private evaluateCharges(ctx: StampContext, atLimitedJunctions = false, epiCharge = false): BJTChargePoint {
     const {
       NF, NR, polarity,
       CJE, VJE, MJE, TF, XTF, VTF, ITF, CJC, VJC, MJC, XCJC, TR, CJS, VJS, MJS, FC, SUBS,
@@ -1540,8 +1561,23 @@ export class BJT implements DeviceModel {
     // (CKTrhsOld), never limited.
     const internalCJC = CJC * XCJC;
     const depletionBC = depletionCharge(vBC, internalCJC, VJC, MJC, FC);
-    const qBC = TR * reverseCurrent + depletionBC.charge;
-    const capBC = TR * reverseConductance + depletionBC.capacitance;
+    let qBC = TR * reverseCurrent + depletionBC.charge;
+    let capBC = TR * reverseConductance + depletionBC.capacitance;
+    const vBCX = this.params.RCO > 0 ? polarity * (voltage(nB) - voltage(this.nodes[5])) : 0;
+    let qBCX = 0;
+    let capBCX = 0;
+    if (epiCharge && this.params.RCO > 0 && this.params.QCO !== 0 && vBC - vBCX > 0) {
+      const epi = (v: number): [number, number] => {
+        const e = this.params.GAMMA * Math.exp(v / this.vt);
+        const k = Math.sqrt(1 + e);
+        const scale = this.multiplier * this.params.QCO;
+        return [scale * k, scale * e / (2 * this.vt * k)];
+      };
+      const [qi, ci] = epi(vBC);
+      [qBCX, capBCX] = epi(vBCX);
+      qBC += qi;
+      capBC += ci;
+    }
     const vBX = ctx.initialUIC ? vBC : polarity * (voltage(this.externalBaseNode) - voltage(nC));
     const depletionBX = depletionCharge(vBX, CJC - internalCJC, VJC, MJC, FC);
 
@@ -1578,11 +1614,15 @@ export class BJT implements DeviceModel {
     point.nodeVBX = vBX;
     point.qBX = depletionBX.charge;
     point.capBX = depletionBX.capacitance;
+    point.qBCX = qBCX;
+    point.capBCX = capBCX;
     return point;
   }
 }
 
 interface BJTChargePoint {
+  qBCX: number;
+  capBCX: number;
   /** Polarity-domain junction voltages at the nodes. */
   nodeVBE: number;
   nodeVBC: number;
@@ -1607,6 +1647,7 @@ const BASE_COLLECTOR = 1;
 const SUBSTRATE = 2;
 /** bjtload.c qbx: the (1 - XCJC) B-C depletion charge outside RB. */
 const EXTERNAL_BASE_COLLECTOR = 3;
+const EPI_COLLECTOR = 4;
 /** BJTtrunc estimates the step from qbe, qbc and qsub only. */
 const TRUNCATED_CHARGES = [BASE_EMITTER, BASE_COLLECTOR, SUBSTRATE] as const;
 
