@@ -44,6 +44,13 @@ const M2_WORKLOADS = [
   ['resistor-mesh-op', 100, 'op'], ['resistor-mesh-op', 1000, 'op'],
   ['rc-ladder-tran', 1000, 'tran'], ['cmos-inverter-chain-tran', 100, 'tran'],
 ] as const;
+export function* m2Schedule() {
+  for (let round = 0; round < 9; round++) for (let index = 0; index < M2_WORKLOADS.length; index++) {
+    for (const name of rotatedOrder(round + index)) {
+      yield { round, workload: (index + round) % M2_WORKLOADS.length, name };
+    }
+  }
+}
 const PHASES = ['importMs', 'parseMs', 'simulateMs', 'mapMs'] as const;
 const ENGINES = ['baseline', 'candidate', 'candidate-with-tsx'] as const;
 type Sample = { round: number; runtimeMs: number; wallMs: number; phases: Record<string, number>; hash: string };
@@ -91,14 +98,12 @@ async function runM2(baseline: string, output: string) {
       const id = `${name}-${size}`;
       return { id, input, probe: generated.probe, actualNodes: generated.actualNodes, deckSha256: hash(input), circuit: { id, localPath: `${id}.cir`, analyses: [analysis] } as ClassicCircuit, samples: { baseline: [], candidate: [], 'candidate-with-tsx': [] } as Record<string, Sample[]> };
     });
-    for (let round = 0; round < 9; round++) for (let index = 0; index < rows.length; index++) {
-      const row = rows[(index + round) % rows.length];
-      for (const name of rotatedOrder(round + index)) {
-        const engine = name === 'baseline' ? 'baseline' : 'candidate';
-        const receipt = bounded({ input: row.input, circuit: row.circuit, engine, coreModule: pathToFileURL(entries[engine]).href, phases: true }, dir, 120000, adapter, name === 'tsx' ? loader : undefined);
-        if (receipt.execution.status !== 'success' || !receipt.phases) throw Error(`${row.id} ${name} failed: ${receipt.execution.error ?? 'missing phases'}`);
-        row.samples[name === 'tsx' ? 'candidate-with-tsx' : name].push({ round: round + 1, runtimeMs: receipt.runtimeMs, wallMs: receipt.wallMs, phases: { ...receipt.phases }, hash: hash(JSON.stringify(receipt.execution)) });
-      }
+    for (const { round, workload, name } of m2Schedule()) {
+      const row = rows[workload];
+      const engine = name === 'baseline' ? 'baseline' : 'candidate';
+      const receipt = bounded({ input: row.input, circuit: row.circuit, engine, coreModule: pathToFileURL(entries[engine]).href, phases: true }, dir, 120000, adapter, name === 'tsx' ? loader : undefined);
+      if (receipt.execution.status !== 'success' || !receipt.phases) throw Error(`${row.id} ${name} failed: ${receipt.execution.error ?? 'missing phases'}`);
+      row.samples[name === 'tsx' ? 'candidate-with-tsx' : name].push({ round: round + 1, runtimeMs: receipt.runtimeMs, wallMs: receipt.wallMs, phases: { ...receipt.phases }, hash: hash(JSON.stringify(receipt.execution)) });
     }
     const resultRows = rows.map(({ id, deckSha256, probe, actualNodes, samples }) => ({ id, deckSha256, probe, actualNodes, samples }));
     const footprints = Object.fromEntries(await Promise.all((['baseline', 'candidate'] as const).map(async name => [name, (await measureImportFootprint(entries[name], resolve(entries[name], '../..'))).loadedModuleSourceBytes])));

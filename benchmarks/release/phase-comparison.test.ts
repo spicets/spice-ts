@@ -7,7 +7,26 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { bounded, prepareAdapter, workerArguments } from './then-vs-now.js';
 import type { ClassicCircuit } from '../corpus/classic/report.js';
-import { normalizePackages, validateResult, rotatedOrder, summarizeM2 } from './phase-comparison.js';
+import { m2Schedule, normalizePackages, validateResult, rotatedOrder, summarizeM2 } from './phase-comparison.js';
+
+test('M2 engine positions are balanced for each workload across nine rounds', () => {
+  const schedule = [...m2Schedule()];
+  for (let workload = 0; workload < 4; workload++) {
+    const entries = schedule.filter(entry => entry.workload === workload);
+    assert.equal(entries.length, 27);
+    for (const name of ['baseline', 'candidate', 'tsx']) {
+      const positions = [0, 0, 0];
+      for (let round = 0; round < 9; round++) {
+        const order = entries.filter(entry => entry.round === round).map(entry => entry.name);
+        assert.equal(order.length, 3);
+        const position = order.indexOf(name);
+        assert.notEqual(position, -1);
+        positions[position]++;
+      }
+      assert.deepEqual(positions, [3, 3, 3], `workload ${workload}, ${name}`);
+    }
+  }
+});
 
 test('M2 summary rejects an incomplete workload matrix', () => {
   assert.throws(() => summarizeM2([]), /four|workload/i);
