@@ -187,9 +187,12 @@ test('grid sensitivity notes are generated for every row exceeding both diagnost
   assert.ok(template);
   receipt.fixtures = [
     { ...template, id: 'high', fineReference: { ...template.fineReference, spiceTsVsFine: { worst: 0.02, signal: 'v(a)' }, ngspiceDefaultVsFine: { worst: 0.03, signal: 'v(a)' } } },
+    { ...template, id: 'unequal', fineReference: { ...template.fineReference, spiceTsVsFine: { worst: 0.02, signal: 'v(a)' }, ngspiceDefaultVsFine: { worst: 0.8, signal: 'v(a)' } } },
     { ...template, id: 'low', fineReference: { ...template.fineReference, spiceTsVsFine: { worst: 0.01, signal: 'v(a)' }, ngspiceDefaultVsFine: { worst: 0.03, signal: 'v(a)' } } },
   ];
   const markdown = renderMarkdown(receipt);
-  assert.match(markdown, /high: shared grid sensitivity; both engines differ from the fine reference by similar amounts/);
-  assert.doesNotMatch(markdown, /low: shared grid sensitivity/);
+  assert.match(markdown, /high: both engines differ from the fine reference by more than 0\.01/);
+  assert.match(markdown, /unequal: both engines differ from the fine reference by more than 0\.01/);
+  assert.doesNotMatch(markdown, /similar amounts/);
+  assert.doesNotMatch(markdown, /low: both engines differ/);
 });
