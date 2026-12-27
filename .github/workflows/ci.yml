@@ -128,7 +128,7 @@ jobs:
       - name: Release plan and comparison policy (no timing)
         run: |
           git show-ref --verify --quiet refs/heads/main || git branch main origin/main
-          pnpm exec tsx --test benchmarks/release/then-vs-now.test.ts
+          pnpm exec tsx --test benchmarks/release/then-vs-now.test.ts benchmarks/release/phase-comparison.test.ts
 
       - name: Reference adapter and evidence checks (no simulator install)
         run: pnpm exec tsx --test benchmarks/reference/xyce.test.ts benchmarks/reference/compare.test.ts benchmarks/reference/ekv-static/evidence.test.ts
