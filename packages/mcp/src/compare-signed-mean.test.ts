@@ -37,6 +37,12 @@ describe('spice_compare signed mean error', () => {
     expect(mean(response)).toBeCloseTo(2, 14);
   });
 
+  it('preserves a small signed residual between cancelling large areas', async () => {
+    const x = [0, 1, 2, 3, 4, 5, 6];
+    const response = await executeTool('spice_compare', { reference: wave(x, x.map(() => 0)), actual: wave(x, [1e200, 1e200, 0, 1, 0, -1e200, -1e200]), signals: ['out'], includeMeanError: true });
+    expect(mean(response)).toBeCloseTo(1 / 6, 14);
+  });
+
   it('handles finite extreme axis and values', async () => {
     const response = await executeTool('spice_compare', { ...base, reference: wave([-1e308, 0, 1e308], [0, 0, 0]), actual: wave([-1e308, 1e308], [1e200, 1e200]), includeMeanError: true });
     expect(mean(response) / 1e200).toBeCloseTo(1, 12);
