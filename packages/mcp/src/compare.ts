@@ -165,13 +165,13 @@ export function compareSignals(args: unknown, resolveJob: (id: string) => Simula
       const complex = typeof r[0] !== 'number';
       if (complex && args.includeRmsError) return fail('INVALID_REQUEST', 'RMS error requires real signals');
       const ry = r.map(v => typeof v === 'number' ? v : v.magnitude); const ay = a.map(v => typeof v === 'number' ? v : v.magnitude);
-      const rv = x.map(v => interpolate(reference.x, ry, v)); const av = x.map(v => interpolate(actual.x, ay, v));
+      const rv = x.map(v => interpolate(reference.x, ry, v, window !== undefined)); const av = x.map(v => interpolate(actual.x, ay, v, window !== undefined));
       const comparison: Comparison = { signal, ...metrics(x, rv, av, args.absTolerance as number ?? 0, args.relTolerance as number ?? 0) };
       if (args.includeRmsError) comparison.rmsAbsError = rmsError(x,
         x.map(v => interpolate(reference.x, ry, v, true)), x.map(v => interpolate(actual.x, ay, v, true)));
       if (complex) {
         const rp = phases(r as Phasor[]); const ap = phases(a as Phasor[]);
-        comparison.phase = metrics(x, x.map(v => interpolate(reference.x, rp, v)), x.map(v => interpolate(actual.x, ap, v)), args.phaseToleranceDegrees as number ?? 0, 0, true);
+        comparison.phase = metrics(x, x.map(v => interpolate(reference.x, rp, v, window !== undefined)), x.map(v => interpolate(actual.x, ap, v, window !== undefined)), args.phaseToleranceDegrees as number ?? 0, 0, true);
         comparison.pass &&= comparison.phase.pass;
       }
       return comparison;
