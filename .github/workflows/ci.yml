@@ -8,7 +8,8 @@ on:
 
 jobs:
   corpus-r-measured-samples:
-    runs-on: ubuntu-latest
+    # The pinned oracle was captured on macOS arm64.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -19,17 +20,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Build pinned ngspice-47
+      - name: Install ngspice-47
         run: |
-          sudo apt-get update
-          sudo apt-get install -y autoconf automake libtool bison flex libreadline-dev
-          git clone https://github.com/ngspice/ngspice.git "$RUNNER_TEMP/ngspice"
-          cd "$RUNNER_TEMP/ngspice"
-          git checkout a80f6e3e95d51534905b1f23410a951802666656
-          ./autogen.sh
-          ./configure --with-x=no --enable-xspice
-          make -j2
-          sudo make install
+          brew install ngspice
           ngspice --version | grep -q 'ngspice-47\b'
       - run: pnpm -C packages/core build
       - name: Measured corpus-r sampled input regressions
