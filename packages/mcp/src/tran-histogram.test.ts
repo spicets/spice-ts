@@ -60,6 +60,19 @@ it('assigns constants on edges and partitions underflow and overflow', () => {
   expect([result.underflow, ...result.bins, result.overflow].reduce((sum, b) => sum + b.fraction, 0)).toBeCloseTo(1, 12);
 });
 
+it.each([
+  ['fraction rounding', [0, 0.1, 0.3, 0.9]],
+  ['extreme duration', [0, 3 * 2 ** 970, Number.MAX_VALUE]],
+])('bounds all buckets for redundant constant segments with %s', (_name, times) => {
+  for (const [value, index] of [[-1, 0], [1, 1], [3, 2]]) {
+    const result = calculate(trace(times, times.map(() => value)), { edges: [0, 2] });
+    if ('error' in result) throw new Error(result.error.message);
+    const buckets = [result.underflow, ...result.bins, result.overflow];
+    expect(buckets).toEqual(buckets.map((_, i) => ({ durationS: i === index ? result.durationS : 0, fraction: i === index ? 1 : 0 })));
+    expect(JSON.stringify(result)).not.toContain('null');
+  }
+});
+
 it('selects differential voltage and current', () => {
   const result = trace([0, 4], [1, 5]);
   expect(durations(calculate(result, { signal: 'v(out,ref)' }))).toEqual([1, 2, 1]);
