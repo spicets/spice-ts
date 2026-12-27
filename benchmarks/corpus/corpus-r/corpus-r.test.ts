@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
-import { checkSampleReceipt, renderMarkdown } from './parity.js';
+import { checkGapLinks, checkSampleReceipt, renderMarkdown } from './parity.js';
 import { sampleParameters } from './oracle/sampled-parameters.js';
 import { PATHS } from './ingest.js';
 import { outcomeDigest } from '../corpus-f/outcomes.js';
@@ -17,6 +17,22 @@ interface Circuit {
 }
 interface Source { key: string; revision: string; license: string; licensePath: string; licenseSha256: string; licenseTextPath: string; licenseTextSha256: string }
 const manifest = () => readFile(`${ROOT}/manifest.json`, 'utf8').then(JSON.parse) as Promise<{ sources: Source[]; circuits: Circuit[] }>;
+
+test('check rejects a gap link on a matched fixture', async () => {
+  const receipt = JSON.parse(await readFile(`${ROOT}/outcomes.json`, 'utf8'));
+  const fixture = receipt.fixtures.find((f: { outcome: string }) => f.outcome === 'matched');
+  assert.ok(fixture);
+  assert.throws(() => checkGapLinks({ fixtures: [fixture], gapLinks: { [fixture.id]: 'https://example.com/issue' } }),
+    new RegExp(`stale gap link: ${fixture.id}`));
+});
+
+test('gap links exclude all matched fixtures in the committed receipt', async () => {
+  const receipt = JSON.parse(await readFile(`${ROOT}/outcomes.json`, 'utf8'));
+  const links = JSON.parse(await readFile(`${ROOT}/gaps.json`, 'utf8'));
+  for (const f of receipt.fixtures.filter((row: { outcome: string }) => row.outcome === 'matched')) {
+    assert.ok(!Object.hasOwn(links, f.id), f.id);
+  }
+});
 
 test('corpus-r pins 13 novel GPL decks and retains licences and reconstructible upstream hashes', async () => {
   const m = await manifest();

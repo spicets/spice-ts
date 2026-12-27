@@ -20,6 +20,11 @@ type Receipt = CorpusHReport & { fixtures: (CorpusHReport['fixtures'][number] & 
 export function checkSampleReceipt(id: string, recorded: unknown, measured: SampledParameters | undefined) {
   if (JSON.stringify(recorded) !== JSON.stringify(measured)) throw new Error(`sampled parameter receipt drift: ${id}`);
 }
+export function checkGapLinks(r: Pick<Receipt, 'fixtures' | 'gapLinks'>) {
+  for (const f of r.fixtures) {
+    if (f.ngspice.status === 'success' && f.outcome !== 'matched' && !r.gapLinks[f.id]) throw new Error(`untriaged ngspice-success gap: ${f.id}`);
+  }
+}
 export function sampledRow(detailed: ReturnType<typeof reduceRow>, input: Buffer) {
   const sampledParameters = sampleParameters(input);
   return { ...detailed, executionSha256: hash(input), ...(sampledParameters ? { sampledParameters } : {}) };
@@ -103,10 +108,10 @@ async function main() {
     }
     r.classCounts = {};
     r.gapLinks = JSON.parse(await readFile(`${ROOT}/gaps.json`, 'utf8'));
+    if (check) checkGapLinks(r);
     for (const f of r.fixtures) {
       const key = f.spiceTs.status === 'unsupported' ? 'unsupported' : f.spiceTs.status === 'failed' ? 'failed' : f.outcome;
       r.classCounts[key] = (r.classCounts[key] ?? 0) + 1;
-      if (check && f.ngspice.status === 'success' && f.outcome !== 'matched' && !r.gapLinks[f.id]) throw new Error(`untriaged ngspice-success gap: ${f.id}`);
     }
     r.coreTree = spawnSync('git', ['rev-parse', 'HEAD:packages/core'], { encoding: 'utf8' }).stdout.trim();
     r.policy.input = 'byte-identical staged execution deck for both engines';
