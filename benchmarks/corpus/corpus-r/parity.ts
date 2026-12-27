@@ -20,6 +20,12 @@ type Receipt = CorpusHReport & { fixtures: (CorpusHReport['fixtures'][number] & 
 export function checkSampleReceipt(id: string, recorded: unknown, measured: SampledParameters | undefined) {
   if (JSON.stringify(recorded) !== JSON.stringify(measured)) throw new Error(`sampled parameter receipt drift: ${id}`);
 }
+export function checkGapLinks(r: Pick<Receipt, 'fixtures' | 'gapLinks'>) {
+  for (const f of r.fixtures) {
+    if (f.outcome === 'matched' && Object.hasOwn(r.gapLinks, f.id)) throw new Error(`stale gap link: ${f.id}`);
+    if (f.ngspice.status === 'success' && f.outcome !== 'matched' && !r.gapLinks[f.id]) throw new Error(`untriaged ngspice-success gap: ${f.id}`);
+  }
+}
 export function sampledRow(detailed: ReturnType<typeof reduceRow>, input: Buffer) {
   const sampledParameters = sampleParameters(input);
   return { ...detailed, executionSha256: hash(input), ...(sampledParameters ? { sampledParameters } : {}) };
@@ -60,6 +66,8 @@ ngspice-success rows: ${r.fixtures.filter(f => f.ngspice.status === 'success').l
 ${Object.entries(r.gapLinks).map(([id, url]) => `- ${id}: ${url}`).join('\n')}
 
 ${fineReferenceSection(r.fixtures.map(f => ({ label: f.id, status: f.outcome, fineReference: f.fineReference }))).join('\n')}
+
+${r.fixtures.filter(f => (f.fineReference?.spiceTsVsFine?.worst ?? 0) > 0.01 && (f.fineReference?.ngspiceDefaultVsFine?.worst ?? 0) > 0.01).map(f => `${f.id}: both engines differ from the fine reference by more than 0.01.`).join('\n\n')}
 
 Verify: \`pnpm exec tsx --test ${ROOT}/corpus-r.test.ts\`. Rerun with \`spice-heavy pnpm exec tsx ${ROOT}/parity.ts --check --jobs 1\`. Aggregate refresh is deferred to the nightly job; no aggregate policy or tolerance changed.
 `;
@@ -103,10 +111,10 @@ async function main() {
     }
     r.classCounts = {};
     r.gapLinks = JSON.parse(await readFile(`${ROOT}/gaps.json`, 'utf8'));
+    if (check) checkGapLinks(r);
     for (const f of r.fixtures) {
       const key = f.spiceTs.status === 'unsupported' ? 'unsupported' : f.spiceTs.status === 'failed' ? 'failed' : f.outcome;
       r.classCounts[key] = (r.classCounts[key] ?? 0) + 1;
-      if (check && f.ngspice.status === 'success' && f.outcome !== 'matched' && !r.gapLinks[f.id]) throw new Error(`untriaged ngspice-success gap: ${f.id}`);
     }
     r.coreTree = spawnSync('git', ['rev-parse', 'HEAD:packages/core'], { encoding: 'utf8' }).stdout.trim();
     r.policy.input = 'byte-identical staged execution deck for both engines';

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
-import { checkSampleReceipt, renderMarkdown } from './parity.js';
+import { checkGapLinks, checkSampleReceipt, renderMarkdown } from './parity.js';
 import { sampleParameters } from './oracle/sampled-parameters.js';
 import { PATHS } from './ingest.js';
 import { outcomeDigest } from '../corpus-f/outcomes.js';
@@ -17,6 +17,22 @@ interface Circuit {
 }
 interface Source { key: string; revision: string; license: string; licensePath: string; licenseSha256: string; licenseTextPath: string; licenseTextSha256: string }
 const manifest = () => readFile(`${ROOT}/manifest.json`, 'utf8').then(JSON.parse) as Promise<{ sources: Source[]; circuits: Circuit[] }>;
+
+test('check rejects a gap link on a matched fixture', async () => {
+  const receipt = JSON.parse(await readFile(`${ROOT}/outcomes.json`, 'utf8'));
+  const fixture = receipt.fixtures.find((f: { outcome: string }) => f.outcome === 'matched');
+  assert.ok(fixture);
+  assert.throws(() => checkGapLinks({ fixtures: [fixture], gapLinks: { [fixture.id]: 'https://example.com/issue' } }),
+    new RegExp(`stale gap link: ${fixture.id}`));
+});
+
+test('gap links exclude all matched fixtures in the committed receipt', async () => {
+  const receipt = JSON.parse(await readFile(`${ROOT}/outcomes.json`, 'utf8'));
+  const links = JSON.parse(await readFile(`${ROOT}/gaps.json`, 'utf8'));
+  for (const f of receipt.fixtures.filter((row: { outcome: string }) => row.outcome === 'matched')) {
+    assert.ok(!Object.hasOwn(links, f.id), f.id);
+  }
+});
 
 test('corpus-r pins 13 novel GPL decks and retains licences and reconstructible upstream hashes', async () => {
   const m = await manifest();
@@ -163,4 +179,20 @@ test('corpus-r renders every fixture and fine-reference section reproducibly', a
   assert.equal(markdown, await readFile(`${ROOT}/README.md`, 'utf8'));
   for (const f of receipt.fixtures) assert.ok(markdown.includes(`| ${f.id} |`));
   assert.ok(!markdown.includes('undefined'));
+});
+
+test('grid sensitivity notes are generated for every row exceeding both diagnostic thresholds', async () => {
+  const receipt = JSON.parse(await readFile(`${ROOT}/outcomes.json`, 'utf8'));
+  const template = receipt.fixtures.find((f: { fineReference?: { status: string } }) => f.fineReference?.status === 'compared');
+  assert.ok(template);
+  receipt.fixtures = [
+    { ...template, id: 'high', fineReference: { ...template.fineReference, spiceTsVsFine: { worst: 0.02, signal: 'v(a)' }, ngspiceDefaultVsFine: { worst: 0.03, signal: 'v(a)' } } },
+    { ...template, id: 'unequal', fineReference: { ...template.fineReference, spiceTsVsFine: { worst: 0.02, signal: 'v(a)' }, ngspiceDefaultVsFine: { worst: 0.8, signal: 'v(a)' } } },
+    { ...template, id: 'low', fineReference: { ...template.fineReference, spiceTsVsFine: { worst: 0.01, signal: 'v(a)' }, ngspiceDefaultVsFine: { worst: 0.03, signal: 'v(a)' } } },
+  ];
+  const markdown = renderMarkdown(receipt);
+  assert.match(markdown, /high: both engines differ from the fine reference by more than 0\.01/);
+  assert.match(markdown, /unequal: both engines differ from the fine reference by more than 0\.01/);
+  assert.doesNotMatch(markdown, /similar amounts/);
+  assert.doesNotMatch(markdown, /low: both engines differ/);
 });

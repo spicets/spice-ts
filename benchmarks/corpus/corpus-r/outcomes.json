@@ -1270,7 +1270,7 @@
       }
     }
   ],
-  "outcomeSha256": "d1f3431d9134d670d6ce5a965e0979b68c8027e4c04f15731249654acada53bc",
+  "outcomeSha256": "d32531e84e871d1d283d5cf947a2b4418fa2ccffcce600aad1921f72bf01f61d",
   "classCounts": {
     "unsupported": 7,
     "failed": 2,
@@ -1279,9 +1279,8 @@
     "mismatch": 1
   },
   "gapLinks": {
-    "r-8": "https://github.com/spicets/spice-ts/issues/1698",
-    "r-12": "https://github.com/spicets/spice-ts/issues/1780"
+    "r-8": "https://github.com/spicets/spice-ts/issues/1698"
   },
-  "coreTree": "67b378bf746a59f092139a538ef3239f6deb0819",
+  "coreTree": "aec7fa09af9071ea9c65c9a84f3fd753c187173c",
   "sourceAdaptation": "13 verbatim committed decks; same opt-in execution seed policy for both engines; original and execution SHA-256 recorded per fixture."
 }
