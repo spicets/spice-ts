@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
-import { renderMarkdown } from './parity.js';
+import { checkSampleReceipt, renderMarkdown } from './parity.js';
 import { PATHS } from './ingest.js';
 import { outcomeDigest } from '../corpus-f/outcomes.js';
 import { stageSeedPolicy } from '../corpus-f/seed-policy.js';
@@ -112,6 +112,34 @@ test('corpus-r has no URL or content duplicates in earlier manifests', async () 
     assert.ok(!hashes.has(c.sha256), c.id);
     assert.ok(!hashes.has(hash((await readFile(c.localPath, 'utf8')).replace(/\r?\n$/, ''))), c.id);
   }
+});
+
+test('statistical fixtures report verified samples or explicit unsupported errors', async () => {
+  const manifest = JSON.parse(await readFile(`${ROOT}/manifest.json`, 'utf8'));
+  const receipt = JSON.parse(await readFile(`${ROOT}/outcomes.json`, 'utf8'));
+  const markdown = await readFile(`${ROOT}/README.md`, 'utf8');
+  for (const circuit of manifest.circuits) {
+    const bytes = await readFile(circuit.localPath, 'utf8');
+    if (!/\b(?:agauss|gauss|aunif|unif|limit)\s*\(/i.test(bytes)) continue;
+    const row = receipt.fixtures.find((f: { id: string }) => f.id === circuit.id);
+    assert.ok(row.sampledParameters, `${circuit.id}: missing sampled parameters`);
+    if (row.ngspice.status === 'success' && row.spiceTs.status === 'success') {
+      assert.equal(row.sampledParameters.status, 'verified');
+      assert.equal(row.sampledParameters.equal, true);
+      assert.ok(markdown.includes(`${circuit.id}: sampled inputs verified equal`));
+    } else {
+      assert.equal(row.sampledParameters.status, 'unsupported');
+      assert.ok(row.sampledParameters.ngspiceError);
+      assert.ok(row.sampledParameters.spiceTsError);
+      assert.equal(row.sampledParameters.equal, undefined);
+      assert.ok(markdown.includes(`${circuit.id}: sampled-input equality is NOT established`));
+    }
+  }
+});
+
+test('rejects unsupported samples falsely marked verified', () => {
+  const measured = { status: 'unsupported', ngspiceError: 'ngspice failed', spiceTsError: 'spice-ts failed' } as const;
+  assert.throws(() => checkSampleReceipt('fixture', { status: 'verified', equal: true }, measured), /sampled parameter receipt drift/);
 });
 
 test('corpus-r renders every fixture and fine-reference section reproducibly', async () => {

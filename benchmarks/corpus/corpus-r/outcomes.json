@@ -20,56 +20,56 @@
     "cpu": "Apple M5 Pro",
     "perFixtureRuntimeMs": {
       "r-1": {
-        "ngspice": 15.128584000000046,
-        "spiceTs": 166.62104100000033
+        "ngspice": 40.542333999997936,
+        "spiceTs": 452.0218750000022
       },
       "r-2": {
-        "ngspice": 13.133124999999382,
-        "spiceTs": 161.8734169999998
+        "ngspice": 26.848833000000013,
+        "spiceTs": 431.0171249999985
       },
       "r-3": {
-        "ngspice": 12.880709000000024,
-        "spiceTs": 167.77129100000002
+        "ngspice": 54.662834000002476,
+        "spiceTs": 524.3261659999989
       },
       "r-4": {
-        "ngspice": 14.366083999999319,
-        "spiceTs": 206.18620800000008
+        "ngspice": 33.29429199999868,
+        "spiceTs": 489.3911250000019
       },
       "r-5": {
-        "ngspice": 15.54358400000001,
-        "spiceTs": 188.085916
+        "ngspice": 40.345375000000786,
+        "spiceTs": 549.565416999998
       },
       "r-6": {
-        "ngspice": 12.96916599999986,
-        "spiceTs": 182.04604199999994
+        "ngspice": 107.86437500000102,
+        "spiceTs": 562.2723330000008
       },
       "r-7": {
-        "ngspice": 19.02783400000044,
-        "spiceTs": 190.42641600000024
+        "ngspice": 65.54108300000371,
+        "spiceTs": 689.591207999998
       },
       "r-8": {
-        "ngspice": 94.23270799999955,
-        "spiceTs": 295.78241700000035
+        "ngspice": 377.78304200000275,
+        "spiceTs": 862.5683750000026
       },
       "r-9": {
-        "ngspice": 12.552082999999584,
-        "spiceTs": 180.34620900000027
+        "ngspice": 39.36333300000115,
+        "spiceTs": 513.5464589999974
       },
       "r-10": {
-        "ngspice": 15.804959000000053,
-        "spiceTs": 182.44245799999953
+        "ngspice": 35.915916999998444,
+        "spiceTs": 470.72641699999804
       },
       "r-11": {
-        "ngspice": 12.269540999999663,
-        "spiceTs": 163.93662500000028
+        "ngspice": 33.93475000000035,
+        "spiceTs": 486.56204199999775
       },
       "r-12": {
-        "ngspice": 15.314374999999927,
-        "spiceTs": 216.27550000000156
+        "ngspice": 92.0636250000025,
+        "spiceTs": 577.7456249999959
       },
       "r-13": {
-        "ngspice": 12.054000000000087,
-        "spiceTs": 178.17666699999972
+        "ngspice": 82.42195800000627,
+        "spiceTs": 508.1276249999937
       }
     }
   },
@@ -1219,6 +1219,21 @@
           "worst": 0.129,
           "signal": "i(vdddev)"
         }
+      },
+      "sampledParameters": {
+        "status": "verified",
+        "values": {
+          "@mp1[l]": {
+            "ngspice": 0.000004776785815101985,
+            "spiceTs": 0.000004776785815101985
+          },
+          "@mp1[w]": {
+            "ngspice": 0.00027,
+            "spiceTs": 0.00027
+          }
+        },
+        "maxRelDelta": 0,
+        "equal": true
       }
     },
     {
@@ -1247,10 +1262,15 @@
       "outcome": "both-failed",
       "gapBucket": "output: expressions and output variables in .print lines",
       "comparisons": [],
-      "executionSha256": "b929ff7e4758749b11796b6a3f5d9ccf4c23359dc21e573fd86167cdbd4c5edb"
+      "executionSha256": "b929ff7e4758749b11796b6a3f5d9ccf4c23359dc21e573fd86167cdbd4c5edb",
+      "sampledParameters": {
+        "status": "unsupported",
+        "ngspiceError": "Undefined parameter [v]",
+        "spiceTsError": "ParseError: Parse error at line 23: Unknown function 'v'\n  + outputs={v(vout)+1.0}"
+      }
     }
   ],
-  "outcomeSha256": "3763a360d7fe07771284e39e80eacffbca9974163a397aac82a093894948f37a",
+  "outcomeSha256": "d1f3431d9134d670d6ce5a965e0979b68c8027e4c04f15731249654acada53bc",
   "classCounts": {
     "unsupported": 7,
     "failed": 2,
@@ -1262,6 +1282,6 @@
     "r-8": "https://github.com/spicets/spice-ts/issues/1698",
     "r-12": "https://github.com/spicets/spice-ts/issues/1780"
   },
-  "coreTree": "4833f3087394ad7e1654c0830e2b0413d3633532",
+  "coreTree": "67b378bf746a59f092139a538ef3239f6deb0819",
   "sourceAdaptation": "13 verbatim committed decks; same opt-in execution seed policy for both engines; original and execution SHA-256 recorded per fixture."
 }

@@ -4991,5 +4991,20 @@
         }
       }
     ]
+  },
+  "sampledParameters": {
+    "status": "verified",
+    "values": {
+      "@mp1[l]": {
+        "ngspice": 0.000004776785815101985,
+        "spiceTs": 0.000004776785815101985
+      },
+      "@mp1[w]": {
+        "ngspice": 0.00027,
+        "spiceTs": 0.00027
+      }
+    },
+    "maxRelDelta": 0,
+    "equal": true
   }
 }
