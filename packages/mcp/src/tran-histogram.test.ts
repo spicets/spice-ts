@@ -123,5 +123,5 @@ it('integrates a self-authored PWL circuit through the real handler', async () =
   const response = await executeTool('spice_tran_histogram', { request: pwl, signal: 'v(out)', edges: [0, 1, 3, 4] });
   expect(response.isError).not.toBe(true);
   const content = response.structuredContent as { bins: { durationS: number }[] };
-  content.bins.forEach((bin, i) => expect(bin.durationS).toBeCloseTo([1, 2, 1][i], 8));
+  content.bins.forEach((bin, i) => expect(bin.durationS).toBeCloseTo([1, 2, 1][i], 12));
 });

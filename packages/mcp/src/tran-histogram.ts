@@ -82,8 +82,11 @@ export function tranHistogram(result: SimulationResultV1, args: HistogramArgs) {
         const fromLow = spanRatio(low, amplitude, low, high);
         const fromHigh = spanRatio(amplitude, high, low, high);
         const endpoint = fromLow <= fromHigh ? lowTime : highTime;
-        const offset = (fromLow <= fromHigh ? 1 : -1) * Math.sign(highTime - lowTime) * scaled(Math.min(fromLow, fromHigh));
+        const direction = (fromLow <= fromHigh ? 1 : -1) * Math.sign(highTime - lowTime);
+        const ratio = Math.min(fromLow, fromHigh);
         const difference = endpoint - time;
+        if (!Number.isFinite(difference)) return ((endpoint / 2 - time / 2) + direction * ratio * (x[i] / 2 - x[i - 1] / 2)) * 2;
+        const offset = direction * scaled(ratio);
         const virtual = difference - endpoint;
         const error = (endpoint - (difference - virtual)) + (-time - virtual);
         return (difference + offset) + error;
