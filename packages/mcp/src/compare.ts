@@ -95,7 +95,18 @@ function interpolate(x: number[], y: number[], at: number, safeAxis = false): nu
   while (lo < hi) { const mid = (lo + hi) >>> 1; if (x[mid] < at) lo = mid + 1; else hi = mid; }
   if (x[lo] === at || lo === 0) return y[lo];
   const axisScale = safeAxis && !Number.isFinite(x[lo] - x[lo - 1]) ? 0.5 : 1;
-  const weight = (at * axisScale - x[lo - 1] * axisScale) / (x[lo] * axisScale - x[lo - 1] * axisScale);
+  const distance = at * axisScale - x[lo - 1] * axisScale;
+  const span = x[lo] * axisScale - x[lo - 1] * axisScale;
+  const weight = distance / span;
+  if (safeAxis && weight < 2.2250738585072014e-308 && distance > 0) {
+    const contribution = (value: number) => {
+      const product = value * distance;
+      const slope = value / span;
+      return Number.isFinite(product) && (Math.abs(product) >= 2.2250738585072014e-308 || !Number.isFinite(slope) || (slope === 0 && value !== 0))
+        ? product / span : slope * distance;
+    };
+    return y[lo - 1] + contribution(y[lo]) - contribution(y[lo - 1]);
+  }
   return y[lo - 1] * (1 - weight) + y[lo] * weight;
 }
 function phases(y: Phasor[]): number[] {
