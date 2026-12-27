@@ -7,6 +7,27 @@ on:
     branches: [main]
 
 jobs:
+  corpus-r-measured-samples:
+    # The pinned oracle was captured on macOS arm64.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install ngspice-47
+        run: |
+          brew install ngspice
+          ngspice --version | grep -q 'ngspice-47\b'
+      - run: pnpm -C packages/core build
+      - name: Measured corpus-r sampled input regressions
+        run: pnpm exec tsx --test benchmarks/corpus/corpus-r/seed-execution.test.ts
+
   agent-artifacts:
     runs-on: ubuntu-latest
     steps:

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
-import { renderMarkdown } from './parity.js';
+import { checkSampleReceipt, renderMarkdown } from './parity.js';
+import { sampleParameters } from './oracle/sampled-parameters.js';
 import { PATHS } from './ingest.js';
 import { outcomeDigest } from '../corpus-f/outcomes.js';
 import { stageSeedPolicy } from '../corpus-f/seed-policy.js';
@@ -111,6 +112,48 @@ test('corpus-r has no URL or content duplicates in earlier manifests', async () 
     assert.ok(!urls.has(full.sourceUrl.replace(/\/blob\/[a-f0-9]{40}\//, '/blob/REV/')), c.id);
     assert.ok(!hashes.has(c.sha256), c.id);
     assert.ok(!hashes.has(hash((await readFile(c.localPath, 'utf8')).replace(/\r?\n$/, ''))), c.id);
+  }
+});
+
+test('statistical fixtures report verified samples or explicit unsupported errors', async () => {
+  const manifest = JSON.parse(await readFile(`${ROOT}/manifest.json`, 'utf8'));
+  const receipt = JSON.parse(await readFile(`${ROOT}/outcomes.json`, 'utf8'));
+  const markdown = await readFile(`${ROOT}/README.md`, 'utf8');
+  for (const circuit of manifest.circuits) {
+    const bytes = await readFile(circuit.localPath, 'utf8');
+    if (!/\b(?:agauss|gauss|aunif|unif|limit)\s*\(/i.test(bytes)) continue;
+    const row = receipt.fixtures.find((f: { id: string }) => f.id === circuit.id);
+    assert.ok(row.sampledParameters, `${circuit.id}: missing sampled parameters`);
+    if (row.sampledParameters.status === 'verified') {
+      assert.equal(row.sampledParameters.status, 'verified');
+      assert.equal(row.sampledParameters.equal, true);
+      assert.ok(markdown.includes(`${circuit.id}: sampled inputs verified equal`));
+    } else {
+      assert.equal(row.sampledParameters.status, 'unsupported');
+      assert.ok(row.sampledParameters.ngspiceError);
+      assert.ok(row.sampledParameters.spiceTsError);
+      assert.equal(row.sampledParameters.equal, undefined);
+      assert.ok(markdown.includes(`${circuit.id}: sampled-input equality is NOT established`));
+    }
+  }
+});
+
+test('rejects unsupported samples falsely marked verified', () => {
+  const measured = { status: 'unsupported', ngspiceError: 'ngspice failed', spiceTsError: 'spice-ts failed' } as const;
+  assert.throws(() => checkSampleReceipt('fixture', { status: 'verified', equal: true }, measured), /sampled parameter receipt drift/);
+});
+
+test('rejects missing, unknown, and divergent sampled parameter receipts', () => {
+  const measured = { status: 'verified', values: { '@m1[l]': { ngspice: 1, spiceTs: 1 } }, maxRelDelta: 0, equal: true } as const;
+  for (const recorded of [undefined, { status: 'unknown' }, { ...measured, values: {} },
+    { ...measured, values: { '@m1[l]': { ngspice: 1, spiceTs: 2 } } }, { ...measured, equal: false }]) {
+    assert.throws(() => checkSampleReceipt('fixture', recorded, measured), /sampled parameter receipt drift/);
+  }
+});
+
+test('all random function spellings trigger the same mapping rule', () => {
+  for (const name of ['agauss', 'gauss', 'aunif', 'unif', 'limit']) {
+    assert.throws(() => sampleParameters(Buffer.from(`title\n.param x=${name}(1,2,3)\n.end\n`)), /random expression cannot be mapped/);
   }
 });
 

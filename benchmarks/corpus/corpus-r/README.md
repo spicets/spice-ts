@@ -11,8 +11,8 @@ Provenance, licences, upstream/adapted SHA256 and selection are in [SOURCES.md](
 - spice-ts: {"success":4,"failed":2,"unsupported":7}
 - Outcomes: {"matched":2,"mismatch":1,"not-compared":0,"spice-ts-loss":0,"ngspice-failed":1,"both-failed":9}
 - Classified (spice-ts unsupported/failed split out): {"unsupported":7,"failed":2,"ngspice-failed":1,"matched":2,"mismatch":1}
-- Outcome SHA256: `3763a360d7fe07771284e39e80eacffbca9974163a397aac82a093894948f37a`
-- Core tree: `4833f3087394ad7e1654c0830e2b0413d3633532`
+- Outcome SHA256: `d1f3431d9134d670d6ce5a965e0979b68c8027e4c04f15731249654acada53bc`
+- Core tree: `67b378bf746a59f092139a538ef3239f6deb0819`
 
 | ID | Outcome | ngspice | spice-ts | Worst normalized error | First error (ngspice / spice-ts) |
 |---|---|---|---|---|---|
@@ -32,7 +32,10 @@ Provenance, licences, upstream/adapted SHA256 and selection are in [SOURCES.md](
 
 ## Reproducibility limitation
 
-The earlier unseeded receipt drifted between runs for r-12 (#1780). The staged seed makes the ngspice reference repeatable but does not establish that the engines draw the same random values. The fine-reference starts from the same staged input before its documented timestep adaptation. No tolerance or metric changed.
+The earlier unseeded receipt drifted between runs for r-12 (#1780). For each statistical fixture, the sampled instance parameters are checked against two native ngspice probes. The fine-reference starts from the same staged input before its documented timestep adaptation. No tolerance or metric changed.
+
+- r-12: sampled inputs verified equal (maximum relative delta 0).
+- r-13: sampled-input equality is NOT established. Both sampling evaluations failed.
 
 ## Measurement and losses
 

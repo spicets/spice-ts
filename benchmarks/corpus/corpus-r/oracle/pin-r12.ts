@@ -4,6 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { runNgspicePacked } from '../../corpus-f/outcomes.js';
 import { stageSeedPolicy } from '../../corpus-f/seed-policy.js';
 import { encodeExecution } from './packed-oracle.js';
+import { sampleParameters } from './sampled-parameters.js';
 
 const ROOT = 'benchmarks/corpus/corpus-r';
 const hash = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
@@ -34,7 +35,9 @@ async function main() {
     executions.push(bytes);
   }
   if (!executions.every(bytes => bytes === executions[0])) throw new Error('ngspice vector payloads differ');
-  const oracle = { ngspiceVersion: 'ngspice-47', executionSha256: hash(input), vectorSha256: hash(executions[0]), execution: JSON.parse(executions[0]) };
+  const sampledParameters = sampleParameters(input);
+  if (!sampledParameters || sampledParameters.status !== 'verified') throw new Error('sampled parameters not verified');
+  const oracle = { ngspiceVersion: 'ngspice-47', executionSha256: hash(input), vectorSha256: hash(executions[0]), execution: JSON.parse(executions[0]), sampledParameters };
   await writeFile(`${ROOT}/oracle/r-12.seed1.ngspice-47.json`, JSON.stringify(oracle, null, 2) + '\n');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
