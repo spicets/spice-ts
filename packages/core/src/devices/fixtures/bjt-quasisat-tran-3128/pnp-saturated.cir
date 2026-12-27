@@ -1,0 +1,10 @@
+BJT pnp saturated quasi saturation positive qco
+VCC supply 0 -0.6
+VBB drive 0 PULSE(-0.7 -0.78 2n 1n 1n 10n 25n)
+VEE e 0 0
+RC supply c 100
+RB drive b 1000
+Q1 c b e mod
+.model mod pnp (IS=1e-15 BF=100 RCO=50 VO=10 GAMMA=1e-11 QCO=1p CJE=1p CJC=0.5p TF=0.1n)
+.tran 0.1n 50n
+.end

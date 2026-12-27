@@ -359,8 +359,18 @@ original project-authored MIT netlists and ngspice-47 oracle data; no upstream
 netlists are copied. Source equations and licence are cited under #1499 below.
 The fixture generator captures identical-byte ngspice-47 raw data. The test
 compares native-time voltages and source currents using the corpus floors and
-1% peak-normalized error limit. Only zero epi-storage charge is admitted;
-nonzero QCO remains unsupported.
+1% peak-normalized error limit.
+
+## BJT quasi-saturation transient, positive QCO (#3128)
+
+`packages/core/src/devices/fixtures/bjt-quasisat-tran-3128/` contains four
+original project-authored MIT netlists derived from #3125 and ngspice-47 oracle
+data. `spice-heavy pnpm exec tsx benchmarks/bjt-quasisat-tran-3128-generate.ts`
+runs identical netlist bytes in ngspice. Source equations and licence are cited
+under #1499; the raw epi-charge equations are in
+[`bjtload.c`](https://github.com/ngspice/ngspice/blob/ngspice-47/src/spicelib/devices/bjt/bjtload.c)
+(ngspice Modified BSD). The paired test uses 1% peak-normalized error with
+voltage floor 1e-4 V and current floor 1e-10 A at native timepoints.
 
 ## Static BJT quasi-saturation (#1499)
 
@@ -385,7 +395,7 @@ The paired test documents the `spice-heavy ngspice -b` export commands and
 compares identical circuit/model/analysis directives for QCO=0/nonzero in
 forward-active/quasi-saturation, NPN and PNP (the latter with AREA=2, M=3).
 Acceptance is maximum relative magnitude error <=1e-5 and phase error <=1e-3
-degrees across every frequency. Transient epi-charge integration is not supported.
+degrees across every frequency.
 
 ## Lossless transmission-line IC with UIC (#1497)
 

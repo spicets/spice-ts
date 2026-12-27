@@ -2371,7 +2371,7 @@ export class Circuit {
       const unsupported = this._poleZeroAnalyses.length > 0 ? 'pz'
         : this._analyses.find(analysis =>
           analysis.type !== 'op' && analysis.type !== 'dc' && analysis.type !== 'ac'
-          && !(analysis.type === 'tran' && qco === 0))?.type;
+          && !(analysis.type === 'tran' && qco >= 0))?.type;
       if (unsupported) {
         throw new UnsupportedModelParameterError(quasiBJT.name, 'RCO',
           `BJT quasi-saturation supports only static op/dc; ${unsupported} is unsupported`);
