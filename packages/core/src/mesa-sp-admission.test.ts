@@ -55,8 +55,10 @@ describe('bounded noiseless MESA SP', () => {
     for (const text of [modified, control(modified)]) await expect(simulate(text)).rejects.toBeInstanceOf(InvalidCircuitError);
   });
 
-  it.each(['top-level', 'control'])('rejects MESA SP noise for %s', async mode => {
+  it.each(['top-level', 'control'])('supports MESA SP noise for %s', async mode => {
     const text = mode === 'control' ? control(deck).replace('sp dec 2 1k 100k 0', 'sp dec 2 1k 100k 1') : deck.replace('.sp dec 2 1k 100k 0', '.sp dec 2 1k 100k 1');
-    await expect(simulate(text)).rejects.toMatchObject({ name: 'InvalidCircuitError', message: expect.stringContaining('unsupported S-parameter noise') });
+    const result = await simulate(text);
+    const sp = mode === 'control' ? result.control!.runs[0].result.sParameters! : result.sParameters!;
+    expect(sp.vector('Cy_2_2')[0].real).toBeGreaterThan(0);
   });
 });

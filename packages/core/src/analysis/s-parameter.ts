@@ -7,6 +7,7 @@ import { CurrentSource } from '../devices/current-source.js';
 import { Diode } from '../devices/diode.js';
 import { Inductor } from '../devices/inductor.js';
 import { JFET } from '../devices/jfet.js';
+import { MESA } from '../devices/mesa.js';
 import { MutualInductor } from '../devices/mutual-inductor.js';
 import { Resistor } from '../devices/resistor.js';
 import { VCCS } from '../devices/vccs.js';
@@ -26,9 +27,9 @@ const CELSIUS_TO_KELVIN = 273.15;
 /** ngspice's default circuit temperature in degrees Celsius. */
 const NOMINAL_TEMPERATURE_C = 27;
 
-/** Linear devices with resistor thermal noise or no modeled noise. Diodes are checked separately. */
+/** Resistors and devices with no SP noise callback. Diodes and JFETs are checked separately. */
 const SP_NOISE_DEVICES = [
-  Resistor, Capacitor, Inductor, MutualInductor, VoltageSource, CurrentSource, VCVS, VCCS, CCVS, CCCS,
+  Resistor, Capacitor, Inductor, MutualInductor, VoltageSource, CurrentSource, VCVS, VCCS, CCVS, CCCS, MESA,
 ];
 
 type Matrix = ComplexValue[][];
@@ -47,7 +48,8 @@ type Matrix = ComplexValue[][];
  * the port voltages and converted to port noise currents
  * `in_d = vn_d / z0_d + sum_s Y_ds vn_s`, accumulated into `Cy = sum in in^H`
  * (span.c / nevalsrc.c). Two-port circuits also get NF, SOpt, NFmin and Rn.
- * ngspice adds no SP-mode noise for flicker terms, so KF is ignored.
+ * ngspice adds no SP-mode noise for flicker terms, so KF is ignored. MESA's
+ * DEVnoise callback is NULL in ngspice-47; surrounding resistors still contribute.
  */
 export function solveSParameters(
   compiled: CompiledCircuit,
@@ -232,7 +234,7 @@ export function assertSPNoiseDevicesSupported(devices: DeviceModel[]): void {
     }
     if (!SP_NOISE_DEVICES.some(kind => device instanceof kind)) {
       throw new InvalidCircuitError(
-        `.sp donoise only supports resistor, bounded diode and level-1 JFET noise; '${device.name}' has unsupported S-parameter noise`,
+        `.sp donoise only supports resistor, bounded diode, level-1 JFET noise and noiseless MESA; '${device.name}' has unsupported S-parameter noise`,
       );
     }
   }
