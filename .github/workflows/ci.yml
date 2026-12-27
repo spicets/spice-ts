@@ -7,6 +7,34 @@ on:
     branches: [main]
 
 jobs:
+  corpus-r-measured-samples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build pinned ngspice-47
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake libtool bison flex
+          git clone https://github.com/ngspice/ngspice.git "$RUNNER_TEMP/ngspice"
+          cd "$RUNNER_TEMP/ngspice"
+          git checkout a80f6e3e95d51534905b1f23410a951802666656
+          ./autogen.sh
+          ./configure --with-x=no --enable-xspice
+          make -j2
+          sudo make install
+          ngspice --version | grep -q 'ngspice-47\b'
+      - run: pnpm -C packages/core build
+      - name: Measured corpus-r sampled input regressions
+        run: pnpm exec tsx --test benchmarks/corpus/corpus-r/seed-execution.test.ts
+
   agent-artifacts:
     runs-on: ubuntu-latest
     steps:
