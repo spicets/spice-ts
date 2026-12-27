@@ -48,6 +48,14 @@ describe('spice_compare signed mean error', () => {
     expect(mean(response)).toBe(Number.MIN_VALUE);
   });
 
+  it('retains a constant subnormal bias across redundant knots', async () => {
+    const x = Array.from({ length: 11 }, (_, i) => i);
+    for (const bias of [Number.MIN_VALUE, -Number.MIN_VALUE]) {
+      const response = await executeTool('spice_compare', { reference: wave(x, x.map(() => 0)), actual: wave(x, x.map(() => bias)), signals: ['out'], includeMeanError: true });
+      expect(mean(response)).toBe(bias);
+    }
+  });
+
   it('handles finite extreme axis and values', async () => {
     const response = await executeTool('spice_compare', { ...base, reference: wave([-1e308, 0, 1e308], [0, 0, 0]), actual: wave([-1e308, 1e308], [1e200, 1e200]), includeMeanError: true });
     expect(mean(response) / 1e200).toBeCloseTo(1, 12);
