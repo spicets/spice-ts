@@ -42,6 +42,12 @@ it('preserves narrow-bin occupancy across a wide amplitude range', () => {
   }
 });
 
+it('clips accurately when crossing near zero between widely separated times', () => {
+  const n = 2 ** 53;
+  const result = calculate(trace([-n, n], [-1, 1]), { edges: [-1, 0, 1], timeRangeS: [0, 1] });
+  expect(durations(result)).toEqual([0, 1]);
+});
+
 it('assigns constants on edges and partitions underflow and overflow', () => {
   for (const [value, bucket] of [[-1, 0], [0, 1], [1, 2], [3, 3], [4, 3], [5, 4]]) {
     const result = calculate(trace([0, 1], [value, value]));
