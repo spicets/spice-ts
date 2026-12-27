@@ -146,6 +146,8 @@ function meanError(x: number[], reference: number[], actual: number[]): number {
   if (scale === 0) return 0;
   const axisScale = Number.isFinite(x[x.length - 1] - x[0]) ? 1 : 0.5;
   const duration = x[x.length - 1] * axisScale - x[0] * axisScale;
+  // Accumulate subnormal errors at normal scale, then round only once.
+  const errorScale = scale < 2 ** -1022 ? 2 ** 1022 : 1;
   let sum = 0;
   let correction = 0;
   for (let i = 1; i < x.length; i++) {
@@ -153,8 +155,8 @@ function meanError(x: number[], reference: number[], actual: number[]): number {
     const rootWeight = Number.isFinite(width)
       ? Math.sqrt(width) / Math.sqrt(duration) * Math.sqrt(axisScale)
       : Math.sqrt(x[i] * axisScale - x[i - 1] * axisScale) / Math.sqrt(duration);
-    const error0 = actual[i - 1] - reference[i - 1];
-    const error1 = actual[i] - reference[i];
+    const error0 = (actual[i - 1] - reference[i - 1]) * errorScale;
+    const error1 = (actual[i] - reference[i]) * errorScale;
     const total = error0 + error1;
     const average = Number.isFinite(total) ? total / 2 : error0 / 2 + error1 / 2;
     const contribution = (average * rootWeight) * rootWeight;
@@ -164,7 +166,7 @@ function meanError(x: number[], reference: number[], actual: number[]): number {
       : (contribution - next) + sum;
     sum = next;
   }
-  return Math.max(-scale, Math.min(scale, sum + correction));
+  return Math.max(-scale, Math.min(scale, (sum + correction) / errorScale));
 }
 
 /** Compare only union samples in the common window. Never extrapolate. */
