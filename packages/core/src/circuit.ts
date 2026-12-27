@@ -2364,13 +2364,14 @@ export class Circuit {
 
     const hasBoundedVBIC = expandedDescriptors.some(desc =>
       desc.type === 'Q' && isVBICLevel(this._models.get(desc.modelName!)?.params.LEVEL));
-    const quasiBJT = expandedDescriptors.find(desc => desc.type === 'Q'
+    for (const quasiBJT of expandedDescriptors.filter(desc => desc.type === 'Q'
       && !isVBICLevel(this._models.get(desc.modelName!)?.params.LEVEL)
-      && (this._models.get(desc.modelName!)?.params.RCO ?? 0) > 0);
-    if (quasiBJT) {
+      && (this._models.get(desc.modelName!)?.params.RCO ?? 0) > 0)) {
+      const qco = this._models.get(quasiBJT.modelName!)?.params.QCO ?? 0;
       const unsupported = this._poleZeroAnalyses.length > 0 ? 'pz'
         : this._analyses.find(analysis =>
-          analysis.type !== 'op' && analysis.type !== 'dc' && analysis.type !== 'ac')?.type;
+          analysis.type !== 'op' && analysis.type !== 'dc' && analysis.type !== 'ac'
+          && !(analysis.type === 'tran' && qco === 0))?.type;
       if (unsupported) {
         throw new UnsupportedModelParameterError(quasiBJT.name, 'RCO',
           `BJT quasi-saturation supports only static op/dc; ${unsupported} is unsupported`);

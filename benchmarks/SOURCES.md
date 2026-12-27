@@ -352,6 +352,16 @@ through an isolated ngspice initialization file. Temporary outputs are removed.
 
 
 
+## BJT quasi-saturation transient, QCO=0 (#3125)
+
+`packages/core/src/devices/fixtures/bjt-quasisat-tran-3125/` contains four
+original project-authored MIT netlists and ngspice-47 oracle data; no upstream
+netlists are copied. Source equations and licence are cited under #1499 below.
+The fixture generator captures identical-byte ngspice-47 raw data. The test
+compares native-time voltages and source currents using the corpus floors and
+1% peak-normalized error limit. Only zero epi-storage charge is admitted;
+nonzero QCO remains unsupported.
+
 ## Static BJT quasi-saturation (#1499)
 
 `packages/core/src/devices/fixtures/bjt-quasisat-1499.json` contains original
