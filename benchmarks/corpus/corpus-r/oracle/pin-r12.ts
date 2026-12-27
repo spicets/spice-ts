@@ -17,7 +17,7 @@ async function main() {
   const original = await readFile(circuit.localPath);
   if (hash(original) !== circuit.sha256) throw new Error('fixture hash mismatch');
   const input = stageSeedPolicy(original);
-  const executions = [];
+  const executions: string[] = [];
   for (let i = 0; i < 3; i++) {
     const run = await runNgspicePacked(input, circuit);
     if (run.status !== 'success') throw new Error(`ngspice failed: ${run.firstErrorLine}`);
