@@ -32,6 +32,7 @@ export const compareInputSchema = {
     reference: sourceSchema, actual: sourceSchema,
     signals: { type: 'array', minItems: 1, maxItems: 128, uniqueItems: true, items: { type: 'string', minLength: 1, maxLength: 256 } },
     absTolerance: { type: 'number', minimum: 0 }, relTolerance: { type: 'number', minimum: 0 }, phaseToleranceDegrees: { type: 'number', minimum: 0 }, includeRmsError: { type: 'boolean' }, includeMeanError: { type: 'boolean' },
+    window: { type: 'object', required: ['start', 'end'], additionalProperties: false, properties: { start: { type: 'number' }, end: { type: 'number' } } },
   },
 };
 
@@ -89,12 +90,27 @@ function source(value: unknown, resolveJob: (id: string) => SimulationResultV1):
   return value as SignalSet;
 }
 
-function interpolate(x: number[], y: number[], at: number, safeAxis = false): number {
+function interpolate(x: number[], y: number[], at: number, safeAxis = false, stableWeights = safeAxis): number {
   let lo = 0; let hi = x.length - 1;
   while (lo < hi) { const mid = (lo + hi) >>> 1; if (x[mid] < at) lo = mid + 1; else hi = mid; }
   if (x[lo] === at || lo === 0) return y[lo];
   const axisScale = safeAxis && !Number.isFinite(x[lo] - x[lo - 1]) ? 0.5 : 1;
-  const weight = (at * axisScale - x[lo - 1] * axisScale) / (x[lo] * axisScale - x[lo - 1] * axisScale);
+  const distance = at * axisScale - x[lo - 1] * axisScale;
+  const span = x[lo] * axisScale - x[lo - 1] * axisScale;
+  const weight = distance / span;
+  if (stableWeights && (weight < 2.2250738585072014e-308 || weight === 1)) {
+    const nearRight = weight === 1;
+    const gap = nearRight ? x[lo] * axisScale - at * axisScale : distance;
+    const contribution = (value: number) => {
+      const product = value * gap;
+      const slope = value / span;
+      return Number.isFinite(product) && (Math.abs(product) >= 2.2250738585072014e-308 || !Number.isFinite(slope) || (slope === 0 && value !== 0))
+        ? product / span : slope * gap;
+    };
+    return nearRight
+      ? y[lo] + (contribution(y[lo - 1]) - contribution(y[lo]))
+      : y[lo - 1] + (contribution(y[lo]) - contribution(y[lo - 1]));
+  }
   return y[lo - 1] * (1 - weight) + y[lo] * weight;
 }
 function phases(y: Phasor[]): number[] {
@@ -172,19 +188,21 @@ function meanError(x: number[], reference: number[], actual: number[]): number {
 /** Compare only union samples in the common window. Never extrapolate. */
 export function compareSignals(args: unknown, resolveJob: (id: string) => SimulationResultV1, maxPoints: number) {
   try {
-    if (!record(args) || !fields(args, ['reference', 'actual', 'signals', 'absTolerance', 'relTolerance', 'phaseToleranceDegrees', 'includeRmsError', 'includeMeanError'])
+    if (!record(args) || !fields(args, ['reference', 'actual', 'signals', 'absTolerance', 'relTolerance', 'phaseToleranceDegrees', 'includeRmsError', 'includeMeanError', 'window'])
       || !Array.isArray(args.signals) || args.signals.length < 1 || args.signals.length > 128
       || !args.signals.every(s => typeof s === 'string' && s.length > 0 && s.length <= 256) || new Set(args.signals).size !== args.signals.length
       || (args.includeRmsError !== undefined && typeof args.includeRmsError !== 'boolean')
       || (args.includeMeanError !== undefined && typeof args.includeMeanError !== 'boolean')
+      || (args.window !== undefined && (!record(args.window) || !fields(args.window, ['start', 'end']) || !finite(args.window.start) || !finite(args.window.end) || args.window.start >= args.window.end))
       || !['absTolerance', 'relTolerance', 'phaseToleranceDegrees'].every(k => args[k] === undefined || (finite(args[k]) && args[k] >= 0))) return fail('INVALID_REQUEST', 'Invalid signal selection or nonnegative tolerances');
     const reference = source(args.reference, resolveJob); const actual = source(args.actual, resolveJob);
     if (reference.axisUnit !== undefined && actual.axisUnit !== undefined && reference.axisUnit !== actual.axisUnit) return fail('AXIS_MISMATCH', 'Axis units differ');
-    const lo = Math.max(reference.x[0], actual.x[0]); const hi = Math.min(reference.x.at(-1)!, actual.x.at(-1)!);
-    if (lo > hi) return fail('EMPTY_OVERLAP', 'Axes have no common window');
+    const window = args.window as { start: number; end: number } | undefined;
+    const lo = Math.max(reference.x[0], actual.x[0], window?.start ?? -Infinity); const hi = Math.min(reference.x.at(-1)!, actual.x.at(-1)!, window?.end ?? Infinity);
+    if (lo > hi || (window !== undefined && lo === hi)) return fail('EMPTY_OVERLAP', 'Axes have no common window');
     if (args.includeRmsError && lo === hi) return fail('INVALID_REQUEST', 'RMS error requires a positive-duration overlap');
     if (args.includeMeanError && lo === hi) return fail('INVALID_REQUEST', 'Mean error requires a positive-duration overlap');
-    const x = [...new Set([...reference.x, ...actual.x].filter(v => v >= lo && v <= hi))].sort((a, b) => a - b);
+    const x = [...new Set([...reference.x, ...actual.x].filter(v => v >= lo && v <= hi).concat(window ? [lo, hi] : []))].sort((a, b) => a - b);
     if (x.length * args.signals.length > maxPoints) return fail('RESOURCE_LIMIT', 'Comparison exceeds maxResultPoints');
     const comparisons: Comparison[] = args.signals.map(signal => {
       if (!Object.hasOwn(reference.signals, signal) || !Object.hasOwn(actual.signals, signal)) return fail('UNKNOWN_SIGNAL', `Signal ${signal} is unavailable`);
@@ -194,15 +212,15 @@ export function compareSignals(args: unknown, resolveJob: (id: string) => Simula
       if (complex && args.includeRmsError) return fail('INVALID_REQUEST', 'RMS error requires real signals');
       if (complex && args.includeMeanError) return fail('INVALID_REQUEST', 'Mean error requires real signals');
       const ry = r.map(v => typeof v === 'number' ? v : v.magnitude); const ay = a.map(v => typeof v === 'number' ? v : v.magnitude);
-      const rv = x.map(v => interpolate(reference.x, ry, v)); const av = x.map(v => interpolate(actual.x, ay, v));
+      const rv = x.map(v => interpolate(reference.x, ry, v, window !== undefined)); const av = x.map(v => interpolate(actual.x, ay, v, window !== undefined));
       const comparison: Comparison = { signal, ...metrics(x, rv, av, args.absTolerance as number ?? 0, args.relTolerance as number ?? 0) };
       if (args.includeRmsError) comparison.rmsAbsError = rmsError(x,
-        x.map(v => interpolate(reference.x, ry, v, true)), x.map(v => interpolate(actual.x, ay, v, true)));
+        x.map(v => interpolate(reference.x, ry, v, true, window !== undefined)), x.map(v => interpolate(actual.x, ay, v, true, window !== undefined)));
       if (args.includeMeanError) comparison.meanSignedError = meanError(x,
-        x.map(v => interpolate(reference.x, ry, v, true)), x.map(v => interpolate(actual.x, ay, v, true)));
+        x.map(v => interpolate(reference.x, ry, v, true, window !== undefined)), x.map(v => interpolate(actual.x, ay, v, true, window !== undefined)));
       if (complex) {
         const rp = phases(r as Phasor[]); const ap = phases(a as Phasor[]);
-        comparison.phase = metrics(x, x.map(v => interpolate(reference.x, rp, v)), x.map(v => interpolate(actual.x, ap, v)), args.phaseToleranceDegrees as number ?? 0, 0, true);
+        comparison.phase = metrics(x, x.map(v => interpolate(reference.x, rp, v, window !== undefined)), x.map(v => interpolate(actual.x, ap, v, window !== undefined)), args.phaseToleranceDegrees as number ?? 0, 0, true);
         comparison.pass &&= comparison.phase.pass;
       }
       return comparison;

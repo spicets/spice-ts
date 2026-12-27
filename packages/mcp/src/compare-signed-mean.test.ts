@@ -37,6 +37,21 @@ describe('spice_compare signed mean error', () => {
     expect(mean(response)).toBeCloseTo(2, 14);
   });
 
+  it('combines a requested window with signed mean and RMS metrics', async () => {
+    const request = { ...base, window: { start: 0.5, end: 1.5 }, includeMeanError: true, includeRmsError: true };
+    const tool = MCP_TOOLS.find(t => t.name === 'spice_compare')!;
+    expect(new AjvJsonSchemaValidator().getValidator(tool.inputSchema)(request).valid).toBe(true);
+    const response = await executeTool('spice_compare', request);
+    expect(response.structuredContent).toMatchObject({ overlap: [0.5, 1.5], comparisons: [{ meanSignedError: expect.closeTo(1, 14), rmsAbsError: expect.closeTo(Math.sqrt(13 / 12), 12) }] });
+  });
+
+  it('preserves window endpoint interpolation for signed means', async () => {
+    const reference = wave([0, 1e308], [0, 0]);
+    const actual = wave([0, 1e308], [0, 1e308]);
+    const response = await executeTool('spice_compare', { reference, actual, signals: ['out'], window: { start: 1e-16, end: 2e-16 }, includeMeanError: true });
+    expect(mean(response) / 1.5e-16).toBeCloseTo(1, 14);
+  });
+
   it('preserves a small signed residual between cancelling large areas', async () => {
     const x = [0, 1, 2, 3, 4, 5, 6];
     const response = await executeTool('spice_compare', { reference: wave(x, x.map(() => 0)), actual: wave(x, [1e200, 1e200, 0, 1, 0, -1e200, -1e200]), signals: ['out'], includeMeanError: true });
