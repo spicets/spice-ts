@@ -32,6 +32,7 @@ export const compareInputSchema = {
     reference: sourceSchema, actual: sourceSchema,
     signals: { type: 'array', minItems: 1, maxItems: 128, uniqueItems: true, items: { type: 'string', minLength: 1, maxLength: 256 } },
     absTolerance: { type: 'number', minimum: 0 }, relTolerance: { type: 'number', minimum: 0 }, phaseToleranceDegrees: { type: 'number', minimum: 0 }, includeRmsError: { type: 'boolean' },
+    window: { type: 'object', required: ['start', 'end'], additionalProperties: false, properties: { start: { type: 'number' }, end: { type: 'number' } } },
   },
 };
 
@@ -143,17 +144,19 @@ function rmsError(x: number[], reference: number[], actual: number[]): number {
 /** Compare only union samples in the common window. Never extrapolate. */
 export function compareSignals(args: unknown, resolveJob: (id: string) => SimulationResultV1, maxPoints: number) {
   try {
-    if (!record(args) || !fields(args, ['reference', 'actual', 'signals', 'absTolerance', 'relTolerance', 'phaseToleranceDegrees', 'includeRmsError'])
+    if (!record(args) || !fields(args, ['reference', 'actual', 'signals', 'absTolerance', 'relTolerance', 'phaseToleranceDegrees', 'includeRmsError', 'window'])
       || !Array.isArray(args.signals) || args.signals.length < 1 || args.signals.length > 128
       || !args.signals.every(s => typeof s === 'string' && s.length > 0 && s.length <= 256) || new Set(args.signals).size !== args.signals.length
       || (args.includeRmsError !== undefined && typeof args.includeRmsError !== 'boolean')
+      || (args.window !== undefined && (!record(args.window) || !fields(args.window, ['start', 'end']) || !finite(args.window.start) || !finite(args.window.end) || args.window.start >= args.window.end))
       || !['absTolerance', 'relTolerance', 'phaseToleranceDegrees'].every(k => args[k] === undefined || (finite(args[k]) && args[k] >= 0))) return fail('INVALID_REQUEST', 'Invalid signal selection or nonnegative tolerances');
     const reference = source(args.reference, resolveJob); const actual = source(args.actual, resolveJob);
     if (reference.axisUnit !== undefined && actual.axisUnit !== undefined && reference.axisUnit !== actual.axisUnit) return fail('AXIS_MISMATCH', 'Axis units differ');
-    const lo = Math.max(reference.x[0], actual.x[0]); const hi = Math.min(reference.x.at(-1)!, actual.x.at(-1)!);
-    if (lo > hi) return fail('EMPTY_OVERLAP', 'Axes have no common window');
+    const window = args.window as { start: number; end: number } | undefined;
+    const lo = Math.max(reference.x[0], actual.x[0], window?.start ?? -Infinity); const hi = Math.min(reference.x.at(-1)!, actual.x.at(-1)!, window?.end ?? Infinity);
+    if (lo > hi || (window !== undefined && lo === hi)) return fail('EMPTY_OVERLAP', 'Axes have no common window');
     if (args.includeRmsError && lo === hi) return fail('INVALID_REQUEST', 'RMS error requires a positive-duration overlap');
-    const x = [...new Set([...reference.x, ...actual.x].filter(v => v >= lo && v <= hi))].sort((a, b) => a - b);
+    const x = [...new Set([...reference.x, ...actual.x].filter(v => v >= lo && v <= hi).concat(window ? [lo, hi] : []))].sort((a, b) => a - b);
     if (x.length * args.signals.length > maxPoints) return fail('RESOURCE_LIMIT', 'Comparison exceeds maxResultPoints');
     const comparisons: Comparison[] = args.signals.map(signal => {
       if (!Object.hasOwn(reference.signals, signal) || !Object.hasOwn(actual.signals, signal)) return fail('UNKNOWN_SIGNAL', `Signal ${signal} is unavailable`);
