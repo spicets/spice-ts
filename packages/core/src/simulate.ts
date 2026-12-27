@@ -193,7 +193,7 @@ export async function simulate(
       || (device instanceof MESA && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
       || (device instanceof HFET1 && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
       || (device instanceof MES && ['cd', 'cg', 'is', 'gm', 'gds'].includes(parameter))
-      || (device instanceof CurrentSource && parameter === 'current'))) {
+      || (device instanceof CurrentSource && ['current', 'v'].includes(parameter)))) {
       // Unsupported selections historically remained metadata only.
       return [];
     }
@@ -329,7 +329,8 @@ function solveCompiledAnalyses(
           const match = /^@([^[]+)\[([^\]]+)\]$/.exec(name);
           const device = match && compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1]);
           if (!(device instanceof JFET) && !(device instanceof MESA) && !(device instanceof MES) && !(device instanceof HFET1)
-            && !(device instanceof Diode && match?.[2] === 'gd')) continue;
+            && !(device instanceof Diode && match?.[2] === 'gd')
+            && !(device instanceof CurrentSource && match?.[2] === 'v')) continue;
           const values = deviceOutputVector({ devices: compiled.devices, solution: assembler.solution,
             nodeCount: compiled.nodeCount, deviceGmin: opts.deviceGmin, jfetDc: true }, match![1], match![2]);
           if (values) dcResult.deviceVectors.set(name, Float64Array.from(values));
