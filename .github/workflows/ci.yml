@@ -22,7 +22,7 @@ jobs:
       - name: Build pinned ngspice-47
         run: |
           sudo apt-get update
-          sudo apt-get install -y autoconf automake libtool bison flex
+          sudo apt-get install -y autoconf automake libtool bison flex libreadline-dev
           git clone https://github.com/ngspice/ngspice.git "$RUNNER_TEMP/ngspice"
           cd "$RUNNER_TEMP/ngspice"
           git checkout a80f6e3e95d51534905b1f23410a951802666656
