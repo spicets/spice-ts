@@ -2325,11 +2325,20 @@ export class Circuit {
       }
     }
     if (hasNMF) {
+      const boundedMesaSP = this._analyses.some(analysis => analysis.type === 'sp')
+        && expandedDescriptors.filter(desc =>
+          desc.type === 'Z' && this._models.get(desc.modelName!)?.type === 'NMF').every(desc => {
+          const model = this._models.get(desc.modelName!)!;
+          return resolveZModel(model, this._temperature, this._nominalTemperature).kind === 'mesa'
+            && Math.floor((model.params.LEVEL ?? 1) + 0.5) === 2
+            && (model.params.RD ?? 0) === 0 && (model.params.RS ?? 0) === 0 && (model.params.RG ?? 0) === 0;
+        });
       const unsupported = this._poleZeroAnalyses.length > 0
         ? 'pz'
         : this._analyses.find(analysis =>
           analysis.type !== 'op' && analysis.type !== 'dc' && analysis.type !== 'tran'
           && analysis.type !== 'ac' && analysis.type !== 'noise'
+          && !(analysis.type === 'sp' && boundedMesaSP)
           && !(analysis.type === 'sens' && analysis.mode === 'dc'))?.type;
       if (unsupported) {
         throw new InvalidCircuitError(
