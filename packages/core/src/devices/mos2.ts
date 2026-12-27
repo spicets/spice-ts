@@ -1164,6 +1164,11 @@ export class MOS2 implements DeviceModel {
     return Math.abs(cbhat - cb) <= reltol * Math.max(Math.abs(cbhat), Math.abs(cb)) + abstol;
   }
 
+  /** mos2ask.c returns the last loaded derivatives, which already include M. */
+  outputDerivative(parameter: 'gm' | 'gds' | 'gmbs'): number {
+    return this.lastLoad[parameter];
+  }
+
   /** mos2noi.c reads the loaded gm and cd (including the drain bulk junction). */
   noiseOperatingPoint(): { gm: number; cd: number; length: number; width: number } {
     return { gm: this.lastLoad.gm, cd: this.lastLoad.cd,
