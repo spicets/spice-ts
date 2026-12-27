@@ -8,6 +8,7 @@ import { Inductor } from './devices/inductor.js';
 import { Diode } from './devices/diode.js';
 import { VDMOS } from './devices/vdmos.js';
 import { MOSFET } from './devices/mosfet.js';
+import { MOS2 } from './devices/mos2.js';
 import { JFET } from './devices/jfet.js';
 import { MESA } from './devices/mesa.js';
 import { HFET1 } from './devices/hfet1.js';
@@ -123,7 +124,7 @@ export function deviceOutputVector(
   const wanted = name.toLowerCase();
   const device = state.devices.find(candidate => candidate.name.toLowerCase() === wanted)
     // Compiled subcircuit names are X1.M1; ngspice saves use M.X1.M1.
-    ?? state.devices.find(candidate => candidate instanceof MOSFET && candidate.name.includes('.')
+    ?? state.devices.find(candidate => (candidate instanceof MOSFET || candidate instanceof MOS2) && candidate.name.includes('.')
       && `m.${candidate.name}`.toLowerCase() === wanted)
     ?? state.devices.find(candidate => candidate instanceof BJT && candidate.name.includes('.')
       && `q.${candidate.name}`.toLowerCase() === wanted);
@@ -181,7 +182,7 @@ export function deviceOutputVector(
     return [device.outputDerivatives(solution)[key]];
   }
   if (device instanceof MOSFET && key === 'id') return [device.outputDrainCurrent()];
-  if (device instanceof MOSFET && (key === 'gm' || key === 'gds' || key === 'gmbs')) return [device.outputDerivative(key)];
+  if ((device instanceof MOSFET || device instanceof MOS2) && (key === 'gm' || key === 'gds' || key === 'gmbs')) return [device.outputDerivative(key)];
   if (device instanceof BJT && (key === 'ic' || key === 'ib' || key === 'ie')) {
     return [device.outputTerminalCurrents()[key]];
   }
