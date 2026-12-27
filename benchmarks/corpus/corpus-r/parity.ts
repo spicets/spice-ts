@@ -20,6 +20,12 @@ type Receipt = CorpusHReport & { fixtures: (CorpusHReport['fixtures'][number] & 
 export function checkSampleReceipt(id: string, recorded: unknown, measured: SampledParameters | undefined) {
   if (JSON.stringify(recorded) !== JSON.stringify(measured)) throw new Error(`sampled parameter receipt drift: ${id}`);
 }
+export function sampledRow(id: string, detailed: ReturnType<typeof reduceRow>, input: Buffer) {
+  const sampledParameters = sampleParameters(input);
+  if (sampledParameters?.status === 'verified' && (detailed.ngspice.status !== 'success' || detailed.spiceTs.status !== 'success')) throw new Error(`sampled parameters verified but engine execution failed: ${id}`);
+  if (sampledParameters?.status === 'unsupported' && (detailed.ngspice.status === 'success' || detailed.spiceTs.status === 'success')) throw new Error(`one engine executed unsupported sampled parameters: ${id}`);
+  return { ...detailed, executionSha256: hash(input), ...(sampledParameters ? { sampledParameters } : {}) };
+}
 export function renderMarkdown(r: Receipt) {
   return `# corpus-r: Xyce semiconductor transients, DC device sweeps and noise (#1777)
 
@@ -90,11 +96,9 @@ async function main() {
         r.environment.perFixtureRuntimeMs[circuit.id] = { ngspice: middle - start, spiceTs: performance.now() - middle };
         const detailed = reduceRow(circuit, ng, spice);
         if (detailed.outcome !== r.fixtures[i].outcome) throw new Error(`summary/detail outcome drift: ${circuit.id}`);
-        const sampledParameters = sampleParameters(input);
-        if (sampledParameters?.status === 'verified' && (detailed.ngspice.status !== 'success' || detailed.spiceTs.status !== 'success')) throw new Error(`sampled parameters verified but engine execution failed: ${circuit.id}`);
-        if (sampledParameters?.status === 'unsupported' && (detailed.ngspice.status === 'success' || detailed.spiceTs.status === 'success')) throw new Error(`one engine executed unsupported sampled parameters: ${circuit.id}`);
-        if (previous) checkSampleReceipt(circuit.id, previous.fixtures[i].sampledParameters, sampledParameters);
-        r.fixtures[i] = { ...detailed, executionSha256: hash(input), ...(r.fixtures[i].fineReference ? { fineReference: r.fixtures[i].fineReference } : {}), ...(sampledParameters ? { sampledParameters } : {}) };
+        const row = sampledRow(circuit.id, detailed, input);
+        if (previous) checkSampleReceipt(circuit.id, previous.fixtures[i].sampledParameters, row.sampledParameters);
+        r.fixtures[i] = { ...row, ...(r.fixtures[i].fineReference ? { fineReference: r.fixtures[i].fineReference } : {}) };
       }
       Object.assign(r, report.summarize(r.fixtures));
     }

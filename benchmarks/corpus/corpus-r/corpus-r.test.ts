@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
-import { checkSampleReceipt, renderMarkdown } from './parity.js';
+import { checkSampleReceipt, renderMarkdown, sampledRow } from './parity.js';
+import { runNgspicePacked, runBoundedSimulatePacked } from '../corpus-f/outcomes.js';
+import { reduceRow } from '../corpus-j/parity.js';
 import { sampleParameters } from './oracle/sampled-parameters.js';
 import { PATHS } from './ingest.js';
 import { outcomeDigest } from '../corpus-f/outcomes.js';
@@ -136,6 +138,44 @@ test('statistical fixtures report verified samples or explicit unsupported error
       assert.ok(markdown.includes(`${circuit.id}: sampled-input equality is NOT established`));
     }
   }
+});
+
+test('verified samples remain in the receipt when the full ngspice analysis fails', async () => {
+  const m = JSON.parse(await readFile(`${ROOT}/manifest.json`, 'utf8'));
+  const circuit = m.circuits.find((c: { id: string }) => c.id === 'r-12');
+  const original = stageSeedPolicy(await readFile(circuit.localPath)).toString();
+  const changed = original.replace(/^(\.tran[^\n]*)$/im, '$1\n.save v(no_such_node)');
+  assert.notEqual(changed, original);
+  const input = Buffer.from(changed);
+  const ng = await runNgspicePacked(input, circuit);
+  const spice = await runBoundedSimulatePacked(input, { ...circuit, category: 'corpus-r', ngspice: { expectedStatus: 'pass' }, spiceTs: { expectedStatus: 'pass' } });
+  const detailed = reduceRow(circuit, ng, spice);
+  assert.equal(detailed.ngspice.status, 'failed');
+  assert.match(detailed.ngspice.firstErrorLine ?? '', /no data saved for Transient analysis/i);
+  assert.equal(detailed.spiceTs.status, 'success');
+  const row = sampledRow(circuit.id, detailed, input);
+  const oracle = JSON.parse(await readFile(`${ROOT}/oracle/r-12.seed1.ngspice-47.json`, 'utf8'));
+  assert.deepEqual(row.sampledParameters, oracle.sampledParameters);
+  checkSampleReceipt(circuit.id, oracle.sampledParameters, row.sampledParameters);
+  const receipt = JSON.parse(await readFile(`${ROOT}/outcomes.json`, 'utf8'));
+  receipt.fixtures = [row];
+  const markdown = renderMarkdown(receipt);
+  assert.ok(markdown.includes('| r-12 |'));
+  assert.ok(markdown.includes('| failed | success |'));
+  assert.ok(markdown.includes('r-12: sampled inputs verified equal'));
+});
+
+test('measured unsupported samples preserve pinned errors and accept an unchanged receipt', async () => {
+  const m = JSON.parse(await readFile(`${ROOT}/manifest.json`, 'utf8'));
+  const circuit = m.circuits.find((c: { id: string }) => c.id === 'r-13');
+  const measured = sampleParameters(stageSeedPolicy(await readFile(circuit.localPath)));
+  assert.deepEqual(measured, {
+    status: 'unsupported',
+    ngspiceError: 'Undefined parameter [v]',
+    spiceTsError: "ParseError: Parse error at line 23: Unknown function 'v'\n  + outputs={v(vout)+1.0}",
+  });
+  const receipt = JSON.parse(await readFile(`${ROOT}/outcomes.json`, 'utf8'));
+  checkSampleReceipt(circuit.id, receipt.fixtures.find((f: { id: string }) => f.id === circuit.id).sampledParameters, measured);
 });
 
 test('rejects unsupported samples falsely marked verified', () => {
