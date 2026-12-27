@@ -160,29 +160,40 @@ function meanError(x: number[], reference: number[], actual: number[]): number {
   const scale = reference.reduce((peak, value, i) => Math.max(peak, Math.abs(actual[i] - value)), 0);
   if (!finite(scale)) return fail('INVALID_REQUEST', 'Comparison overflowed finite arithmetic');
   if (scale === 0) return 0;
-  const axisScale = Number.isFinite(x[x.length - 1] - x[0]) ? 1 : 0.5;
-  const duration = x[x.length - 1] * axisScale - x[0] * axisScale;
-  // Accumulate subnormal errors at normal scale, then round only once.
-  const errorScale = scale < 2 ** -1022 ? 2 ** 1022 : 1;
-  let sum = 0;
-  let correction = 0;
+  // Represent each finite float exactly in units of Number.MIN_VALUE. Integrating
+  // integer trapezoids keeps residuals even across the entire binary64 range.
+  const bits = new DataView(new ArrayBuffer(8));
+  const units = (value: number): bigint => {
+    bits.setFloat64(0, value);
+    const raw = bits.getBigUint64(0);
+    const exponent = Number((raw >> 52n) & 0x7ffn);
+    const fraction = raw & ((1n << 52n) - 1n);
+    const magnitude = exponent === 0 ? fraction : (fraction | (1n << 52n)) << BigInt(exponent - 1);
+    return raw >> 63n ? -magnitude : magnitude;
+  };
+  let area = 0n;
+  let previousX = units(x[0]);
+  let previousError = units(actual[0] - reference[0]);
+  const start = previousX;
   for (let i = 1; i < x.length; i++) {
-    const width = x[i] - x[i - 1];
-    const rootWeight = Number.isFinite(width)
-      ? Math.sqrt(width) / Math.sqrt(duration) * Math.sqrt(axisScale)
-      : Math.sqrt(x[i] * axisScale - x[i - 1] * axisScale) / Math.sqrt(duration);
-    const error0 = (actual[i - 1] - reference[i - 1]) * errorScale;
-    const error1 = (actual[i] - reference[i]) * errorScale;
-    const total = error0 + error1;
-    const average = Number.isFinite(total) ? total / 2 : error0 / 2 + error1 / 2;
-    const contribution = (average * rootWeight) * rootWeight;
-    const next = sum + contribution;
-    correction += Math.abs(sum) >= Math.abs(contribution)
-      ? (sum - next) + contribution
-      : (contribution - next) + sum;
-    sum = next;
+    const nextX = units(x[i]);
+    const nextError = units(actual[i] - reference[i]);
+    area += (nextX - previousX) * (previousError + nextError);
+    previousX = nextX;
+    previousError = nextError;
   }
-  return Math.max(-scale, Math.min(scale, (sum + correction) / errorScale));
+  if (area === 0n) return 0;
+  const negative = area < 0n;
+  const numerator = negative ? -area : area;
+  const denominator = 2n * (previousX - start);
+  let shift = Math.max(0, numerator.toString(2).length - denominator.toString(2).length - 53);
+  if (numerator >= denominator << BigInt(shift + 53)) shift++;
+  const divisor = denominator << BigInt(shift);
+  let rounded = numerator / divisor;
+  const remainder = numerator % divisor;
+  if (2n * remainder > divisor || (2n * remainder === divisor && (rounded & 1n) === 1n)) rounded++;
+  const result = Number(rounded) * Number.MIN_VALUE * 2 ** Math.min(shift, 1023) * 2 ** Math.max(shift - 1023, 0);
+  return negative ? -result : result;
 }
 
 /** Compare only union samples in the common window. Never extrapolate. */
@@ -217,7 +228,7 @@ export function compareSignals(args: unknown, resolveJob: (id: string) => Simula
       if (args.includeRmsError) comparison.rmsAbsError = rmsError(x,
         x.map(v => interpolate(reference.x, ry, v, true, window !== undefined)), x.map(v => interpolate(actual.x, ay, v, true, window !== undefined)));
       if (args.includeMeanError) comparison.meanSignedError = meanError(x,
-        x.map(v => interpolate(reference.x, ry, v, true, window !== undefined)), x.map(v => interpolate(actual.x, ay, v, true, window !== undefined)));
+        x.map(v => interpolate(reference.x, ry, v, true)), x.map(v => interpolate(actual.x, ay, v, true)));
       if (complex) {
         const rp = phases(r as Phasor[]); const ap = phases(a as Phasor[]);
         comparison.phase = metrics(x, x.map(v => interpolate(reference.x, rp, v, window !== undefined)), x.map(v => interpolate(actual.x, ap, v, window !== undefined)), args.phaseToleranceDegrees as number ?? 0, 0, true);
