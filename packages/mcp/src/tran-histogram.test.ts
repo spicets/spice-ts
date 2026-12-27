@@ -27,6 +27,12 @@ it('clips, reverses and preserves the integral across redundant knots and time t
   }
 });
 
+it('clips the original segment without rounding its endpoint onto an edge', () => {
+  const e = Number.EPSILON;
+  const result = calculate(trace([0, 1], [1, 1 + 4 * e]), { edges: [1, 1 + 2 * e, 1 + 4 * e], timeRangeS: [0.25, 0.625] });
+  expect(durations(result)).toEqual([0.25, 0.125]);
+});
+
 it('assigns constants on edges and partitions underflow and overflow', () => {
   for (const [value, bucket] of [[-1, 0], [0, 1], [1, 2], [3, 3], [4, 3], [5, 4]]) {
     const result = calculate(trace([0, 1], [value, value]));
