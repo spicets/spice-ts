@@ -153,7 +153,10 @@ function meanError(x: number[], reference: number[], actual: number[]): number {
     const rootWeight = Number.isFinite(width)
       ? Math.sqrt(width) / Math.sqrt(duration) * Math.sqrt(axisScale)
       : Math.sqrt(x[i] * axisScale - x[i - 1] * axisScale) / Math.sqrt(duration);
-    const average = (actual[i - 1] - reference[i - 1]) / 2 + (actual[i] - reference[i]) / 2;
+    const error0 = actual[i - 1] - reference[i - 1];
+    const error1 = actual[i] - reference[i];
+    const total = error0 + error1;
+    const average = Number.isFinite(total) ? total / 2 : error0 / 2 + error1 / 2;
     const contribution = (average * rootWeight) * rootWeight;
     const next = sum + contribution;
     correction += Math.abs(sum) >= Math.abs(contribution)
