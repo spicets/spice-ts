@@ -40,7 +40,7 @@ describe('ngspice-47 identical AC decks', () => {
         expected.forEach((row, i) => {
           const actual = lines[start + (names ? 1 : 0) + i].map(Number);
           expect(actual).toHaveLength(row.length);
-          row.forEach((value, j) => expect(Math.abs(actual[j] - value)).toBeLessThanOrEqual(1e-12 + 1e-8 * Math.abs(value)));
+          row.forEach((value, j) => expect(Math.abs(actual[j] - value)).toBeLessThanOrEqual(1e-10 * Math.max(1, Math.abs(value))));
         });
       }
     },

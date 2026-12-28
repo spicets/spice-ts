@@ -52,12 +52,14 @@ describe('wrdata numeric artifacts', () => {
     },
   );
 
-  it('rejects appendwrite rather than silently overwriting a sink', async () => {
+  it('sends accumulated appendwrite contents and then overwrites the sink', async () => {
     const calls: string[] = [];
-    await expect(simulate(deck('op\nset appendwrite\nwrdata out.dat v(in)\nwrdata out.dat v(out)'), {
-      writeControlFile: (path, contents) => { calls.push(path, contents); },
-    })).rejects.toMatchObject({ code: 'CONTROL_SCRIPT_ERROR', message: expect.stringContaining('appendwrite') });
-    expect(calls).toEqual([]);
+    const result = await simulate(deck('op\nset appendwrite\nwrdata out.dat v(in)\nwrdata out.dat v(out)\nunset appendwrite\nwrdata out.dat v(in)'), {
+      writeControlFile: (_path, contents) => { calls.push(contents); },
+    });
+    expect(calls[1]).toBe(calls[0] + calls[0]);
+    expect(calls[2]).toBe(calls[0]);
+    expect(result.control!.files).toEqual([{ path: 'out.dat', contents: calls[2] }]);
   });
 
   it('preserves a quoted filename with spaces as ngspice does', async () => {
