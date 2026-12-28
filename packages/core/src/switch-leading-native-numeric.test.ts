@@ -26,7 +26,7 @@ print v(out) i(v1) i(vc)
 }
 
 function close(actual: number, expected: number): void {
-  expect(Math.abs(actual - expected), `${actual} vs ${expected}`).toBeLessThanOrEqual(1e-12 + 1e-9 * Math.abs(expected));
+  expect(Math.abs(actual - expected), `${actual} vs ${expected}`).toBeLessThanOrEqual(Math.max(1e-12, 1e-9 * Math.abs(expected)));
 }
 
 it('rejects errors exceeding both the absolute and relative limits', () => {
