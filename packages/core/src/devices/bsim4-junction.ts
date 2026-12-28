@@ -139,6 +139,9 @@ export function setupBsim4Junction(input: Bsim4JunctionInput): Bsim4Junction {
   if (p.njs !== undefined) positive('NJS', p.njs);
   if (p.njd !== undefined) positive('NJD', p.njd);
   const exponent = drain ? (p.xtid ?? p.xtis ?? 3) : (p.xtis ?? 3);
+  for (const name of ['vtssws', 'vtsswd'] as const) {
+    if (p[name] !== undefined && p[name] < 0) throw new InvalidCircuitError(`BSIM4 ${name.toUpperCase()} must be nonnegative`);
+  }
   const tatDensity = drain ? (p.jtsswd ?? p.jtssws ?? 0) : (p.jtssws ?? 0);
   let sidewallTat: Bsim4Junction['sidewallTat'];
   if (tatDensity !== 0) {
