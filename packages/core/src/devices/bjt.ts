@@ -127,7 +127,7 @@ const CHARGE_STORAGE_PARAMETERS = [
 const UNSUPPORTED_TEMPERATURE_PARAMETERS = [
   'TRB', 'TRC', 'TRE',
   'TLEV', 'TLEVC',
-  'TITF1', 'TITF2', 'TTF1', 'TTF2', 'TTR1', 'TTR2',
+  'TITF1', 'TITF2',
   'TMJE1', 'TMJE2', 'TMJC1', 'TMJC2', 'TMJS1', 'TMJS2', 'TIS1', 'TIS2', 'TISE1', 'TISE2',
   'TISC1', 'TISC2', 'TISS1', 'TISS2', 'CTE', 'CTC', 'CTS', 'TVJE', 'TVJC', 'TVJS',
 ] as const;
@@ -149,7 +149,7 @@ const SUPPORTED_MODEL_PARAMETERS = new Set<string>([
   'RCO', 'VO', 'GAMMA', 'QCO', 'QUASIMOD', 'VG', 'CN', 'D',
   'TRE1', 'TRE2', 'TRC1', 'TRC2', 'TRB1', 'TRB2', 'TRM1', 'TRM2', 'TBF1', 'TBF2', 'TBR1', 'TBR2',
   'TIKF1', 'TIKF2', 'TIKR1', 'TIKR2', 'TIRB1', 'TIRB2', 'TVAF1', 'TVAF2', 'TVAR1', 'TVAR2', 'TNE1', 'TNE2', 'TNC1', 'TNC2',
-  'TNF1', 'TNF2', 'TNR1', 'TNR2', 'TNS1', 'TNS2',
+  'TNF1', 'TNF2', 'TNR1', 'TNR2', 'TNS1', 'TNS2', 'TTF1', 'TTF2', 'TTR1', 'TTR2',
   ...CHARGE_STORAGE_PARAMETERS, ...Object.keys(MODEL_PARAMETER_ALIASES),
   ...UNSUPPORTED_TEMPERATURE_PARAMETERS, ...INERT_MODEL_PARAMETERS,
 ]);
@@ -675,7 +675,8 @@ export class BJT implements DeviceModel {
   private priorDelayCurrent = 0;
 
   private get excessPhaseDelay(): number {
-    return ((this.suppliedParams.PTF ?? 0) / (180 / Math.PI)) * this.params.TF;
+    // bjttemp.c computes the excess-phase factor from model TF, not ttransitTimeF.
+    return ((this.suppliedParams.PTF ?? 0) / (180 / Math.PI)) * this.nominal.TF;
   }
   /** Between beginTransientNewton and the next accepted point. */
   private inTransientNewton = false;
@@ -721,7 +722,7 @@ export class BJT implements DeviceModel {
         `BJT '${name}' needs ${this.stampsBaseResistance ? 'an' : 'no'} external base node for its base resistance`,
       );
     }
-    const { CJE, CJC, CJS, TF, TR } = this.params;
+    const { CJE, CJC, CJS, TF, TR } = this.nominal;
     this.integratesTransientCharge = CJE > 0 || CJC > 0 || CJS > 0 || TF > 0 || TR > 0
       || (this.params.RCO > 0 && this.params.QCO !== 0);
     if (this.integratesTransientCharge) {
@@ -735,6 +736,15 @@ export class BJT implements DeviceModel {
       throw new InvalidCircuitError(`BJT '${this.name}' effective temperature must be finite and above absolute zero`);
     }
     const dt = effective - this.nominal.TNOM;
+    for (const [name, nominal, linear, quadratic] of [
+      ['TF', this.nominal.TF, this.suppliedParams.TTF1 ?? 0, this.suppliedParams.TTF2 ?? 0],
+      ['TR', this.nominal.TR, this.suppliedParams.TTR1 ?? 0, this.suppliedParams.TTR2 ?? 0],
+    ] as const) {
+      const adjusted = nominal === 0 ? 0 : nominal * (1 + linear * dt + quadratic * dt * dt);
+      if (!(adjusted >= 0) || !Number.isFinite(adjusted)) {
+        throw new InvalidCircuitError(`BJT '${this.name}' temperature-adjusted ${name} must be finite and nonnegative`);
+      }
+    }
     for (const [emission, linear, quadratic] of [
       [this.nominal.NF, this.suppliedParams.TNF1 ?? 0, this.suppliedParams.TNF2 ?? 0],
       [this.nominal.NR, this.suppliedParams.TNR1 ?? 0, this.suppliedParams.TNR2 ?? 0],
@@ -869,6 +879,10 @@ export class BJT implements DeviceModel {
       : nominal.IKR;
     params.IRB = nominal.IRB === 0 ? 0 : nominal.IRB
       * (1 + (this.suppliedParams.TIRB1 ?? 0) * dt + (this.suppliedParams.TIRB2 ?? 0) * dt * dt);
+    params.TF = nominal.TF === 0 ? 0 : nominal.TF
+      * (1 + (this.suppliedParams.TTF1 ?? 0) * dt + (this.suppliedParams.TTF2 ?? 0) * dt * dt);
+    params.TR = nominal.TR === 0 ? 0 : nominal.TR
+      * (1 + (this.suppliedParams.TTR1 ?? 0) * dt + (this.suppliedParams.TTR2 ?? 0) * dt * dt);
     params.RB = nominal.RB * (1 + nominal.TRB1 * dt + nominal.TRB2 * dt * dt);
     params.RBM = nominal.RBM * (1 + nominal.TRM1 * dt + nominal.TRM2 * dt * dt);
     params.RC = nominal.RC * (1 + nominal.TRC1 * dt + nominal.TRC2 * dt * dt);
