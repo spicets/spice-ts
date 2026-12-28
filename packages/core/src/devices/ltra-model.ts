@@ -4,7 +4,7 @@ import type { ModelParams } from '../types.js';
  * ngspice-47 LTRA (lossy transmission line) model mathematics, ported from
  * src/spicelib/devices/ltra (ltraset.c, ltratemp.c, ltramisc.c). Only the
  * G=0 LC and RLC work in DC/AC/transient, and RC in DC/AC only. The RG
- * special case supports operating point, DC sweep and small-signal AC.
+ * special case supports operating point, DC sweep, small-signal AC and transient.
  */
 
 export type LtraSpecialCase = 'LC' | 'RLC' | 'RC' | 'RG';
