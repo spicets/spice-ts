@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../../simulate.js';
+import { createTransientSim } from '../../analysis/transient-driver.js';
+import { parse } from '../../parser/index.js';
 import { UnsupportedModelParameterError } from '../../errors.js';
 import { setupBsim4Model, setupBsim4Instance } from './setup.js';
 import { preprocessBsim4 } from './temp.js';
@@ -23,6 +25,12 @@ describe('BSIM4 gate-sidewall TAT boundaries', () => {
     const off = current(0, 0, 0);
     const sum = current(1, 0, 0) + current(0, 1e-4, 0) + current(0, 0, 1e-4) - 2 * off;
     expect(current(1, 1e-4, 1e-4)).toBeCloseTo(sum, 18);
+  });
+  it.each(['jtsswgs', 'jtsswgd'].flatMap(parameter => [false, true].map(parsed => ({ parameter, parsed }))))
+  ('rejects forced transient with $parameter, parsed=$parsed', async ({ parameter, parsed }) => {
+    const deck = `TAT forced transient\nVd d 0 1\nVg g 0 1\nM1 d g 0 0 mod L=1u W=5u\n.model mod NMOS LEVEL=54 VERSION=4.8 ${parameter}=1e-4\n.op\n.end\n`;
+    await expect(createTransientSim(parsed ? parse(deck) : deck, { stopTime: 20e-9, timestep: 1e-9 }))
+      .rejects.toBeInstanceOf(UnsupportedModelParameterError);
   });
   it.each(['.ac dec 1 1 10', '.tran 1n 10n'])('rejects enabled TAT for %s', async analysis => {
     const deck = `TAT analysis boundary\n.model n nmos level=54 version=4.8 jtsswgs=1e-4\nVd d 0 0\nVg g 0 0\nVb b 0 -0.5\nM1 d g 0 b n l=1u w=5u\n${analysis}\n.end\n`;
