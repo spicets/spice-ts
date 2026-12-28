@@ -200,7 +200,8 @@ describe('b4temp static preprocessing', () => {
   });
   it('rejects enabled unported trap-assisted junction current and DTEMP', () => {
     expect(() => run({ ...card, jtss: 1e-7 })).not.toThrow();
-    expect(() => run({ ...card, jtssws: 1e-7 })).toThrow(UnsupportedModelParameterError);
+    expect(() => run({ ...card, jtssws: 1e-7 })).not.toThrow();
+    expect(() => run({ ...card, jtsswgs: 1e-7 })).toThrow(UnsupportedModelParameterError);
     expect(() => run(card, { ...geometry, dtemp: 10 })).toThrow(UnsupportedModelParameterError);
   });
 });

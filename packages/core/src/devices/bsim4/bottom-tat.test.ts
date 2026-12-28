@@ -49,7 +49,7 @@ describe('BSIM4 bottom trap-assisted leakage', () => {
     const instance = setupBsim4Instance(model, { l: 1e-6, w: 1e-6 }, { d: 1, g: 2, s: 0, b: 3 });
     expect(() => preprocessBsim4(model, instance)).not.toThrow();
   });
-  it.each(['jtssws', 'jtsswd', 'jtsswgs', 'jtsswgd'])('rejects unported %s', parameter => {
+  it.each(['jtsswgs', 'jtsswgd'])('rejects unported %s', parameter => {
     const model = setupBsim4Model({ [parameter]: 1 });
     const instance = setupBsim4Instance(model, { l: 1e-6, w: 1e-6 }, { d: 1, g: 2, s: 0, b: 3 });
     expect(() => preprocessBsim4(model, instance)).toThrow(UnsupportedModelParameterError);

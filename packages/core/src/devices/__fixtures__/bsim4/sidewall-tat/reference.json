@@ -1,0 +1,505 @@
+{
+  "version": "ngspice-47",
+  "cases": [
+    {
+      "polarity": "n",
+      "temp": 27,
+      "deck": "BSIM4 sidewall TAT nmos 27C\n.temp 27\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 0\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod nmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.dc Vb -0.6 0 0.2\n.end\n",
+      "sha256": "0967833838f4d406dae04a275ac16cd7dd38d919724ee9561edd34ce8718b8a6",
+      "names": [
+        "v-sweep",
+        "v(b)",
+        "i(vb)",
+        "i(vd)",
+        "i(vs)",
+        "@m1[ibs]",
+        "@m1[ibd]",
+        "@m1[gbs]",
+        "@m1[gbd]"
+      ],
+      "rows": [
+        [
+          -0.6000000000000001,
+          -0.6000000000000001,
+          1.0581514747203284e-08,
+          -7.702396933583006e-09,
+          -2.8791178136202774e-09,
+          -2.8791178136202774e-09,
+          -7.702396933583006e-09,
+          9.263511602789803e-09,
+          2.1751669133102137e-08
+        ],
+        [
+          -0.4000000000000001,
+          -0.4000000000000001,
+          5.488217937727898e-09,
+          -4.079276360520146e-09,
+          -1.408941577207752e-09,
+          -1.408941577207752e-09,
+          -4.079276360520146e-09,
+          5.688786213911794e-09,
+          1.4858997724679119e-08
+        ],
+        [
+          -0.20000000000000007,
+          -0.20000000000000007,
+          2.1462808589295045e-09,
+          -1.6266958826723046e-09,
+          -5.195849762571999e-10,
+          -5.195849762571999e-10,
+          -1.6266958826723046e-09,
+          3.378679569592608e-09,
+          9.952068734809139e-09
+        ],
+        [
+          -5.551115123125783e-17,
+          -5.551115123125783e-17,
+          7.328592732669393e-25,
+          -5.995765772759399e-25,
+          -1.332826959909994e-25,
+          -1.332826959909994e-25,
+          -5.995765772759399e-25,
+          1.9341827717728397e-09,
+          6.525477355920541e-09
+        ]
+      ],
+      "ops": [
+        {
+          "deck": "BSIM4 sidewall TAT nmos 27C\n.temp 27\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 -0.6000000000000001\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod nmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.op\n.end\n",
+          "sha256": "352373bbf9f6770890ffbe2a80631aee2441e9a2b8b08be130b7e501e15e93a6",
+          "row": [
+            -0.6000000000000001,
+            -0.6000000000000001,
+            1.0581514747203284e-08,
+            -7.702396933583006e-09,
+            -2.8791178136202774e-09,
+            -2.8791178136202774e-09,
+            -7.702396933583006e-09,
+            9.263511602789803e-09,
+            2.1751669133102137e-08
+          ]
+        },
+        {
+          "deck": "BSIM4 sidewall TAT nmos 27C\n.temp 27\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 -0.4000000000000001\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod nmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.op\n.end\n",
+          "sha256": "e1a72bbd8fd9f23b6fc3e1004bf99ee55ad01303a2959435fb86fb9a842693e2",
+          "row": [
+            -0.4000000000000001,
+            -0.4000000000000001,
+            5.488217937727898e-09,
+            -4.079276360520146e-09,
+            -1.408941577207752e-09,
+            -1.408941577207752e-09,
+            -4.079276360520146e-09,
+            5.688786213911794e-09,
+            1.4858997724679119e-08
+          ]
+        },
+        {
+          "deck": "BSIM4 sidewall TAT nmos 27C\n.temp 27\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 -0.20000000000000007\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod nmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.op\n.end\n",
+          "sha256": "796fd72ff87a14c5f1ef266f0fd8755fee0acf6c3371f66e09e4950a0af4d4e0",
+          "row": [
+            -0.2000000000000001,
+            -0.2000000000000001,
+            2.1462808589295045e-09,
+            -1.6266958826723046e-09,
+            -5.195849762572e-10,
+            -5.195849762572e-10,
+            -1.6266958826723046e-09,
+            3.378679569592608e-09,
+            9.952068734809139e-09
+          ]
+        },
+        {
+          "deck": "BSIM4 sidewall TAT nmos 27C\n.temp 27\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 -5.551115123125783e-17\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod nmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.op\n.end\n",
+          "sha256": "d38b5d325885c8145c7a678b3d34179740b8366929ad0659fb82f049a919f5b6",
+          "row": [
+            -5.551115123125783e-17,
+            -5.551115123125783e-17,
+            7.328592732669393e-25,
+            -5.995765772759399e-25,
+            -1.332826959909994e-25,
+            -1.332826959909994e-25,
+            -5.995765772759399e-25,
+            1.9341827717728397e-09,
+            6.525477355920541e-09
+          ]
+        }
+      ]
+    },
+    {
+      "polarity": "n",
+      "temp": 85,
+      "deck": "BSIM4 sidewall TAT nmos 85C\n.temp 85\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 0\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod nmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.dc Vb -0.6 0 0.2\n.end\n",
+      "sha256": "0aa9fab68dacd895298cb7187c3808ac5ac187f0f0cbc03ff09429b2e73aaee8",
+      "names": [
+        "v-sweep",
+        "v(b)",
+        "i(vb)",
+        "i(vd)",
+        "i(vs)",
+        "@m1[ibs]",
+        "@m1[ibd]",
+        "@m1[gbs]",
+        "@m1[gbd]"
+      ],
+      "rows": [
+        [
+          -0.6000000000000001,
+          -0.6000000000000001,
+          3.316076830880491e-08,
+          -2.7244437964662503e-08,
+          -5.916330344142413e-09,
+          -5.916330344142413e-09,
+          -2.7244437964662503e-08,
+          1.8378957004682532e-08,
+          7.405545647546995e-08
+        ],
+        [
+          -0.4000000000000001,
+          -0.4000000000000001,
+          1.7690795950565222e-08,
+          -1.4731550370510836e-08,
+          -2.959245580054388e-09,
+          -2.959245580054388e-09,
+          -1.4731550370510836e-08,
+          1.16310333709149e-08,
+          5.2166168743214534e-08
+        ],
+        [
+          -0.20000000000000007,
+          -0.20000000000000007,
+          7.105938923654109e-09,
+          -5.991554814806583e-09,
+          -1.1143841088475264e-09,
+          -1.1143841088475264e-09,
+          -5.991554814806583e-09,
+          7.132328395009802e-09,
+          3.608238364606306e-08
+        ],
+        [
+          -5.551115123125783e-17,
+          -5.551115123125783e-17,
+          2.7332049168485375e-24,
+          -2.424107435865035e-24,
+          -3.090974809835024e-25,
+          -3.090974809835024e-25,
+          -2.424107435865035e-24,
+          4.2446312204188236e-09,
+          2.450226809691323e-08
+        ]
+      ],
+      "ops": [
+        {
+          "deck": "BSIM4 sidewall TAT nmos 85C\n.temp 85\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 -0.6000000000000001\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod nmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.op\n.end\n",
+          "sha256": "697f8e4ce76eda222d4af7b80a600f7c4cc9732301512a20ec817e5e268cbd0a",
+          "row": [
+            -0.6000000000000001,
+            -0.6000000000000001,
+            3.316076830880491e-08,
+            -2.7244437964662503e-08,
+            -5.916330344142413e-09,
+            -5.916330344142413e-09,
+            -2.7244437964662503e-08,
+            1.8378957004682532e-08,
+            7.405545647546995e-08
+          ]
+        },
+        {
+          "deck": "BSIM4 sidewall TAT nmos 85C\n.temp 85\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 -0.4000000000000001\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod nmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.op\n.end\n",
+          "sha256": "4b75f0c736c0856875c7cedff736a09d70f837e837580274d6f4f731275c9153",
+          "row": [
+            -0.4000000000000001,
+            -0.4000000000000001,
+            1.7690795950565222e-08,
+            -1.4731550370510836e-08,
+            -2.959245580054388e-09,
+            -2.959245580054388e-09,
+            -1.4731550370510836e-08,
+            1.16310333709149e-08,
+            5.2166168743214534e-08
+          ]
+        },
+        {
+          "deck": "BSIM4 sidewall TAT nmos 85C\n.temp 85\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 -0.20000000000000007\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod nmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.op\n.end\n",
+          "sha256": "d70ddf7c278bf49509ca446dffb7e675ffeaaaaf0a370575e82e071c244e4074",
+          "row": [
+            -0.2000000000000001,
+            -0.2000000000000001,
+            7.10593892365411e-09,
+            -5.991554814806583e-09,
+            -1.1143841088475268e-09,
+            -1.1143841088475268e-09,
+            -5.991554814806583e-09,
+            7.132328395009804e-09,
+            3.608238364606306e-08
+          ]
+        },
+        {
+          "deck": "BSIM4 sidewall TAT nmos 85C\n.temp 85\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 -5.551115123125783e-17\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod nmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.op\n.end\n",
+          "sha256": "88aaea5badaa570e4ba5808229f6d33814416f45946fe2c57fb40041158196bf",
+          "row": [
+            -5.551115123125783e-17,
+            -5.551115123125783e-17,
+            2.7332049168485375e-24,
+            -2.424107435865035e-24,
+            -3.090974809835024e-25,
+            -3.090974809835024e-25,
+            -2.424107435865035e-24,
+            4.2446312204188236e-09,
+            2.450226809691323e-08
+          ]
+        }
+      ]
+    },
+    {
+      "polarity": "p",
+      "temp": 27,
+      "deck": "BSIM4 sidewall TAT pmos 27C\n.temp 27\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 0\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod pmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.dc Vb 0.6 0 -0.2\n.end\n",
+      "sha256": "c79e4b4451dc53b20c2689b7352f2b38a1cea2caf742e18c651c2afa7d30f922",
+      "names": [
+        "v-sweep",
+        "v(b)",
+        "i(vb)",
+        "i(vd)",
+        "i(vs)",
+        "@m1[ibs]",
+        "@m1[ibd]",
+        "@m1[gbs]",
+        "@m1[gbd]"
+      ],
+      "rows": [
+        [
+          0.6000000000000001,
+          0.6000000000000001,
+          -1.0581514747203284e-08,
+          7.702396933583006e-09,
+          2.8791178136202774e-09,
+          -2.8791178136202774e-09,
+          -7.702396933583006e-09,
+          9.263511602789803e-09,
+          2.1751669133102137e-08
+        ],
+        [
+          0.4000000000000001,
+          0.4000000000000001,
+          -5.488217937727898e-09,
+          4.079276360520146e-09,
+          1.408941577207752e-09,
+          -1.408941577207752e-09,
+          -4.079276360520146e-09,
+          5.688786213911794e-09,
+          1.4858997724679119e-08
+        ],
+        [
+          0.20000000000000007,
+          0.20000000000000007,
+          -2.1462808589295045e-09,
+          1.6266958826723046e-09,
+          5.195849762571999e-10,
+          -5.195849762571999e-10,
+          -1.6266958826723046e-09,
+          3.378679569592608e-09,
+          9.952068734809139e-09
+        ],
+        [
+          5.551115123125783e-17,
+          5.551115123125783e-17,
+          -7.328592732669393e-25,
+          5.995765772759399e-25,
+          1.332826959909994e-25,
+          -1.332826959909994e-25,
+          -5.995765772759399e-25,
+          1.9341827717728397e-09,
+          6.525477355920541e-09
+        ]
+      ],
+      "ops": [
+        {
+          "deck": "BSIM4 sidewall TAT pmos 27C\n.temp 27\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 0.6000000000000001\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod pmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.op\n.end\n",
+          "sha256": "4cb500e1ae65ed6da0e33e2c8554bf9191ec7c832a7896aa78b2445e34223bf4",
+          "row": [
+            0.6000000000000001,
+            0.6000000000000001,
+            -1.0581514747203284e-08,
+            7.702396933583006e-09,
+            2.8791178136202774e-09,
+            -2.8791178136202774e-09,
+            -7.702396933583006e-09,
+            9.263511602789803e-09,
+            2.1751669133102137e-08
+          ]
+        },
+        {
+          "deck": "BSIM4 sidewall TAT pmos 27C\n.temp 27\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 0.4000000000000001\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod pmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.op\n.end\n",
+          "sha256": "166d86a91864f70628f5800bea34f91c49791583f232b82cb0609697efba587f",
+          "row": [
+            0.4000000000000001,
+            0.4000000000000001,
+            -5.488217937727898e-09,
+            4.079276360520146e-09,
+            1.408941577207752e-09,
+            -1.408941577207752e-09,
+            -4.079276360520146e-09,
+            5.688786213911794e-09,
+            1.4858997724679119e-08
+          ]
+        },
+        {
+          "deck": "BSIM4 sidewall TAT pmos 27C\n.temp 27\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 0.20000000000000007\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod pmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.op\n.end\n",
+          "sha256": "d95757b9e44bf758e25b5dd53548f7e766f0945c76d6a4577a538f13fde0cfa6",
+          "row": [
+            0.2000000000000001,
+            0.2000000000000001,
+            -2.1462808589295045e-09,
+            1.6266958826723046e-09,
+            5.195849762572e-10,
+            -5.195849762572e-10,
+            -1.6266958826723046e-09,
+            3.378679569592608e-09,
+            9.952068734809139e-09
+          ]
+        },
+        {
+          "deck": "BSIM4 sidewall TAT pmos 27C\n.temp 27\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 5.551115123125783e-17\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod pmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.op\n.end\n",
+          "sha256": "080daeb6a238a7af5c2cc9310b90760f13c841d7448b92bef3a50197ba34eced",
+          "row": [
+            5.551115123125783e-17,
+            5.551115123125783e-17,
+            -7.328592732669393e-25,
+            5.995765772759399e-25,
+            1.332826959909994e-25,
+            -1.332826959909994e-25,
+            -5.995765772759399e-25,
+            1.9341827717728397e-09,
+            6.525477355920541e-09
+          ]
+        }
+      ]
+    },
+    {
+      "polarity": "p",
+      "temp": 85,
+      "deck": "BSIM4 sidewall TAT pmos 85C\n.temp 85\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 0\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod pmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.dc Vb 0.6 0 -0.2\n.end\n",
+      "sha256": "144fb4b8174db0170a86f2786d1b4dc71de1e7613431ba4d7cf359c2125f7d5c",
+      "names": [
+        "v-sweep",
+        "v(b)",
+        "i(vb)",
+        "i(vd)",
+        "i(vs)",
+        "@m1[ibs]",
+        "@m1[ibd]",
+        "@m1[gbs]",
+        "@m1[gbd]"
+      ],
+      "rows": [
+        [
+          0.6000000000000001,
+          0.6000000000000001,
+          -3.316076830880491e-08,
+          2.7244437964662503e-08,
+          5.916330344142413e-09,
+          -5.916330344142413e-09,
+          -2.7244437964662503e-08,
+          1.8378957004682532e-08,
+          7.405545647546995e-08
+        ],
+        [
+          0.4000000000000001,
+          0.4000000000000001,
+          -1.7690795950565222e-08,
+          1.4731550370510836e-08,
+          2.959245580054388e-09,
+          -2.959245580054388e-09,
+          -1.4731550370510836e-08,
+          1.16310333709149e-08,
+          5.2166168743214534e-08
+        ],
+        [
+          0.20000000000000007,
+          0.20000000000000007,
+          -7.105938923654109e-09,
+          5.991554814806583e-09,
+          1.1143841088475264e-09,
+          -1.1143841088475264e-09,
+          -5.991554814806583e-09,
+          7.132328395009802e-09,
+          3.608238364606306e-08
+        ],
+        [
+          5.551115123125783e-17,
+          5.551115123125783e-17,
+          -2.7332049168485375e-24,
+          2.424107435865035e-24,
+          3.090974809835024e-25,
+          -3.090974809835024e-25,
+          -2.424107435865035e-24,
+          4.2446312204188236e-09,
+          2.450226809691323e-08
+        ]
+      ],
+      "ops": [
+        {
+          "deck": "BSIM4 sidewall TAT pmos 85C\n.temp 85\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 0.6000000000000001\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod pmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.op\n.end\n",
+          "sha256": "7ac3c6146a9eaf06c8f44d00fa248365ec5a7d3b608bee91b9738aa8c6ced161",
+          "row": [
+            0.6000000000000001,
+            0.6000000000000001,
+            -3.316076830880491e-08,
+            2.7244437964662503e-08,
+            5.916330344142413e-09,
+            -5.916330344142413e-09,
+            -2.7244437964662503e-08,
+            1.8378957004682532e-08,
+            7.405545647546995e-08
+          ]
+        },
+        {
+          "deck": "BSIM4 sidewall TAT pmos 85C\n.temp 85\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 0.4000000000000001\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod pmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.op\n.end\n",
+          "sha256": "4dd05733a271a72c7a2fdd78e050a9fe4051089218ec6edbac18cce01a89a630",
+          "row": [
+            0.4000000000000001,
+            0.4000000000000001,
+            -1.7690795950565222e-08,
+            1.4731550370510836e-08,
+            2.959245580054388e-09,
+            -2.959245580054388e-09,
+            -1.4731550370510836e-08,
+            1.16310333709149e-08,
+            5.2166168743214534e-08
+          ]
+        },
+        {
+          "deck": "BSIM4 sidewall TAT pmos 85C\n.temp 85\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 0.20000000000000007\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod pmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.op\n.end\n",
+          "sha256": "8243dde2a0bd8dafb436b8750f71cdef1b3c49c30bb0181099581cf51e272533",
+          "row": [
+            0.2000000000000001,
+            0.2000000000000001,
+            -7.10593892365411e-09,
+            5.991554814806583e-09,
+            1.1143841088475268e-09,
+            -1.1143841088475268e-09,
+            -5.991554814806583e-09,
+            7.132328395009804e-09,
+            3.608238364606306e-08
+          ]
+        },
+        {
+          "deck": "BSIM4 sidewall TAT pmos 85C\n.temp 85\n.options gmin=1e-12\nVd d 0 0\nVg g 0 0\nVs s 0 0\nVb b 0 5.551115123125783e-17\nM1 d g s b mod L=1u W=2u AS=2p AD=3p PS=8u PD=11u\n.model mod pmos level=14 version=4.8.2 jtssws=1e-4 jtsswd=3e-4 njtssw=12 njtsswd=16 xtssws=0.12 xtsswd=0.2 tnjtssw=0.3 tnjtsswd=0.4 vtssws=6 vtsswd=8\n.op\n.end\n",
+          "sha256": "2d01cf9f315bab04e7807fd3a4788b90336cad052add04c24b55ba513756923b",
+          "row": [
+            5.551115123125783e-17,
+            5.551115123125783e-17,
+            -2.7332049168485375e-24,
+            2.424107435865035e-24,
+            3.090974809835024e-25,
+            -3.090974809835024e-25,
+            -2.424107435865035e-24,
+            4.2446312204188236e-09,
+            2.450226809691323e-08
+          ]
+        }
+      ]
+    }
+  ]
+}

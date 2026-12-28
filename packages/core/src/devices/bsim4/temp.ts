@@ -90,7 +90,7 @@ export function preprocessBsim4(
     }
   }
   // b4temp.c:2227-2261. Default zero density disables TAT; never discard enabled TAT.
-  for (const key of ['jtssws', 'jtsswd', 'jtsswgs', 'jtsswgd'] as const) {
+  for (const key of ['jtsswgs', 'jtsswgd'] as const) {
     if (model[key] !== 0) unsupported(key, 'trap-assisted junction leakage temperature/current law is not ported');
   }
   for (const key of ['jtss', 'jtsd'] as const) {
@@ -144,7 +144,10 @@ export function preprocessBsim4(
     jswgs: model.jswgs, jswgd: model.jswgd, njs: model.njs, njd: model.njd,
     xtis: model.xtis, xtid: model.xtid, ijthsfwd: model.ijthsfwd, ijthdfwd: model.ijthdfwd,
     ijthsrev: model.ijthsrev, ijthdrev: model.ijthdrev, bvs: model.bvs, bvd: model.bvd,
-    xjbvs: model.xjbvs, xjbvd: model.xjbvd };
+    xjbvs: model.xjbvs, xjbvd: model.xjbvd,
+    jtssws: model.jtssws, jtsswd: model.jtsswd, njtssw: model.njtssw, njtsswd: model.njtsswd,
+    xtssws: model.xtssws, xtsswd: model.xtsswd, tnjtssw: model.tnjtssw, tnjtsswd: model.tnjtsswd,
+    vtssws: model.vtssws, vtsswd: model.vtsswd };
   const sourceBase = setupBsim4Junction({ terminal: 'source', parameters, temperatureC: temperatureK - 273.15,
     geometry: { area: here.Aseff, perimeter: here.Pseff, gateEdge } });
   const drainBase = setupBsim4Junction({ terminal: 'drain', parameters, temperatureC: temperatureK - 273.15,
