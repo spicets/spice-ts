@@ -64,6 +64,16 @@ describe('BJT Early voltage temperature coefficients #3150', () => {
     }
   });
 
+  it.each([['VAF', 'TVAF1'], ['VAR', 'TVAR1']])('rejects a zero temperature-adjusted %s', async (early, coefficient) => {
+    const deck = `Zero Early voltage\nVC c 0 2\nVB b 0 .7\nQ1 c b 0 QM\n.model QM NPN TNOM=27 ${early}=1 ${coefficient}=-.01\n.options temp=127\n.op\n.end`;
+    await expect(simulate(deck)).rejects.toThrow(/temperature-adjusted.*Early voltage/);
+    const device = new BJT('Q1', [0, 1, -1], { [early]: 1, [coefficient]: -0.01 });
+    const before = { ...device.params };
+    expect(() => device.setTemperature(127)).toThrow(/temperature-adjusted.*Early voltage/);
+    expect(device.getTemperature()).toBe(27);
+    expect(device.params).toEqual(before);
+  });
+
   it('keeps instance temperatures isolated for a shared model', async () => {
     const input = `Early instances\nVC1 c1 0 2\nVB1 b1 0 .7\nVC2 c2 0 2\nVB2 b2 0 .7\nQ1 c1 b1 0 QM DTEMP=10\nQ2 c2 b2 0 QM DTEMP=50\n.model QM NPN VAF=5 VAR=5 TVAF1=.005 TVAR2=.00005\n.options temp=27\n.op\n.end`;
     const both = (await simulate(input)).dc!;
