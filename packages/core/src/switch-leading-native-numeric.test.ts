@@ -29,6 +29,13 @@ function close(actual: number, expected: number): void {
   expect(Math.abs(actual - expected), `${actual} vs ${expected}`).toBeLessThanOrEqual(1e-12 + 1e-9 * Math.abs(expected));
 }
 
+it('rejects errors exceeding both the absolute and relative limits', () => {
+  const expected = -9.9900099900085415e-4;
+  expect(() => close(expected + 1.5e-12, expected)).toThrow();
+  expect(() => close(expected + 0.5e-12, expected)).not.toThrow();
+  expect(() => close(1 + 0.5e-9, 1)).not.toThrow();
+});
+
 describe.each(['S', 'W'] as const)('%s native leading numeric', kind => {
   it.each(['1e3k ON', '1k5 ON', '2 ON', '2 OFF'])('matches native OP for %s', async fields => {
     const op = (await simulate(deck(kind, fields))).dc!;
