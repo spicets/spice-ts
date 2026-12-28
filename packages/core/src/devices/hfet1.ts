@@ -20,6 +20,7 @@ export class HFET1 implements DeviceModel {
    */
   readonly integratesTransientCharge = true;
   private readonly charges = new TransientChargeState(2);
+  private circuitTemperature = 27;
 
   constructor(
     readonly name: string,
@@ -43,6 +44,15 @@ export class HFET1 implements DeviceModel {
     }
     this.instance.thermalVoltage = 1.380649e-23 * kelvin / 1.602176634e-19;
     this.instance.effectiveMobility = mobility;
+    this.circuitTemperature = celsius;
+  }
+
+  getTemperature(): number {
+    return this.instance.TEMP ?? (this.circuitTemperature + (this.instance.DTEMP ?? 0));
+  }
+
+  getCircuitTemperature(): number {
+    return this.circuitTemperature;
   }
 
   outputCurrents(solution: Float64Array, gmin = DEVICE_GMIN): { id: number; ig: number; is: number } {

@@ -23,10 +23,12 @@ describe('HFET1 compiled temperature sweeps', () => {
     const before = { ...device.instance };
     const sweep = solveDCSweep(compiled, { type: 'dc', source: 'TEMP', start: -15, stop: 85, step: 50 }, resolveOptions());
     expect(device.instance).toEqual(before);
+    expect(device.getCircuitTemperature()).toBe(40);
     const steps = solveStep(compiled, { type: 'step', param: 'TEMP', sweepMode: 'list', values: [-15, 35, 85] }, undefined, []);
     expect(device.instance).toEqual(before);
+    expect(device.getCircuitTemperature()).toBe(40);
     for (const [index, temp] of [-15, 35, 85].entries()) {
-      const reference = await simulate(deck(instance, temp).replace('.step temp list -15 35 85\n', ''));
+      const reference = await simulate(deck(instance, temp));
       const expected = reference.dc!.current('VD');
       expect(sweep.current('VD')[index]).toBeCloseTo(expected, 12);
       expect(steps[index].dc!.current('VD')).toBeCloseTo(expected, 12);
