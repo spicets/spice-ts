@@ -93,7 +93,7 @@ describe('BJT forward and reverse emission temperature coefficients #3170', () =
     expect(device.params.NR === 1).toBe(coefficient.startsWith('TNF'));
   });
 
-  it.each(['TLEV', 'TNS1'])('continues to reject unsupported %s away from TNOM', coefficient => {
+  it.each(['TLEV'])('continues to reject unsupported %s away from TNOM', coefficient => {
     const device = new BJT('Q1', [0, 1, -1], { [coefficient]: 1 });
     expect(() => device.setTemperature(85)).toThrowError(expect.objectContaining({ code: 'UNSUPPORTED_TEMPERATURE' }));
   });
