@@ -127,7 +127,6 @@ const CHARGE_STORAGE_PARAMETERS = [
 const UNSUPPORTED_TEMPERATURE_PARAMETERS = [
   'TRB', 'TRC', 'TRE',
   'TLEV', 'TLEVC',
-  'TNS1', 'TNS2',
   'TITF1', 'TITF2', 'TTF1', 'TTF2', 'TTR1', 'TTR2',
   'TMJE1', 'TMJE2', 'TMJC1', 'TMJC2', 'TMJS1', 'TMJS2', 'TIS1', 'TIS2', 'TISE1', 'TISE2',
   'TISC1', 'TISC2', 'TISS1', 'TISS2', 'CTE', 'CTC', 'CTS', 'TVJE', 'TVJC', 'TVJS',
@@ -150,7 +149,7 @@ const SUPPORTED_MODEL_PARAMETERS = new Set<string>([
   'RCO', 'VO', 'GAMMA', 'QCO', 'QUASIMOD', 'VG', 'CN', 'D',
   'TRE1', 'TRE2', 'TRC1', 'TRC2', 'TRB1', 'TRB2', 'TRM1', 'TRM2', 'TBF1', 'TBF2', 'TBR1', 'TBR2',
   'TIKF1', 'TIKF2', 'TIKR1', 'TIKR2', 'TIRB1', 'TIRB2', 'TVAF1', 'TVAF2', 'TVAR1', 'TVAR2', 'TNE1', 'TNE2', 'TNC1', 'TNC2',
-  'TNF1', 'TNF2', 'TNR1', 'TNR2',
+  'TNF1', 'TNF2', 'TNR1', 'TNR2', 'TNS1', 'TNS2',
   ...CHARGE_STORAGE_PARAMETERS, ...Object.keys(MODEL_PARAMETER_ALIASES),
   ...UNSUPPORTED_TEMPERATURE_PARAMETERS, ...INERT_MODEL_PARAMETERS,
 ]);
@@ -739,6 +738,7 @@ export class BJT implements DeviceModel {
     for (const [emission, linear, quadratic] of [
       [this.nominal.NF, this.suppliedParams.TNF1 ?? 0, this.suppliedParams.TNF2 ?? 0],
       [this.nominal.NR, this.suppliedParams.TNR1 ?? 0, this.suppliedParams.TNR2 ?? 0],
+      [this.nominal.NS, this.suppliedParams.TNS1 ?? 0, this.suppliedParams.TNS2 ?? 0],
     ]) {
       const adjusted = emission * (1 + linear * dt + quadratic * dt * dt);
       if (!(adjusted > 0) || !Number.isFinite(adjusted)) {
@@ -851,6 +851,7 @@ export class BJT implements DeviceModel {
     const dt = this.temperature - nominal.TNOM;
     params.NF = nominal.NF * (1 + (this.suppliedParams.TNF1 ?? 0) * dt + (this.suppliedParams.TNF2 ?? 0) * dt * dt);
     params.NR = nominal.NR * (1 + (this.suppliedParams.TNR1 ?? 0) * dt + (this.suppliedParams.TNR2 ?? 0) * dt * dt);
+    params.NS = nominal.NS * (1 + (this.suppliedParams.TNS1 ?? 0) * dt + (this.suppliedParams.TNS2 ?? 0) * dt * dt);
     params.NE = nominal.NE * (1 + (this.suppliedParams.TNE1 ?? 0) * dt + (this.suppliedParams.TNE2 ?? 0) * dt * dt);
     params.NC = nominal.NC * (1 + (this.suppliedParams.TNC1 ?? 0) * dt + (this.suppliedParams.TNC2 ?? 0) * dt * dt);
     params.VAF = Number.isFinite(nominal.VAF)
