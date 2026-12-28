@@ -92,4 +92,14 @@ describe('BJT transit temperature coefficients', () => {
     expect(b.params.TR).toBe(2e-9);
     expect(model.TF).toBe(1e-9);
   });
+
+  it('applies transit and TLEVC=1 junction laws together', () => {
+    const device = new BJT('Q1', [0, 1, 2], {
+      TF: 1e-9, TTF1: 0.002, TLEVC: 1, CJE: 1e-12, CTE: 0.001, VJE: 0.75, TVJE: 0.0001,
+    });
+    device.setTemperature(85);
+    expect(device.params.TF).toBeCloseTo(1e-9 * (1 + 0.002 * 58), 20);
+    expect(device.params.CJE).toBeCloseTo(1e-12 * (1 + 0.001 * 58), 23);
+    expect(device.params.VJE).toBeCloseTo(0.75 - 0.0001 * 58, 12);
+  });
 });
