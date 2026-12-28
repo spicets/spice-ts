@@ -1,0 +1,1262 @@
+[
+  {
+    "name": "NPN--15-linear-op",
+    "deck": "TIRB parity NPN -15 linear op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.005268317803426869
+      ],
+      "vb": [
+        -5.268317660053629e-05
+      ],
+      "ve": [
+        0.005321000974027423
+      ]
+    }
+  },
+  {
+    "name": "NPN--15-linear-dc",
+    "deck": "TIRB parity NPN -15 linear dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004)\n.dc vb 0.68 0.84 0.04\n.end\n",
+    "values": {
+      "vc": [
+        -6.664960500748408e-05,
+        -0.0003978839961107985,
+        -0.002282186078794972,
+        -0.01165299774731926,
+        -0.04699645487243504
+      ],
+      "vb": [
+        -6.664940301367707e-07,
+        -3.978838180841981e-06,
+        -2.282185924198862e-05,
+        -0.0001165299761460006,
+        -0.000469964547584436
+      ],
+      "ve": [
+        6.731609303762141e-05,
+        0.00040186282829164286,
+        0.002305007932036952,
+        0.01176952771746532,
+        0.047466419414019155
+      ]
+    }
+  },
+  {
+    "name": "NPN--15-quadratic-op",
+    "deck": "TIRB parity NPN -15 quadratic op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB2=.00004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.005234512365420976
+      ],
+      "vb": [
+        -5.234512221964018e-05
+      ],
+      "ve": [
+        0.005286857481640598
+      ]
+    }
+  },
+  {
+    "name": "NPN--15-quadratic-dc",
+    "deck": "TIRB parity NPN -15 quadratic dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB2=.00004)\n.dc vb 0.68 0.84 0.04\n.end\n",
+    "values": {
+      "vc": [
+        -6.664910705596832e-05,
+        -0.0003978051035219913,
+        -0.002276351956803568,
+        -0.01150143346566987,
+        -0.04550226973421362
+      ],
+      "vb": [
+        -6.664890506223102e-07,
+        -3.97804925492876e-06,
+        -2.276351802173024e-05,
+        -0.0001150143333277156,
+        -0.0004550226961976028
+      ],
+      "ve": [
+        6.731559010658927e-05,
+        0.0004017831467769195,
+        0.002299115468825295,
+        0.011616447792997529,
+        0.04595729242441087
+      ]
+    }
+  },
+  {
+    "name": "NPN--15-both-op",
+    "deck": "TIRB parity NPN -15 both op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004 TIRB2=.00004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.005257275973553912
+      ],
+      "vb": [
+        -5.257275830153099e-05
+      ],
+      "ve": [
+        0.005309848725855431
+      ]
+    }
+  },
+  {
+    "name": "NPN--15-both-dc",
+    "deck": "TIRB parity NPN -15 both dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004 TIRB2=.00004)\n.dc vb 0.68 0.84 0.04\n.end\n",
+    "values": {
+      "vc": [
+        -6.664943125157016e-05,
+        -0.0003978569752511907,
+        -0.00228025521218885,
+        -0.01160386213642667,
+        -0.04651364990904439
+      ],
+      "vb": [
+        -6.664922925799809e-07,
+        -3.978567972238246e-06,
+        -2.280255057581672e-05,
+        -0.0001160386200364965,
+        -0.0004651364979487357
+      ],
+      "ve": [
+        6.731591754414835e-05,
+        0.00040183553722342825,
+        0.002303057756764661,
+        0.011719900750463069,
+        0.04697878640099328
+      ]
+    }
+  },
+  {
+    "name": "NPN--15-zero-op",
+    "deck": "TIRB parity NPN -15 zero op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=0 TIRB2=0)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.005243535226192158
+      ],
+      "vb": [
+        -5.243535082754772e-05
+      ],
+      "ve": [
+        0.005295970571019702
+      ]
+    }
+  },
+  {
+    "name": "NPN--15-zero-dc",
+    "deck": "TIRB parity NPN -15 zero dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=0 TIRB2=0)\n.dc vb 0.68 0.84 0.04\n.end\n",
+    "values": {
+      "vc": [
+        -6.664923036341246e-05,
+        -0.0003978250636509968,
+        -0.002277886479137751,
+        -0.01154222192669474,
+        -0.04590584235174005
+      ],
+      "vb": [
+        -6.664902836979991e-07,
+        -3.978248856222729e-06,
+        -2.277886324516225e-05,
+        -0.0001154222179384166,
+        -0.0004590584223740575
+      ],
+      "ve": [
+        6.731571464710803e-05,
+        0.0004018033065072216,
+        0.002300665336382907,
+        0.011657644138633178,
+        0.046364900768114406
+      ]
+    }
+  },
+  {
+    "name": "NPN--15-default-op",
+    "deck": "TIRB parity NPN -15 default op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 )\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.005243535226192158
+      ],
+      "vb": [
+        -5.243535082754772e-05
+      ],
+      "ve": [
+        0.005295970571019702
+      ]
+    }
+  },
+  {
+    "name": "NPN--15-default-dc",
+    "deck": "TIRB parity NPN -15 default dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 )\n.dc vb 0.68 0.84 0.04\n.end\n",
+    "values": {
+      "vc": [
+        -6.664923036341246e-05,
+        -0.0003978250636509968,
+        -0.002277886479137751,
+        -0.01154222192669474,
+        -0.04590584235174005
+      ],
+      "vb": [
+        -6.664902836979991e-07,
+        -3.978248856222729e-06,
+        -2.277886324516225e-05,
+        -0.0001154222179384166,
+        -0.0004590584223740575
+      ],
+      "ve": [
+        6.731571464710803e-05,
+        0.0004018033065072216,
+        0.002300665336382907,
+        0.011657644138633178,
+        0.046364900768114406
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-linear-op",
+    "deck": "TIRB parity NPN 27 linear op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.04344955926091967
+      ],
+      "vb": [
+        -0.0004344955910953132
+      ],
+      "ve": [
+        0.0438840548460148
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-linear-dc",
+    "deck": "TIRB parity NPN 27 linear dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004)\n.dc vb 0.68 0.84 0.04\n.end\n",
+    "values": {
+      "vc": [
+        -0.001507782396734449,
+        -0.006448077518138634,
+        -0.02418011418521123,
+        -0.07348485347473985,
+        -0.1742568688475366
+      ],
+      "vb": [
+        -1.507782192918743e-05,
+        -6.44807733698887e-05,
+        -0.0002418011402466747,
+        -0.000734848533315788,
+        -0.001742568687177389
+      ],
+      "ve": [
+        0.0015228602126636285,
+        0.006512558285508532,
+        0.024421915319457824,
+        0.07421970200205559,
+        0.17599943752871455
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-quadratic-op",
+    "deck": "TIRB parity NPN 27 quadratic op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB2=.00004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.04344955926091967
+      ],
+      "vb": [
+        -0.0004344955910953132
+      ],
+      "ve": [
+        0.0438840548460148
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-quadratic-dc",
+    "deck": "TIRB parity NPN 27 quadratic dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB2=.00004)\n.dc vb 0.68 0.84 0.04\n.end\n",
+    "values": {
+      "vc": [
+        -0.001507782396734449,
+        -0.006448077518138634,
+        -0.02418011418521123,
+        -0.07348485347473985,
+        -0.1742568688475366
+      ],
+      "vb": [
+        -1.507782192918743e-05,
+        -6.44807733698887e-05,
+        -0.0002418011402466747,
+        -0.000734848533315788,
+        -0.001742568687177389
+      ],
+      "ve": [
+        0.0015228602126636285,
+        0.006512558285508532,
+        0.024421915319457824,
+        0.07421970200205559,
+        0.17599943752871455
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-both-op",
+    "deck": "TIRB parity NPN 27 both op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004 TIRB2=.00004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.04344955926091967
+      ],
+      "vb": [
+        -0.0004344955910953132
+      ],
+      "ve": [
+        0.0438840548460148
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-both-dc",
+    "deck": "TIRB parity NPN 27 both dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004 TIRB2=.00004)\n.dc vb 0.68 0.84 0.04\n.end\n",
+    "values": {
+      "vc": [
+        -0.001507782396734449,
+        -0.006448077518138634,
+        -0.02418011418521123,
+        -0.07348485347473985,
+        -0.1742568688475366
+      ],
+      "vb": [
+        -1.507782192918743e-05,
+        -6.44807733698887e-05,
+        -0.0002418011402466747,
+        -0.000734848533315788,
+        -0.001742568687177389
+      ],
+      "ve": [
+        0.0015228602126636285,
+        0.006512558285508532,
+        0.024421915319457824,
+        0.07421970200205559,
+        0.17599943752871455
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-zero-op",
+    "deck": "TIRB parity NPN 27 zero op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=0 TIRB2=0)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.04344955926091967
+      ],
+      "vb": [
+        -0.0004344955910953132
+      ],
+      "ve": [
+        0.0438840548460148
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-zero-dc",
+    "deck": "TIRB parity NPN 27 zero dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=0 TIRB2=0)\n.dc vb 0.68 0.84 0.04\n.end\n",
+    "values": {
+      "vc": [
+        -0.001507782396734449,
+        -0.006448077518138634,
+        -0.02418011418521123,
+        -0.07348485347473985,
+        -0.1742568688475366
+      ],
+      "vb": [
+        -1.507782192918743e-05,
+        -6.44807733698887e-05,
+        -0.0002418011402466747,
+        -0.000734848533315788,
+        -0.001742568687177389
+      ],
+      "ve": [
+        0.0015228602126636285,
+        0.006512558285508532,
+        0.024421915319457824,
+        0.07421970200205559,
+        0.17599943752871455
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-default-op",
+    "deck": "TIRB parity NPN 27 default op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 )\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.04344955926091967
+      ],
+      "vb": [
+        -0.0004344955910953132
+      ],
+      "ve": [
+        0.0438840548460148
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-default-dc",
+    "deck": "TIRB parity NPN 27 default dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 )\n.dc vb 0.68 0.84 0.04\n.end\n",
+    "values": {
+      "vc": [
+        -0.001507782396734449,
+        -0.006448077518138634,
+        -0.02418011418521123,
+        -0.07348485347473985,
+        -0.1742568688475366
+      ],
+      "vb": [
+        -1.507782192918743e-05,
+        -6.44807733698887e-05,
+        -0.0002418011402466747,
+        -0.000734848533315788,
+        -0.001742568687177389
+      ],
+      "ve": [
+        0.0015228602126636285,
+        0.006512558285508532,
+        0.024421915319457824,
+        0.07421970200205559,
+        0.17599943752871455
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-linear-op",
+    "deck": "TIRB parity NPN 85 linear op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.2167067737115118
+      ],
+      "vb": [
+        -0.00216706771372347
+      ],
+      "ve": [
+        0.2188738414192363
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-linear-dc",
+    "deck": "TIRB parity NPN 85 linear dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004)\n.dc vb 0.68 0.84 0.04\n.end\n",
+    "values": {
+      "vc": [
+        -0.02771567175922233,
+        -0.07184780529834502,
+        -0.156493229226836,
+        -0.2889457299647443,
+        -0.4669100439592087
+      ],
+      "vb": [
+        -0.0002771566938186001,
+        -0.0007184780293867786,
+        -0.001564932268816475,
+        -0.002889457276310451,
+        -0.004669100416343936
+      ],
+      "ve": [
+        0.027992828447040957,
+        0.0725662833217322,
+        0.1580581614896528,
+        0.2918351872350546,
+        0.471579144369549
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-quadratic-op",
+    "deck": "TIRB parity NPN 85 quadratic op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB2=.00004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.2202154797852105
+      ],
+      "vb": [
+        -0.002202154774463523
+      ],
+      "ve": [
+        0.2224176345536736
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-quadratic-dc",
+    "deck": "TIRB parity NPN 85 quadratic dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB2=.00004)\n.dc vb 0.68 0.84 0.04\n.end\n",
+    "values": {
+      "vc": [
+        -0.027892500727698,
+        -0.07264042052030786,
+        -0.1588232221561361,
+        -0.2938798671924793,
+        -0.4752547708020177
+      ],
+      "vb": [
+        -0.0002789249835045085,
+        -0.0007264041816088115,
+        -0.001588232198112851,
+        -0.002938798648590716,
+        -0.004752547684774241
+      ],
+      "ve": [
+        0.028171425705202417,
+        0.07336682469591677,
+        0.16041145434824922,
+        0.29681866583507044,
+        0.48000731848079115
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-both-op",
+    "deck": "TIRB parity NPN 85 both op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004 TIRB2=.00004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.2122884107474816
+      ],
+      "vb": [
+        -0.002122884084080239
+      ],
+      "ve": [
+        0.21441129482556182
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-both-dc",
+    "deck": "TIRB parity NPN 85 both dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004 TIRB2=.00004)\n.dc vb 0.68 0.84 0.04\n.end\n",
+    "values": {
+      "vc": [
+        -0.02749344123081527,
+        -0.07085080460382898,
+        -0.1535615316117773,
+        -0.2827248192900236,
+        -0.4563561945577672
+      ],
+      "vb": [
+        -0.0002749343885330229,
+        -0.0007085080224394259,
+        -0.001535615292662551,
+        -0.002827248169557295,
+        -0.004563561922325103
+      ],
+      "ve": [
+        0.02776837561334816,
+        0.07155931262026874,
+        0.15509714689843937,
+        0.28555206745358136,
+        0.46091975647409067
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-zero-op",
+    "deck": "TIRB parity NPN 85 zero op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=0 TIRB2=0)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.2255756663113961
+      ],
+      "vb": [
+        -0.002255756639731281
+      ],
+      "ve": [
+        0.22783142294512804
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-zero-dc",
+    "deck": "TIRB parity NPN 85 zero dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=0 TIRB2=0)\n.dc vb 0.68 0.84 0.04\n.end\n",
+    "values": {
+      "vc": [
+        -0.02816323528356619,
+        -0.073852861770078,
+        -0.16238602406996,
+        -0.3014072308612261,
+        -0.487940729416543
+      ],
+      "vb": [
+        -0.0002816323290650286,
+        -0.0007385285941097519,
+        -0.001623860217255639,
+        -0.003014072285282636,
+        -0.004879407270924938
+      ],
+      "ve": [
+        0.02844486760663129,
+        0.07459139035818788,
+        0.16400988428121582,
+        0.3044213031405093,
+        0.4928201366814654
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-default-op",
+    "deck": "TIRB parity NPN 85 default op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 )\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.2255756663113961
+      ],
+      "vb": [
+        -0.002255756639731281
+      ],
+      "ve": [
+        0.22783142294512804
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-default-dc",
+    "deck": "TIRB parity NPN 85 default dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 2\nvb b 0 0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 )\n.dc vb 0.68 0.84 0.04\n.end\n",
+    "values": {
+      "vc": [
+        -0.02816323528356619,
+        -0.073852861770078,
+        -0.16238602406996,
+        -0.3014072308612261,
+        -0.487940729416543
+      ],
+      "vb": [
+        -0.0002816323290650286,
+        -0.0007385285941097519,
+        -0.001623860217255639,
+        -0.003014072285282636,
+        -0.004879407270924938
+      ],
+      "ve": [
+        0.02844486760663129,
+        0.07459139035818788,
+        0.16400988428121582,
+        0.3044213031405093,
+        0.4928201366814654
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-linear-op",
+    "deck": "TIRB parity PNP -15 linear op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.005268317770340885
+      ],
+      "vb": [
+        5.2683178661154214e-05
+      ],
+      "ve": [
+        -0.005321000946670566
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-linear-dc",
+    "deck": "TIRB parity PNP -15 linear dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004)\n.dc vb -0.68 -0.84 -0.04\n.end\n",
+    "values": {
+      "vc": [
+        6.664959850647313e-05,
+        0.0003978839871575588,
+        0.002282186058712937,
+        0.011652997693940072,
+        0.04699645475792707
+      ],
+      "vb": [
+        6.664960649628738e-07,
+        3.97884031038898e-06,
+        2.28218613768169e-05,
+        0.00011652997805658368,
+        0.00046996454897656973
+      ],
+      "ve": [
+        -6.731609253160028e-05,
+        -0.0004018628253088688,
+        -0.002305007917814089,
+        -0.01176952766961216,
+        -0.04746641930442588
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-quadratic-op",
+    "deck": "TIRB parity PNP -15 quadratic op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB2=.00004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.005234512331156851
+      ],
+      "vb": [
+        5.2345124268010454e-05
+      ],
+      "ve": [
+        -0.005286857453093829
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-quadratic-dc",
+    "deck": "TIRB parity PNP -15 quadratic dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB2=.00004)\n.dc vb -0.68 -0.84 -0.04\n.end\n",
+    "values": {
+      "vc": [
+        6.664910055344435e-05,
+        0.00039780509452751254,
+        0.0022763519362157037,
+        0.011501433410168977,
+        0.045502269616112076
+      ],
+      "vb": [
+        6.664910854342294e-07,
+        3.978051384045651e-06,
+        2.2763520151329254e-05,
+        0.00011501433521626126,
+        0.0004550226975520435
+      ],
+      "ve": [
+        -6.731558959904099e-05,
+        -0.0004017831437524946,
+        -0.002299115454091524,
+        -0.01161644774300166,
+        -0.04595729231118837
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-both-op",
+    "deck": "TIRB parity PNP -15 both op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004 TIRB2=.00004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.005257275940081166
+      ],
+      "vb": [
+        5.2572760358124314e-05
+      ],
+      "ve": [
+        -0.005309848698107971
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-both-dc",
+    "deck": "TIRB parity PNP -15 both dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004 TIRB2=.00004)\n.dc vb -0.68 -0.84 -0.04\n.end\n",
+    "values": {
+      "vc": [
+        6.664942475003196e-05,
+        0.00039785696628382344,
+        0.0022802551919389783,
+        0.011603862082352525,
+        0.04651364979335047
+      ],
+      "vb": [
+        6.664943274001941e-07,
+        3.9785701016340586e-06,
+        2.2802552708902022e-05,
+        0.000116038621939958,
+        0.00046513649932879977
+      ],
+      "ve": [
+        -6.731591703759503e-05,
+        -0.0004018355342263875,
+        -0.002303057742372268,
+        -0.01171990070190834,
+        -0.04697878629020236
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-zero-op",
+    "deck": "TIRB parity PNP -15 zero op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=0 TIRB2=0)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.005243535192240205
+      ],
+      "vb": [
+        5.243535287920427e-05
+      ],
+      "ve": [
+        -0.005295970542788264
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-zero-dc",
+    "deck": "TIRB parity PNP -15 zero dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=0 TIRB2=0)\n.dc vb -0.68 -0.84 -0.04\n.end\n",
+    "values": {
+      "vc": [
+        6.66492238612649e-05,
+        0.0003978250546669407,
+        0.0022778864586825123,
+        0.011542221871757729,
+        0.04590584223459095
+      ],
+      "vb": [
+        6.664923185076242e-07,
+        3.97825098544977e-06,
+        2.2778865376128196e-05,
+        0.00011542221983294276,
+        0.00045905842373864414
+      ],
+      "ve": [
+        -6.731571413993894e-05,
+        -0.0004018033034933232,
+        -0.002300665321783106,
+        -0.0116576440892068,
+        -0.04636490065585337
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-default-op",
+    "deck": "TIRB parity PNP -15 default op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 )\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.005243535192240205
+      ],
+      "vb": [
+        5.243535287920427e-05
+      ],
+      "ve": [
+        -0.005295970542788264
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-default-dc",
+    "deck": "TIRB parity PNP -15 default dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 )\n.dc vb -0.68 -0.84 -0.04\n.end\n",
+    "values": {
+      "vc": [
+        6.66492238612649e-05,
+        0.0003978250546669407,
+        0.0022778864586825123,
+        0.011542221871757729,
+        0.04590584223459095
+      ],
+      "vb": [
+        6.664923185076242e-07,
+        3.97825098544977e-06,
+        2.2778865376128196e-05,
+        0.00011542221983294276,
+        0.00045905842373864414
+      ],
+      "ve": [
+        -6.731571413993894e-05,
+        -0.0004018033034933232,
+        -0.002300665321783106,
+        -0.0116576440892068,
+        -0.04636490065585337
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-linear-op",
+    "deck": "TIRB parity PNP 27 linear op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.04344955916464366
+      ],
+      "vb": [
+        0.00043449559249006625
+      ],
+      "ve": [
+        -0.04388405475483617
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-linear-dc",
+    "deck": "TIRB parity PNP 27 linear dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004)\n.dc vb -0.68 -0.84 -0.04\n.end\n",
+    "values": {
+      "vc": [
+        0.0015077823827592534,
+        0.006448077486067277,
+        0.024180114115049195,
+        0.07348485335023804,
+        0.17425686867035778
+      ],
+      "vb": [
+        1.5077823886284448e-05,
+        6.448077525877424e-05,
+        0.00024180114185728906,
+        0.0007348485344688013,
+        0.0017425686878716807
+      ],
+      "ve": [
+        -0.001522860204608684,
+        -0.006512558259176444,
+        -0.02442191525465429,
+        -0.07421970188236815,
+        -0.1759994373558241
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-quadratic-op",
+    "deck": "TIRB parity PNP 27 quadratic op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB2=.00004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.04344955916464366
+      ],
+      "vb": [
+        0.00043449559249006625
+      ],
+      "ve": [
+        -0.04388405475483617
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-quadratic-dc",
+    "deck": "TIRB parity PNP 27 quadratic dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB2=.00004)\n.dc vb -0.68 -0.84 -0.04\n.end\n",
+    "values": {
+      "vc": [
+        0.0015077823827592534,
+        0.006448077486067277,
+        0.024180114115049195,
+        0.07348485335023804,
+        0.17425686867035778
+      ],
+      "vb": [
+        1.5077823886284448e-05,
+        6.448077525877424e-05,
+        0.00024180114185728906,
+        0.0007348485344688013,
+        0.0017425686878716807
+      ],
+      "ve": [
+        -0.001522860204608684,
+        -0.006512558259176444,
+        -0.02442191525465429,
+        -0.07421970188236815,
+        -0.1759994373558241
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-both-op",
+    "deck": "TIRB parity PNP 27 both op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004 TIRB2=.00004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.04344955916464366
+      ],
+      "vb": [
+        0.00043449559249006625
+      ],
+      "ve": [
+        -0.04388405475483617
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-both-dc",
+    "deck": "TIRB parity PNP 27 both dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004 TIRB2=.00004)\n.dc vb -0.68 -0.84 -0.04\n.end\n",
+    "values": {
+      "vc": [
+        0.0015077823827592534,
+        0.006448077486067277,
+        0.024180114115049195,
+        0.07348485335023804,
+        0.17425686867035778
+      ],
+      "vb": [
+        1.5077823886284448e-05,
+        6.448077525877424e-05,
+        0.00024180114185728906,
+        0.0007348485344688013,
+        0.0017425686878716807
+      ],
+      "ve": [
+        -0.001522860204608684,
+        -0.006512558259176444,
+        -0.02442191525465429,
+        -0.07421970188236815,
+        -0.1759994373558241
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-zero-op",
+    "deck": "TIRB parity PNP 27 zero op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=0 TIRB2=0)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.04344955916464366
+      ],
+      "vb": [
+        0.00043449559249006625
+      ],
+      "ve": [
+        -0.04388405475483617
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-zero-dc",
+    "deck": "TIRB parity PNP 27 zero dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=0 TIRB2=0)\n.dc vb -0.68 -0.84 -0.04\n.end\n",
+    "values": {
+      "vc": [
+        0.0015077823827592534,
+        0.006448077486067277,
+        0.024180114115049195,
+        0.07348485335023804,
+        0.17425686867035778
+      ],
+      "vb": [
+        1.5077823886284448e-05,
+        6.448077525877424e-05,
+        0.00024180114185728906,
+        0.0007348485344688013,
+        0.0017425686878716807
+      ],
+      "ve": [
+        -0.001522860204608684,
+        -0.006512558259176444,
+        -0.02442191525465429,
+        -0.07421970188236815,
+        -0.1759994373558241
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-default-op",
+    "deck": "TIRB parity PNP 27 default op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 )\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.04344955916464366
+      ],
+      "vb": [
+        0.00043449559249006625
+      ],
+      "ve": [
+        -0.04388405475483617
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-default-dc",
+    "deck": "TIRB parity PNP 27 default dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 )\n.dc vb -0.68 -0.84 -0.04\n.end\n",
+    "values": {
+      "vc": [
+        0.0015077823827592534,
+        0.006448077486067277,
+        0.024180114115049195,
+        0.07348485335023804,
+        0.17425686867035778
+      ],
+      "vb": [
+        1.5077823886284448e-05,
+        6.448077525877424e-05,
+        0.00024180114185728906,
+        0.0007348485344688013,
+        0.0017425686878716807
+      ],
+      "ve": [
+        -0.001522860204608684,
+        -0.006512558259176444,
+        -0.02442191525465429,
+        -0.07421970188236815,
+        -0.1759994373558241
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-linear-op",
+    "deck": "TIRB parity PNP 85 linear op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.21670677354621387
+      ],
+      "vb": [
+        0.0021670677143289067
+      ],
+      "ve": [
+        -0.2188738412583449
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-linear-dc",
+    "deck": "TIRB parity PNP 85 linear dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004)\n.dc vb -0.68 -0.84 -0.04\n.end\n",
+    "values": {
+      "vc": [
+        0.027715671696974118,
+        0.07184780519489292,
+        0.15649322908052787,
+        0.2889457297829185,
+        0.4669100437513992
+      ],
+      "vb": [
+        0.0002771566952635657,
+        0.0007184780305083664,
+        0.0015649322695817638,
+        0.0028894572767765125,
+        0.004669100416594551
+      ],
+      "ve": [
+        -0.02799282839023027,
+        -0.0725662832233059,
+        -0.1580581613479422,
+        -0.291835187057471,
+        -0.4715791441657233
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-quadratic-op",
+    "deck": "TIRB parity PNP 85 quadratic op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB2=.00004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.22021547962092286
+      ],
+      "vb": [
+        0.002202154775080635
+      ],
+      "ve": [
+        -0.2224176343938048
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-quadratic-dc",
+    "deck": "TIRB parity PNP 85 quadratic dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB2=.00004)\n.dc vb -0.68 -0.84 -0.04\n.end\n",
+    "values": {
+      "vc": [
+        0.02789250066621567,
+        0.0726404204178783,
+        0.15882322201087845,
+        0.2938798670115971,
+        0.4752547705951209
+      ],
+      "vb": [
+        0.00027892498495766816,
+        0.0007264041827410447,
+        0.0015882321988893975,
+        0.002938798649068904,
+        0.004752547685037216
+      ],
+      "ve": [
+        -0.02817142564916517,
+        -0.07336682459852273,
+        -0.1604114542075986,
+        -0.29681866565844,
+        -0.480007318277887
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-both-op",
+    "deck": "TIRB parity PNP 85 both op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004 TIRB2=.00004)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.21228841058102546
+      ],
+      "vb": [
+        0.002122884084670789
+      ],
+      "ve": [
+        -0.2144112946635022
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-both-dc",
+    "deck": "TIRB parity PNP 85 both dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=.004 TIRB2=.00004)\n.dc vb -0.68 -0.84 -0.04\n.end\n",
+    "values": {
+      "vc": [
+        0.027493441167616393,
+        0.07085080449916514,
+        0.1535615314642334,
+        0.2827248191068254,
+        0.456356194348702
+      ],
+      "vb": [
+        0.00027493438996770896,
+        0.0007085080235470363,
+        0.0015356152934130761,
+        0.002827248170009228,
+        0.0045635619225609485
+      ],
+      "ve": [
+        -0.0277683755555774,
+        -0.07155931252061778,
+        -0.1550971467554811,
+        -0.2855520672746137,
+        -0.4609197562689964
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-zero-op",
+    "deck": "TIRB parity PNP 85 zero op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=0 TIRB2=0)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.2255756661487623
+      ],
+      "vb": [
+        0.002255756640365511
+      ],
+      "ve": [
+        -0.2278314227869265
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-zero-dc",
+    "deck": "TIRB parity PNP 85 zero dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 TIRB1=0 TIRB2=0)\n.dc vb -0.68 -0.84 -0.04\n.end\n",
+    "values": {
+      "vc": [
+        0.028163235223265592,
+        0.07385286166917673,
+        0.1623860239262963,
+        0.3014072306819656,
+        0.48794072921134857
+      ],
+      "vb": [
+        0.00028163233053099193,
+        0.0007385285952592156,
+        0.0016238602180499962,
+        0.003014072285778336,
+        0.004879407271206319
+      ],
+      "ve": [
+        -0.02844486755178756,
+        -0.07459139026233787,
+        -0.1640098841421753,
+        -0.3044213029655165,
+        -0.4928201364802806
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-default-op",
+    "deck": "TIRB parity PNP 85 default op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 )\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.2255756661487623
+      ],
+      "vb": [
+        0.002255756640365511
+      ],
+      "ve": [
+        -0.2278314227869265
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-default-dc",
+    "deck": "TIRB parity PNP 85 default dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -2\nvb b 0 -0.78\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 BF=100 RB=500 RBM=50 IRB=2e-5 )\n.dc vb -0.68 -0.84 -0.04\n.end\n",
+    "values": {
+      "vc": [
+        0.028163235223265592,
+        0.07385286166917673,
+        0.1623860239262963,
+        0.3014072306819656,
+        0.48794072921134857
+      ],
+      "vb": [
+        0.00028163233053099193,
+        0.0007385285952592156,
+        0.0016238602180499962,
+        0.003014072285778336,
+        0.004879407271206319
+      ],
+      "ve": [
+        -0.02844486755178756,
+        -0.07459139026233787,
+        -0.1640098841421753,
+        -0.3044213029655165,
+        -0.4928201364802806
+      ]
+    }
+  }
+]
