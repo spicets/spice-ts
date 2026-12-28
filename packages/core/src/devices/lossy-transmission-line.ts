@@ -163,7 +163,7 @@ export class LossyTransmissionLine implements DeviceModel {
     this.stampNodePair(ctx, p1, n1, b1, 1);
     this.stampNodePair(ctx, p2, n2, b2, 1);
 
-    if (ctx.dt === 0) {
+    if (ctx.dt === 0 || model.specialCase === 'RG') {
       if (model.specialCase === 'RG') {
         const r = model.resistancePerLength;
         const g = model.conductancePerLength;
@@ -210,6 +210,7 @@ export class LossyTransmissionLine implements DeviceModel {
   }
 
   acceptTransientStep(ctx: StampContext, breakpoints?: TransientBreakpointSink): void {
+    if (this.model.specialCase === 'RG') return;
     const [p1, n1, p2, n2] = this.nodes;
     const voltage = (positive: number, negative: number): number =>
       (positive >= 0 ? ctx.getVoltage(positive) : 0) - (negative >= 0 ? ctx.getVoltage(negative) : 0);
@@ -279,6 +280,7 @@ export class LossyTransmissionLine implements DeviceModel {
    */
   truncateTransientStep(ctx: StampContext): number {
     const model = this.model;
+    if (model.specialCase === 'RG') return Infinity;
     let step = Infinity;
     if (model.stepLimit) {
       // ltratrun.c:37-39: STEPLIMIT (the ltraset.c default) bounds every
