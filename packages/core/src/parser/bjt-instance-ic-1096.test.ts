@@ -48,10 +48,9 @@ X1 c b 0 stage`);
     expect(() => parse(deck(ic, true))).toThrow();
   });
 
-  it('explicitly rejects unsupported VBIC IC', () => {
+  it('explicitly rejects unsupported VBIC transient IC', () => {
     const vbic = deck('IC=0,0', true)
-      .replace('IS=1e-14 BF=100 CJE=1n CJC=1n', 'LEVEL=4')
-      .replace('.tran 1n 20n uic', '.op');
+      .replace('IS=1e-14 BF=100 CJE=1n CJC=1n', 'LEVEL=4');
     expect(() => parse(vbic).compile())
       .toThrow("VBIC 'Q1' does not support instance IC");
   });

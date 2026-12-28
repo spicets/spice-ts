@@ -120,18 +120,16 @@ const CHARGE_STORAGE_PARAMETERS = [
 ] as const;
 
 /**
- * bjttemp.c fields whose temperature laws are not implemented (TLEV/TLEVC != 0
+ * bjttemp.c fields whose temperature laws are not implemented (TLEV != 0
  * and the per-parameter coefficients, with the TRB/TRC/TRE aliases). They only
  * act away from TNOM, where they are rejected rather than ignored (#374).
  */
 const UNSUPPORTED_TEMPERATURE_PARAMETERS = [
   'TRB', 'TRC', 'TRE',
   'TLEV', 'TLEVC',
-  'TBF1', 'TBF2', 'TBR1', 'TBR2', 'TIKF1', 'TIKF2', 'TIKR1', 'TIKR2', 'TIRB1', 'TIRB2',
-  'TNC1', 'TNC2', 'TNE1', 'TNE2', 'TNF1', 'TNF2', 'TNR1', 'TNR2', 'TNS1', 'TNS2',
-  'TVAF1', 'TVAF2', 'TVAR1', 'TVAR2', 'TITF1', 'TITF2', 'TTF1', 'TTF2', 'TTR1', 'TTR2',
+  'TITF1', 'TITF2',
   'TMJE1', 'TMJE2', 'TMJC1', 'TMJC2', 'TMJS1', 'TMJS2', 'TIS1', 'TIS2', 'TISE1', 'TISE2',
-  'TISC1', 'TISC2', 'TISS1', 'TISS2', 'CTE', 'CTC', 'CTS', 'TVJE', 'TVJC', 'TVJS',
+  'TISC1', 'TISC2', 'TISS1', 'TISS2',
 ] as const;
 
 /**
@@ -149,7 +147,10 @@ const SUPPORTED_MODEL_PARAMETERS = new Set<string>([
   'LEVEL', 'BF', 'BR', 'IS', 'IBE', 'IBC', 'NF', 'NR', 'VAF', 'IKF', 'ISE', 'NE', 'VAR', 'IKR', 'ISC', 'NC',
   'NKF', 'RB', 'RBM', 'IRB', 'RC', 'RE', 'KF', 'AF', 'ISS', 'NS', 'TNOM', 'EG', 'XTI', 'XTB',
   'RCO', 'VO', 'GAMMA', 'QCO', 'QUASIMOD', 'VG', 'CN', 'D',
-  'TRE1', 'TRE2', 'TRC1', 'TRC2', 'TRB1', 'TRB2', 'TRM1', 'TRM2',
+  'TRE1', 'TRE2', 'TRC1', 'TRC2', 'TRB1', 'TRB2', 'TRM1', 'TRM2', 'TBF1', 'TBF2', 'TBR1', 'TBR2',
+  'TIKF1', 'TIKF2', 'TIKR1', 'TIKR2', 'TIRB1', 'TIRB2', 'TVAF1', 'TVAF2', 'TVAR1', 'TVAR2', 'TNE1', 'TNE2', 'TNC1', 'TNC2',
+  'TNF1', 'TNF2', 'TNR1', 'TNR2', 'TNS1', 'TNS2', 'TTF1', 'TTF2', 'TTR1', 'TTR2',
+  'CTE', 'CTC', 'CTS', 'TVJE', 'TVJC', 'TVJS',
   ...CHARGE_STORAGE_PARAMETERS, ...Object.keys(MODEL_PARAMETER_ALIASES),
   ...UNSUPPORTED_TEMPERATURE_PARAMETERS, ...INERT_MODEL_PARAMETERS,
 ]);
@@ -614,11 +615,11 @@ export class BJT implements DeviceModel {
    * NIintegrates them.
    */
   readonly integratesTransientCharge: boolean;
-  private readonly charges = new TransientChargeState(4);
+  private readonly charges = new TransientChargeState(5);
   private readonly chargePoint: BJTChargePoint = {
     nodeVBE: 0, nodeVBC: 0, vSub: 0, substrateNode: -1,
     qBE: 0, capBE: 0, crossCapacitance: 0, qBC: 0, capBC: 0, qSub: 0, capSub: 0,
-    nodeVBX: 0, qBX: 0, capBX: 0,
+    nodeVBX: 0, qBX: 0, capBX: 0, qBCX: 0, capBCX: 0,
   };
   private readonly junction: JunctionPoint = { current: 0, conductance: 0 };
   private readonly dcPoint: BJTDCPoint = {
@@ -675,7 +676,8 @@ export class BJT implements DeviceModel {
   private priorDelayCurrent = 0;
 
   private get excessPhaseDelay(): number {
-    return ((this.suppliedParams.PTF ?? 0) / (180 / Math.PI)) * this.params.TF;
+    // bjttemp.c computes the excess-phase factor from model TF, not ttransitTimeF.
+    return ((this.suppliedParams.PTF ?? 0) / (180 / Math.PI)) * this.nominal.TF;
   }
   /** Between beginTransientNewton and the next accepted point. */
   private inTransientNewton = false;
@@ -721,9 +723,10 @@ export class BJT implements DeviceModel {
         `BJT '${name}' needs ${this.stampsBaseResistance ? 'an' : 'no'} external base node for its base resistance`,
       );
     }
-    const { CJE, CJC, CJS, TF, TR } = this.params;
-    this.integratesTransientCharge = CJE > 0 || CJC > 0 || CJS > 0 || TF > 0 || TR > 0;
-    if (this.integratesTransientCharge || (this.params.RCO > 0 && this.params.QCO !== 0)) {
+    const { CJE, CJC, CJS, TF, TR } = this.nominal;
+    this.integratesTransientCharge = CJE > 0 || CJC > 0 || CJS > 0 || TF > 0 || TR > 0
+      || (this.params.RCO > 0 && this.params.QCO !== 0);
+    if (this.integratesTransientCharge) {
       this.stampDynamic = ctx => this.stampChargeStorage(ctx);
     }
   }
@@ -733,6 +736,74 @@ export class BJT implements DeviceModel {
     if (!Number.isFinite(effective) || effective + CONSTCTOK <= 0) {
       throw new InvalidCircuitError(`BJT '${this.name}' effective temperature must be finite and above absolute zero`);
     }
+    const dt = effective - this.nominal.TNOM;
+    for (const [name, nominal, linear, quadratic] of [
+      ['TF', this.nominal.TF, this.suppliedParams.TTF1 ?? 0, this.suppliedParams.TTF2 ?? 0],
+      ['TR', this.nominal.TR, this.suppliedParams.TTR1 ?? 0, this.suppliedParams.TTR2 ?? 0],
+    ] as const) {
+      const adjusted = nominal === 0 ? 0 : nominal * (1 + linear * dt + quadratic * dt * dt);
+      if (!(adjusted >= 0) || !Number.isFinite(adjusted)) {
+        throw new InvalidCircuitError(`BJT '${this.name}' temperature-adjusted ${name} must be finite and nonnegative`);
+      }
+    }
+    if (this.suppliedParams.TLEVC === 1) {
+      for (const [cap, potential, capCoefficient, potentialCoefficient] of [
+        [this.nominal.CJE, this.nominal.VJE, this.suppliedParams.CTE ?? 0, this.suppliedParams.TVJE ?? 0],
+        [this.nominal.CJC, this.nominal.VJC, this.suppliedParams.CTC ?? 0, this.suppliedParams.TVJC ?? 0],
+        [this.nominal.CJS, this.nominal.VJS, this.suppliedParams.CTS ?? 0, this.suppliedParams.TVJS ?? 0],
+      ]) {
+        const adjustedCap = cap * (1 + capCoefficient * dt);
+        const adjustedPotential = potential - potentialCoefficient * dt;
+        if (!(adjustedCap >= 0) || !Number.isFinite(adjustedCap)
+          || !(adjustedPotential > 0) || !Number.isFinite(adjustedPotential)) {
+          throw new InvalidCircuitError(`BJT '${this.name}' temperature-adjusted junction capacitance and potential must be finite and physical`);
+        }
+      }
+    }
+    for (const [emission, linear, quadratic] of [
+      [this.nominal.NF, this.suppliedParams.TNF1 ?? 0, this.suppliedParams.TNF2 ?? 0],
+      [this.nominal.NR, this.suppliedParams.TNR1 ?? 0, this.suppliedParams.TNR2 ?? 0],
+      [this.nominal.NS, this.suppliedParams.TNS1 ?? 0, this.suppliedParams.TNS2 ?? 0],
+    ]) {
+      const adjusted = emission * (1 + linear * dt + quadratic * dt * dt);
+      if (!(adjusted > 0) || !Number.isFinite(adjusted)) {
+        throw new InvalidCircuitError(`BJT '${this.name}' temperature-adjusted emission coefficient must be finite and positive`);
+      }
+    }
+    for (const [emission, linear, quadratic] of [
+      [this.nominal.NE, this.suppliedParams.TNE1 ?? 0, this.suppliedParams.TNE2 ?? 0],
+      [this.nominal.NC, this.suppliedParams.TNC1 ?? 0, this.suppliedParams.TNC2 ?? 0],
+    ]) {
+      const adjusted = emission * (1 + linear * dt + quadratic * dt * dt);
+      if (!(adjusted > 0) || !Number.isFinite(adjusted)) {
+        throw new InvalidCircuitError(`BJT '${this.name}' temperature-adjusted leakage emission coefficient must be finite and positive`);
+      }
+    }
+    for (const [knee, linear, quadratic] of [
+      [this.nominal.IKF, this.suppliedParams.TIKF1 ?? 0, this.suppliedParams.TIKF2 ?? 0],
+      [this.nominal.IKR, this.suppliedParams.TIKR1 ?? 0, this.suppliedParams.TIKR2 ?? 0],
+    ]) {
+      const factor = 1 + linear * dt + quadratic * dt * dt;
+      const current = knee * factor;
+      if (Number.isFinite(knee) && (!(current > 0) || !Number.isFinite(current))) {
+        throw new InvalidCircuitError(`BJT '${this.name}' temperature-adjusted roll-off current must be finite and positive`);
+      }
+    }
+    if (this.nominal.IRB !== 0) {
+      const current = this.nominal.IRB * (1 + (this.suppliedParams.TIRB1 ?? 0) * dt
+        + (this.suppliedParams.TIRB2 ?? 0) * dt * dt);
+      if (!(current > 0) || !Number.isFinite(current)) {
+        throw new InvalidCircuitError(`BJT '${this.name}' temperature-adjusted IRB must be finite and positive`);
+      }
+    }
+    for (const [name, early, linear, quadratic] of [
+      ['VAF', this.nominal.VAF, this.suppliedParams.TVAF1 ?? 0, this.suppliedParams.TVAF2 ?? 0],
+      ['VAR', this.nominal.VAR, this.suppliedParams.TVAR1 ?? 0, this.suppliedParams.TVAR2 ?? 0],
+    ] as const) {
+      if (Number.isFinite(early) && early * (1 + linear * dt + quadratic * dt * dt) === 0) {
+        throw new InvalidCircuitError(`BJT '${this.name}' temperature-adjusted ${name} Early voltage must not be zero`);
+      }
+    }
     this.circuitTemperature = value;
     this.temperature = effective;
     this.applyTemperature();
@@ -740,6 +811,10 @@ export class BJT implements DeviceModel {
 
   getTemperature(): number {
     return this.temperature;
+  }
+
+  getCircuitTemperature(): number {
+    return this.circuitTemperature;
   }
 
   /** Unscaled model values for bounded DC sensitivity. */
@@ -762,17 +837,19 @@ export class BJT implements DeviceModel {
   /**
    * ngspice-47 bjttemp.c (TLEV = TLEVC = 0) at the device temperature:
    * IS and ISS scale by exp(factlog), factlog = (T/TNOM - 1)*EG/vt +
-   * XTI*ln(T/TNOM); BF and BR by bfactor = (T/TNOM)^XTB; ISE by
+   * XTI*ln(T/TNOM); BF and BR by bfactor = (T/TNOM)^XTB unless their
+   * respective TBF1/TBF2 or TBR1/TBR2 was given, in which case use the
+   * corresponding polynomial in delta T, including explicitly given zeros. ISE by
    * exp(factlog/NE)/bfactor and ISC by exp(factlog/NC)/bfactor; the B-E, B-C
    * and substrate junction potentials and capacitances by the REFTEMP-mapped
-   * band-gap law. VAF, VAR, IKF, IKR, IRB, the transit times and the
+   * band-gap law. IRB, the transit times and the
    * resistances have no law without their T* coefficients. RB/RBM/RC/RE use
    * 1 + T1*dT + T2*dT^2, independently for each resistance. At T = TNOM every
    * factor is exactly 1.
    */
   private applyTemperature(): void {
     assertNoUnsupportedTemperatureParameters(
-      this.name, this.suppliedParams, UNSUPPORTED_TEMPERATURE_PARAMETERS,
+      this.name, { ...this.suppliedParams, TLEVC: this.suppliedParams.TLEVC === 1 ? 0 : this.suppliedParams.TLEVC }, UNSUPPORTED_TEMPERATURE_PARAMETERS,
       this.temperature, this.nominal.TNOM,
     );
     const nominal = this.nominal;
@@ -797,6 +874,30 @@ export class BJT implements DeviceModel {
     }
     const ratlog = Math.log(kelvin / nominalKelvin);
     const dt = this.temperature - nominal.TNOM;
+    params.NF = nominal.NF * (1 + (this.suppliedParams.TNF1 ?? 0) * dt + (this.suppliedParams.TNF2 ?? 0) * dt * dt);
+    params.NR = nominal.NR * (1 + (this.suppliedParams.TNR1 ?? 0) * dt + (this.suppliedParams.TNR2 ?? 0) * dt * dt);
+    params.NS = nominal.NS * (1 + (this.suppliedParams.TNS1 ?? 0) * dt + (this.suppliedParams.TNS2 ?? 0) * dt * dt);
+    params.NE = nominal.NE * (1 + (this.suppliedParams.TNE1 ?? 0) * dt + (this.suppliedParams.TNE2 ?? 0) * dt * dt);
+    params.NC = nominal.NC * (1 + (this.suppliedParams.TNC1 ?? 0) * dt + (this.suppliedParams.TNC2 ?? 0) * dt * dt);
+    params.VAF = Number.isFinite(nominal.VAF)
+      ? nominal.VAF * (1 + (this.suppliedParams.TVAF1 ?? 0) * dt + (this.suppliedParams.TVAF2 ?? 0) * dt * dt)
+      : nominal.VAF;
+    params.VAR = Number.isFinite(nominal.VAR)
+      ? nominal.VAR * (1 + (this.suppliedParams.TVAR1 ?? 0) * dt + (this.suppliedParams.TVAR2 ?? 0) * dt * dt)
+      : nominal.VAR;
+    // ngspice-47 bjttemp.c lines 88-103: knee currents carry area and M already.
+    params.IKF = Number.isFinite(nominal.IKF)
+      ? nominal.IKF * (1 + (this.suppliedParams.TIKF1 ?? 0) * dt + (this.suppliedParams.TIKF2 ?? 0) * dt * dt)
+      : nominal.IKF;
+    params.IKR = Number.isFinite(nominal.IKR)
+      ? nominal.IKR * (1 + (this.suppliedParams.TIKR1 ?? 0) * dt + (this.suppliedParams.TIKR2 ?? 0) * dt * dt)
+      : nominal.IKR;
+    params.IRB = nominal.IRB === 0 ? 0 : nominal.IRB
+      * (1 + (this.suppliedParams.TIRB1 ?? 0) * dt + (this.suppliedParams.TIRB2 ?? 0) * dt * dt);
+    params.TF = nominal.TF === 0 ? 0 : nominal.TF
+      * (1 + (this.suppliedParams.TTF1 ?? 0) * dt + (this.suppliedParams.TTF2 ?? 0) * dt * dt);
+    params.TR = nominal.TR === 0 ? 0 : nominal.TR
+      * (1 + (this.suppliedParams.TTR1 ?? 0) * dt + (this.suppliedParams.TTR2 ?? 0) * dt * dt);
     params.RB = nominal.RB * (1 + nominal.TRB1 * dt + nominal.TRB2 * dt * dt);
     params.RBM = nominal.RBM * (1 + nominal.TRM1 * dt + nominal.TRM2 * dt * dt);
     params.RC = nominal.RC * (1 + nominal.TRC1 * dt + nominal.TRC2 * dt * dt);
@@ -806,8 +907,12 @@ export class BJT implements DeviceModel {
     params.ISS = nominal.ISS * Math.exp(split ? factlog / nominal.NR : factlog);
     params.ISE = nominal.ISE * Math.exp(factlog / nominal.NE) / bfactor;
     params.ISC = nominal.ISC * Math.exp(factlog / nominal.NC) / bfactor;
-    params.BF = nominal.BF * bfactor;
-    params.BR = nominal.BR * bfactor;
+    // ngspice tests Given, not nonzero; the leakage-current bfactor remains XTB-based.
+    const { TBF1, TBF2, TBR1, TBR2 } = this.suppliedParams;
+    params.BF = nominal.BF * (TBF1 !== undefined || TBF2 !== undefined
+      ? 1 + (TBF1 ?? 0) * dt + (TBF2 ?? 0) * dt * dt : bfactor);
+    params.BR = nominal.BR * (TBR1 !== undefined || TBR2 !== undefined
+      ? 1 + (TBR1 ?? 0) * dt + (TBR2 ?? 0) * dt * dt : bfactor);
     // bjttemp.c: QUASIMOD=0 keeps the epi parameters temperature independent.
     const ratio = kelvin / nominalKelvin;
     const quasiTemperature = this.suppliedParams.QUASIMOD === 1;
@@ -821,11 +926,13 @@ export class BJT implements DeviceModel {
       ? nominal.GAMMA * Math.pow(ratio, nominal.XTI)
         * Math.exp(-(this.suppliedParams.VG ?? 1.206) * (1 - ratio) / this.vt)
       : nominal.GAMMA;
-    const junction = (potential: number, capacitance: number, grading: number) =>
-      temperatureJunction(potential, capacitance, grading, kelvin, nominalKelvin);
-    const emitter = junction(nominal.VJE, nominal.CJE, nominal.MJE);
-    const collector = junction(nominal.VJC, nominal.CJC, nominal.MJC);
-    const substrate = junction(nominal.VJS, nominal.CJS, nominal.MJS);
+    const junction = (potential: number, capacitance: number, grading: number, capCoefficient: number, potentialCoefficient: number) =>
+      this.suppliedParams.TLEVC === 1
+        ? { potential: potential - potentialCoefficient * dt, capacitance: capacitance * (1 + capCoefficient * dt) }
+        : temperatureJunction(potential, capacitance, grading, kelvin, nominalKelvin);
+    const emitter = junction(nominal.VJE, nominal.CJE, nominal.MJE, this.suppliedParams.CTE ?? 0, this.suppliedParams.TVJE ?? 0);
+    const collector = junction(nominal.VJC, nominal.CJC, nominal.MJC, this.suppliedParams.CTC ?? 0, this.suppliedParams.TVJC ?? 0);
+    const substrate = junction(nominal.VJS, nominal.CJS, nominal.MJS, this.suppliedParams.CTS ?? 0, this.suppliedParams.TVJS ?? 0);
     params.VJE = emitter.potential;
     params.CJE = emitter.capacitance;
     params.VJC = collector.potential;
@@ -846,7 +953,7 @@ export class BJT implements DeviceModel {
   }
 
   stampTransientCharge(ctx: StampContext, integration: ChargeIntegration): void {
-    const point = this.evaluateCharges(ctx, this.chargesAtLimitedJunctions);
+    const point = this.evaluateCharges(ctx, this.chargesAtLimitedJunctions, true);
     const charges = this.charges;
     charges.begin(integration);
     const { polarity } = this.params;
@@ -903,6 +1010,22 @@ export class BJT implements DeviceModel {
       ctx, this.externalBaseNode, nC, polarity * charges.current(EXTERNAL_BASE_COLLECTOR, point.qBX),
       factor * point.capBX, polarity * point.nodeVBX,
     );
+    if (this.params.RCO > 0 && this.params.QCO !== 0) {
+      const cx = this.nodes[5];
+      const conductance = factor * point.capBCX;
+      const current = charges.current(EPI_COLLECTOR, point.qBCX);
+      // bjtload.c stamps cqbcx directly as RHS, without a polarity or geq*vbcx correction.
+      if (nB >= 0) {
+        ctx.stampG(nB, nB, conductance);
+        if (cx >= 0) ctx.stampG(nB, cx, -conductance);
+        ctx.stampB(nB, -current);
+      }
+      if (cx >= 0) {
+        ctx.stampG(cx, cx, conductance);
+        if (nB >= 0) ctx.stampG(cx, nB, -conductance);
+        ctx.stampB(cx, current);
+      }
+    }
   }
 
   stampAcceptedChargeCurrent(ctx: StampContext): void {
@@ -918,6 +1041,9 @@ export class BJT implements DeviceModel {
     stampChargeCurrent(
       ctx, this.externalBaseNode, nC, polarity * charges.acceptedChargeCurrent(EXTERNAL_BASE_COLLECTOR),
     );
+    if (this.params.RCO > 0 && this.params.QCO !== 0) {
+      stampChargeCurrent(ctx, nB, this.nodes[5], charges.acceptedChargeCurrent(EPI_COLLECTOR));
+    }
   }
 
   acceptTransientStep(ctx: StampContext): void {
@@ -990,12 +1116,13 @@ export class BJT implements DeviceModel {
 
   private acceptCharges(ctx: StampContext): void {
     if (!this.integratesTransientCharge) return;
-    const point = this.evaluateCharges(ctx, false);
+    const point = this.evaluateCharges(ctx, false, true);
     const charges = this.charges;
     charges.accept(BASE_EMITTER, point.qBE);
     charges.accept(BASE_COLLECTOR, point.qBC);
     charges.accept(SUBSTRATE, point.qSub);
     charges.accept(EXTERNAL_BASE_COLLECTOR, point.qBX);
+    charges.accept(EPI_COLLECTOR, point.qBCX);
     charges.commit();
   }
 
@@ -1440,7 +1567,7 @@ export class BJT implements DeviceModel {
     if (this.params.RCO > 0 && this.params.QCO !== 0) {
       // bjtload.c adds Qbci_Vbci to capbc and saves Qbcx_Vbcx for
       // bjtacld.c. RCO/QCO are not AREA-scaled; M multiplies both branches.
-      // Both epi charges vanish for vrci <= 0. Transient remains unsupported.
+      // Both epi charges vanish for vrci <= 0.
       const cx = this.nodes[5];
       const voltage = (node: number): number => node >= 0 ? ctx.getVoltage(node) : 0;
       const { polarity, GAMMA, QCO } = this.params;
@@ -1472,7 +1599,7 @@ export class BJT implements DeviceModel {
    * their capacitances dQ/dV and the dQbe/dVbc cross capacitance, at the
    * present terminal voltages. Writes into a reused object.
    */
-  private evaluateCharges(ctx: StampContext, atLimitedJunctions = false): BJTChargePoint {
+  private evaluateCharges(ctx: StampContext, atLimitedJunctions = false, epiCharge = false): BJTChargePoint {
     const {
       NF, NR, polarity,
       CJE, VJE, MJE, TF, XTF, VTF, ITF, CJC, VJC, MJC, XCJC, TR, CJS, VJS, MJS, FC, SUBS,
@@ -1540,8 +1667,23 @@ export class BJT implements DeviceModel {
     // (CKTrhsOld), never limited.
     const internalCJC = CJC * XCJC;
     const depletionBC = depletionCharge(vBC, internalCJC, VJC, MJC, FC);
-    const qBC = TR * reverseCurrent + depletionBC.charge;
-    const capBC = TR * reverseConductance + depletionBC.capacitance;
+    let qBC = TR * reverseCurrent + depletionBC.charge;
+    let capBC = TR * reverseConductance + depletionBC.capacitance;
+    const vBCX = this.params.RCO > 0 ? polarity * (voltage(nB) - voltage(this.nodes[5])) : 0;
+    let qBCX = 0;
+    let capBCX = 0;
+    if (epiCharge && this.params.RCO > 0 && this.params.QCO !== 0 && vBC - vBCX > 0) {
+      const epi = (v: number): [number, number] => {
+        const e = this.params.GAMMA * Math.exp(v / this.vt);
+        const k = Math.sqrt(1 + e);
+        const scale = this.multiplier * this.params.QCO;
+        return [scale * k, scale * e / (2 * this.vt * k)];
+      };
+      const [qi, ci] = epi(vBC);
+      [qBCX, capBCX] = epi(vBCX);
+      qBC += qi;
+      capBC += ci;
+    }
     const vBX = ctx.initialUIC ? vBC : polarity * (voltage(this.externalBaseNode) - voltage(nC));
     const depletionBX = depletionCharge(vBX, CJC - internalCJC, VJC, MJC, FC);
 
@@ -1578,11 +1720,15 @@ export class BJT implements DeviceModel {
     point.nodeVBX = vBX;
     point.qBX = depletionBX.charge;
     point.capBX = depletionBX.capacitance;
+    point.qBCX = qBCX;
+    point.capBCX = capBCX;
     return point;
   }
 }
 
 interface BJTChargePoint {
+  qBCX: number;
+  capBCX: number;
   /** Polarity-domain junction voltages at the nodes. */
   nodeVBE: number;
   nodeVBC: number;
@@ -1607,6 +1753,7 @@ const BASE_COLLECTOR = 1;
 const SUBSTRATE = 2;
 /** bjtload.c qbx: the (1 - XCJC) B-C depletion charge outside RB. */
 const EXTERNAL_BASE_COLLECTOR = 3;
+const EPI_COLLECTOR = 4;
 /** BJTtrunc estimates the step from qbe, qbc and qsub only. */
 const TRUNCATED_CHARGES = [BASE_EMITTER, BASE_COLLECTOR, SUBSTRATE] as const;
 

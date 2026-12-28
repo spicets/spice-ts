@@ -352,6 +352,26 @@ through an isolated ngspice initialization file. Temporary outputs are removed.
 
 
 
+## BJT quasi-saturation transient, QCO=0 (#3125)
+
+`packages/core/src/devices/fixtures/bjt-quasisat-tran-3125/` contains four
+original project-authored MIT netlists and ngspice-47 oracle data; no upstream
+netlists are copied. Source equations and licence are cited under #1499 below.
+The fixture generator captures identical-byte ngspice-47 raw data. The test
+compares native-time voltages and source currents using the corpus floors and
+1% peak-normalized error limit.
+
+## BJT quasi-saturation transient, positive QCO (#3128)
+
+`packages/core/src/devices/fixtures/bjt-quasisat-tran-3128/` contains four
+original project-authored MIT netlists derived from #3125 and ngspice-47 oracle
+data. `spice-heavy pnpm exec tsx benchmarks/bjt-quasisat-tran-3128-generate.ts`
+runs identical netlist bytes in ngspice. Source equations and licence are cited
+under #1499; the raw epi-charge equations are in
+[`bjtload.c`](https://github.com/ngspice/ngspice/blob/ngspice-47/src/spicelib/devices/bjt/bjtload.c)
+(ngspice Modified BSD). The paired test uses 1% peak-normalized error with
+voltage floor 1e-4 V and current floor 1e-10 A at native timepoints.
+
 ## Static BJT quasi-saturation (#1499)
 
 `packages/core/src/devices/fixtures/bjt-quasisat-1499.json` contains original
@@ -375,7 +395,7 @@ The paired test documents the `spice-heavy ngspice -b` export commands and
 compares identical circuit/model/analysis directives for QCO=0/nonzero in
 forward-active/quasi-saturation, NPN and PNP (the latter with AREA=2, M=3).
 Acceptance is maximum relative magnitude error <=1e-5 and phase error <=1e-3
-degrees across every frequency. Transient epi-charge integration is not supported.
+degrees across every frequency.
 
 ## Lossless transmission-line IC with UIC (#1497)
 
@@ -3045,6 +3065,8 @@ Seven transient decks, five DC device sweeps and one noise deck. Selected by dev
 
 Pinned per-file URLs, original/committed SHA256, licence hashes and static selection are in [corpus-r/SOURCES.md](corpus/corpus-r/SOURCES.md) and [manifest.json](corpus/corpus-r/manifest.json). Every outcome and full metrics are published in [README.md](corpus/corpus-r/README.md) and [outcomes.json](corpus/corpus-r/outcomes.json). The original 100-fixture aggregate is unchanged, as requested in #1777.
 
+Statistical input receipts compare sampled instance parameters using two ngspice-47 probes and the spice-ts parse/compile API. For the inserted seed=1, r-12's sampled parameters agree; r-13 retains its explicit seed and fails before parameter evaluation in both engines, so sampled-input equality is not established. Existing explicit seeds remain unchanged. The per-fixture status and errors are retained in the receipt; waveform parity alone does not establish sampled-input equality.
+
 ## BSIM1/BSIM2 circuit temperature (#1821)
 
 - Source: original project-authored decks, generator and test-consumed oracle vectors in [fixtures/issue-1821](fixtures/issue-1821/), MIT under the repository licence. No third-party netlists copied.
@@ -3171,3 +3193,9 @@ deck bytes. See the fixture README for commands, fixed tolerances and errors.
 
 - Self-authored ideal V/I source and one-ohm load decks are generated in `packages/core/src/parser/pulse-xs-2741.test.ts`, MIT under the repository licence. No third-party netlists are copied.
 - Reference is ngspice-47, BSD-3-Clause: [`vsrcload.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/vsrc/vsrcload.c), [`isrcload.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/isrc/isrcload.c), and [`vsrcacct.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/vsrc/vsrcacct.c). Decks are identical; native XS is set in `.spiceinit`, not by a netlist `.options` card, and spice-ts is configured separately. These are correctness probes, not speed or hardware claims.
+
+## BSIM4 gate-sidewall trap-assisted junction leakage (#3145)
+
+- Self-authored MIT decks, generator, native vectors and per-signal losses: [bsim4-gate-sidewall-tat](bsim4-gate-sidewall-tat/README.md).
+- Reference: ngspice-47 pinned at a80f6e3e95d51534905b1f23410a951802666656, [b4temp.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4temp.c) and [b4ld.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4ld.c), BSIM4 ECL-2.0 and existing model notices.
+- Regenerate twice with `spice-heavy python3 benchmarks/bsim4-gate-sidewall-tat/generate.py`. Identical input hashes and all saved OP/DC current and voltage vectors are checked. No speed claim.

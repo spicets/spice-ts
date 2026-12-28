@@ -1,0 +1,356 @@
+{
+  "counts": {
+    "matched": 31,
+    "mismatch": 37,
+    "unsupported": 28,
+    "failed": 4,
+    "total": 100
+  },
+  "gaps": [
+    {
+      "name": "ngspice/mos6-inverter-transient",
+      "issue": 3107,
+      "state": "OPEN"
+    },
+    {
+      "name": "ngspice/ac-zero-frequency",
+      "issue": 3105,
+      "state": "OPEN"
+    },
+    {
+      "name": "ngspice/mos-amplifier-transient",
+      "issue": 3108,
+      "state": "OPEN"
+    },
+    {
+      "name": "ngspice/hfet-inverter",
+      "issue": 761,
+      "state": "OPEN"
+    },
+    {
+      "name": "ngspice/jimi-fuzz",
+      "issue": 3110,
+      "state": "OPEN"
+    },
+    {
+      "name": "ngspice/schmitt-trigger",
+      "issue": 3109,
+      "state": "OPEN"
+    },
+    {
+      "name": "ngspice/inductive-positive-definite-2x2",
+      "issue": 3104,
+      "state": "OPEN"
+    },
+    {
+      "name": "ngspice/inductive-positive-definite-3x3",
+      "issue": 3104,
+      "state": "OPEN"
+    },
+    {
+      "name": "ngspice/inductive-positive-definite-4x4",
+      "issue": 3104,
+      "state": "OPEN"
+    },
+    {
+      "name": "ngspice/inductive-positive-definite-ac",
+      "issue": 3104,
+      "state": "OPEN"
+    },
+    {
+      "name": "classic/bjt-differential-pair",
+      "issue": 3112,
+      "state": "OPEN"
+    },
+    {
+      "name": "classic/lossy-line-24-inch",
+      "issue": 3111,
+      "state": "OPEN"
+    },
+    {
+      "name": "classic/lossy-line-aluminium",
+      "issue": 3111,
+      "state": "OPEN"
+    },
+    {
+      "name": "classic/coupled-lossy-lines",
+      "issue": 3111,
+      "state": "OPEN"
+    },
+    {
+      "name": "classic/bjt-mixer-distortion",
+      "issue": 3106,
+      "state": "OPEN"
+    },
+    {
+      "name": "classic/mos6-inverter-chain",
+      "issue": 3107,
+      "state": "OPEN"
+    },
+    {
+      "name": "classic/mos-amplifier",
+      "issue": 3108,
+      "state": "OPEN"
+    },
+    {
+      "name": "classic/mos-memory-cell",
+      "issue": 3113,
+      "state": "OPEN"
+    },
+    {
+      "name": "classic/rca3040-wideband-amplifier",
+      "issue": 3114,
+      "state": "OPEN"
+    },
+    {
+      "name": "classic/ecl-schmitt-trigger",
+      "issue": 3109,
+      "state": "OPEN"
+    },
+    {
+      "name": "xyce/capacitor-rc-transient",
+      "issue": 3103,
+      "state": "OPEN"
+    },
+    {
+      "name": "xyce/capacitor-rc-transient-newlte",
+      "issue": 3103,
+      "state": "OPEN"
+    },
+    {
+      "name": "xyce/capacitor-rc-oscillator",
+      "issue": 3103,
+      "state": "OPEN"
+    },
+    {
+      "name": "xyce/diode-level2-temperature-breakdown",
+      "issue": 3103,
+      "state": "OPEN"
+    },
+    {
+      "name": "xyce/diode-zener-5229",
+      "issue": 3103,
+      "state": "OPEN"
+    },
+    {
+      "name": "xyce/diode-transient",
+      "issue": 3103,
+      "state": "OPEN"
+    },
+    {
+      "name": "xyce/njfet-stepped-dc",
+      "issue": 3103,
+      "state": "OPEN"
+    },
+    {
+      "name": "xyce/nmos-level1-dc",
+      "issue": 3115,
+      "state": "OPEN"
+    },
+    {
+      "name": "xyce/pmos-level1-dc",
+      "issue": 3115,
+      "state": "OPEN"
+    },
+    {
+      "name": "xyce/resistor-level3-zero",
+      "issue": 3116,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/ohms-law-op",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/diode-operating-point",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/ekv-bias-sweep",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/downscaling-current-mirror",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/transresistance-ac",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/passive-pole-zero-ac",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/resistor-voltage-ac",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/series-resonance-ac",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/am-source-transient",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/fft-source-transient",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/coupled-transformer-transient",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/rlc-trapezoidal-transient",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/diode-voltage-doubler",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/ekv-ring-oscillator",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/cockcroft-walton-x8",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/pwm-switch",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/rlc-gear3",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/rlc-gear5",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/rlc-gear6",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-d/colpitts-oscillator",
+      "issue": 3101,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/cccs-mixed-analysis",
+      "issue": 3102,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/vcvs-operating-point",
+      "issue": 3102,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/mos1-inverter-sweep",
+      "issue": 3117,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/transmission-line-ac",
+      "issue": 3102,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/mutual-inductance-ac",
+      "issue": 3102,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/bjt-diffpair-ac",
+      "issue": 3102,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/opamp-open-loop-ac",
+      "issue": 3102,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/capacitor-step-transient",
+      "issue": 3102,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/capacitor-initial-condition",
+      "issue": 3102,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/lc-oscillator-transient",
+      "issue": 3102,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/bjt-diffpair-transient",
+      "issue": 3118,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/bjt-schmitt-trigger",
+      "issue": 3102,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/diode-temperature-sweep",
+      "issue": 3102,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/mos1-nand-transient",
+      "issue": 3102,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/bjt-rtl-inverter-chain",
+      "issue": 3119,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/dual-lc-uic-rejection",
+      "issue": 3102,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/opamp-voltage-follower",
+      "issue": 3102,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/mos7-nand-no-bypass",
+      "issue": 3102,
+      "state": "OPEN"
+    },
+    {
+      "name": "corpus-e/bjt-diffpair-current-source",
+      "issue": 3120,
+      "state": "OPEN"
+    }
+  ]
+}

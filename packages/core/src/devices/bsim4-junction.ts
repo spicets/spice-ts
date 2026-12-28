@@ -47,6 +47,7 @@ export interface Bsim4JunctionInput {
 }
 
 export interface Bsim4Junction {
+  readonly tat?: { readonly saturationCurrent: number; readonly nvt: number; readonly voltage: number };
   readonly diomod: 0 | 1 | 2;
   readonly breakdownVoltage: number;
   readonly breakdownFactor: number;
@@ -59,6 +60,8 @@ export interface Bsim4Junction {
   readonly nvtm: number;
   readonly forwardVoltage: number;
   readonly forwardExponentialCurrent: number;
+  readonly sidewallTat?: { readonly saturationCurrent: number; readonly nvt: number; readonly threshold: number };
+  readonly gateSidewallTat?: { readonly saturationCurrent: number; readonly nvt: number; readonly threshold: number };
 }
 
 export interface Bsim4JunctionResult {
@@ -76,6 +79,8 @@ const PARAMETERS = new Set([
   'njs', 'njd', 'xtis', 'xtid', 'ijthsfwd', 'ijthdfwd',
   'bvs', 'bvd', 'xjbvs', 'xjbvd',
   'ijthsrev', 'ijthdrev',
+  'jtssws', 'jtsswd', 'njtssw', 'njtsswd', 'xtssws', 'xtsswd',
+  'tnjtssw', 'tnjtsswd', 'vtssws', 'vtsswd',
 ]);
 
 function unsupported(parameter: string, reason: string): never {
@@ -94,8 +99,7 @@ function positive(name: string, value: number): number {
 }
 
 /** Resolve junction defaults and silicon temperature law. This is not full
- * model setup: channel/size/stress and trap-assisted leakage
- * have not been ported. Their parameters are rejected, even if zero.
+ * model setup: channel/size/stress and bottom/gate-sidewall TAT are unported.
  */
 export function setupBsim4Junction(input: Bsim4JunctionInput): Bsim4Junction {
   if (input.terminal !== 'source' && input.terminal !== 'drain') {
@@ -136,6 +140,22 @@ export function setupBsim4Junction(input: Bsim4JunctionInput): Bsim4Junction {
   if (p.njs !== undefined) positive('NJS', p.njs);
   if (p.njd !== undefined) positive('NJD', p.njd);
   const exponent = drain ? (p.xtid ?? p.xtis ?? 3) : (p.xtis ?? 3);
+  for (const name of ['vtssws', 'vtsswd'] as const) {
+    if (p[name] !== undefined && p[name] < 0) throw new InvalidCircuitError(`BSIM4 ${name.toUpperCase()} must be nonnegative`);
+  }
+  const tatDensity = drain ? (p.jtsswd ?? p.jtssws ?? 0) : (p.jtssws ?? 0);
+  let sidewallTat: Bsim4Junction['sidewallTat'];
+  if (tatDensity !== 0) {
+    const threshold = positive('VTSSW', drain ? (p.vtsswd ?? p.vtssws ?? 10) : (p.vtssws ?? 10));
+    const coefficient = drain ? (p.njtsswd ?? p.njtssw ?? 20) : (p.njtssw ?? 20);
+    const temperatureCoefficient = drain ? (p.tnjtsswd ?? p.tnjtssw ?? 0) : (p.tnjtssw ?? 0);
+    const nvt = KBOQ * tnom * positive('NJTSSW temperature-adjusted', coefficient * (1 + temperatureCoefficient * (temp / tnom - 1)));
+    const xt = drain ? (p.xtsswd ?? p.xtssws ?? 0.02) : (p.xtssws ?? 0.02);
+    const eg0 = 1.16 - 7.02e-4 * tnom * tnom / (tnom + 1108);
+    const arg = xt * eg0 / (KBOQ * temp) * (temp / tnom - 1);
+    const scale = arg > 34 ? 5.834617425e14 * (1 + arg - 34) : arg < -34 ? MIN_EXP : Math.exp(arg);
+    sidewallTat = Object.freeze({ saturationCurrent: finite('sidewall TAT saturation current', tatDensity * perimeter * scale), nvt, threshold });
+  }
   const bottom = drain ? (p.jsd ?? p.jss ?? 1e-4) : (p.jss ?? 1e-4);
   const sidewall = drain ? (p.jswd ?? p.jsws ?? 0) : (p.jsws ?? 0);
   const gateSidewall = drain ? (p.jswgd ?? p.jswgs ?? 0) : (p.jswgs ?? 0);
@@ -153,6 +173,7 @@ export function setupBsim4Junction(input: Bsim4JunctionInput): Bsim4Junction {
     : finite('saturation current', area * density(bottom) + perimeter * density(sidewall) + gateEdge * density(gateSidewall));
   const breakdownExponential = breakdownFactor * (breakdownVoltage / nvtm > EXP_THRESHOLD ? MIN_EXP : Math.exp(-breakdownVoltage / nvtm));
   const common = { diomod, breakdownVoltage, breakdownFactor, breakdownExponential,
+    ...(sidewallTat === undefined ? {} : { sidewallTat }),
     forwardSlope: 0, reverseVoltage: 0, reverseCurrent: 0, reverseSlope: 0 } as const;
   if (saturationCurrent <= 0) {
     return Object.freeze({ ...common, saturationCurrent: 0, nvtm, forwardVoltage: 0, forwardExponentialCurrent: 0 });
@@ -223,6 +244,29 @@ export function evaluateBsim4Junction(model: Bsim4Junction, voltage: number, gmi
     const slope = forwardExponentialCurrent / nvtm;
     current = forwardExponentialCurrent - is + slope * (voltage - forwardVoltage) + gmin * voltage;
     conductance = slope + gmin;
+  }
+  for (const tat of [model.sidewallTat, model.gateSidewallTat]) {
+    if (tat === undefined) continue;
+    const { saturationCurrent, nvt, threshold } = tat;
+    const clamped = threshold - voltage < threshold * 1e-3;
+    const factor = clamped ? 1000 : threshold / (threshold - voltage);
+    const arg = -voltage / nvt * factor;
+    const exp = arg > 34 ? 5.834617425e14 * (1 + arg - 34) : arg < -34 ? MIN_EXP : Math.exp(arg);
+    const derivative = arg > 34 ? 5.834617425e14 : arg < -34 ? 0 : exp;
+    current -= saturationCurrent * (exp - 1);
+    conductance += saturationCurrent * derivative / nvt * (clamped ? 1000 : factor * factor);
+  }
+  if (model.tat && model.tat.saturationCurrent !== 0) {
+    const tat = model.tat;
+    const limited = tat.voltage - voltage < tat.voltage * 1e-3;
+    const factor = limited ? 1e3 : tat.voltage / (tat.voltage - voltage);
+    const argument = -voltage / tat.nvt * factor;
+    const exponential = argument > 34 ? 5.834617425e14 * (1 + argument - 34)
+      : argument < -34 ? MIN_EXP : Math.exp(argument);
+    const derivative = argument > 34 ? 5.834617425e14 : argument < -34 ? 0 : exponential;
+    const slope = limited ? factor / tat.nvt : factor * factor / tat.nvt;
+    current -= tat.saturationCurrent * (exponential - 1);
+    conductance += tat.saturationCurrent * derivative * slope;
   }
   return { current: finite('current', current), conductance: finite('conductance', conductance) };
 }

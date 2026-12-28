@@ -956,7 +956,7 @@ export function applyTemperature(
   / pParam.leffCV),
   pParam.cle);
 
-  // b4temp.c:1185-1213
+  // b4temp.c:1185-1246
   T0 = (TRatio - 1.0);
 
   PowWeffWr = Math.pow(pParam.weffCJ * 1.0e6, pParam.wr) * here.nf;
@@ -985,6 +985,39 @@ export function applyTemperature(
   * here.nf / PowWeffWr;
   pParam.rdswmin = (model.rdswmin + T10)
   * here.nf / PowWeffWr;
+  }
+  else
+  {
+  if (model.tempmod == 3)
+  {
+  pParam.ua = pParam.ua * Math.pow(TRatio, pParam.ua1) ;
+  pParam.ub = pParam.ub * Math.pow(TRatio, pParam.ub1);
+  pParam.uc = pParam.uc * Math.pow(TRatio, pParam.uc1);
+  pParam.ud = pParam.ud * Math.pow(TRatio, pParam.ud1);
+  }
+  else
+  {
+  /* tempMod = 1, 2 */
+  pParam.ua = pParam.ua * (1.0 + pParam.ua1 * delTemp) ;
+  pParam.ub = pParam.ub * (1.0 + pParam.ub1 * delTemp);
+  pParam.uc = pParam.uc * (1.0 + pParam.uc1 * delTemp);
+  pParam.ud = pParam.ud * (1.0 + pParam.ud1 * delTemp);
+  }
+  pParam.vsattemp = pParam.vsat * (1.0 - pParam.at * delTemp);
+  T10 = 1.0 + pParam.prt * delTemp;
+  if(model.rdsmod)
+  {
+  /* External Rd(V) */
+  T1 = pParam.rdw * T10;
+  T2 = model.rdwmin * T10;
+
+  /* External Rs(V) */
+  T3 = pParam.rsw * T10;
+  T4 = model.rswmin * T10;
+  }
+  /* Internal Rds(V) in IV */
+  pParam.rds0 = pParam.rdsw * T10 * here.nf / PowWeffWr;
+  pParam.rdswmin = model.rdswmin * T10 * here.nf / PowWeffWr;
   }
 
   // b4temp.c:1269-1288

@@ -18,6 +18,18 @@ const fixture = async <T>(name: string): Promise<T> => JSON.parse(await readFile
 )) as T;
 
 describe('bounded protocol-v1 tools', () => {
+  it('counts distortion result points and rejects distortion streaming', async () => {
+    const request = await fixture<SimulationRequestV1>('simulate-request.json');
+    const result: SimulationResultV1 = { status: 'complete', analyses: [{ type: 'disto', analysisIndex: 0, frequencyHz: [1000, 2000], harmonics: { second: { voltagesV: {}, currentsA: {} }, third: { voltagesV: {}, currentsA: {} } } }] };
+    const limited = createToolExecutor({ simulate: async () => result });
+    const response = await limited('spice_simulate', { request: { ...request, options: { limits: { maxResultPoints: 1 } } } });
+    expect(response.structuredContent).toMatchObject({ error: { code: 'RESOURCE_LIMIT', details: { limit: 'maxResultPoints', actual: 2 } } });
+    const execute = createToolExecutor({ simulate: async () => result });
+    const started = await execute('spice_simulation_start', { request });
+    const { jobId, cursor } = started.structuredContent as { jobId: string; cursor: string };
+    const stream = await readWhenReady(execute, { jobId, cursor });
+    expect(stream.structuredContent).toMatchObject({ status: 'failed', events: [], terminal: { error: { code: 'UNSUPPORTED_FEATURE', details: { feature: 'disto-streaming' } } } });
+  });
   it('returns deterministic typed capability discovery', async () => {
     const first = await executeTool('spice_capabilities', {});
     const second = await executeTool('spice_capabilities', {});

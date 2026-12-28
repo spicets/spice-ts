@@ -107,6 +107,13 @@ export class BSIM4 implements DeviceModel {
   }
   assertAnalyses(analyses: readonly string[]): void {
     for (const analysis of analyses) {
+      if (analysis !== 'op' && analysis !== 'dc' && this.model.values.tempmod === 2) {
+        throw new UnsupportedModelParameterError(this.name, analysis, 'TEMPMOD=2 is supported only in OP/DC', { model: 'BSIM4' });
+      }
+      if (analysis !== 'op' && analysis !== 'dc'
+        && (this.model.values.jtsswgs !== 0 || this.model.values.jtsswgd !== 0)) {
+        throw new UnsupportedModelParameterError(this.name, analysis, 'gate-sidewall TAT is supported only in OP/DC', { model: 'BSIM4' });
+      }
       if (analysis === 'tran' && this.seriesResistance.some(r => r > 0)
         && (this.instance.values.rgatemod !== 0 || this.instance.values.rbodymod !== 0)) this.unsupported('RSH series nodes with RGATEMOD/RBODYMOD: tran');
       if (analysis === 'tran') this.terminalCharges(() => 0);

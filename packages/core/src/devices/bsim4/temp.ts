@@ -89,9 +89,16 @@ export function preprocessBsim4(
       if (model[key] < 0.1) unsupported(key, 'PARAMCHK correction domain is outside the static subset');
     }
   }
-  // b4temp.c:2227-2261. Default zero density disables TAT; never discard enabled TAT.
-  for (const key of ['jtss', 'jtsd', 'jtssws', 'jtsswd', 'jtsswgs', 'jtsswgd'] as const) {
-    if (model[key] !== 0) unsupported(key, 'trap-assisted junction leakage temperature/current law is not ported');
+  // b4temp.c:2227-2261. Default zero density disables each TAT component.
+  for (const key of ['jtss', 'jtsd', 'jtsswgs', 'jtsswgd'] as const) {
+    if (model[key] < 0) unsupported(key, 'negative trap-assisted junction density is outside this subset');
+  }
+  for (const [threshold, density] of [['vtss', 'jtss'], ['vtsd', 'jtsd'], ['vtsswgs', 'jtsswgs'], ['vtsswgd', 'jtsswgd']] as const) {
+    if (model[threshold] < 0) unsupported(threshold, 'negative trap-assisted junction threshold');
+    // Native accepts zero, but its zero-bias current calculation is singular.
+    if (model[threshold] === 0 && model[density] !== 0) {
+      unsupported(threshold, 'zero threshold with enabled trap-assisted leakage is outside this subset');
+    }
   }
   // Pinned b4temp uses CKTtemp, not instance DTEMP. Do not promise a silent offset.
   if (here.dtemp !== 0) unsupported('dtemp', 'instance temperature offsets are outside the pinned static port');
@@ -134,11 +141,35 @@ export function preprocessBsim4(
     jswgs: model.jswgs, jswgd: model.jswgd, njs: model.njs, njd: model.njd,
     xtis: model.xtis, xtid: model.xtid, ijthsfwd: model.ijthsfwd, ijthdfwd: model.ijthdfwd,
     ijthsrev: model.ijthsrev, ijthdrev: model.ijthdrev, bvs: model.bvs, bvd: model.bvd,
-    xjbvs: model.xjbvs, xjbvd: model.xjbvd };
-  const sourceJunction = setupBsim4Junction({ terminal: 'source', parameters, temperatureC: temperatureK - 273.15,
+    xjbvs: model.xjbvs, xjbvd: model.xjbvd,
+    jtssws: model.jtssws, jtsswd: model.jtsswd, njtssw: model.njtssw, njtsswd: model.njtsswd,
+    xtssws: model.xtssws, xtsswd: model.xtsswd, tnjtssw: model.tnjtssw, tnjtsswd: model.tnjtsswd,
+    vtssws: model.vtssws, vtsswd: model.vtsswd };
+  const sourceBase = setupBsim4Junction({ terminal: 'source', parameters, temperatureC: temperatureK - 273.15,
     geometry: { area: here.Aseff, perimeter: here.Pseff, gateEdge } });
-  const drainJunction = setupBsim4Junction({ terminal: 'drain', parameters, temperatureC: temperatureK - 273.15,
+  const drainBase = setupBsim4Junction({ terminal: 'drain', parameters, temperatureC: temperatureK - 273.15,
     geometry: { area: here.Adeff, perimeter: here.Pdeff, gateEdge } });
+  const ratio = temperatureK / model.tnom - 1;
+  const scale = (xt: number) => {
+    const x = xt * model.Eg0 / model.vtm * ratio;
+    return x > 34 ? 5.834617425e14 * (1 + x - 34) : x < -34 ? 1.713908431e-15 : Math.exp(x);
+  };
+  const sourceBottom: Bsim4Junction = model.jtss === 0 ? sourceBase : Object.freeze({ ...sourceBase,
+    tat: Object.freeze({ saturationCurrent: scale(model.xtss) * here.Aseff * model.jtss,
+      nvt: model.vtm0 * model.njts * (1 + model.tnjts * ratio), voltage: model.vtss }) });
+  const drainBottom: Bsim4Junction = model.jtsd === 0 ? drainBase : Object.freeze({ ...drainBase,
+    tat: Object.freeze({ saturationCurrent: scale(model.xtsd) * here.Adeff * model.jtsd,
+      nvt: model.vtm0 * model.njtsd * (1 + model.tnjtsd * ratio), voltage: model.vtsd }) });
+  const gateGeometry = gateEdge * (1 + Math.sqrt(Math.max(0, model.jtweff) / size.weffCJ));
+  const gateTat = (density: number, xt: number, n: number, tn: number, threshold: number) => {
+    const nvt = model.vtm0 * n * (1 + tn * ratio);
+    positive('NJTSSWG temperature-adjusted', nvt);
+    return Object.freeze({ saturationCurrent: scale(xt) * gateGeometry * density, nvt, threshold });
+  };
+  const sourceJunction: Bsim4Junction = model.jtsswgs === 0 ? sourceBottom : Object.freeze({ ...sourceBottom,
+    gateSidewallTat: gateTat(model.jtsswgs, model.xtsswgs, model.njtsswg, model.tnjtsswg, model.vtsswgs) });
+  const drainJunction: Bsim4Junction = model.jtsswgd === 0 ? drainBottom : Object.freeze({ ...drainBottom,
+    gateSidewallTat: gateTat(model.jtsswgd, model.xtsswgd, model.njtsswgd, model.tnjtsswgd, model.vtsswgd) });
   here.SourceSatCurrent = sourceJunction.saturationCurrent;
   here.DrainSatCurrent = drainJunction.saturationCurrent;
   here.Nvtms = sourceJunction.nvtm; here.Nvtmd = drainJunction.nvtm;

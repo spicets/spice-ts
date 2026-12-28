@@ -10,10 +10,6 @@ import { VoltageSource } from '../devices/voltage-source.js';
 import { CurrentSource } from '../devices/current-source.js';
 import { ClassicBsimMosfet } from '../devices/bsim12-load.js';
 import { Resistor } from '../devices/resistor.js';
-import { MOS6 } from '../devices/mos6.js';
-import { MOS2 } from '../devices/mos2.js';
-import { MOSFET } from '../devices/mosfet.js';
-import { VBIC } from '../devices/vbic.js';
 import { NOMINAL_TEMPERATURE_C } from '../devices/junction-temperature.js';
 import { ConvergenceError, InvalidCircuitError, UnsupportedTemperatureError } from '../errors.js';
 import {
@@ -36,6 +32,7 @@ export function solveDCSweep(
   convergence: ConvergenceTelemetry = createConvergenceTelemetry(),
   guard?: ProtocolExecutionGuard,
   savedDeviceVectors: readonly string[] = [],
+  onFinalPoint?: (solution: Float64Array) => void,
 ): DCSweepResult {
   const { devices, nodeCount, branchCount, nodeNames, branchNames } = compiled;
 
@@ -111,11 +108,13 @@ export function solveDCSweep(
         for (const name of savedDeviceVectors) {
           const match = /^@([^[]+)\[([^\]]+)\]$/.exec(name);
           const values = match && deviceOutputVector({ devices: compiled.devices,
-            solution: assembler.solution, nodeCount, deviceGmin: options.deviceGmin }, match[1], match[2]);
+            solution: assembler.solution, nodeCount, deviceGmin: options.deviceGmin, jfetDc: true }, match[1], match[2]);
           if (!values) continue;
           if (!deviceVectors.has(name)) deviceVectors.set(name, new Float64Array(numPoints));
           deviceVectors.get(name)![i] = values[0];
         }
+
+        if (i === numPoints - 1) onFinalPoint?.(assembler.solution);
 
         // Record solution
         for (let n = 0; n < nodeNames.length; n++) {
@@ -189,8 +188,7 @@ function resolveSweepTarget(
     const thermalDevices = devices.filter(device => device.setTemperature && device.getTemperature);
     // These devices' getTemperature includes instance TEMP/DTEMP. Restore CKTtemp,
     // not the effective instance temperature, to avoid applying DTEMP twice.
-    const original = thermalDevices.map(device => device instanceof Resistor || device instanceof MOS6 || device instanceof MOS2 || device instanceof MOSFET || device instanceof VBIC
-      ? device.getCircuitTemperature() : device.getTemperature!());
+    const original = thermalDevices.map(device => device.getCircuitTemperature?.() ?? device.getTemperature!());
     return {
       set: value => thermalDevices.forEach(device => device.setTemperature!(value)),
       restore: () => thermalDevices.forEach((device, index) => device.setTemperature!(original[index])),

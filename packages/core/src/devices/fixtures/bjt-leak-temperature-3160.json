@@ -1,0 +1,626 @@
+[
+  {
+    "name": "NPN-0-TNE1-op",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 2\nVB b 0 0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM NPN TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNE1=.002\n.options temp=0 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -6.39637312751855e-06
+      ],
+      "vb": [
+        -8.638471538470393e-05
+      ],
+      "ve": [
+        9.278108251222254e-05
+      ]
+    }
+  },
+  {
+    "name": "NPN-0-TNE1-dc",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 2\nVB b 0 0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM NPN TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNE1=.002\n.options temp=0 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.dc VB 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        -9.139636316077695e-08,
+        -7.645569207983399e-07,
+        -6.39637312751862e-06,
+        -5.351343598451004e-05
+      ],
+      "vb": [
+        -4.324584923945255e-06,
+        -1.932656011216132e-05,
+        -8.638471538470406e-05,
+        -0.0003862378294294875
+      ],
+      "ve": [
+        4.415975287106039e-06,
+        2.009111103295964e-05,
+        9.278108251222281e-05,
+        0.0004397512594139961
+      ]
+    }
+  },
+  {
+    "name": "NPN-0-TNE2-op",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 2\nVB b 0 0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM NPN TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNE2=.00003\n.options temp=0 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -6.39637312751855e-06
+      ],
+      "vb": [
+        -2.041808209628713e-05
+      ],
+      "ve": [
+        2.6814449223805806e-05
+      ]
+    }
+  },
+  {
+    "name": "NPN-0-TNE2-dc",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 2\nVB b 0 0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM NPN TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNE2=.00003\n.options temp=0 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.dc VB 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        -9.139636316077695e-08,
+        -7.645569207983399e-07,
+        -6.39637312751862e-06,
+        -5.351343598451004e-05
+      ],
+      "vb": [
+        -1.274112122649299e-06,
+        -5.098227648747336e-06,
+        -2.041808209628722e-05,
+        -8.192434733862e-05
+      ],
+      "ve": [
+        1.3655024858100753e-06,
+        5.862778569545683e-06,
+        2.6814449223805874e-05,
+        0.00013543777732313034
+      ]
+    }
+  },
+  {
+    "name": "NPN-0-TNC1-op",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 -0.05\nVB b 0 0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM NPN TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNC1=.002\n.options temp=0 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.00016489641432978052
+      ],
+      "vb": [
+        -9.451198236914743e-05
+      ],
+      "ve": [
+        -7.03844318106333e-05
+      ]
+    }
+  },
+  {
+    "name": "NPN-0-TNC1-dc",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 -0.05\nVB b 0 0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM NPN TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNC1=.002\n.options temp=0 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.dc VB 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        3.152383496660578e-06,
+        2.150000544926175e-05,
+        0.00016489641432978184,
+        0.0013335316706316947
+      ],
+      "vb": [
+        -3.492573882183412e-06,
+        -1.680285390994785e-05,
+        -9.451198236914761e-05,
+        -0.0006165648989276783
+      ],
+      "ve": [
+        3.4019053552281633e-07,
+        -4.697151389313898e-06,
+        -7.038443181063331e-05,
+        -0.000716966771554016
+      ]
+    }
+  },
+  {
+    "name": "NPN-0-TNC2-op",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 -0.05\nVB b 0 0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM NPN TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNC2=.00003\n.options temp=0 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.00015890723176504424
+      ],
+      "vb": [
+        -8.852279980441159e-05
+      ],
+      "ve": [
+        -7.03844318106333e-05
+      ]
+    }
+  },
+  {
+    "name": "NPN-0-TNC2-dc",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 -0.05\nVB b 0 0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM NPN TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNC2=.00003\n.options temp=0 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.dc VB 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        2.5702540093713207e-06,
+        1.9627756459161553e-05,
+        0.00015890723176504524,
+        0.0013144601524903777
+      ],
+      "vb": [
+        -2.910444394894133e-06,
+        -1.493060491984766e-05,
+        -8.852279980441176e-05,
+        -0.0005974933807863577
+      ],
+      "ve": [
+        3.4019053552281633e-07,
+        -4.697151389313898e-06,
+        -7.038443181063331e-05,
+        -0.000716966771554016
+      ]
+    }
+  },
+  {
+    "name": "NPN-75-TNE1-op",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 2\nVB b 0 0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM NPN TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNE1=.002\n.options temp=75 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.0008920607286185204
+      ],
+      "vb": [
+        -0.0002162602828408674
+      ],
+      "ve": [
+        0.0011083210054593858
+      ]
+    }
+  },
+  {
+    "name": "NPN-75-TNE1-dc",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 2\nVB b 0 0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM NPN TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNE1=.002\n.options temp=75 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.dc VB 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        -3.182801059739969e-05,
+        -0.0001685003029172563,
+        -0.0008920607286185254,
+        -0.004722681261644845
+      ],
+      "vb": [
+        -2.766648867497402e-05,
+        -7.70086928421872e-05,
+        -0.0002162602828408657,
+        -0.0006173318419418786
+      ],
+      "ve": [
+        5.9494493272373716e-05,
+        0.0002455089897594445,
+        0.001108321005459391,
+        0.005340013097586707
+      ]
+    }
+  },
+  {
+    "name": "NPN-75-TNE2-op",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 2\nVB b 0 0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM NPN TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNE2=.00003\n.options temp=75 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.0008920607286185204
+      ],
+      "vb": [
+        -0.0002979126647319127
+      ],
+      "ve": [
+        0.0011899733873504338
+      ]
+    }
+  },
+  {
+    "name": "NPN-75-TNE2-dc",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 2\nVB b 0 0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM NPN TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNE2=.00003\n.options temp=75 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.dc VB 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        -3.182801059739969e-05,
+        -0.0001685003029172563,
+        -0.0008920607286185254,
+        -0.004722681261644845
+      ],
+      "vb": [
+        -3.652288902007716e-05,
+        -0.00010399320530349,
+        -0.000297912664731913,
+        -0.000862954880453701
+      ],
+      "ve": [
+        6.835089361747684e-05,
+        0.0002724935022207468,
+        0.0011899733873504338,
+        0.005585636136098544
+      ]
+    }
+  },
+  {
+    "name": "NPN-75-TNC1-op",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 -0.05\nVB b 0 0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM NPN TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNC1=.002\n.options temp=75 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.013015308579966224
+      ],
+      "vb": [
+        -0.005206974326078284
+      ],
+      "ve": [
+        -0.007808334253737985
+      ]
+    }
+  },
+  {
+    "name": "NPN-75-TNC1-dc",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 -0.05\nVB b 0 0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM NPN TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNC1=.002\n.options temp=75 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.dc VB 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        0.00046646009306294356,
+        0.0024616245937559176,
+        0.01301530857996631,
+        0.06886866287832281
+      ],
+      "vb": [
+        -0.0002414142942899544,
+        -0.001090073062698743,
+        -0.005206974326078274,
+        -0.02586827925201007
+      ],
+      "ve": [
+        -0.000225045798622989,
+        -0.001371551530907182,
+        -0.00780833425373802,
+        -0.0430003836261626
+      ]
+    }
+  },
+  {
+    "name": "NPN-75-TNC2-op",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 -0.05\nVB b 0 0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM NPN TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNC2=.00003\n.options temp=75 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.013018812644630376
+      ],
+      "vb": [
+        -0.005210478390742388
+      ],
+      "ve": [
+        -0.007808334253737985
+      ]
+    }
+  },
+  {
+    "name": "NPN-75-TNC2-dc",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 -0.05\nVB b 0 0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM NPN TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNC2=.00003\n.options temp=75 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.dc VB 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        0.0004671036450724734,
+        0.002463130715230526,
+        0.013018812644630371,
+        0.06887677390707347
+      ],
+      "vb": [
+        -0.0002420578462994838,
+        -0.001091579184173347,
+        -0.005210478390742425,
+        -0.02587639028076089
+      ],
+      "ve": [
+        -0.000225045798622989,
+        -0.001371551530907182,
+        -0.007808334253737993,
+        -0.0430003836261626
+      ]
+    }
+  },
+  {
+    "name": "PNP-0-TNE1-op",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 -2\nVB b 0 -0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM PNP TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNE1=.002\n.options temp=0 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.op\n.end\n",
+    "values": {
+      "vc": [
+        6.3963671275185495e-06
+      ],
+      "vb": [
+        8.638471733470392e-05
+      ],
+      "ve": [
+        -9.278108251222254e-05
+      ]
+    }
+  },
+  {
+    "name": "PNP-0-TNE1-dc",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 -2\nVB b 0 -0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM PNP TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNE1=.002\n.options temp=0 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.dc VB -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        9.139036316077696e-08,
+        7.645509207983399e-07,
+        6.39636712751862e-06,
+        5.3513429984510034e-05
+      ],
+      "vb": [
+        4.324586573945249e-06,
+        1.9326561912161313e-05,
+        8.638471733470405e-05,
+        0.00038623783152948724
+      ],
+      "ve": [
+        -4.415975287106039e-06,
+        -2.009111103295964e-05,
+        -9.278108251222281e-05,
+        -0.0004397512594139961
+      ]
+    }
+  },
+  {
+    "name": "PNP-0-TNE2-op",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 -2\nVB b 0 -0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM PNP TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNE2=.00003\n.options temp=0 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.op\n.end\n",
+    "values": {
+      "vc": [
+        6.3963671275185495e-06
+      ],
+      "vb": [
+        2.041808404628725e-05
+      ],
+      "ve": [
+        -2.681444922380581e-05
+      ]
+    }
+  },
+  {
+    "name": "PNP-0-TNE2-dc",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 -2\nVB b 0 -0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM PNP TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNE2=.00003\n.options temp=0 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.dc VB -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        9.139036316077696e-08,
+        7.645509207983399e-07,
+        6.39636712751862e-06,
+        5.3513429984510034e-05
+      ],
+      "vb": [
+        1.2741137726492963e-06,
+        5.0982294487473285e-06,
+        2.0418084046287277e-05,
+        8.192434943861999e-05
+      ],
+      "ve": [
+        -1.365502485810075e-06,
+        -5.862778569545683e-06,
+        -2.681444922380587e-05,
+        -0.0001354377773231303
+      ]
+    }
+  },
+  {
+    "name": "PNP-0-TNC1-op",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 0.05\nVB b 0 -0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM PNP TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNC1=.002\n.options temp=0 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.0001648964141797805
+      ],
+      "vb": [
+        9.451198431914742e-05
+      ],
+      "ve": [
+        7.03844318106333e-05
+      ]
+    }
+  },
+  {
+    "name": "PNP-0-TNC1-dc",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 0.05\nVB b 0 -0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM PNP TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNC1=.002\n.options temp=0 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.dc VB -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        -3.152383346660578e-06,
+        -2.150000529926175e-05,
+        -0.0001648964141797818,
+        -0.001333531670481694
+      ],
+      "vb": [
+        3.4925755321834127e-06,
+        1.6802855709947853e-05,
+        9.45119843191476e-05,
+        0.0006165649010276814
+      ],
+      "ve": [
+        -3.401905355228163e-07,
+        4.697151389313898e-06,
+        7.038443181063331e-05,
+        0.000716966771554016
+      ]
+    }
+  },
+  {
+    "name": "PNP-0-TNC2-op",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 0.05\nVB b 0 -0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM PNP TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNC2=.00003\n.options temp=0 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.0001589072316150442
+      ],
+      "vb": [
+        8.852280175441159e-05
+      ],
+      "ve": [
+        7.03844318106333e-05
+      ]
+    }
+  },
+  {
+    "name": "PNP-0-TNC2-dc",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 0.05\nVB b 0 -0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM PNP TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNC2=.00003\n.options temp=0 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.dc VB -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        -2.570253859371321e-06,
+        -1.962775630916156e-05,
+        -0.0001589072316150452,
+        -0.001314460152340377
+      ],
+      "vb": [
+        2.910446044894134e-06,
+        1.493060671984765e-05,
+        8.852280175441175e-05,
+        0.0005974933828863574
+      ],
+      "ve": [
+        -3.401905355228163e-07,
+        4.697151389313898e-06,
+        7.038443181063331e-05,
+        0.000716966771554016
+      ]
+    }
+  },
+  {
+    "name": "PNP-75-TNE1-op",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 -2\nVB b 0 -0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM PNP TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNE1=.002\n.options temp=75 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.0008920607226185204
+      ],
+      "vb": [
+        0.00021626028479086772
+      ],
+      "ve": [
+        -0.001108321005459386
+      ]
+    }
+  },
+  {
+    "name": "PNP-75-TNE1-dc",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 -2\nVB b 0 -0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM PNP TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNE1=.002\n.options temp=75 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.dc VB -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        3.1828004597399685e-05,
+        0.0001685002969172563,
+        0.0008920607226185254,
+        0.004722681255644845
+      ],
+      "vb": [
+        2.7666490324974015e-05,
+        7.700869464218719e-05,
+        0.00021626028479086593,
+        0.0006173318440418794
+      ],
+      "ve": [
+        -5.949449327237372e-05,
+        -0.0002455089897594445,
+        -0.001108321005459391,
+        -0.005340013097586707
+      ]
+    }
+  },
+  {
+    "name": "PNP-75-TNE2-op",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 -2\nVB b 0 -0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM PNP TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNE2=.00003\n.options temp=75 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.0008920607226185204
+      ],
+      "vb": [
+        0.000297912666681913
+      ],
+      "ve": [
+        -0.001189973387350434
+      ]
+    }
+  },
+  {
+    "name": "PNP-75-TNE2-dc",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 -2\nVB b 0 -0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM PNP TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNE2=.00003\n.options temp=75 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.dc VB -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        3.1828004597399685e-05,
+        0.0001685002969172563,
+        0.0008920607226185254,
+        0.004722681255644845
+      ],
+      "vb": [
+        3.6522890670077216e-05,
+        0.00010399320710348998,
+        0.00029791266668191324,
+        0.0008629548825537007
+      ],
+      "ve": [
+        -6.835089361747684e-05,
+        -0.0002724935022207468,
+        -0.001189973387350434,
+        -0.005585636136098544
+      ]
+    }
+  },
+  {
+    "name": "PNP-75-TNC1-op",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 0.05\nVB b 0 -0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM PNP TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNC1=.002\n.options temp=75 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.01301530857981622
+      ],
+      "vb": [
+        0.005206974328028277
+      ],
+      "ve": [
+        0.007808334253737985
+      ]
+    }
+  },
+  {
+    "name": "PNP-75-TNC1-dc",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 0.05\nVB b 0 -0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM PNP TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNC1=.002\n.options temp=75 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.dc VB -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        -0.0004664600929129436,
+        -0.002461624593605918,
+        -0.01301530857981631,
+        -0.06886866287817282
+      ],
+      "vb": [
+        0.00024141429593995463,
+        0.0010900730644987373,
+        0.005206974328028267,
+        0.025868279254110022
+      ],
+      "ve": [
+        0.00022504579862298897,
+        0.0013715515309071819,
+        0.00780833425373802,
+        0.043000383626162604
+      ]
+    }
+  },
+  {
+    "name": "PNP-75-TNC2-op",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 0.05\nVB b 0 -0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM PNP TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNC2=.00003\n.options temp=75 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.01301881264448038
+      ],
+      "vb": [
+        0.0052104783926924
+      ],
+      "ve": [
+        0.007808334253737985
+      ]
+    }
+  },
+  {
+    "name": "PNP-75-TNC2-dc",
+    "deck": "BJT leakage emission temperature self-authored MIT fixture\nVC c 0 0.05\nVB b 0 -0.65\nVE e 0 0\nQ1 c b e QM 2 M=3\n.model QM PNP TNOM=27 IS=1e-16 BF=100 BR=2 ISE=1e-12 ISC=2e-12 NE=1.5 NC=2 XTB=0.4 TNC2=.00003\n.options temp=75 reltol=1e-10 abstol=1e-15 vntol=1e-12\n.dc VB -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        -0.0004671036449224734,
+        -0.002463130715080526,
+        -0.01301881264448037,
+        -0.06887677390692348
+      ],
+      "vb": [
+        0.00024205784794948404,
+        0.001091579185973346,
+        0.005210478392692404,
+        0.025876390282860925
+      ],
+      "ve": [
+        0.00022504579862298897,
+        0.0013715515309071819,
+        0.0078083342537379925,
+        0.043000383626162604
+      ]
+    }
+  }
+]

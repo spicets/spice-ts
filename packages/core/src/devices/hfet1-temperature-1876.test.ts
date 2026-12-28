@@ -23,7 +23,7 @@ describe('HFET1 temperature ngspice-47 parity (#1876)', () => {
   // ngspice-47: write temperatureDeck(...) verbatim to deck.cir; ngspice -b deck.cir.
   // Reference source: imr/ngspice a80f6e3, hfet1/hfettemp.c:62-85 (TEMP,
   // thermal voltage, N0, mobility and threshold); :89-91 (unported AC terms).
-  it.each(['KMU', 'KVTO', 'KLAMBDA', 'TF', 'FGDS', 'DELF'])('rejects unported %s with a typed error', async parameter => {
+  it.each(['KVTO', 'KLAMBDA', 'TF', 'FGDS', 'DELF'])('rejects unported %s with a typed error', async parameter => {
     await expect(simulate(temperatureDeck('.temp 100').replace(
       'js1d=1e-12', `js1d=1e-12 ${parameter}=0`,
     ))).rejects.toMatchObject({ code: 'UNSUPPORTED_MODEL_PARAMETER', parameter, model: 'HFET1' });

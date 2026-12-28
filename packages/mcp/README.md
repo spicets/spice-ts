@@ -339,6 +339,12 @@ at or beyond it; an initial point equal to the target alone is not a crossing.
 Interpolation is linear in the published axis and signal, including AC Hz/dB.
 Window boundaries are interpolated. `avg` is axis-weighted; `rms` integrates the
 square of the piecewise-linear signal, not the mean square of unevenly spaced samples.
+Transient `linearTrend` fits a straight line to the saved piecewise-linear signal
+using uniform time weighting over a nonzero `from`/`to` window. It returns the
+least-squares slope in V/s or A/s, with interpolated window endpoints. A constant
+signal returns zero. This estimates sustained drift between saved samples, not the
+physical waveform between them. Unlike pointwise `slope`, it does not accept `at`.
+For example: `{ kind: 'linearTrend', signal: 'v(out)', analysis: 0, from: 0.1, to: 0.2 }`.
 For transient analyses only, `integ` returns the signed trapezoidal time integral
 of the stored piecewise-linear samples, clipped at the interpolated window bounds.
 Voltage integrals use `V*s`; current integrals use `A*s` (coulombs). A zero-width

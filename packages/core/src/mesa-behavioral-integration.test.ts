@@ -98,7 +98,6 @@ describe('B-source load and NMF level-2 MESFET (issue #340)', () => {
   }, 180_000);
 
   it.each([
-    ['.noise v(3) vin dec 1 1k 10k', 'vin 2 0 dc 0.4 ac 1'],
     ['.tf v(3) vin', 'vin 2 0 dc 0.4'],
   ])('rejects %s for NMF devices outside the bounded OP/DC/TRAN/AC contract', async (analysis, source) => {
     const netlist = [

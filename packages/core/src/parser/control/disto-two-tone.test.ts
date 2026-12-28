@@ -97,18 +97,30 @@ write after.raw frequency v(out) i(v1)`));
     expect(result.control!.files![0].contents).toEqual(result.control!.files![1].contents);
   });
 
-  it('rejects invalid ratios and missing or extra excitations with structured errors', async () => {
+  it('rejects invalid ratios and missing excitations with structured errors', async () => {
     for (const command of ['disto dec 2 1k 10k 0', 'disto dec 2 1k 10k 1', 'disto dec 2 1k 10k -0.2']) {
       await expect(simulate(deck('diode', command))).rejects.toMatchObject({ code: expect.any(String) });
     }
     for (const source of [
       'V1 in 0 DC 0.6 DISTOF1 0.01',
       'V1 in 0 DC 0.6 DISTOF2 0.01',
-      'V1 in 0 DC 0.6 DISTOF1 0.01 DISTOF2 0.01\nI2 out 0 DISTOF2 0.01',
-      'V1 in 0 DC 0.6 DISTOF1 0.01 DISTOF2 0.01\nI2 out 0 DISTOF1 0.01',
     ]) {
       const text = deck('diode', 'disto dec 2 1k 10k 0.9').replace('V1 in 0 DC 0.6 DISTOF1 0.01 DISTOF2 0.01', source);
       await expect(simulate(text)).rejects.toMatchObject({ code: expect.any(String) });
+    }
+  });
+
+  it.each(['DISTOF1', 'DISTOF2'])('accepts an extra %s source in control distortion', async tone => {
+    const source = `V1 in 0 DC 0.6 DISTOF1 0.01 DISTOF2 0.01\nI2 out 0 ${tone} 0.01`;
+    const text = deck('diode', 'disto dec 2 1k 10k 0.9').replace('V1 in 0 DC 0.6 DISTOF1 0.01 DISTOF2 0.01', source);
+    const result = await simulate(text);
+    const distortion = result.control!.runs[0].result.distortion!;
+    expect(distortion.products).toEqual(products);
+    for (const product of products) {
+      const values = distortion.voltage('out', product);
+      expect(values).toHaveLength(3);
+      expect(values.every(value => Number.isFinite(value.real) && Number.isFinite(value.imaginary))).toBe(true);
+      expect(values.some(value => Math.hypot(value.real, value.imaginary) > 0)).toBe(true);
     }
   });
 });

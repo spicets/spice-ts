@@ -58,11 +58,16 @@ export async function executeProtocolV1(
   const startedAtMs = sampleTime(now);
   let inputHash = '';
   let requestId = options.requestId;
+  let parsedAnalyses: number | undefined;
   const completed: AnalysisResultV1[] = [];
   const execution: ProtocolExecutionOptionsV1 = {
     signal: options.signal,
     now,
     onSafePoint: options.onSafePoint,
+    onAnalysesParsed: count => {
+      parsedAnalyses = count;
+      options.onAnalysesParsed?.(count);
+    },
     onAnalysisComplete: analysis => {
       completed.push(analysis);
       options.onAnalysisComplete?.(analysis);
@@ -76,7 +81,7 @@ export async function executeProtocolV1(
     const resultHash = sha256CanonicalJson(result);
     const metadata = metadataFor(
       inputHash, startedAtMs, now, 'complete', false,
-      safeRequestedAnalysisCount(request), result.analyses, resultHash,
+      parsedAnalyses ?? safeRequestedAnalysisCount(request), result.analyses, resultHash,
     );
     return {
       apiVersion: '1', kind: 'terminal', ok: true, requestId,
@@ -92,7 +97,7 @@ export async function executeProtocolV1(
     const partialAnalyses = normalizeNegativeZero(completed);
     const metadata = metadataFor(
       inputHash, startedAtMs, now, completion, partialAnalyses.length > 0,
-      safeRequestedAnalysisCount(request), partialAnalyses,
+      parsedAnalyses ?? safeRequestedAnalysisCount(request), partialAnalyses,
     );
     return {
       apiVersion: '1', kind: 'terminal', ok: false, requestId,
@@ -155,7 +160,7 @@ function metadataFor(
 function requestedAnalysisCount(request: SimulationRequestV1): number {
   if (request.input.format === 'spice-ts') return request.input.document.analyses.length + (request.input.document.noiseAnalyses?.length ?? 0) + (request.input.document.poleZeroAnalyses?.length ?? 0);
   if (request.input.format === 'circuit-json') return request.input.analyses.length;
-  return Array.from(request.input.source.matchAll(/^\s*\.(?:op|dc|tran|ac|noise|tf|sens)\b/gim)).length;
+  return Array.from(request.input.source.matchAll(/^\s*\.(?:op|dc|tran|ac|noise|tf|sens|disto)\b/gim)).length;
 }
 
 function safeRequestedAnalysisCount(request: SimulationRequestV1): number {
@@ -174,7 +179,8 @@ function pointCount(analyses: AnalysisResultV1[]): number {
       case 'dc': return total + analysis.axis.values.length;
       case 'tran': return total + analysis.timeS.length;
       case 'ac': return total + analysis.frequencyHz.length;
-      case 'noise': return total + analysis.frequencyHz.length;
+      case 'noise':
+      case 'disto': return total + analysis.frequencyHz.length;
     }
   }, 0);
 }

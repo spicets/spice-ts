@@ -452,7 +452,9 @@ class ControlInterpreter {
         }
         return;
       case 'compose': return this.compose(rest, line);
+      case 'cross': return this.cross(rest, line);
       case 'strcmp': return this.strcmp(rest, line);
+      case 'strslice': return this.strslice(rest, line);
       case 'meas': return this.meas(rest, line);
       case 'linearize': return this.linearize(rest, line);
       case 'cutout': return this.cutout(rest);
@@ -515,9 +517,6 @@ class ControlInterpreter {
   }
 
   private wrdata(rest: string, line: ControlSourceLine): void {
-    if (this.variables.has('appendwrite')) {
-      throw new ControlScriptError('wrdata: appendwrite is not supported', line.lineNumber, line.text);
-    }
     const match = /^\s*("[^"]*"|'[^']*'|\S+)(?:\s+([\s\S]*))?$/.exec(rest);
     if (!match) throw new ControlScriptError('wrdata needs an output filename', line.lineNumber, line.text);
     const path = match[1];
@@ -530,9 +529,14 @@ class ControlInterpreter {
     if (!scale || !vectors.length || !scale.re.length || vectors.some(vector => vector.re.length !== scale.re.length || (vector.im && vector.im.length !== scale.re.length))) {
       throw new ControlScriptError('wrdata needs vectors with matching scale lengths', line.lineNumber, line.text);
     }
-    const contents = wrdataTable(scale, vectors, this.variables.has('wr_singlescale'), this.variables.has('wr_vecnames'));
+    const table = wrdataTable(scale, vectors, this.variables.has('wr_singlescale'), this.variables.has('wr_vecnames'));
+    const previous = this.files.filter(file => file.path === path).at(-1);
+    const contents = (this.variables.has('appendwrite') ? previous?.contents ?? '' : '') + table;
     try { this.host.writeFile?.(path, contents); } catch (error) {
       throw new ControlScriptError(`wrdata: ${error instanceof Error ? error.message : String(error)}`, line.lineNumber, line.text);
+    }
+    for (let i = this.files.length - 1; i >= 0; i--) {
+      if (this.files[i].path === path) this.files.splice(i, 1);
     }
     this.files.push({ path, contents });
   }
@@ -875,6 +879,48 @@ class ControlInterpreter {
     if (!this.plots.includes(this.current)) this.current = this.plots.at(-1)!;
   }
 
+  private cross(rest: string, line: ControlSourceLine): void {
+    const [target, indexWord, ...words] = splitWords(rest);
+    if (!target || !indexWord) {
+      this.warnings.push('cross: too few args.');
+      return;
+    }
+    const index = parseControlNumber(indexWord);
+    if (index === undefined || !Number.isSafeInteger(index)) {
+      this.warnings.push(`Error: bad index value ${indexWord}`);
+      return;
+    }
+    if (index < 0) {
+      this.warnings.push(`Error: badstrchr ${index}`);
+      return;
+    }
+    const inputs: ControlVector[] = [];
+    let expressions: string[] = [];
+    if (words.length) {
+      try { expressions = splitVectorExpressions(words.join(' ')); }
+      catch (error) { this.warnings.push(this.wrap(error, line).message); }
+    }
+    if (expressions.some(expression => /^(?:[^.\s]+\.)?all$/i.test(expression))) {
+      throw new UnsupportedControlCommandError('cross', 'all-vector expansion is not supported', line.lineNumber, line.text);
+    }
+    for (const word of expressions) {
+      try {
+        inputs.push(this.evaluate(word, line));
+      } catch (error) {
+        if (!(error instanceof ControlScriptError)) throw error;
+        this.warnings.push(error.message);
+        inputs.length = 0;
+        break;
+      }
+    }
+    if (inputs.some(vector => vector.im)) {
+      throw new UnsupportedControlCommandError('cross', 'complex vectors are not supported', line.lineNumber, line.text);
+    }
+    const result = realVector(target, inputs.map(vector => vector.re[index] ?? 0));
+    if (inputs[0]?.type) result.type = inputs[0].type;
+    this.current.vectors.set(target.toLowerCase(), result);
+  }
+
   private compose(rest: string, line: ControlSourceLine): void {
     const [target, ...words] = splitWords(rest.replace(/\s*=\s*/g, '='));
     if (!target) throw new ControlScriptError('compose needs a vector name', line.lineNumber, line.text);
@@ -981,6 +1027,22 @@ class ControlInterpreter {
     if (words.length !== 3) throw new ControlScriptError('strcmp needs a variable and two strings', line.lineNumber, line.text);
     const [name, left, right] = words;
     this.variables.set(name.toLowerCase(), String(left < right ? -1 : left > right ? 1 : 0));
+  }
+
+  private strslice(rest: string, line: ControlSourceLine): void {
+    const words = splitWords(rest).map(unquote);
+    if (words.length !== 4 || !words[0]) throw new ControlScriptError('strslice needs a variable, string, offset and length', line.lineNumber, line.text);
+    const [name, text, rawOffset, rawLength] = words;
+    // ngspice uses byte offsets. Restrict to ASCII rather than slicing UTF-16 code units.
+    if (!/^[\x00-\x7f]*$/.test(text)) throw new ControlScriptError('strslice supports ASCII strings only', line.lineNumber, line.text);
+    const integers = [rawOffset, rawLength];
+    if (integers.some(value => !/^[+-]?\d+$/.test(value) || Number(value) < -2147483648 || Number(value) > 2147483647)) {
+      throw new ControlScriptError('strslice offset and length must be signed 32-bit integers', line.lineNumber, line.text);
+    }
+    const offset = Number(rawOffset) < 0 ? text.length + Number(rawOffset) : Number(rawOffset);
+    const length = Number(rawLength);
+    const value = offset < 0 || offset >= text.length || length <= 0 ? '' : text.slice(offset, offset + length);
+    this.variables.set(name.toLowerCase(), value);
   }
 
   /**
@@ -1480,6 +1542,7 @@ class ControlInterpreter {
       }
       case 'op': {
         const plot = this.newPlot('op', 'Operating Point', undefined, saves);
+        for (const [name, values] of result.dc?.deviceVectors ?? []) plot.vectors.set(name, realVector(name, values));
         for (const [name, values] of run.savedOpVectors ?? []) plot.vectors.set(name, realVector(name, values));
         for (const [node, value] of result.dc?.voltages ?? []) plot.vectors.set(node.toLowerCase(), scalar(value, node));
         for (const [branch, value] of result.dc?.currents ?? []) {

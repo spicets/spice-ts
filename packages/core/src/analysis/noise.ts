@@ -4,8 +4,10 @@ import { BSIM3v3 } from '../devices/bsim3v3.js';
 import { ClassicBsimMosfet } from '../devices/bsim12-load.js';
 import { CurrentSource } from '../devices/current-source.js';
 import { Diode } from '../devices/diode.js';
-import { HFET1 } from '../devices/hfet1.js';
 import { JFET } from '../devices/jfet.js';
+import { MES } from '../devices/mes.js';
+import { MESA } from '../devices/mesa.js';
+import { evaluateMES } from '../devices/mes-model.js';
 import { MOS2 } from '../devices/mos2.js';
 import { MOS3 } from '../devices/mos3.js';
 import { MOSFET } from '../devices/mosfet.js';
@@ -69,9 +71,21 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
           );
         }
       }
+    } else if (device instanceof MES) {
+      if (device.model.RD !== 0 || device.model.RS !== 0) {
+        throw new InvalidCircuitError(`.noise does not support MES RD or RS for '${device.name}'`);
+      }
+      if (!Number.isFinite(device.model.KF) || device.model.KF < 0
+        || !Number.isFinite(device.model.AF) || device.model.AF <= 0) {
+        throw new InvalidCircuitError(`.noise requires finite MES KF >= 0 and AF > 0 for '${device.name}'`);
+      }
     } else if (device instanceof JFET) {
-      if (device.params.LEVEL !== 1) {
-        throw new InvalidCircuitError(`.noise only supports JFET level 1 for '${device.name}'`);
+      // Bounded JFET2 subset: default channel extensions and flicker exponent.
+      // All other model cards remain rejected until covered by native oracles.
+      const jfet2Parameters = new Set(['LEVEL', 'VTO', 'BETA', 'KF', 'AF', 'RD', 'RS']);
+      if (device.params.LEVEL === 2 && (device.params.KF !== 0 || device.params.AF !== 1
+        || Object.keys(device.sensitivityModel()).some(key => !jfet2Parameters.has(key)))) {
+        throw new InvalidCircuitError(`.noise does not support JFET level 2 flicker or channel extensions for '${device.name}'`);
       }
       if (device.params.RD !== 0 || device.params.RS !== 0) {
         throw new InvalidCircuitError(`.noise does not support JFET RD or RS for '${device.name}'`);
@@ -86,9 +100,6 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
     }
     // b1noi.c / b2noi.c are not ported; reject rather than treat the channel as noiseless.
     else if (device instanceof ClassicBsimMosfet) kind = `MOSFET ${device.setup.kind}`;
-    // ngspice HFETA has no noise routine, so its RD/RS are noiseless; reject
-    // rather than add thermal noise from the expanded series resistors.
-    else if (device instanceof HFET1) kind = 'HFET';
     else if (device instanceof VDMOS) {
       if (!Number.isFinite(device.model.kf) || device.model.kf < 0 || !Number.isFinite(device.model.af)) {
         throw new InvalidCircuitError(`.noise requires finite VDMOS KF >= 0 and AF for '${device.name}'`);
@@ -181,7 +192,7 @@ export function solveNoise(
 
   // Preserve the established noise treatment of other dispersive devices.
   const system = createLinearizedFrequencySystem(compiled, options, dcSolution, 'standard',
-    device => device instanceof BJT);
+    device => device instanceof BJT || device instanceof MESA);
 
   const systemSize = nodeCount + branchCount;
   const zeroImaginary = new Float64Array(systemSize);
@@ -238,21 +249,43 @@ export function solveNoise(
           + (flicker === 0 ? 0 : flicker / Math.pow(frequency, resistor.flickerFrequencyExponent)),
       };
     });
-  // ngspice-47 jfetnoi.c: channel thermal and per-instance-current flicker.
+  // jfetnoi.c / jfet2noi.c use 2/3 |gm|. JFET2 uses circuit temperature.
   const jfetSources = devices
     .filter((device): device is JFET => device instanceof JFET)
     .flatMap(device => {
       const op = device.noiseOperatingPoint(dcSolution, options.deviceGmin);
-      return [{
+      const thermal = {
         positive: device.nodes[0], negative: device.nodes[2],
         currentPowerDensity: (_frequency: number) => 4 * BOLTZMANN_CONSTANT
-          * (op.temperatureC + CELSIUS_TO_KELVIN) * (2 / 3) * Math.abs(op.gm),
-      }, {
+          * (device.params.LEVEL === 2
+            ? (compiled.temperature ?? 27) + CELSIUS_TO_KELVIN
+            : op.temperatureC + CELSIUS_TO_KELVIN) * (2 / 3) * Math.abs(op.gm),
+      };
+      if (device.params.LEVEL === 2) return [thermal];
+      return [thermal, {
         positive: device.nodes[0], negative: device.nodes[2],
         currentPowerDensity: (frequency: number) => op.multiplier * device.params.KF
           * Math.pow(Math.max(Math.abs(op.cd), 1e-38), device.params.AF) / frequency,
       }];
     });
+  // ngspice-47 mesnoise.c MESIDNOIZ and MESFLNOIZ are current PSDs.
+  // MEScd is cdrain - cgd (mesload.c), with AREA already in the DC state.
+  const mesSources = devices.filter((device): device is MES => device instanceof MES).flatMap(device => {
+    const [drain, gate, source] = device.nodes;
+    const voltage = (node: number): number => node >= 0 ? dcSolution[node] : 0;
+    const op = evaluateMES(voltage(gate) - voltage(source), voltage(gate) - voltage(drain),
+      device.model, device.instance, options.deviceGmin);
+    const kelvin = compiled.temperature === undefined ? DEFAULT_TEMPERATURE_KELVIN
+      : compiled.temperature + CELSIUS_TO_KELVIN;
+    return [{
+      positive: drain, negative: source,
+      currentPowerDensity: (_frequency: number) => 4 * BOLTZMANN_CONSTANT * kelvin * (2 / 3) * Math.abs(op.gm),
+    }, {
+      positive: drain, negative: source,
+      currentPowerDensity: (frequency: number) => device.model.KF
+        * Math.pow(Math.max(Math.abs(op.drainCurrent - op.gateDrainCurrent), 1e-38), device.model.AF) / frequency,
+    }];
+  });
   const mosfetSources = devices
     .filter((device): device is MOSFET => device instanceof MOSFET)
     .flatMap(mosfet => {
@@ -446,7 +479,7 @@ export function solveNoise(
             * Math.exp(op.af * Math.log(Math.max(Math.abs(op.id), 1e-38))) / (frequency * cox * cox) },
       ];
     });
-  const noiseSources = [...resistorSources, ...switchSources, ...jfetSources, ...mosfetSources, ...classicMosSources, ...vdmosSources, ...bjtSources, ...vbicSources, ...devices.flatMap(otaNoiseSources), ...devices.flatMap(gainNoiseSources)];
+  const noiseSources = [...resistorSources, ...switchSources, ...jfetSources, ...mesSources, ...mosfetSources, ...classicMosSources, ...vdmosSources, ...bjtSources, ...vbicSources, ...devices.flatMap(otaNoiseSources), ...devices.flatMap(gainNoiseSources)];
 
   const frequencies = frequencyGrid(analysis, options.reltol, 'noise');
   const hasIntegratedTotals = analysis.stopFreq > analysis.startFreq;

@@ -7,7 +7,10 @@ import type { ModelParams } from '../types.js';
  *
  * MES has no temperature dependence in ngspice: every junction uses
  * CONSTvt0 (kT/q at 27 C). AREA scales BETA, IS, CGS, CGD and the RD/RS
- * conductances. KF/AF only enter noise analysis.
+ * conductances. mesparam.c stores AREA and M separately, messetup.c defaults
+ * both to one, and mesload.c multiplies every RHS and matrix stamp by M.
+ * The gmin junction current is multiplied by M but not by AREA. KF/AF only
+ * enter noise analysis.
  */
 export interface MESModel {
   LEVEL: 1;
@@ -29,6 +32,7 @@ export interface MESModel {
 
 export interface MESInstanceParams {
   AREA: number;
+  M?: number;
   OFF: boolean;
 }
 
@@ -104,16 +108,18 @@ export function resolveMESModel(model: ModelParams): MESModel {
 
 export function resolveMESInstance(params: Record<string, number> = {}): MESInstanceParams {
   for (const name of Object.keys(params)) {
-    if (name !== 'AREA' && name !== 'OFF') throw new Error(`Unsupported NMF level-1 instance parameter: '${name}'`);
+    if (name !== 'AREA' && name !== 'M' && name !== 'OFF') throw new Error(`Unsupported NMF level-1 instance parameter: '${name}'`);
   }
-  const instance = { AREA: params.AREA ?? 1, OFF: params.OFF !== undefined && params.OFF !== 0 };
+  const instance = { AREA: params.AREA ?? 1, M: params.M ?? 1, OFF: params.OFF !== undefined && params.OFF !== 0 };
   if (!(instance.AREA > 0)) throw new Error('NMF level-1 instance AREA must be positive');
+  if (!Number.isFinite(instance.M) || !(instance.M > 0)) throw new Error('NMF level-1 instance M must be finite and positive');
   return instance;
 }
 
-/** Series RD/RS of one instance: ngspice loads MESdrainConduct * area. */
+/** Series RD/RS of one instance: ngspice stamps conductance * AREA * M. */
 export function mesSeriesResistances(model: MESModel, instance: MESInstanceParams) {
-  return { RD: model.RD / instance.AREA, RS: model.RS / instance.AREA };
+  const scale = instance.AREA * (instance.M ?? 1);
+  return { RD: model.RD / scale, RS: model.RS / scale };
 }
 
 /** ngspice MESload gate diode (one junction). */
@@ -135,10 +141,11 @@ export function evaluateMES(
   instance: MESInstanceParams,
   gmin = MES_JUNCTION_GMIN,
 ): MESEvaluation {
-  const beta = model.BETA * instance.AREA;
-  const csat = model.IS * instance.AREA;
-  const gs = gateJunction(vgs, csat, gmin);
-  const gd = gateJunction(vgd, csat, gmin);
+  const m = instance.M ?? 1;
+  const beta = model.BETA * instance.AREA * m;
+  const csat = model.IS * instance.AREA * m;
+  const gs = gateJunction(vgs, csat, gmin * m);
+  const gd = gateJunction(vgd, csat, gmin * m);
   const vds = vgs - vgd;
   const lambda = model.LAMBDA;
   let cdrain = 0;
@@ -204,8 +211,8 @@ export function mesGateCharge(
   const phib = model.PB;
   const vcap = 1 / model.ALPHA;
   const vto = model.VTO;
-  const cgs = model.CGS * instance.AREA;
-  const cgd = model.CGD * instance.AREA;
+  const cgs = model.CGS * instance.AREA * (instance.M ?? 1);
+  const cgd = model.CGD * instance.AREA * (instance.M ?? 1);
   const veroot = Math.sqrt((vgs - vgd) * (vgs - vgd) + vcap * vcap);
   const veff1 = 0.5 * (vgs + vgd + veroot);
   const veff2 = veff1 - veroot;

@@ -26,7 +26,7 @@ describe('parseDiodeInstanceParams', () => {
       .toEqual({ IC: 0.2 });
   });
 
-  it.each(['OFF', 'UNKNOWN=1'])(
+  it.each(['UNKNOWN=1'])(
     'rejects unsupported trailing field %s',
     field => {
       expect(() => parseDiodeInstanceParams(['D1', '1', '0', 'DMOD', field], 4))
