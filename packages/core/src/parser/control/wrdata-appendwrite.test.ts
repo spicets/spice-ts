@@ -12,6 +12,9 @@ it('appends repeated wrdata writes and sends the full virtual file to the callba
   });
   expect(result.control!.files).toHaveLength(1);
   const contents = result.control!.files![0].contents;
+  expect(calls).toHaveLength(2);
+  expect(calls[0].trim().split(/\s+/).map(Number)).toEqual([0, 0]);
+  expect(calls[1].trim().split('\n').map(row => row.trim().split(/\s+/).map(Number))).toEqual([[0, 0], [0, 0]]);
   expect(contents).toBe(calls[0] + calls[0]);
   expect(calls.at(-1)).toBe(contents);
 });
