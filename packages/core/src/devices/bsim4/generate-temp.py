@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the ordered static TEMPMOD=0/silicon kernel from clean pinned ngspice.
+"""Generate the ordered static TEMPMOD=0/1 silicon kernel from clean pinned ngspice.
 Usage: python3 generate-temp.py SOURCE [--check]. ECL-2.0, like its source.
 The public wrapper owns guards, immutable outputs, b4geo and DIOMOD=1 bridging.
 """
@@ -14,7 +14,7 @@ SHA = 'a80f6e3e95d51534905b1f23410a951802666656'
 RANGES = [(97, 142), (169, 171), (177, 177), (179, 196), (200, 213),
           (224, 227), (231, 276), (332, 369), (372, 388),
           (454, 476), (485, 485), (494, 494), (503, 503), (512, 512),
-          (522, 1183), (1185, 1213), (1269, 1288), (1290, 1299),
+          (522, 1183), (1185, 1246), (1269, 1288), (1290, 1299),
           (1301, 1314), (1324, 1348), (1359, 1373), (1376, 1379), (1401, 1405),
           (1410, 1412), (1415, 1417),
           (1420, 1499), (1501, 1572), (1649, 1652), (1697, 1701),
