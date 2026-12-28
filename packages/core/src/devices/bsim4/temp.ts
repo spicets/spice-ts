@@ -96,6 +96,13 @@ export function preprocessBsim4(
   for (const key of ['jtss', 'jtsd'] as const) {
     if (model[key] < 0) unsupported(key, 'negative trap-assisted junction density is outside this subset');
   }
+  for (const [threshold, density] of [['vtss', 'jtss'], ['vtsd', 'jtsd']] as const) {
+    if (model[threshold] < 0) unsupported(threshold, 'negative trap-assisted junction threshold');
+    // Native accepts zero, but its zero-bias current calculation is singular.
+    if (model[threshold] === 0 && model[density] !== 0) {
+      unsupported(threshold, 'zero threshold with enabled trap-assisted leakage is outside this subset');
+    }
+  }
   // Pinned b4temp uses CKTtemp, not instance DTEMP. Do not promise a silent offset.
   if (here.dtemp !== 0) unsupported('dtemp', 'instance temperature offsets are outside the pinned static port');
   const size = { lc: 0, tfactor: 0 } as Bsim4Size;
