@@ -47,6 +47,7 @@ export interface Bsim4JunctionInput {
 }
 
 export interface Bsim4Junction {
+  readonly tat?: { readonly saturationCurrent: number; readonly nvt: number; readonly voltage: number };
   readonly diomod: 0 | 1 | 2;
   readonly breakdownVoltage: number;
   readonly breakdownFactor: number;
@@ -249,6 +250,18 @@ export function evaluateBsim4Junction(model: Bsim4Junction, voltage: number, gmi
     const derivative = arg > 34 ? 5.834617425e14 : arg < -34 ? 0 : exp;
     current -= saturationCurrent * (exp - 1);
     conductance += saturationCurrent * derivative / nvt * (clamped ? 1000 : factor * factor);
+  }
+  if (model.tat && model.tat.saturationCurrent !== 0) {
+    const tat = model.tat;
+    const limited = tat.voltage - voltage < tat.voltage * 1e-3;
+    const factor = limited ? 1e3 : tat.voltage / (tat.voltage - voltage);
+    const argument = -voltage / tat.nvt * factor;
+    const exponential = argument > 34 ? 5.834617425e14 * (1 + argument - 34)
+      : argument < -34 ? MIN_EXP : Math.exp(argument);
+    const derivative = argument > 34 ? 5.834617425e14 : argument < -34 ? 0 : exponential;
+    const slope = limited ? factor / tat.nvt : factor * factor / tat.nvt;
+    current -= tat.saturationCurrent * (exponential - 1);
+    conductance += tat.saturationCurrent * derivative * slope;
   }
   return { current: finite('current', current), conductance: finite('conductance', conductance) };
 }

@@ -31,10 +31,24 @@ describe('BSIM4 ordinary sidewall trap-assisted junction', () => {
     const processed = preprocessBsim4(model, instance, 358.15);
     expect(processed.drainJunction).toEqual(processed.sourceJunction);
   });
-  it.each(['jtss', 'jtsd', 'jtsswgs', 'jtsswgd'])('keeps %s unsupported', parameter => {
+  it.each(['jtsswgs', 'jtsswgd'])('keeps %s unsupported', parameter => {
     const model = setupBsim4Model({ [parameter]: 1e-4 });
     const instance = setupBsim4Instance(model, { l: 1e-6, w: 2e-6 }, { d: 1, g: 2, s: 0, b: 3 });
     expect(() => preprocessBsim4(model, instance)).toThrow(UnsupportedModelParameterError);
+  });
+  it('adds bottom and sidewall currents and conductances independently', () => {
+    const evaluate = (jtss: number, jtssws: number) => {
+      const model = setupBsim4Model({ jtss, jtssws });
+      const instance = setupBsim4Instance(model, { l: 1e-6, w: 2e-6, as: 2e-12, ps: 8e-6 }, { d: 1, g: 2, s: 0, b: 3 });
+      return evaluateBsim4Junction(preprocessBsim4(model, instance).sourceJunction, -0.5, 0);
+    };
+    const base = evaluate(0, 0), bottom = evaluate(1, 0), side = evaluate(0, 1e-4), both = evaluate(1, 1e-4);
+    for (const key of ['current', 'conductance'] as const) {
+      const expected = bottom[key] + side[key] - base[key];
+      expect(Math.abs(both[key] - expected)).toBeLessThan(Math.max(1e-25, Math.abs(expected) * 1e-12));
+    }
+    expect(both.current).toBeLessThan(bottom.current);
+    expect(both.current).toBeLessThan(side.current);
   });
   it('leaves zero density and zero effective perimeter unchanged', () => {
     const geometry = { area: 2e-12, perimeter: 0, gateEdge: 1e-6 };
