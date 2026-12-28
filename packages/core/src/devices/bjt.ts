@@ -120,7 +120,7 @@ const CHARGE_STORAGE_PARAMETERS = [
 ] as const;
 
 /**
- * bjttemp.c fields whose temperature laws are not implemented (TLEV/TLEVC != 0
+ * bjttemp.c fields whose temperature laws are not implemented (TLEV != 0
  * and the per-parameter coefficients, with the TRB/TRC/TRE aliases). They only
  * act away from TNOM, where they are rejected rather than ignored (#374).
  */
@@ -129,7 +129,7 @@ const UNSUPPORTED_TEMPERATURE_PARAMETERS = [
   'TLEV', 'TLEVC',
   'TITF1', 'TITF2', 'TTF1', 'TTF2', 'TTR1', 'TTR2',
   'TMJE1', 'TMJE2', 'TMJC1', 'TMJC2', 'TMJS1', 'TMJS2', 'TIS1', 'TIS2', 'TISE1', 'TISE2',
-  'TISC1', 'TISC2', 'TISS1', 'TISS2', 'CTE', 'CTC', 'CTS', 'TVJE', 'TVJC', 'TVJS',
+  'TISC1', 'TISC2', 'TISS1', 'TISS2',
 ] as const;
 
 /**
@@ -149,7 +149,7 @@ const SUPPORTED_MODEL_PARAMETERS = new Set<string>([
   'RCO', 'VO', 'GAMMA', 'QCO', 'QUASIMOD', 'VG', 'CN', 'D',
   'TRE1', 'TRE2', 'TRC1', 'TRC2', 'TRB1', 'TRB2', 'TRM1', 'TRM2', 'TBF1', 'TBF2', 'TBR1', 'TBR2',
   'TIKF1', 'TIKF2', 'TIKR1', 'TIKR2', 'TIRB1', 'TIRB2', 'TVAF1', 'TVAF2', 'TVAR1', 'TVAR2', 'TNE1', 'TNE2', 'TNC1', 'TNC2',
-  'TNF1', 'TNF2', 'TNR1', 'TNR2', 'TNS1', 'TNS2',
+  'TNF1', 'TNF2', 'TNR1', 'TNR2', 'TNS1', 'TNS2', 'CTE', 'CTC', 'CTS', 'TVJE', 'TVJC', 'TVJS',
   ...CHARGE_STORAGE_PARAMETERS, ...Object.keys(MODEL_PARAMETER_ALIASES),
   ...UNSUPPORTED_TEMPERATURE_PARAMETERS, ...INERT_MODEL_PARAMETERS,
 ]);
@@ -721,7 +721,7 @@ export class BJT implements DeviceModel {
         `BJT '${name}' needs ${this.stampsBaseResistance ? 'an' : 'no'} external base node for its base resistance`,
       );
     }
-    const { CJE, CJC, CJS, TF, TR } = this.params;
+    const { CJE, CJC, CJS, TF, TR } = this.nominal;
     this.integratesTransientCharge = CJE > 0 || CJC > 0 || CJS > 0 || TF > 0 || TR > 0
       || (this.params.RCO > 0 && this.params.QCO !== 0);
     if (this.integratesTransientCharge) {
@@ -735,6 +735,20 @@ export class BJT implements DeviceModel {
       throw new InvalidCircuitError(`BJT '${this.name}' effective temperature must be finite and above absolute zero`);
     }
     const dt = effective - this.nominal.TNOM;
+    if (this.suppliedParams.TLEVC === 1) {
+      for (const [cap, potential, capCoefficient, potentialCoefficient] of [
+        [this.nominal.CJE, this.nominal.VJE, this.suppliedParams.CTE ?? 0, this.suppliedParams.TVJE ?? 0],
+        [this.nominal.CJC, this.nominal.VJC, this.suppliedParams.CTC ?? 0, this.suppliedParams.TVJC ?? 0],
+        [this.nominal.CJS, this.nominal.VJS, this.suppliedParams.CTS ?? 0, this.suppliedParams.TVJS ?? 0],
+      ]) {
+        const adjustedCap = cap * (1 + capCoefficient * dt);
+        const adjustedPotential = potential - potentialCoefficient * dt;
+        if (!(adjustedCap >= 0) || !Number.isFinite(adjustedCap)
+          || !(adjustedPotential > 0) || !Number.isFinite(adjustedPotential)) {
+          throw new InvalidCircuitError(`BJT '${this.name}' temperature-adjusted junction capacitance and potential must be finite and physical`);
+        }
+      }
+    }
     for (const [emission, linear, quadratic] of [
       [this.nominal.NF, this.suppliedParams.TNF1 ?? 0, this.suppliedParams.TNF2 ?? 0],
       [this.nominal.NR, this.suppliedParams.TNR1 ?? 0, this.suppliedParams.TNR2 ?? 0],
@@ -824,7 +838,7 @@ export class BJT implements DeviceModel {
    */
   private applyTemperature(): void {
     assertNoUnsupportedTemperatureParameters(
-      this.name, this.suppliedParams, UNSUPPORTED_TEMPERATURE_PARAMETERS,
+      this.name, { ...this.suppliedParams, TLEVC: this.suppliedParams.TLEVC === 1 ? 0 : this.suppliedParams.TLEVC }, UNSUPPORTED_TEMPERATURE_PARAMETERS,
       this.temperature, this.nominal.TNOM,
     );
     const nominal = this.nominal;
@@ -897,11 +911,13 @@ export class BJT implements DeviceModel {
       ? nominal.GAMMA * Math.pow(ratio, nominal.XTI)
         * Math.exp(-(this.suppliedParams.VG ?? 1.206) * (1 - ratio) / this.vt)
       : nominal.GAMMA;
-    const junction = (potential: number, capacitance: number, grading: number) =>
-      temperatureJunction(potential, capacitance, grading, kelvin, nominalKelvin);
-    const emitter = junction(nominal.VJE, nominal.CJE, nominal.MJE);
-    const collector = junction(nominal.VJC, nominal.CJC, nominal.MJC);
-    const substrate = junction(nominal.VJS, nominal.CJS, nominal.MJS);
+    const junction = (potential: number, capacitance: number, grading: number, capCoefficient: number, potentialCoefficient: number) =>
+      this.suppliedParams.TLEVC === 1
+        ? { potential: potential - potentialCoefficient * dt, capacitance: capacitance * (1 + capCoefficient * dt) }
+        : temperatureJunction(potential, capacitance, grading, kelvin, nominalKelvin);
+    const emitter = junction(nominal.VJE, nominal.CJE, nominal.MJE, this.suppliedParams.CTE ?? 0, this.suppliedParams.TVJE ?? 0);
+    const collector = junction(nominal.VJC, nominal.CJC, nominal.MJC, this.suppliedParams.CTC ?? 0, this.suppliedParams.TVJC ?? 0);
+    const substrate = junction(nominal.VJS, nominal.CJS, nominal.MJS, this.suppliedParams.CTS ?? 0, this.suppliedParams.TVJS ?? 0);
     params.VJE = emitter.potential;
     params.CJE = emitter.capacitance;
     params.VJC = collector.potential;
