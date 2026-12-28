@@ -1,0 +1,938 @@
+[
+  {
+    "name": "NPN--15-forward-0-op",
+    "deck": "NPN--15-forward-0-op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 1.5\nvb b 0 0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNF1=.001 TNF2=.00001)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -2.36380385219151e-06
+      ],
+      "vb": [
+        -2.363736801827661e-08
+      ],
+      "ve": [
+        2.387436720209785e-06
+      ]
+    }
+  },
+  {
+    "name": "NPN--15-forward-0-dc",
+    "deck": "NPN--15-forward-0-dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 1.5\nvb b 0 0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNF1=.001 TNF2=.00001)\n.dc vb 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        -3.5858880085720275e-08,
+        -2.9111840239080364e-07,
+        -2.3638038521915228e-06,
+        -1.919382450738441e-05
+      ],
+      "vb": [
+        -3.573152972073074e-10,
+        -2.910212020257072e-09,
+        -2.3637368018271096e-08,
+        -1.9193787607034114e-07
+      ],
+      "ve": [
+        3.621169538292774e-08,
+        2.940241144110605e-07,
+        2.3874367202098024e-06,
+        1.9385757883454685e-05
+      ]
+    }
+  },
+  {
+    "name": "NPN--15-forward-1-op",
+    "deck": "NPN--15-forward-1-op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 1.5\nvb b 0 0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNF1=.001 TNF2=.00001)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -9.293071628300829e-06
+      ],
+      "vb": [
+        -9.293004576412192e-08
+      ],
+      "ve": [
+        9.385997174064882e-06
+      ]
+    }
+  },
+  {
+    "name": "NPN--15-forward-1-dc",
+    "deck": "NPN--15-forward-1-dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 1.5\nvb b 0 0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNF1=.001 TNF2=.00001)\n.dc vb 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        -1.4095456849165212e-07,
+        -1.1444859474134336e-06,
+        -9.293071628300907e-06,
+        -7.54588561394775e-05
+      ],
+      "vb": [
+        -1.4082721660155689e-09,
+        -1.1443887455234456e-08,
+        -9.293004576410042e-08,
+        -7.545881923755796e-07
+      ],
+      "ve": [
+        1.423583406576677e-07,
+        1.1559253348686655e-06,
+        9.385997174065059e-06,
+        7.621343983185313e-05
+      ]
+    }
+  },
+  {
+    "name": "NPN--15-reverse-0-op",
+    "deck": "NPN--15-reverse-0-op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 0.65\nve e 0 1.5\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNR1=.0015 TNR2=.000015)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        1.0055617297529315e-06
+      ],
+      "vb": [
+        -3.351859932497617e-07
+      ],
+      "ve": [
+        -6.703757365031686e-07
+      ]
+    }
+  },
+  {
+    "name": "NPN--15-reverse-0-dc",
+    "deck": "NPN--15-reverse-0-dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 0.65\nve e 0 1.5\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNR1=.0015 TNR2=.000015)\n.dc vb 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        2.059925647077575e-08,
+        1.439188755380464e-07,
+        1.0055617297529402e-06,
+        7.0259263472788e-06
+      ],
+      "vb": [
+        -6.864668822375289e-09,
+        -4.7971458511465784e-08,
+        -3.351859932497667e-07,
+        -2.341974449091729e-06
+      ],
+      "ve": [
+        -1.3734587648400547e-08,
+        -9.594741702658107e-08,
+        -6.703757365031752e-07,
+        -4.683951898187103e-06
+      ]
+    }
+  },
+  {
+    "name": "NPN--15-reverse-1-op",
+    "deck": "NPN--15-reverse-1-op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 0.65\nve e 0 1.5\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNR1=.0015 TNR2=.000015)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        5.20735457200142e-06
+      ],
+      "vb": [
+        -1.7357836073290087e-06
+      ],
+      "ve": [
+        -3.4715709646724006e-06
+      ]
+    }
+  },
+  {
+    "name": "NPN--15-reverse-1-dc",
+    "deck": "NPN--15-reverse-1-dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 0.65\nve e 0 1.5\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNR1=.0015 TNR2=.000015)\n.dc vb 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        1.0666761080896214e-07,
+        7.452851493739661e-07,
+        5.207354572001437e-06,
+        3.6384179140241896e-05
+      ],
+      "vb": [
+        -3.5554120264871306e-08,
+        -2.484268831198702e-07,
+        -1.735783607329042e-06,
+        -1.2128058713409112e-05
+      ],
+      "ve": [
+        -7.111349054409126e-08,
+        -4.968582662540941e-07,
+        -3.4715709646724087e-06,
+        -2.4256120426832632e-05
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-forward-0-op",
+    "deck": "NPN-27-forward-0-op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 1.5\nvb b 0 0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNF1=.001 TNF2=.00001)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -5.0122134948306834e-05
+      ],
+      "vb": [
+        -5.012206728032995e-07
+      ],
+      "ve": [
+        5.062335112111023e-05
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-forward-0-dc",
+    "deck": "NPN-27-forward-0-dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 1.5\nvb b 0 0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNF1=.001 TNF2=.00001)\n.dc vb 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        -1.4913817915288613e-06,
+        -8.645865173084092e-06,
+        -5.012213494830692e-05,
+        -0.00029057009436415715
+      ],
+      "vb": [
+        -1.491253823557799e-08,
+        -8.645767355117997e-08,
+        -5.012206728035059e-07,
+        -2.9057005684623745e-06
+      ],
+      "ve": [
+        1.5062898297644436e-06,
+        8.732318346635235e-06,
+        5.0623351121110316e-05,
+        0.0002934757904326171
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-forward-1-op",
+    "deck": "NPN-27-forward-1-op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 1.5\nvb b 0 0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNF1=.001 TNF2=.00001)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.00010024426283761422
+      ],
+      "vb": [
+        -1.0024419486067365e-06
+      ],
+      "ve": [
+        0.00010124670028622083
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-forward-1-dc",
+    "deck": "NPN-27-forward-1-dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 1.5\nvb b 0 0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNF1=.001 TNF2=.00001)\n.dc vb 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        -2.982756224058161e-06,
+        -1.729172313716866e-05,
+        -0.0001002442628376144,
+        -0.0005811401818193103
+      ],
+      "vb": [
+        -2.9826279471029925e-08,
+        -1.729162501022057e-07,
+        -1.0024419486068284e-06,
+        -5.811401439923047e-06
+      ],
+      "ve": [
+        3.0125780035291822e-06,
+        1.7464634887270856e-05,
+        0.00010124670028622144,
+        0.0005869515787592356
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-reverse-0-op",
+    "deck": "NPN-27-reverse-0-op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 0.65\nve e 0 1.5\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNR1=.0015 TNR2=.000015)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        2.2404105292883845e-05
+      ],
+      "vb": [
+        -7.468033845568057e-06
+      ],
+      "ve": [
+        -1.4936071447315763e-05
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-reverse-0-dc",
+    "deck": "NPN-27-reverse-0-dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 0.65\nve e 0 1.5\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNR1=.0015 TNR2=.000015)\n.dc vb 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        8.934888213255875e-07,
+        4.474125076588897e-06,
+        2.2404105292883906e-05,
+        0.00011218820405742203
+      ],
+      "vb": [
+        -2.9782785504860626e-07,
+        -1.4913735234697194e-06,
+        -7.468033845568124e-06,
+        -3.739606701708075e-05
+      ],
+      "ve": [
+        -5.956609662769821e-07,
+        -2.9827515531191724e-06,
+        -1.4936071447315843e-05,
+        -7.47921370403414e-05
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-reverse-1-op",
+    "deck": "NPN-27-reverse-1-op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 0.65\nve e 0 1.5\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNR1=.0015 TNR2=.000015)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        3.3606156967325554e-05
+      ],
+      "vb": [
+        -1.120205106832203e-05
+      ],
+      "ve": [
+        -2.240410589900357e-05
+      ]
+    }
+  },
+  {
+    "name": "NPN-27-reverse-1-dc",
+    "deck": "NPN-27-reverse-1-dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 0.65\nve e 0 1.5\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNR1=.0015 TNR2=.000015)\n.dc vb 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        1.340232409988268e-06,
+        6.711186717883188e-06,
+        3.360615696732579e-05,
+        0.00016828230503913334
+      ],
+      "vb": [
+        -4.467423825429043e-07,
+        -2.2370607351745965e-06,
+        -1.1202051068322148e-05,
+        -5.609410067559143e-05
+      ],
+      "ve": [
+        -8.934900274453665e-07,
+        -4.4741259827085995e-06,
+        -2.2404105899003573e-05,
+        -0.0001121882043635417
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-forward-0-op",
+    "deck": "NPN-85-forward-0-op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 1.5\nvb b 0 0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNF1=.001 TNF2=.00001)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.0004402276562902156
+      ],
+      "vb": [
+        -4.402264942806804e-06
+      ],
+      "ve": [
+        0.00044462991673302363
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-forward-0-dc",
+    "deck": "NPN-85-forward-0-dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 1.5\nvb b 0 0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNF1=.001 TNF2=.00001)\n.dc vb 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        -2.9636100945525023e-05,
+        -0.00011422182071770865,
+        -0.0004402276562902161,
+        -0.001696702212633283
+      ],
+      "vb": [
+        -2.96348786015979e-07,
+        -1.1422062853918282e-06,
+        -4.402264942806817e-06,
+        -1.6967010807979513e-05
+      ],
+      "ve": [
+        2.9932445231541e-05,
+        0.00011536402250310043,
+        0.0004446299167330232,
+        0.0017136692189412617
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-forward-1-op",
+    "deck": "NPN-85-forward-1-op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 1.5\nvb b 0 0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNF1=.001 TNF2=.00001)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.00044605966314321575
+      ],
+      "vb": [
+        -4.460591239436296e-06
+      ],
+      "ve": [
+        0.00045052024988265227
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-forward-1-dc",
+    "deck": "NPN-85-forward-1-dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 1.5\nvb b 0 0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNF1=.001 TNF2=.00001)\n.dc vb 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        -3.002869391269515e-05,
+        -0.00011573498407464915,
+        -0.00044605966314321624,
+        -0.001719179679080515
+      ],
+      "vb": [
+        -3.002809439819147e-07,
+        -1.1573441471675627e-06,
+        -4.460591239436309e-06,
+        -1.719179170041185e-05
+      ],
+      "ve": [
+        3.032897035667713e-05,
+        0.00011689232372181658,
+        0.00045052024988265275,
+        0.0017363714662809277
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-reverse-0-op",
+    "deck": "NPN-85-reverse-0-op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 0.65\nve e 0 1.5\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNR1=.0015 TNR2=.000015)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.00016024192942571002
+      ],
+      "vb": [
+        -5.341397157527906e-05
+      ],
+      "ve": [
+        -0.00010682795785043124
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-reverse-0-dc",
+    "deck": "NPN-85-reverse-0-dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 0.65\nve e 0 1.5\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNR1=.0015 TNR2=.000015)\n.dc vb 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        1.492263481124376e-05,
+        4.890023846467663e-05,
+        0.00016024192942571002,
+        0.0005250990953081678
+      ],
+      "vb": [
+        -4.9742062037013665e-06,
+        -1.6300074338218374e-05,
+        -5.3413971575278806e-05,
+        -0.00017503302711949372
+      ],
+      "ve": [
+        -9.948428607542431e-06,
+        -3.260016412645825e-05,
+        -0.00010682795785043143,
+        -0.0003500660681886745
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-reverse-1-op",
+    "deck": "NPN-85-reverse-1-op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 0.65\nve e 0 1.5\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNR1=.0015 TNR2=.000015)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        6.909678369113106e-05
+      ],
+      "vb": [
+        -2.303225628206548e-05
+      ],
+      "ve": [
+        -4.606452740906552e-05
+      ]
+    }
+  },
+  {
+    "name": "NPN-85-reverse-1-dc",
+    "deck": "NPN-85-reverse-1-dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 0.65\nve e 0 1.5\nq1 c b e qm 2 M=3\n.model qm NPN (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNR1=.0015 TNR2=.000015)\n.dc vb 0.55 0.7 0.05\n.end\n",
+    "values": {
+      "vc": [
+        6.434689761924976e-06,
+        2.1085929322819876e-05,
+        6.909678369113112e-05,
+        0.0002264242329476432
+      ],
+      "vb": [
+        -2.144891138906848e-06,
+        -7.028637909245059e-06,
+        -2.303225628206535e-05,
+        -7.547473961763241e-05
+      ],
+      "ve": [
+        -4.2897986230181246e-06,
+        -1.4057291413574813e-05,
+        -4.606452740906572e-05,
+        -0.00015094949333001025
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-forward-0-op",
+    "deck": "PNP--15-forward-0-op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -1.5\nvb b 0 -0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNF1=.001 TNF2=.00001)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        2.3637993521915102e-06
+      ],
+      "vb": [
+        2.363931801827666e-08
+      ],
+      "ve": [
+        -2.387436720209785e-06
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-forward-0-dc",
+    "deck": "PNP--15-forward-0-dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -1.5\nvb b 0 -0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNF1=.001 TNF2=.00001)\n.dc vb -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        3.585438008572028e-08,
+        2.911139023908036e-07,
+        2.363799352191523e-06,
+        1.919382000738441e-05
+      ],
+      "vb": [
+        3.5896529720730746e-10,
+        2.912012020257074e-09,
+        2.3639318018271013e-08,
+        1.9193997607034106e-07
+      ],
+      "ve": [
+        -3.621169538292774e-08,
+        -2.940241144110605e-07,
+        -2.3874367202098024e-06,
+        -1.9385757883454685e-05
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-forward-1-op",
+    "deck": "PNP--15-forward-1-op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -1.5\nvb b 0 -0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNF1=.001 TNF2=.00001)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        9.29306712830083e-06
+      ],
+      "vb": [
+        9.29319957641224e-08
+      ],
+      "ve": [
+        -9.385997174064882e-06
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-forward-1-dc",
+    "deck": "PNP--15-forward-1-dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -1.5\nvb b 0 -0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNF1=.001 TNF2=.00001)\n.dc vb -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        1.4095006849165213e-07,
+        1.1444814474134338e-06,
+        9.293067128300908e-06,
+        7.54588516394775e-05
+      ],
+      "vb": [
+        1.4099221660155671e-09,
+        1.1445687455234443e-08,
+        9.293199576410033e-08,
+        7.545902923755806e-07
+      ],
+      "ve": [
+        -1.423583406576677e-07,
+        -1.1559253348686655e-06,
+        -9.385997174065059e-06,
+        -7.621343983185313e-05
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-reverse-0-op",
+    "deck": "PNP--15-reverse-0-op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 -0.65\nve e 0 -1.5\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNR1=.0015 TNR2=.000015)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -1.0055617297529315e-06
+      ],
+      "vb": [
+        3.351879432497616e-07
+      ],
+      "ve": [
+        6.703757365031686e-07
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-reverse-0-dc",
+    "deck": "PNP--15-reverse-0-dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 -0.65\nve e 0 -1.5\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNR1=.0015 TNR2=.000015)\n.dc vb -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        -2.059925647077575e-08,
+        -1.439188755380464e-07,
+        -1.0055617297529402e-06,
+        -7.0259263472788e-06
+      ],
+      "vb": [
+        6.866318822375332e-09,
+        4.797325851146571e-08,
+        3.351879432497666e-07,
+        2.3419765490917207e-06
+      ],
+      "ve": [
+        1.3734587648400547e-08,
+        9.594741702658107e-08,
+        6.703757365031752e-07,
+        4.683951898187103e-06
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-reverse-1-op",
+    "deck": "PNP--15-reverse-1-op\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 -0.65\nve e 0 -1.5\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNR1=.0015 TNR2=.000015)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -5.20735457200142e-06
+      ],
+      "vb": [
+        1.7357855573290164e-06
+      ],
+      "ve": [
+        3.4715709646724006e-06
+      ]
+    }
+  },
+  {
+    "name": "PNP--15-reverse-1-dc",
+    "deck": "PNP--15-reverse-1-dc\n.options temp=-15 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 -0.65\nve e 0 -1.5\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNR1=.0015 TNR2=.000015)\n.dc vb -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        -1.0666761080896214e-07,
+        -7.452851493739661e-07,
+        -5.207354572001437e-06,
+        -3.6384179140241896e-05
+      ],
+      "vb": [
+        3.5555770264871236e-08,
+        2.484286831198701e-07,
+        1.7357855573290342e-06,
+        1.2128060813409158e-05
+      ],
+      "ve": [
+        7.111349054409126e-08,
+        4.968582662540941e-07,
+        3.4715709646724087e-06,
+        2.4256120426832632e-05
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-forward-0-op",
+    "deck": "PNP-27-forward-0-op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -1.5\nvb b 0 -0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNF1=.001 TNF2=.00001)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        5.012213044830683e-05
+      ],
+      "vb": [
+        5.012226228032983e-07
+      ],
+      "ve": [
+        -5.062335112111023e-05
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-forward-0-dc",
+    "deck": "PNP-27-forward-0-dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -1.5\nvb b 0 -0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNF1=.001 TNF2=.00001)\n.dc vb -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        1.4913772915288612e-06,
+        8.645860673084093e-06,
+        5.012213044830692e-05,
+        0.00029057008986415716
+      ],
+      "vb": [
+        1.4914188235577975e-08,
+        8.645947355117989e-08,
+        5.01222622803507e-07,
+        2.9057026684623757e-06
+      ],
+      "ve": [
+        -1.5062898297644436e-06,
+        -8.732318346635235e-06,
+        -5.0623351121110316e-05,
+        -0.0002934757904326171
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-forward-1-op",
+    "deck": "PNP-27-forward-1-op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -1.5\nvb b 0 -0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNF1=.001 TNF2=.00001)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.00010024425833761422
+      ],
+      "vb": [
+        1.0024438986067375e-06
+      ],
+      "ve": [
+        -0.00010124670028622083
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-forward-1-dc",
+    "deck": "PNP-27-forward-1-dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -1.5\nvb b 0 -0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNF1=.001 TNF2=.00001)\n.dc vb -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        2.982751724058161e-06,
+        1.729171863716866e-05,
+        0.0001002442583376144,
+        0.0005811401773193103
+      ],
+      "vb": [
+        2.9827929471029855e-08,
+        1.7291805010220563e-07,
+        1.0024438986068296e-06,
+        5.811403539923039e-06
+      ],
+      "ve": [
+        -3.0125780035291822e-06,
+        -1.7464634887270856e-05,
+        -0.00010124670028622144,
+        -0.0005869515787592356
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-reverse-0-op",
+    "deck": "PNP-27-reverse-0-op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 -0.65\nve e 0 -1.5\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNR1=.0015 TNR2=.000015)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -2.2404105292883845e-05
+      ],
+      "vb": [
+        7.468035795568049e-06
+      ],
+      "ve": [
+        1.4936071447315763e-05
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-reverse-0-dc",
+    "deck": "PNP-27-reverse-0-dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 -0.65\nve e 0 -1.5\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNR1=.0015 TNR2=.000015)\n.dc vb -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        -8.934888213255875e-07,
+        -4.474125076588897e-06,
+        -2.2404105292883906e-05,
+        -0.00011218820405742203
+      ],
+      "vb": [
+        2.9782950504860616e-07,
+        1.4913753234697204e-06,
+        7.468035795568089e-06,
+        3.7396069117080744e-05
+      ],
+      "ve": [
+        5.956609662769821e-07,
+        2.9827515531191724e-06,
+        1.4936071447315843e-05,
+        7.47921370403414e-05
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-reverse-1-op",
+    "deck": "PNP-27-reverse-1-op\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 -0.65\nve e 0 -1.5\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNR1=.0015 TNR2=.000015)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -3.3606156967325554e-05
+      ],
+      "vb": [
+        1.1202053018322021e-05
+      ],
+      "ve": [
+        2.240410589900357e-05
+      ]
+    }
+  },
+  {
+    "name": "PNP-27-reverse-1-dc",
+    "deck": "PNP-27-reverse-1-dc\n.options temp=27 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 -0.65\nve e 0 -1.5\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNR1=.0015 TNR2=.000015)\n.dc vb -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        -1.340232409988268e-06,
+        -6.711186717883188e-06,
+        -3.360615696732579e-05,
+        -0.00016828230503913334
+      ],
+      "vb": [
+        4.4674403254290424e-07,
+        2.2370625351745975e-06,
+        1.120205301832214e-05,
+        5.6094102775591635e-05
+      ],
+      "ve": [
+        8.934900274453665e-07,
+        4.4741259827085995e-06,
+        2.2404105899003573e-05,
+        0.0001121882043635417
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-forward-0-op",
+    "deck": "PNP-85-forward-0-op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -1.5\nvb b 0 -0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNF1=.001 TNF2=.00001)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.00044022765179021556
+      ],
+      "vb": [
+        4.402266892806805e-06
+      ],
+      "ve": [
+        -0.00044462991673302363
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-forward-0-dc",
+    "deck": "PNP-85-forward-0-dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -1.5\nvb b 0 -0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNF1=.001 TNF2=.00001)\n.dc vb -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        2.963609644552502e-05,
+        0.00011422181621770866,
+        0.00044022765179021605,
+        0.001696702208133283
+      ],
+      "vb": [
+        2.963504360159789e-07,
+        1.142208085391829e-06,
+        4.402266892806818e-06,
+        1.6967012907979507e-05
+      ],
+      "ve": [
+        -2.9932445231541e-05,
+        -0.00011536402250310043,
+        -0.0004446299167330232,
+        -0.0017136692189412617
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-forward-1-op",
+    "deck": "PNP-85-forward-1-op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -1.5\nvb b 0 -0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNF1=.001 TNF2=.00001)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        0.0004460596586432157
+      ],
+      "vb": [
+        4.460593189436296e-06
+      ],
+      "ve": [
+        -0.00045052024988265227
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-forward-1-dc",
+    "deck": "PNP-85-forward-1-dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 -1.5\nvb b 0 -0.65\nve e 0 0\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNF1=.001 TNF2=.00001)\n.dc vb -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        3.0028689412695153e-05,
+        0.00011573497957464915,
+        0.0004460596586432162,
+        0.001719179674580515
+      ],
+      "vb": [
+        3.0028259398191465e-07,
+        1.1573459471675635e-06,
+        4.46059318943631e-06,
+        1.7191793800411882e-05
+      ],
+      "ve": [
+        -3.032897035667713e-05,
+        -0.00011689232372181658,
+        -0.00045052024988265275,
+        -0.0017363714662809277
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-reverse-0-op",
+    "deck": "PNP-85-reverse-0-op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 -0.65\nve e 0 -1.5\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNR1=.0015 TNR2=.000015)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -0.00016024192942571002
+      ],
+      "vb": [
+        5.341397352527906e-05
+      ],
+      "ve": [
+        0.00010682795785043124
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-reverse-0-dc",
+    "deck": "PNP-85-reverse-0-dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 -0.65\nve e 0 -1.5\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2  TNR1=.0015 TNR2=.000015)\n.dc vb -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        -1.492263481124376e-05,
+        -4.890023846467663e-05,
+        -0.00016024192942571002,
+        -0.0005250990953081678
+      ],
+      "vb": [
+        4.974207853701367e-06,
+        1.6300076138218366e-05,
+        5.3413973525278795e-05,
+        0.00017503302921949401
+      ],
+      "ve": [
+        9.948428607542431e-06,
+        3.260016412645825e-05,
+        0.00010682795785043143,
+        0.0003500660681886745
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-reverse-1-op",
+    "deck": "PNP-85-reverse-1-op\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 -0.65\nve e 0 -1.5\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNR1=.0015 TNR2=.000015)\n.op\n.end\n",
+    "values": {
+      "vc": [
+        -6.909678369113106e-05
+      ],
+      "vb": [
+        2.3032258232065474e-05
+      ],
+      "ve": [
+        4.606452740906552e-05
+      ]
+    }
+  },
+  {
+    "name": "PNP-85-reverse-1-dc",
+    "deck": "PNP-85-reverse-1-dc\n.options temp=85 reltol=1e-10 abstol=1e-15 vntol=1e-12 gmin=1e-12\nvc c 0 0\nvb b 0 -0.65\nve e 0 -1.5\nq1 c b e qm 2 M=3\n.model qm PNP (IS=1e-15 NF=1.1 NR=1.2 BF=100 BR=2 IBE=2e-15 IBC=3e-15 TNR1=.0015 TNR2=.000015)\n.dc vb -0.55 -0.7 -0.05\n.end\n",
+    "values": {
+      "vc": [
+        -6.434689761924976e-06,
+        -2.1085929322819876e-05,
+        -6.909678369113112e-05,
+        -0.0002264242329476432
+      ],
+      "vb": [
+        2.144892788906845e-06,
+        7.028639709245068e-06,
+        2.303225823206541e-05,
+        7.547474171763241e-05
+      ],
+      "ve": [
+        4.2897986230181246e-06,
+        1.4057291413574813e-05,
+        4.606452740906572e-05,
+        0.00015094949333001025
+      ]
+    }
+  }
+]
