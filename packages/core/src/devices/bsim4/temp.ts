@@ -90,8 +90,18 @@ export function preprocessBsim4(
     }
   }
   // b4temp.c:2227-2261. Default zero density disables TAT; never discard enabled TAT.
-  for (const key of ['jtss', 'jtsd', 'jtssws', 'jtsswd', 'jtsswgs', 'jtsswgd'] as const) {
+  for (const key of ['jtssws', 'jtsswd', 'jtsswgs', 'jtsswgd'] as const) {
     if (model[key] !== 0) unsupported(key, 'trap-assisted junction leakage temperature/current law is not ported');
+  }
+  for (const key of ['jtss', 'jtsd'] as const) {
+    if (model[key] < 0) unsupported(key, 'negative trap-assisted junction density is outside this subset');
+  }
+  for (const [threshold, density] of [['vtss', 'jtss'], ['vtsd', 'jtsd']] as const) {
+    if (model[threshold] < 0) unsupported(threshold, 'negative trap-assisted junction threshold');
+    // Native accepts zero, but its zero-bias current calculation is singular.
+    if (model[threshold] === 0 && model[density] !== 0) {
+      unsupported(threshold, 'zero threshold with enabled trap-assisted leakage is outside this subset');
+    }
   }
   // Pinned b4temp uses CKTtemp, not instance DTEMP. Do not promise a silent offset.
   if (here.dtemp !== 0) unsupported('dtemp', 'instance temperature offsets are outside the pinned static port');
@@ -135,10 +145,21 @@ export function preprocessBsim4(
     xtis: model.xtis, xtid: model.xtid, ijthsfwd: model.ijthsfwd, ijthdfwd: model.ijthdfwd,
     ijthsrev: model.ijthsrev, ijthdrev: model.ijthdrev, bvs: model.bvs, bvd: model.bvd,
     xjbvs: model.xjbvs, xjbvd: model.xjbvd };
-  const sourceJunction = setupBsim4Junction({ terminal: 'source', parameters, temperatureC: temperatureK - 273.15,
+  const sourceBase = setupBsim4Junction({ terminal: 'source', parameters, temperatureC: temperatureK - 273.15,
     geometry: { area: here.Aseff, perimeter: here.Pseff, gateEdge } });
-  const drainJunction = setupBsim4Junction({ terminal: 'drain', parameters, temperatureC: temperatureK - 273.15,
+  const drainBase = setupBsim4Junction({ terminal: 'drain', parameters, temperatureC: temperatureK - 273.15,
     geometry: { area: here.Adeff, perimeter: here.Pdeff, gateEdge } });
+  const ratio = temperatureK / model.tnom - 1;
+  const scale = (xt: number) => {
+    const x = xt * model.Eg0 / model.vtm * ratio;
+    return x > 34 ? 5.834617425e14 * (1 + x - 34) : x < -34 ? 1.713908431e-15 : Math.exp(x);
+  };
+  const sourceJunction: Bsim4Junction = model.jtss === 0 ? sourceBase : Object.freeze({ ...sourceBase,
+    tat: Object.freeze({ saturationCurrent: scale(model.xtss) * here.Aseff * model.jtss,
+      nvt: model.vtm0 * model.njts * (1 + model.tnjts * ratio), voltage: model.vtss }) });
+  const drainJunction: Bsim4Junction = model.jtsd === 0 ? drainBase : Object.freeze({ ...drainBase,
+    tat: Object.freeze({ saturationCurrent: scale(model.xtsd) * here.Adeff * model.jtsd,
+      nvt: model.vtm0 * model.njtsd * (1 + model.tnjtsd * ratio), voltage: model.vtsd }) });
   here.SourceSatCurrent = sourceJunction.saturationCurrent;
   here.DrainSatCurrent = drainJunction.saturationCurrent;
   here.Nvtms = sourceJunction.nvtm; here.Nvtmd = drainJunction.nvtm;
