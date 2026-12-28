@@ -755,6 +755,10 @@ export class BJT implements DeviceModel {
     return this.temperature;
   }
 
+  getCircuitTemperature(): number {
+    return this.circuitTemperature;
+  }
+
   /** Unscaled model values for bounded DC sensitivity. */
   sensitivityModelParameters(): BJTParams {
     return resolveBJTParams(this.suppliedParams);
