@@ -1,4 +1,4 @@
-import type { DeviceModel, StampContext, TransientBreakpointSink } from './device.js';
+import { DEVICE_GMIN, type DeviceModel, type StampContext, type TransientBreakpointSink } from './device.js';
 import {
   linInterp,
   quadInterp,
@@ -160,6 +160,23 @@ export class LossyTransmissionLine implements DeviceModel {
     this.stampNodePair(ctx, p2, n2, b2, 1);
 
     if (ctx.dt === 0) {
+      if (model.specialCase === 'RG') {
+        const r = model.resistancePerLength;
+        const g = model.conductancePerLength;
+        const x = model.length * Math.sqrt(r * g);
+        const ch = Math.cosh(x);
+        const sh = Math.sinh(x);
+        const factor = 1 + (ctx.gmin ?? DEVICE_GMIN);
+        const series = g <= 1e-10 ? model.length * r : sh * Math.sqrt(r / g);
+        const leakage = r <= 1e-10 ? model.length * g : sh * Math.sqrt(g / r);
+        this.stampVoltageRow(ctx, b1, p1, n1, 1);
+        this.stampVoltageRow(ctx, b1, p2, n2, -ch);
+        ctx.stampG(b1, b2, factor * series);
+        this.stampVoltageRow(ctx, b2, p2, n2, -factor * leakage);
+        ctx.stampG(b2, b1, 1);
+        ctx.stampG(b2, b2, ch);
+        return;
+      }
       // ltraload.c MODEDC for LC/RLC: a series resistance R*LEN between the
       // ports, i1 + i2 = 0.
       ctx.stampG(b1, b1, 1);
