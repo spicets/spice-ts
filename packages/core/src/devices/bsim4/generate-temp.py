@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the ordered static TEMPMOD=0/1 silicon kernel from clean pinned ngspice.
+"""Generate the ordered static TEMPMOD=0/1/2 silicon kernel from clean pinned ngspice.
 Usage: python3 generate-temp.py SOURCE [--check]. ECL-2.0, like its source.
 The public wrapper owns guards, immutable outputs, b4geo and DIOMOD=1 bridging.
 """
