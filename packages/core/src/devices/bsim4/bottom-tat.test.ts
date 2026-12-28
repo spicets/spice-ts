@@ -34,6 +34,16 @@ describe('BSIM4 bottom trap-assisted leakage', () => {
     };
     expect(evaluate({ jtss: 0, jtsd: 0, njts: 10, njtsd: 15, xtss: 0.3, xtsd: 0.5 })).toEqual(evaluate({}));
   });
+  it.each(['vtss', 'vtsd'])('rejects negative %s during preprocessing', parameter => {
+    const model = setupBsim4Model({ [parameter]: -1, jtss: 1, jtsd: 1 });
+    const instance = setupBsim4Instance(model, { l: 1e-6, w: 1e-6, as: 1e-12, ad: 1e-12 }, { d: 1, g: 2, s: 0, b: 3 });
+    expect(() => preprocessBsim4(model, instance)).toThrow(UnsupportedModelParameterError);
+  });
+  it.each([['vtss', 'jtss'], ['vtsd', 'jtsd']])('rejects singular zero %s when %s is enabled', (threshold, density) => {
+    const model = setupBsim4Model({ vtss: 4, vtsd: 4, [threshold]: 0, [density]: 1 });
+    const instance = setupBsim4Instance(model, { l: 1e-6, w: 1e-6, as: 1e-12, ad: 1e-12 }, { d: 1, g: 2, s: 0, b: 3 });
+    expect(() => preprocessBsim4(model, instance)).toThrow(UnsupportedModelParameterError);
+  });
   it.each(['jtssws', 'jtsswd', 'jtsswgs', 'jtsswgd'])('rejects unported %s', parameter => {
     const model = setupBsim4Model({ [parameter]: 1 });
     const instance = setupBsim4Instance(model, { l: 1e-6, w: 1e-6 }, { d: 1, g: 2, s: 0, b: 3 });
