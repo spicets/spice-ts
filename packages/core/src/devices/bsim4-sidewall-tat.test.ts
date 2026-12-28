@@ -78,6 +78,26 @@ function close(actual: number, expected: number): void {
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(Math.max(1e-14, Math.abs(expected) * 1e-5));
 }
 
+describe('BSIM4 sidewall threshold model validation', () => {
+  const deck = (parameters: string) => `Sidewall threshold validation
+.model mod nmos level=14 version=4.8.2 ${parameters}
+M1 d g 0 0 mod l=1u w=2u
+Vd d 0 1
+Vg g 0 1
+.op
+.end`;
+
+  it.each(['jtssws=0 vtssws=-1', 'jtssws=0 jtsswd=0 vtsswd=-1',
+    'jtssws=0 jtsswd=0 vtssws=-1 vtsswd=2'])('rejects negative threshold with zero density: %s', async parameters => {
+    await expect(simulate(deck(parameters))).rejects.toThrow(/VTSSW/i);
+  });
+
+  it('accepts zero thresholds when both densities are zero', async () => {
+    const result = await simulate(deck('jtssws=0 jtsswd=0 vtssws=0 vtsswd=0'));
+    expect(result.dc).toBeDefined();
+  });
+});
+
 describe('ngspice-47 ordinary sidewall TAT decks', () => {
   for (const row of reference.cases) {
     it(`matches ${row.polarity}mos at ${row.temp} C in DC and OP`, async () => {
