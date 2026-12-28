@@ -61,6 +61,7 @@ export interface Bsim4Junction {
   readonly forwardVoltage: number;
   readonly forwardExponentialCurrent: number;
   readonly sidewallTat?: { readonly saturationCurrent: number; readonly nvt: number; readonly threshold: number };
+  readonly gateSidewallTat?: { readonly saturationCurrent: number; readonly nvt: number; readonly threshold: number };
 }
 
 export interface Bsim4JunctionResult {
@@ -244,8 +245,9 @@ export function evaluateBsim4Junction(model: Bsim4Junction, voltage: number, gmi
     current = forwardExponentialCurrent - is + slope * (voltage - forwardVoltage) + gmin * voltage;
     conductance = slope + gmin;
   }
-  if (model.sidewallTat !== undefined) {
-    const { saturationCurrent, nvt, threshold } = model.sidewallTat;
+  for (const tat of [model.sidewallTat, model.gateSidewallTat]) {
+    if (tat === undefined) continue;
+    const { saturationCurrent, nvt, threshold } = tat;
     const clamped = threshold - voltage < threshold * 1e-3;
     const factor = clamped ? 1000 : threshold / (threshold - voltage);
     const arg = -voltage / nvt * factor;

@@ -3193,3 +3193,9 @@ deck bytes. See the fixture README for commands, fixed tolerances and errors.
 
 - Self-authored ideal V/I source and one-ohm load decks are generated in `packages/core/src/parser/pulse-xs-2741.test.ts`, MIT under the repository licence. No third-party netlists are copied.
 - Reference is ngspice-47, BSD-3-Clause: [`vsrcload.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/vsrc/vsrcload.c), [`isrcload.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/isrc/isrcload.c), and [`vsrcacct.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/vsrc/vsrcacct.c). Decks are identical; native XS is set in `.spiceinit`, not by a netlist `.options` card, and spice-ts is configured separately. These are correctness probes, not speed or hardware claims.
+
+## BSIM4 gate-sidewall trap-assisted junction leakage (#3145)
+
+- Self-authored MIT decks, generator, native vectors and per-signal losses: [bsim4-gate-sidewall-tat](bsim4-gate-sidewall-tat/README.md).
+- Reference: ngspice-47 pinned at a80f6e3e95d51534905b1f23410a951802666656, [b4temp.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4temp.c) and [b4ld.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4ld.c), BSIM4 ECL-2.0 and existing model notices.
+- Regenerate twice with `spice-heavy python3 benchmarks/bsim4-gate-sidewall-tat/generate.py`. Identical input hashes and all saved OP/DC current and voltage vectors are checked. No speed claim.
