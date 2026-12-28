@@ -10,6 +10,10 @@ import { pnjlim } from './devsup.js';
 
 export interface DiodeParams {
   IS: number;
+  JTUN?: number;
+  NTUN?: number;
+  XTITUN?: number;
+  KEG?: number;
   N: number;
   BV: number;
   IBV: number;
@@ -229,6 +233,8 @@ interface SidewallJunction {
 /** Temperature-resolved junction law shared by the DC, AC and noise paths. */
 interface Junction {
   thermalVoltage: number;
+  tunnelingCurrent: number;
+  tunnelingVoltage: number;
   /**
    * Total bottom + sidewall saturation current (diotemp.c totalSatCur): it
    * sets the critical voltage and the breakdown knee.
@@ -352,6 +358,21 @@ export class Diode implements DeviceModel {
       }
     }
     const params = canonicalDiodeModelParams(name, modelParams);
+    for (const field of ['JTUN', 'NTUN', 'XTITUN', 'KEG'] as const) {
+      const value = params[field];
+      if (value !== undefined && (!Number.isFinite(value)
+        || (field === 'NTUN' && value <= 0) || (field === 'JTUN' && value < 0))) {
+        throw new UnsupportedModelParameterError(name, field, 'invalid tunneling parameter');
+      }
+    }
+    if ((params.JTUN ?? 0) !== 0 && ((params.LEVEL ?? 1) !== 1
+      || instanceParams.THERMAL || (this.#seriesResistanceParams.RSW ?? 0) !== 0
+      || (params.CJO ?? 0) !== 0 || (params.CJSW ?? 0) !== 0 || (params.TT ?? 0) !== 0)) {
+      throw new UnsupportedModelParameterError(name, 'JTUN', 'only nonthermal LEVEL=1 without RSW or junction charge is supported');
+    }
+    if ((modelParams as Record<string, number | undefined>).JTUNSW) {
+      throw new UnsupportedModelParameterError(name, 'JTUNSW', 'sidewall tunneling is not supported');
+    }
     if (params.TLEV !== undefined && (params.LEVEL ?? 1) !== 1) {
       throw new UnsupportedModelParameterError(name, 'TLEV', 'only native LEVEL=1 is implemented');
     }
@@ -454,6 +475,7 @@ export class Diode implements DeviceModel {
   }
 
   beginTransientNewton(): void {
+    if (this.suppliedParams.JTUN) throw new InvalidCircuitError('Transient diode tunneling is not supported');
     // ngspice MODEINITPRED copies CKTstate1 into CKTstate0, so a new or
     // retried timepoint limits against the accepted junction voltage.
     if (this.acceptedJunctionVoltage !== undefined) {
@@ -621,9 +643,17 @@ export class Diode implements DeviceModel {
 
   private junction(): Junction {
     const vt = thermalVoltageAt(this.temperature);
+    const ratio = (this.temperature + KELVIN_OFFSET) / (this.params.TNOM + KELVIN_OFFSET);
+    const ntun = this.suppliedParams.NTUN ?? 30;
+    const jtun = this.suppliedParams.JTUN ?? 0;
+    const tunnelingCurrent = jtun === 0 ? 0 : jtun * (this.instanceParams.AREA ?? 1)
+      * (this.instanceParams.M ?? 1) * Math.exp((ratio - 1) * (this.suppliedParams.KEG ?? 1)
+        * this.params.EG! / (ntun * vt) + (this.suppliedParams.XTITUN ?? 3) / ntun * Math.log(ratio));
     const ownCharacteristic = this.separateSidewall;
     return {
       thermalVoltage: this.params.N * vt,
+      tunnelingCurrent,
+      tunnelingVoltage: ntun * vt,
       saturationCurrent: this.params.IS,
       bottomSaturationCurrent: this.bottomSaturationCurrent,
       sidewall: this.suppliedParams.JSW !== undefined
@@ -782,10 +812,11 @@ export class Diode implements DeviceModel {
 
   /** Thermal fluctuation sources and their electro-thermal correlations are not modeled. */
   get supportsNoise(): boolean {
-    return !this.selfHeating;
+    return !this.selfHeating && !this.suppliedParams.JTUN;
   }
 
   stampSmallSignal(ctx: StampContext): void {
+    if (this.suppliedParams.JTUN) throw new InvalidCircuitError('AC diode tunneling is not supported');
     // stampThermal evaluates dI/dT and the power derivatives at the converged
     // hot operating point.
     this.stamp(ctx);
@@ -902,6 +933,7 @@ export class Diode implements DeviceModel {
   }
 
   stampDynamic(ctx: StampContext): void {
+    if (this.suppliedParams.JTUN) throw new InvalidCircuitError('Dynamic diode tunneling is not supported');
     const { CJ0, CJSW, VJ, VJSW, M, MJSW, FC, FCS, TT, RS } = this.params;
     if (!CJ0 && !CJSW && !TT) return;
 
@@ -1334,6 +1366,11 @@ function bottomCurrent(
 ): { current: number; conductance: number } {
   const { thermalVoltage, bottomSaturationCurrent, kneeCurrent, reverseKneeCurrent } = junction;
   const current = pnJunctionCurrent(voltage, thermalVoltage, bottomSaturationCurrent, junction, voltage);
+  if (junction.tunnelingCurrent !== 0) {
+    const exponential = Math.exp(-voltage / junction.tunnelingVoltage);
+    current.current -= junction.tunnelingCurrent * (exponential - 1);
+    current.conductance += junction.tunnelingCurrent * exponential / junction.tunnelingVoltage;
+  }
   return voltage >= -3 * thermalVoltage
     ? applyForwardKnee(current, kneeCurrent)
     : applyReverseKnee(current, reverseKneeCurrent);
