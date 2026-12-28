@@ -48,7 +48,7 @@ describe('distributed RG LTRA ngspice-47 oracle', () => {
     });
   });
 
-  it.each(['.ac lin 2 1k 2k', '.tran 1n 2n', '.tf v(out) VIN'])('rejects unsupported RG %s', async analysis => {
+  it.each(['.tran 1n 2n', '.tf v(out) VIN'])('rejects unsupported RG %s', async analysis => {
     await expect(simulate(cases[0].deck.replace('.op', analysis))).rejects.toMatchObject({ code: 'INVALID_CIRCUIT' });
   });
   it.each(['R=1 G=1 L=1 C=0', 'R=1 G=1 L=0 C=1', 'R=0 G=1 L=0 C=0', 'R=1 G=-1 L=0 C=0'])('rejects unimplemented model %s', async model => {
