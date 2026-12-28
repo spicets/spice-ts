@@ -746,6 +746,14 @@ export class BJT implements DeviceModel {
         throw new InvalidCircuitError(`BJT '${this.name}' temperature-adjusted roll-off current must be finite and positive`);
       }
     }
+    for (const [name, early, linear, quadratic] of [
+      ['VAF', this.nominal.VAF, this.suppliedParams.TVAF1 ?? 0, this.suppliedParams.TVAF2 ?? 0],
+      ['VAR', this.nominal.VAR, this.suppliedParams.TVAR1 ?? 0, this.suppliedParams.TVAR2 ?? 0],
+    ] as const) {
+      if (Number.isFinite(early) && early * (1 + linear * dt + quadratic * dt * dt) === 0) {
+        throw new InvalidCircuitError(`BJT '${this.name}' temperature-adjusted ${name} Early voltage must not be zero`);
+      }
+    }
     this.circuitTemperature = value;
     this.temperature = effective;
     this.applyTemperature();

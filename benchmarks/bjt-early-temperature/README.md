@@ -7,7 +7,9 @@ also recorded in [`benchmarks/SOURCES.md`](../SOURCES.md). The coefficient
 law is in [bjttemp.c](https://github.com/ngspice/ngspice/blob/ngspice-47/src/spicelib/devices/bjt/bjttemp.c#L83-L97),
 and unset coefficients default to zero in bjtsetup.c. Negative nominal VAF/VAR
 remain rejected. Zero or omitted Early voltages remain disabled, while a
-negative temperature polynomial is not rejected.
+negative temperature polynomial is not rejected. A finite Early voltage that
+scales to zero is rejected explicitly instead of returning non-finite results;
+ngspice's behavior at that singularity is not reproduced.
 
 Run with ngspice-47 on PATH:
 
