@@ -127,7 +127,7 @@ const CHARGE_STORAGE_PARAMETERS = [
 const UNSUPPORTED_TEMPERATURE_PARAMETERS = [
   'TRB', 'TRC', 'TRE',
   'TLEV', 'TLEVC',
-  'TIKF1', 'TIKF2', 'TIKR1', 'TIKR2', 'TIRB1', 'TIRB2',
+  'TIRB1', 'TIRB2',
   'TNC1', 'TNC2', 'TNE1', 'TNE2', 'TNF1', 'TNF2', 'TNR1', 'TNR2', 'TNS1', 'TNS2',
   'TVAF1', 'TVAF2', 'TVAR1', 'TVAR2', 'TITF1', 'TITF2', 'TTF1', 'TTF2', 'TTR1', 'TTR2',
   'TMJE1', 'TMJE2', 'TMJC1', 'TMJC2', 'TMJS1', 'TMJS2', 'TIS1', 'TIS2', 'TISE1', 'TISE2',
@@ -150,6 +150,7 @@ const SUPPORTED_MODEL_PARAMETERS = new Set<string>([
   'NKF', 'RB', 'RBM', 'IRB', 'RC', 'RE', 'KF', 'AF', 'ISS', 'NS', 'TNOM', 'EG', 'XTI', 'XTB',
   'RCO', 'VO', 'GAMMA', 'QCO', 'QUASIMOD', 'VG', 'CN', 'D',
   'TRE1', 'TRE2', 'TRC1', 'TRC2', 'TRB1', 'TRB2', 'TRM1', 'TRM2', 'TBF1', 'TBF2', 'TBR1', 'TBR2',
+  'TIKF1', 'TIKF2', 'TIKR1', 'TIKR2',
   ...CHARGE_STORAGE_PARAMETERS, ...Object.keys(MODEL_PARAMETER_ALIASES),
   ...UNSUPPORTED_TEMPERATURE_PARAMETERS, ...INERT_MODEL_PARAMETERS,
 ]);
@@ -734,6 +735,17 @@ export class BJT implements DeviceModel {
     if (!Number.isFinite(effective) || effective + CONSTCTOK <= 0) {
       throw new InvalidCircuitError(`BJT '${this.name}' effective temperature must be finite and above absolute zero`);
     }
+    const dt = effective - this.nominal.TNOM;
+    for (const [knee, linear, quadratic] of [
+      [this.nominal.IKF, this.suppliedParams.TIKF1 ?? 0, this.suppliedParams.TIKF2 ?? 0],
+      [this.nominal.IKR, this.suppliedParams.TIKR1 ?? 0, this.suppliedParams.TIKR2 ?? 0],
+    ]) {
+      const factor = 1 + linear * dt + quadratic * dt * dt;
+      const current = knee * factor;
+      if (Number.isFinite(knee) && (!(current > 0) || !Number.isFinite(current))) {
+        throw new InvalidCircuitError(`BJT '${this.name}' temperature-adjusted roll-off current must be finite and positive`);
+      }
+    }
     this.circuitTemperature = value;
     this.temperature = effective;
     this.applyTemperature();
@@ -741,6 +753,10 @@ export class BJT implements DeviceModel {
 
   getTemperature(): number {
     return this.temperature;
+  }
+
+  getCircuitTemperature(): number {
+    return this.circuitTemperature;
   }
 
   /** Unscaled model values for bounded DC sensitivity. */
@@ -768,7 +784,7 @@ export class BJT implements DeviceModel {
    * corresponding polynomial in delta T, including explicitly given zeros. ISE by
    * exp(factlog/NE)/bfactor and ISC by exp(factlog/NC)/bfactor; the B-E, B-C
    * and substrate junction potentials and capacitances by the REFTEMP-mapped
-   * band-gap law. VAF, VAR, IKF, IKR, IRB, the transit times and the
+   * band-gap law. VAF, VAR, IRB, the transit times and the
    * resistances have no law without their T* coefficients. RB/RBM/RC/RE use
    * 1 + T1*dT + T2*dT^2, independently for each resistance. At T = TNOM every
    * factor is exactly 1.
@@ -800,6 +816,13 @@ export class BJT implements DeviceModel {
     }
     const ratlog = Math.log(kelvin / nominalKelvin);
     const dt = this.temperature - nominal.TNOM;
+    // ngspice-47 bjttemp.c lines 88-103: knee currents carry area and M already.
+    params.IKF = Number.isFinite(nominal.IKF)
+      ? nominal.IKF * (1 + (this.suppliedParams.TIKF1 ?? 0) * dt + (this.suppliedParams.TIKF2 ?? 0) * dt * dt)
+      : nominal.IKF;
+    params.IKR = Number.isFinite(nominal.IKR)
+      ? nominal.IKR * (1 + (this.suppliedParams.TIKR1 ?? 0) * dt + (this.suppliedParams.TIKR2 ?? 0) * dt * dt)
+      : nominal.IKR;
     params.RB = nominal.RB * (1 + nominal.TRB1 * dt + nominal.TRB2 * dt * dt);
     params.RBM = nominal.RBM * (1 + nominal.TRM1 * dt + nominal.TRM2 * dt * dt);
     params.RC = nominal.RC * (1 + nominal.TRC1 * dt + nominal.TRC2 * dt * dt);

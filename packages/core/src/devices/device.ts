@@ -280,8 +280,10 @@ export interface DeviceModel {
   getParameter?(): number;
   /** Apply a circuit temperature in degrees Celsius to temperature-sensitive behavior. */
   setTemperature?(value: number): void;
-  /** Return the currently applied circuit temperature in degrees Celsius. */
+  /** Return the currently applied effective temperature in degrees Celsius. */
   getTemperature?(): number;
+  /** Circuit temperature before any instance TEMP or DTEMP adjustment. */
+  getCircuitTemperature?(): number;
   /**
    * Return times in [currentTime, stopTime] at which this device has a
    * discontinuity in its waveform or its derivatives. The transient driver
