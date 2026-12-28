@@ -128,7 +128,7 @@ const UNSUPPORTED_TEMPERATURE_PARAMETERS = [
   'TRB', 'TRC', 'TRE',
   'TLEV', 'TLEVC',
   'TIRB1', 'TIRB2',
-  'TNC1', 'TNC2', 'TNE1', 'TNE2', 'TNF1', 'TNF2', 'TNR1', 'TNR2', 'TNS1', 'TNS2',
+  'TNF1', 'TNF2', 'TNR1', 'TNR2', 'TNS1', 'TNS2',
   'TITF1', 'TITF2', 'TTF1', 'TTF2', 'TTR1', 'TTR2',
   'TMJE1', 'TMJE2', 'TMJC1', 'TMJC2', 'TMJS1', 'TMJS2', 'TIS1', 'TIS2', 'TISE1', 'TISE2',
   'TISC1', 'TISC2', 'TISS1', 'TISS2', 'CTE', 'CTC', 'CTS', 'TVJE', 'TVJC', 'TVJS',
@@ -150,7 +150,7 @@ const SUPPORTED_MODEL_PARAMETERS = new Set<string>([
   'NKF', 'RB', 'RBM', 'IRB', 'RC', 'RE', 'KF', 'AF', 'ISS', 'NS', 'TNOM', 'EG', 'XTI', 'XTB',
   'RCO', 'VO', 'GAMMA', 'QCO', 'QUASIMOD', 'VG', 'CN', 'D',
   'TRE1', 'TRE2', 'TRC1', 'TRC2', 'TRB1', 'TRB2', 'TRM1', 'TRM2', 'TBF1', 'TBF2', 'TBR1', 'TBR2',
-  'TIKF1', 'TIKF2', 'TIKR1', 'TIKR2', 'TVAF1', 'TVAF2', 'TVAR1', 'TVAR2',
+  'TIKF1', 'TIKF2', 'TIKR1', 'TIKR2', 'TVAF1', 'TVAF2', 'TVAR1', 'TVAR2', 'TNE1', 'TNE2', 'TNC1', 'TNC2',
   ...CHARGE_STORAGE_PARAMETERS, ...Object.keys(MODEL_PARAMETER_ALIASES),
   ...UNSUPPORTED_TEMPERATURE_PARAMETERS, ...INERT_MODEL_PARAMETERS,
 ]);
@@ -736,6 +736,15 @@ export class BJT implements DeviceModel {
       throw new InvalidCircuitError(`BJT '${this.name}' effective temperature must be finite and above absolute zero`);
     }
     const dt = effective - this.nominal.TNOM;
+    for (const [emission, linear, quadratic] of [
+      [this.nominal.NE, this.suppliedParams.TNE1 ?? 0, this.suppliedParams.TNE2 ?? 0],
+      [this.nominal.NC, this.suppliedParams.TNC1 ?? 0, this.suppliedParams.TNC2 ?? 0],
+    ]) {
+      const adjusted = emission * (1 + linear * dt + quadratic * dt * dt);
+      if (!(adjusted > 0) || !Number.isFinite(adjusted)) {
+        throw new InvalidCircuitError(`BJT '${this.name}' temperature-adjusted leakage emission coefficient must be finite and positive`);
+      }
+    }
     for (const [knee, linear, quadratic] of [
       [this.nominal.IKF, this.suppliedParams.TIKF1 ?? 0, this.suppliedParams.TIKF2 ?? 0],
       [this.nominal.IKR, this.suppliedParams.TIKR1 ?? 0, this.suppliedParams.TIKR2 ?? 0],
@@ -824,6 +833,8 @@ export class BJT implements DeviceModel {
     }
     const ratlog = Math.log(kelvin / nominalKelvin);
     const dt = this.temperature - nominal.TNOM;
+    params.NE = nominal.NE * (1 + (this.suppliedParams.TNE1 ?? 0) * dt + (this.suppliedParams.TNE2 ?? 0) * dt * dt);
+    params.NC = nominal.NC * (1 + (this.suppliedParams.TNC1 ?? 0) * dt + (this.suppliedParams.TNC2 ?? 0) * dt * dt);
     params.VAF = Number.isFinite(nominal.VAF)
       ? nominal.VAF * (1 + (this.suppliedParams.TVAF1 ?? 0) * dt + (this.suppliedParams.TVAF2 ?? 0) * dt * dt)
       : nominal.VAF;
