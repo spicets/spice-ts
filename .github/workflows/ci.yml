@@ -9,7 +9,7 @@ on:
 jobs:
   corpus-r-measured-samples:
     # The pinned oracle was captured on macOS arm64.
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -20,9 +20,21 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: node --test scripts/corpus-r-workflow.test.mjs
       - name: Install ngspice-47
         run: |
-          brew install ngspice
+          sw_vers
+          uname -m
+          curl -fsSL https://downloads.sourceforge.net/project/ngspice/ng-spice-rework/47/ngspice-47.tar.gz -o "$RUNNER_TEMP/ngspice-47.tar.gz"
+          echo '894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f  '"$RUNNER_TEMP/ngspice-47.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$RUNNER_TEMP/ngspice-47.tar.gz" -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/ngspice-47"
+          ./configure --prefix="$RUNNER_TEMP/ngspice-install" --without-x --disable-debug --enable-xspice
+          make -j2
+          make install
+          export PATH="$RUNNER_TEMP/ngspice-install/bin:$PATH"
+          echo "$RUNNER_TEMP/ngspice-install/bin" >> "$GITHUB_PATH"
+          ngspice --version
           ngspice --version | grep -q 'ngspice-47\b'
       - run: pnpm -C packages/core build
       - name: Measured corpus-r sampled input regressions
