@@ -15,7 +15,7 @@ export interface DiodeParams {
   IBV: number;
   /**
    * First-order breakdown-voltage temperature coefficient. By default it is
-   * ngspice-47 TCV (V/K): BV(T) = BV - TBV1 * (T - TNOM). With LEVEL=2 it is the
+   * ngspice-47 TCV: additive for TLEV=0 and relative for TLEV=1. With LEVEL=2 it is the
    * PSpice/Xyce relative coefficient: BV(T) = BV * (1 + TBV1*dT + TBV2*dT^2).
    */
   TBV1: number;
@@ -26,8 +26,10 @@ export interface DiodeParams {
    * the LEVEL=2 PSpice slice keeps NBV = 1.
    */
   NBV: number;
-  /** Diode model level; only LEVEL=2 changes the breakdown law here. */
+  /** Diode model level; LEVEL=2 uses the PSpice breakdown law. */
   LEVEL?: number;
+  /** Native ngspice breakdown temperature selector, supported values 0 and 1. */
+  TLEV?: number;
   TNOM: number;
   /** Series resistance (per AREA*M) at the device temperature. */
   RS: number;
@@ -156,7 +158,7 @@ const UNSUPPORTED_MODEL_PARAMETERS: ReadonlyMap<string, string> = new Map([
 /** ngspice dioload.c applies the knee only above this junction current. */
 const KNEE_CURRENT_THRESHOLD = 1e-18;
 const UNSUPPORTED_BREAKDOWN_TEMPERATURE_PARAMETERS = new Set([
-  'IBVL', 'NBVL', 'TLEV',
+  'IBVL', 'NBVL',
 ]);
 /**
  * Fields the LEVEL=2 PSpice breakdown law cannot honour: it keeps NBV = 1 and
@@ -167,6 +169,7 @@ const LAW_SPECIFIC_UNSUPPORTED: Readonly<Record<'ngspice' | 'pspice', ReadonlyMa
   ngspice: new Map(),
   pspice: new Map([
     ['NBV', 'the LEVEL=2 PSpice breakdown law uses NBV=1'],
+    ['TLEV', 'the LEVEL=2 PSpice breakdown law does not support TLEV'],
     ['TCV', 'TCV is the ngspice-47 linear coefficient; LEVEL=2 uses TBV1/TBV2'],
   ]),
 };
@@ -349,6 +352,12 @@ export class Diode implements DeviceModel {
       }
     }
     const params = canonicalDiodeModelParams(name, modelParams);
+    if (params.TLEV !== undefined && (params.LEVEL ?? 1) !== 1) {
+      throw new UnsupportedModelParameterError(name, 'TLEV', 'only native LEVEL=1 is implemented');
+    }
+    if (params.TLEV !== undefined && params.TLEV !== 0 && params.TLEV !== 1) {
+      throw new UnsupportedModelParameterError(name, 'TLEV', 'only TLEV=0 and TLEV=1 are implemented');
+    }
     if (params.TLEVC !== undefined && params.TLEVC !== 0 && params.TLEVC !== 1) {
       throw new UnsupportedModelParameterError(name, 'TLEVC', 'only TLEVC=0 and TLEVC=1 are implemented');
     }
@@ -387,6 +396,7 @@ export class Diode implements DeviceModel {
       // ngspice-47 diosetup.c:131-133: NBV defaults to the emission coefficient N.
       NBV: pspiceBreakdownLaw ? 1 : params.NBV ?? params.N ?? 1,
       LEVEL: params.LEVEL,
+      TLEV: params.TLEV ?? 0,
       TNOM: params.TNOM ?? 27,
       RS: (params.RS ?? 0) / effectiveArea,
       TRS1: params.TRS1 ?? 0,
@@ -691,7 +701,7 @@ export class Diode implements DeviceModel {
   }
 
   private breakdownParams(): BreakdownParams | undefined {
-    const { BV, IBV, TBV1, TBV2, NBV, TNOM, LEVEL } = this.params;
+    const { BV, IBV, TBV1, TBV2, NBV, TNOM, LEVEL, TLEV } = this.params;
     if (!Number.isFinite(BV) || BV <= 0 || !Number.isFinite(IBV) || IBV <= 0) {
       return undefined;
     }
@@ -701,8 +711,8 @@ export class Diode implements DeviceModel {
       voltage: LEVEL === 2
         // PSpice/Xyce level-2 law (#319).
         ? BV * (1 + TBV1 * delta + TBV2 * delta * delta)
-        // ngspice-47 diotemp.c:211-212 (TLEV=0): BV(T) = BV - TCV*(T - TNOM).
-        : BV - TBV1 * delta,
+        // ngspice-47 diotemp.c:211-215: TLEV=0 is additive, TLEV=1 multiplicative.
+        : TLEV === 1 ? BV * (1 - TBV1 * delta) : BV - TBV1 * delta,
       // ngspice-47 diotemp.c:216-217 (LEVEL=1): cbv = M*IBV. The instance
       // multiplier scales IBV like it scales IS; AREA does not scale IBV.
       current: IBV * (this.instanceParams.M ?? 1),
