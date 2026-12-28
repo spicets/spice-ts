@@ -6,7 +6,6 @@ import { simulate } from '../simulate.js';
 import { BSIM4 } from './bsim4/device.js';
 import { setupBsim4Model, setupBsim4Instance } from './bsim4/setup.js';
 import { preprocessBsim4 } from './bsim4/temp.js';
-import { UnsupportedModelParameterError } from '../errors.js';
 import { setupBsim4Junction, evaluateBsim4Junction } from './bsim4-junction.js';
 
 // Native reference: ngspice-47 a80f6e3e95d51534905b1f23410a951802666656,
@@ -31,10 +30,10 @@ describe('BSIM4 ordinary sidewall trap-assisted junction', () => {
     const processed = preprocessBsim4(model, instance, 358.15);
     expect(processed.drainJunction).toEqual(processed.sourceJunction);
   });
-  it.each(['jtsswgs', 'jtsswgd'])('keeps %s unsupported', parameter => {
+  it.each(['jtsswgs', 'jtsswgd'])('accepts ported %s', parameter => {
     const model = setupBsim4Model({ [parameter]: 1e-4 });
     const instance = setupBsim4Instance(model, { l: 1e-6, w: 2e-6 }, { d: 1, g: 2, s: 0, b: 3 });
-    expect(() => preprocessBsim4(model, instance)).toThrow(UnsupportedModelParameterError);
+    expect(() => preprocessBsim4(model, instance)).not.toThrow();
   });
   it('adds bottom and sidewall currents and conductances independently', () => {
     const evaluate = (jtss: number, jtssws: number) => {

@@ -2782,6 +2782,7 @@ export class Circuit {
               desc.params ?? {}, polarity);
             bsim4.assertAnalyses([
               ...this._analyses.map(analysis => analysis.type),
+              ...(requestedAnalysis ? [requestedAnalysis] : []),
               ...(this._poleZeroAnalyses.length > 0 ? ['pz'] : []),
             ]);
             devices.push(bsim4);
