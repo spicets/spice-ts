@@ -105,7 +105,11 @@ export class LossyTransmissionLine implements DeviceModel {
     let yi: number;
     let lr: number;
     let li: number;
-    if (specialCase === 'LC') {
+    if (specialCase === 'RG') {
+      yr = Math.sqrt(this.model.conductancePerLength / r);
+      yi = li = 0;
+      lr = Math.sqrt(r * this.model.conductancePerLength);
+    } else if (specialCase === 'LC') {
       yr = this.model.admittance;
       yi = lr = 0;
       li = Math.sqrt(l * c) * omega;
