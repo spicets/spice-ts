@@ -48,7 +48,7 @@ describe('BSIM4 DC device integration', () => {
   });
   for (const [parameter, value] of [
     ['IGCMOD', 2], ['IGBMOD', 2], ['RDSMOD', 1], ['RBODYMOD', 2], ['RGATEMOD', 4],
-    ['TRNQSMOD', 1], ['ACNQSMOD', 1], ['MOBMOD', 2], ['TEMPMOD', 3], ['GEOMOD', 1],
+    ['TRNQSMOD', 1], ['ACNQSMOD', 1], ['MOBMOD', 2], ['TEMPMOD', 4], ['GEOMOD', 1],
     ['PERMOD', 0], ['WPEMOD', 1], ['KVTH0WE', 2e-6], ['AGIDL', 1e-9], ['AGISL', 1e-9],
     ['A2', 0.001], ['PRWG', -0.1], ['RDSW', -1], ['RDSWMIN', -1],
   ] as const) {
