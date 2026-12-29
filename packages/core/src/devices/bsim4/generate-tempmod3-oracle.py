@@ -16,7 +16,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--check', action='store_true')
 args = parser.parse_args()
 version = subprocess.check_output(['ngspice', '--version'], text=True)
-assert 'ngspice-47' in version, 'ngspice-47 is required'
+if 'ngspice-47' not in version:
+    raise SystemExit('ngspice-47 is required')
 source = (HERE / 'tempmod2-parity.test.ts').read_text()
 lines = [line for line in source.splitlines() if line.strip().startswith('{"deck"')]
 references = []
@@ -35,7 +36,8 @@ with tempfile.TemporaryDirectory() as directory:
             kind = next(x.split(': ', 1)[1] for x in fields if x.startswith('Plotname:'))
             count = int(next(x.split(':', 1)[1] for x in fields if x.startswith('No. Points:')))
             variables = int(next(x.split(':', 1)[1] for x in fields if x.startswith('No. Variables:')))
-            assert 'i(vd)' in fields[-1].lower()
+            if 'i(vd)' not in fields[-1].lower():
+                raise SystemExit('expected i(vd) as the last current vector')
             size = 8 * count * variables
             values = struct.unpack('<' + 'd' * count * variables, data[:size])
             plots[kind] = list(values[variables-1::variables])
@@ -48,7 +50,8 @@ _, suffix = tail.split('\n];', 1)
 result = prefix + 'const cases: { deck: string; op: number; points: number[] }[] = [\n' + cases + '\n];' + suffix.replace('TEMPMOD=2', 'TEMPMOD=3')
 target = HERE / 'tempmod3-parity.test.ts'
 if args.check:
-    assert target.read_text() == result, 'TEMPMOD=3 oracle differs'
+    if target.read_text() != result:
+        raise SystemExit('TEMPMOD=3 oracle differs')
 else:
     target.write_text(result)
 print(f'Verified {len(references)} cases' if args.check else f'Generated {len(references)} cases')
