@@ -52,7 +52,7 @@ describe('BSIM3 ACM1 static junction geometry', () => {
   it.each(['RD=1', 'RS=1', 'RDC=1', 'RSC=1', 'RSH=1'])('rejects nonzero %s', async parameter => {
     await expect(simulate(deck.replace('RSH=0)', `RSH=0 ${parameter})`))).rejects.toBeInstanceOf(UnsupportedModelParameterError);
   });
-  it.each(['ACM=2', 'ACM=11', 'ACM=-1'])('rejects %s', async parameter => {
+  it.each(['ACM=11', 'ACM=-1'])('rejects %s', async parameter => {
     await expect(simulate(deck.replace('ACM=1', parameter))).rejects.toBeInstanceOf(UnsupportedModelParameterError);
   });
   it('uses native geometry rather than explicit AD/AS/PD/PS', () => {
