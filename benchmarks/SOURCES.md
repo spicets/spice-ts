@@ -1,5 +1,15 @@
 # Benchmark sources
 
+## BSIM3 ACM=1 static junctions (#3190)
+
+[`bsim3-acm1-3190/`](bsim3-acm1-3190/README.md) contains self-authored decks
+and a generator under the [repository MIT licence](../LICENSE). The oracle uses
+ngspice-47 on the same decks at 27 °C. Reference implementation sources include
+[`devsup.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/devsup.c)
+and [`b3ld.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim3/b3ld.c),
+under the [ngspice Modified BSD licence](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/COPYING).
+The local README records the other source links and reproduction commands.
+
 ## Switch thermal noise temperature (#2551)
 
 The inline decks in `packages/core/src/analysis/switch-noise-temperature.test.ts`
