@@ -2,12 +2,13 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { simulate } from '../../packages/core/src/simulate.js';
 
 async function main() {
   const version = execFileSync('ngspice', ['--version'], { encoding: 'utf8' });
   if (!version.includes('ngspice-47 ')) throw new Error('ngspice-47 required');
-  const dir = mkdtempSync(join(process.env.TMPDIR!, 'diode-tlev2-'));
+  const dir = mkdtempSync(join(tmpdir(), 'diode-tlev2-'));
   const reports: unknown[] = [];
   let losses = 0;
   try {
