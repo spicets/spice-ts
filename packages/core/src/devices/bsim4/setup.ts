@@ -125,7 +125,7 @@ export function setupBsim4Model(
       if (key === 'igcmod' && value !== 0 && value !== 1) unsupported(raw, 'only IGCMOD=0/1 is ported');
       if (key === 'igbmod' && value !== 0 && value !== 1) unsupported(raw, 'only IGBMOD=0/1 is ported');
       if (key === 'diomod' && ![0, 1, 2].includes(value)) unsupported(raw, 'expected DIOMOD=0, 1 or 2');
-      if (baseline !== undefined && value !== baseline && !(['rgatemod', 'rbodymod', 'tempmod'].includes(key) && value === 1) && !(key === 'tempmod' && value === 2) && !(key === 'rgatemod' && [2, 3].includes(value))) unsupported(raw, 'nonbaseline selector path is not ported; no silent upstream reset');
+      if (baseline !== undefined && value !== baseline && !(['mobmod', 'rgatemod', 'rbodymod', 'tempmod'].includes(key) && value === 1) && !(key === 'tempmod' && value === 2) && !(key === 'rgatemod' && [2, 3].includes(value))) unsupported(raw, 'nonbaseline selector path is not ported; no silent upstream reset');
       if (['rbpb', 'rbpd', 'rbps', 'rbdb', 'rbsb'].includes(key) && value <= 0) throw new InvalidCircuitError(`BSIM4 ${raw} must be positive`);
       if (key === 'gbmin' && value < 0) throw new InvalidCircuitError('BSIM4 gbmin must be nonnegative');
       const neutral = (LAYOUT_DEFAULTS as Readonly<Record<string, number>>)[key];
