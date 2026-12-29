@@ -23,6 +23,11 @@ describe('model final assignment order', () => {
     expect(model.version).toBe('3.3.0');
   });
 
+  it('keeps bare flags and repeated LEVEL behavior', () => {
+    const model = parseModelCard('.model m nmos level=4 xpart tox=1n LEVEL=8 tox=2n'.split(/\s+/), 1);
+    expect(Object.entries(model.params)).toEqual([['XPART', 1], ['LEVEL', 4], ['TOX', 2e-9]]);
+  });
+
   it('preserves order in public parsing and serialization', () => {
     const deck = 'title\n.model q npn (TRB=.01 TRB1=.02 TRB=.03)\n.end\n';
     const circuit = parse(deck);
