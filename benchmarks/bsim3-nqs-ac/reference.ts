@@ -3,9 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { deck } from './decks.js';
 if (!execFileSync('ngspice', ['--version'], { encoding: 'utf8' }).includes('ngspice-47')) throw new Error('ngspice-47 required');
-const dir = mkdtempSync(join(process.env.TMPDIR!, 'nqs-ac-'));
+const dir = mkdtempSync(join(tmpdir(), 'nqs-ac-'));
 try {
   const cases = [false, true].flatMap(pmos => [0, 1].map(nqs => {
     const text = deck(pmos, nqs);
