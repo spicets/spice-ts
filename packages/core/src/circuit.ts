@@ -3147,7 +3147,7 @@ export class Circuit {
       if (!model) throw new InvalidCircuitError(`LTRA '${desc.name}' references unknown model '${desc.modelName}'`);
       const resolved = resolveLtraModel(model);
       if (resolved.specialCase === 'RG') {
-        const unsupported = this._analyses.find(analysis => !['op', 'dc'].includes(analysis.type));
+        const unsupported = this._analyses.find(analysis => !['op', 'dc', 'ac', 'tran'].includes(analysis.type));
         if (unsupported) throw new InvalidCircuitError(`LTRA RG .${unsupported.type} analysis is unsupported`);
       }
       if (resolved.specialCase === 'RC' && this._analyses.some(analysis => analysis.type === 'tran')) {

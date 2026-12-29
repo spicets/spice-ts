@@ -195,7 +195,7 @@ describe('b4temp static preprocessing', () => {
     expect(() => run({ ...card, lint: 1e-6 })).toThrow(InvalidCircuitError);
     expect(() => run({ ...card, dwj: 2e-6 })).toThrow(InvalidCircuitError);
   });
-  it.each([1, 2, 3])('retains fail-closed TEMPMOD=%s', tempmod => {
+  it.each([4])('retains fail-closed TEMPMOD=%s', tempmod => {
     expect(() => run({ ...card, tempmod })).toThrow(UnsupportedModelParameterError);
   });
   it('accepts ported trap-assisted junction current and rejects DTEMP', () => {

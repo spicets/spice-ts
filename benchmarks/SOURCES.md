@@ -1,5 +1,21 @@
 # Benchmark sources
 
+## BJT ITF temperature coefficients (#3193)
+
+The original MIT-licensed decks, generator and ngspice-47 oracle are documented
+in [`bjt-titf-oracle.md`](../packages/core/src/devices/bjt-titf-oracle.md).
+The reference source and its Modified BSD licence are linked there.
+
+## BSIM3 ACM=1 static junctions (#3190)
+
+[`bsim3-acm1-3190/`](bsim3-acm1-3190/README.md) contains self-authored decks
+and a generator under the [repository MIT licence](../LICENSE). The oracle uses
+ngspice-47 on the same decks at 27 °C. Reference implementation sources include
+[`devsup.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/devsup.c)
+and [`b3ld.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim3/b3ld.c),
+under the [ngspice Modified BSD licence](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/COPYING).
+The local README records the other source links and reproduction commands.
+
 ## Switch thermal noise temperature (#2551)
 
 The inline decks in `packages/core/src/analysis/switch-noise-temperature.test.ts`
@@ -3199,3 +3215,9 @@ deck bytes. See the fixture README for commands, fixed tolerances and errors.
 - Self-authored MIT decks, generator, native vectors and per-signal losses: [bsim4-gate-sidewall-tat](bsim4-gate-sidewall-tat/README.md).
 - Reference: ngspice-47 pinned at a80f6e3e95d51534905b1f23410a951802666656, [b4temp.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4temp.c) and [b4ld.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4ld.c), BSIM4 ECL-2.0 and existing model notices.
 - Regenerate twice with `spice-heavy python3 benchmarks/bsim4-gate-sidewall-tat/generate.py`. Identical input hashes and all saved OP/DC current and voltage vectors are checked. No speed claim.
+
+## BSIM4 MOBMOD=1 static mobility (#3189)
+
+- Self-authored MIT decks and generator in `packages/core/src/devices/bsim4/__fixtures__/mobmod1`. Deck bytes are hashed and used unchanged except for native-only extra `.save` vector selection. No third-party decks copied.
+- Reference: ngspice-47, BSIM4 ECL-2.0, [b4ld.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4ld.c), [b4set.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4set.c), [b4temp.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4temp.c). Reproduce with `spice-heavy python3 packages/core/src/devices/bsim4/__fixtures__/mobmod1/generate.py --check`.
+- Before: unsupported. After: 24 OP/DC cases, 672 terminal-current samples, maximum/RMS absolute error 1.3011e-18/2.6952e-19 A and relative error 1/0.3536 (near-zero body current); 504 derivative samples max/RMS absolute error 3.9032e-18/4.5788e-19 S and relative error 1.7897e-14/1.6389e-15. All samples pass 1e-12 absolute plus 2e-5 relative. No speed claim.

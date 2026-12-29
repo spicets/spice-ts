@@ -20,6 +20,7 @@ export class HFET1 implements DeviceModel {
    */
   readonly integratesTransientCharge = true;
   private readonly charges = new TransientChargeState(2);
+  private circuitTemperature = 27;
 
   constructor(
     readonly name: string,
@@ -37,7 +38,23 @@ export class HFET1 implements DeviceModel {
     if (!Number.isFinite(kelvin) || kelvin <= 0) {
       throw new InvalidCircuitError(`${this.name}: HFET1 temperature must be finite and above absolute zero`);
     }
+    const mobility = this.model.MU - this.model.KMU * (kelvin - 300.15);
+    if (!Number.isFinite(mobility) || mobility <= 0) {
+      throw new InvalidCircuitError(`${this.name}: HFET1 effective mobility must be finite and positive`);
+    }
     this.instance.thermalVoltage = 1.380649e-23 * kelvin / 1.602176634e-19;
+    this.instance.effectiveMobility = mobility;
+    this.instance.effectiveThreshold = this.model.VTO - this.model.KVTO * (kelvin - 300.15);
+    this.instance.effectiveLambda = this.model.LAMBDA + this.model.KLAMBDA * (kelvin - 300.15);
+    this.circuitTemperature = celsius;
+  }
+
+  getTemperature(): number {
+    return this.instance.TEMP ?? (this.circuitTemperature + (this.instance.DTEMP ?? 0));
+  }
+
+  getCircuitTemperature(): number {
+    return this.circuitTemperature;
   }
 
   outputCurrents(solution: Float64Array, gmin = DEVICE_GMIN): { id: number; ig: number; is: number } {
