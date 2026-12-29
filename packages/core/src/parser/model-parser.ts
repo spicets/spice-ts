@@ -123,7 +123,11 @@ export function parseModelCard(
       const val = token.substring(eqIdx + 1);
       // #503: VERSION is a string (ngspice b3.c/b4.c IF_STRING), e.g. `3.3.0`, never a number.
       if (key === 'VERSION') version = val;
-      else params[key] = key === 'LEVEL' ? parseNumber(val) : modelNumber(val);
+      else {
+        const value = key === 'LEVEL' ? parseNumber(val) : modelNumber(val);
+        delete params[key];
+        params[key] = value;
+      }
       continue;
     }
     if (eqIdx === 0 || tryNumber(token) !== undefined) continue;
@@ -144,6 +148,7 @@ export function parseModelCard(
       let value: number | undefined;
       try { value = key === 'LEVEL' ? parseNumber(next) : modelNumber(next); } catch { /* not a numeric value */ }
       if (value !== undefined) {
+        delete params[key];
         params[key] = value;
         i++;
         continue;
