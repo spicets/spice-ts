@@ -8,6 +8,8 @@ for pol, temp, pair, bias, tlevc, term in itertools.product(['NPN', 'PNP'], [-15
     sign = 1 if pol == 'NPN' else -1
     # Reverse and forward bias are selected separately for BE, BC and substrate.
     b, c, s = ((-0.1, 0.4, -0.2) if bias == 'reverse' else (0.6, -0.1, 0.6))
+    if pol == 'PNP':  # Default SUBS=-1 connects substrate to the base.
+        s = b + (0.2 if bias == 'reverse' else -0.2)
     linear = 0.002 if term != 'quadratic' else 0
     quadratic = 0.00001 if term != 'linear' else 0
     deck = f'''BJT grading {pol} {temp} {pair} {bias} tlevc={tlevc} {term}

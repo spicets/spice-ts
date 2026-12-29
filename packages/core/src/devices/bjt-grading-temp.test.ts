@@ -48,6 +48,20 @@ q1 c b e qm
     expect(() => device.setTemperature(85)).toThrow(/TITF1/);
   });
 
+  it('exercises both substrate bias branches for each polarity', () => {
+    for (const polarity of ['NPN', 'PNP']) {
+      for (const bias of ['reverse', 'forward']) {
+        const entry = oracle.find(({ deck }) => deck.startsWith(`BJT grading ${polarity} 85 S ${bias} `))!;
+        const voltage = (source: string) => Number(entry.deck.match(new RegExp(`^v${source} ${source} 0 ([^ ]+)`, 'm'))![1]);
+        const sign = polarity === 'NPN' ? 1 : -1;
+        const subs = polarity === 'NPN' ? 1 : -1;
+        const substrateConnection = subs === 1 ? voltage('c') : voltage('b');
+        const vSub = sign * subs * (voltage('s') - substrateConnection);
+        expect(bias === 'reverse' ? vSub < 0 : vSub > 0, `${polarity} ${bias}: ${vSub}`).toBe(true);
+      }
+    }
+  });
+
   it.each(oracle)('matches ngspice complex currents for $deck', async ({ deck, frequencies, currents }) => {
     const ac = (await simulate(deck)).ac!;
     expect(ac.frequencies).toHaveLength(frequencies.length);
