@@ -1148,7 +1148,11 @@ export class Circuit {
       ? (descriptor.modelName && descriptor.type !== 'X' ? this._models.get(descriptor.modelName) : undefined)
       : this._models.get(name);
     if (!model) return `no top-level .model named '${name}'`;
-    model.params = { ...model.params, [parameter.toUpperCase()]: value };
+    const key = parameter.toUpperCase();
+    const params = { ...model.params };
+    delete params[key];
+    params[key] = value;
+    model.params = params;
     return undefined;
   }
 
