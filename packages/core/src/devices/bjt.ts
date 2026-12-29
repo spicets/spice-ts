@@ -128,7 +128,7 @@ const UNSUPPORTED_TEMPERATURE_PARAMETERS = [
   'TRB', 'TRC', 'TRE',
   'TLEV', 'TLEVC',
   'TITF1', 'TITF2',
-  'TMJE1', 'TMJE2', 'TMJC1', 'TMJC2', 'TMJS1', 'TMJS2', 'TIS1', 'TIS2', 'TISE1', 'TISE2',
+  'TIS1', 'TIS2', 'TISE1', 'TISE2',
   'TISC1', 'TISC2', 'TISS1', 'TISS2',
 ] as const;
 
@@ -150,7 +150,7 @@ const SUPPORTED_MODEL_PARAMETERS = new Set<string>([
   'TRE1', 'TRE2', 'TRC1', 'TRC2', 'TRB1', 'TRB2', 'TRM1', 'TRM2', 'TBF1', 'TBF2', 'TBR1', 'TBR2',
   'TIKF1', 'TIKF2', 'TIKR1', 'TIKR2', 'TIRB1', 'TIRB2', 'TVAF1', 'TVAF2', 'TVAR1', 'TVAR2', 'TNE1', 'TNE2', 'TNC1', 'TNC2',
   'TNF1', 'TNF2', 'TNR1', 'TNR2', 'TNS1', 'TNS2', 'TTF1', 'TTF2', 'TTR1', 'TTR2',
-  'CTE', 'CTC', 'CTS', 'TVJE', 'TVJC', 'TVJS',
+  'CTE', 'CTC', 'CTS', 'TVJE', 'TVJC', 'TVJS', 'TMJE1', 'TMJE2', 'TMJC1', 'TMJC2', 'TMJS1', 'TMJS2',
   ...CHARGE_STORAGE_PARAMETERS, ...Object.keys(MODEL_PARAMETER_ALIASES),
   ...UNSUPPORTED_TEMPERATURE_PARAMETERS, ...INERT_MODEL_PARAMETERS,
 ]);
@@ -869,11 +869,17 @@ export class BJT implements DeviceModel {
       : nominal.IS * Math.exp(factlog) * this.baseCollectorArea;
     if (kelvin === nominalKelvin) {
       Object.assign(params, nominal);
+      params.MJE = Math.min(nominal.MJE, 0.999);
+      params.MJC = Math.min(nominal.MJC, 0.999);
+      params.MJS = Math.min(nominal.MJS, 0.999);
       this.updateCriticalVoltages();
       return;
     }
     const ratlog = Math.log(kelvin / nominalKelvin);
     const dt = this.temperature - nominal.TNOM;
+    params.MJE = Math.min(0.999, nominal.MJE * (1 + (this.suppliedParams.TMJE1 ?? 0) * dt + (this.suppliedParams.TMJE2 ?? 0) * dt * dt));
+    params.MJC = Math.min(0.999, nominal.MJC * (1 + (this.suppliedParams.TMJC1 ?? 0) * dt + (this.suppliedParams.TMJC2 ?? 0) * dt * dt));
+    params.MJS = Math.min(0.999, nominal.MJS * (1 + (this.suppliedParams.TMJS1 ?? 0) * dt + (this.suppliedParams.TMJS2 ?? 0) * dt * dt));
     params.NF = nominal.NF * (1 + (this.suppliedParams.TNF1 ?? 0) * dt + (this.suppliedParams.TNF2 ?? 0) * dt * dt);
     params.NR = nominal.NR * (1 + (this.suppliedParams.TNR1 ?? 0) * dt + (this.suppliedParams.TNR2 ?? 0) * dt * dt);
     params.NS = nominal.NS * (1 + (this.suppliedParams.TNS1 ?? 0) * dt + (this.suppliedParams.TNS2 ?? 0) * dt * dt);
@@ -930,9 +936,9 @@ export class BJT implements DeviceModel {
       this.suppliedParams.TLEVC === 1
         ? { potential: potential - potentialCoefficient * dt, capacitance: capacitance * (1 + capCoefficient * dt) }
         : temperatureJunction(potential, capacitance, grading, kelvin, nominalKelvin);
-    const emitter = junction(nominal.VJE, nominal.CJE, nominal.MJE, this.suppliedParams.CTE ?? 0, this.suppliedParams.TVJE ?? 0);
-    const collector = junction(nominal.VJC, nominal.CJC, nominal.MJC, this.suppliedParams.CTC ?? 0, this.suppliedParams.TVJC ?? 0);
-    const substrate = junction(nominal.VJS, nominal.CJS, nominal.MJS, this.suppliedParams.CTS ?? 0, this.suppliedParams.TVJS ?? 0);
+    const emitter = junction(nominal.VJE, nominal.CJE, params.MJE, this.suppliedParams.CTE ?? 0, this.suppliedParams.TVJE ?? 0);
+    const collector = junction(nominal.VJC, nominal.CJC, params.MJC, this.suppliedParams.CTC ?? 0, this.suppliedParams.TVJC ?? 0);
+    const substrate = junction(nominal.VJS, nominal.CJS, params.MJS, this.suppliedParams.CTS ?? 0, this.suppliedParams.TVJS ?? 0);
     params.VJE = emitter.potential;
     params.CJE = emitter.capacitance;
     params.VJC = collector.potential;
