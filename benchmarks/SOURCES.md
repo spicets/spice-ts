@@ -1,5 +1,11 @@
 # Benchmark sources
 
+## BJT ITF temperature coefficients (#3193)
+
+The original MIT-licensed decks, generator and ngspice-47 oracle are documented
+in [`bjt-titf-oracle.md`](../packages/core/src/devices/bjt-titf-oracle.md).
+The reference source and its Modified BSD licence are linked there.
+
 ## BSIM3 ACM=1 static junctions (#3190)
 
 [`bsim3-acm1-3190/`](bsim3-acm1-3190/README.md) contains self-authored decks

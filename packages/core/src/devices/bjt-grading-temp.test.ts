@@ -44,8 +44,8 @@ q1 c b e qm
   });
 
   it('continues to reject unrelated unsupported temperature laws', () => {
-    const device = new BJT('unsupported', [0, 1, 2], { TMJE1: 0.002, TITF1: 0.001 });
-    expect(() => device.setTemperature(85)).toThrow(/TITF1/);
+    const device = new BJT('unsupported', [0, 1, 2], { TMJE1: 0.002, TIS1: 0.001 });
+    expect(() => device.setTemperature(85)).toThrow(/TIS1/);
   });
 
   it('exercises both substrate bias branches for each polarity', () => {
