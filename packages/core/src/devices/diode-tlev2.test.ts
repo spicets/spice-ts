@@ -159,10 +159,19 @@ D1 out 0 dm area=2 pj=3 m=4
 .end`);
     const time = result.transient!.time;
     const voltage = result.transient!.voltage('out');
-    const i = Array.from(time).findIndex(t => t >= 2e-6);
-    expect(i).toBeGreaterThan(0);
-    const fraction = (2e-6 - time[i - 1]) / (time[i] - time[i - 1]);
-    return voltage[i - 1] + fraction * (voltage[i] - voltage[i - 1]);
+    const at = (target: number) => {
+      const i = Array.from(time).findIndex(t => t >= target);
+      expect(i).toBeGreaterThan(0);
+      const fraction = (target - time[i - 1]) / (time[i] - time[i - 1]);
+      return voltage[i - 1] + fraction * (voltage[i] - voltage[i - 1]);
+    };
+    if (tlev === 2) {
+      // ngspice-47, benchmarks/diode-tlev2/transient-oracle.cir; absolute volts.
+      for (const [target, expected] of [[1.2e-6, -0.984531151039049], [2e-6, -0.909145211138774], [2.8e-6, -0.840671712990558]]) {
+        expect(Math.abs(at(target) - expected)).toBeLessThan(0.001);
+      }
+    }
+    return at(2e-6);
   }));
   for (const other of [outputs[0], outputs[1]]) {
     expect(Math.abs(outputs[2] - other)).toBeGreaterThan(1e-4);
