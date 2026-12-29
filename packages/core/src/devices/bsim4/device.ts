@@ -107,6 +107,9 @@ export class BSIM4 implements DeviceModel {
   }
   assertAnalyses(analyses: readonly string[]): void {
     for (const analysis of analyses) {
+      if (analysis !== 'op' && analysis !== 'dc' && this.model.values.mobmod === 1) {
+        throw new UnsupportedModelParameterError(this.name, analysis, 'MOBMOD=1 is supported only in OP/DC', { model: 'BSIM4' });
+      }
       if (analysis !== 'op' && analysis !== 'dc' && [2, 3].includes(this.model.values.tempmod)) {
         throw new UnsupportedModelParameterError(this.name, analysis, `TEMPMOD=${this.model.values.tempmod} is supported only in OP/DC`, { model: 'BSIM4' });
       }

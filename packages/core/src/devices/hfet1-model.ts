@@ -9,6 +9,8 @@ export interface HFET1InstanceParams {
   DTEMP?: number;
   thermalVoltage?: number;
   effectiveMobility?: number;
+  effectiveThreshold?: number;
+  effectiveLambda?: number;
 }
 
 export interface HFET1Model {
@@ -20,10 +22,12 @@ export interface HFET1Model {
   RSI: number;
   M: number;
   LAMBDA: number;
+  KLAMBDA: number;
   VS: number;
   MU: number;
   KMU: number;
   VTO: number;
+  KVTO: number;
   ETA: number;
   SIGMA0: number;
   VSIGMA: number;
@@ -47,7 +51,7 @@ export interface HFET1Evaluation {
 
 const MODEL_PARAMETERS = new Set([
   'LEVEL', 'RD', 'RS', 'RDI', 'RSI', 'M', 'LAMBDA', 'VS', 'MU', 'VT0', 'VTO', 'ETA',
-  'SIGMA0', 'VSIGMA', 'VSIGMAT', 'JS1S', 'JS1D', 'NMAX', 'KMU',
+  'SIGMA0', 'VSIGMA', 'VSIGMAT', 'JS1S', 'JS1D', 'NMAX', 'KMU', 'KVTO', 'KLAMBDA',
 ]);
 const BOLTZMANN = 1.380649e-23;
 const CHARGE = 1.602176634e-19;
@@ -77,10 +81,12 @@ export function resolveHFET1Model(model: ModelParams): HFET1Model {
     RSI: model.params.RSI ?? 0,
     M: model.params.M ?? 3,
     LAMBDA: model.params.LAMBDA ?? 0.15,
+    KLAMBDA: model.params.KLAMBDA ?? 0,
     VS: model.params.VS ?? 1.5e5,
     MU: model.params.MU ?? 0.4,
     KMU: model.params.KMU ?? 0,
     VTO: model.params.VT0 ?? model.params.VTO ?? 0.15,
+    KVTO: model.params.KVTO ?? 0,
     ETA: model.params.ETA ?? 1.28,
     SIGMA0: model.params.SIGMA0 ?? 0.057,
     VSIGMA: model.params.VSIGMA ?? 0.1,
@@ -144,7 +150,7 @@ function intrinsic(vGS: number, vDS: number, model: HFET1Model, instance: HFET1I
   const imax = CHARGE * model.NMAX * model.VS * W;
   const vl = model.VS / mobility * L;
 
-  const vgt0 = vGS - model.VTO;
+  const vgt0 = vGS - (instance.effectiveThreshold ?? model.VTO);
   const sigmaShape = Math.exp(Math.max(-80, Math.min(80, (vgt0 - model.VSIGMAT) / model.VSIGMA)));
   const sigma = model.SIGMA0 / (1 + sigmaShape);
   const vgt = vgt0 + sigma * vDS;
@@ -168,7 +174,7 @@ function intrinsic(vGS: number, vDS: number, model: HFET1Model, instance: HFET1I
   const vsate = isat / gch;
   const normalizedDrain = (vDS / vsate) ** model.M;
   const knee = (1 + normalizedDrain) ** (1 / model.M);
-  const drainCurrent = gch * vDS * (1 + model.LAMBDA * vDS) / knee;
+  const drainCurrent = gch * vDS * (1 + (instance.effectiveLambda ?? model.LAMBDA) * vDS) / knee;
 
   const dnsmDvgt = n0 / (model.ETA * vt) / (1 / exponential + 0.5);
   const dnsDnsm = ns / nsm * (1 - compression / (1 + compression));

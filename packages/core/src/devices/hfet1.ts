@@ -44,6 +44,8 @@ export class HFET1 implements DeviceModel {
     }
     this.instance.thermalVoltage = 1.380649e-23 * kelvin / 1.602176634e-19;
     this.instance.effectiveMobility = mobility;
+    this.instance.effectiveThreshold = this.model.VTO - this.model.KVTO * (kelvin - 300.15);
+    this.instance.effectiveLambda = this.model.LAMBDA + this.model.KLAMBDA * (kelvin - 300.15);
     this.circuitTemperature = celsius;
   }
 
