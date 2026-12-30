@@ -21,6 +21,12 @@ describe('MES finite state', () => {
   it('rejects ALPHA whose intrinsic charge scale cannot be represented', () => {
     expect(() => parse(deck('ALPHA=1e-320')).compile()).toThrow(expect.objectContaining({ name: 'InvalidCircuitError' }));
   });
+  it('rejects ALPHA whose squared intrinsic charge scale overflows before AC stamping', () => {
+    const acDeck = deck('ALPHA=1e-200').replace('Vd d 0 1', 'Vd d 0 1 ac 1').replace('.op', '.ac lin 1 1 1');
+    expect(() => parse(acDeck).compile()).toThrow(expect.objectContaining({
+      name: 'InvalidCircuitError', message: expect.stringContaining('ALPHA'),
+    }));
+  });
   it('rejects a finite scaled junction current with unrepresentable zero-bias conductance', () => {
     expect(() => parse(deck('IS=1e308')).compile()).toThrow(expect.objectContaining({ name: 'InvalidCircuitError' }));
   });
