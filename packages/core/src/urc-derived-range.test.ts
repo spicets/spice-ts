@@ -16,4 +16,17 @@ describe('URC derived numeric range', () => {
   it('accepts a neighboring finite diode ladder', () => {
     expect(() => parse(deck('ISPERL=1e-200 RSPERL=1e-200')).compile()).not.toThrow();
   });
+
+  it('accepts representable sections when the IS product overflows before division', () => {
+    expect(() => parse(deck('ISPERL=2e108')).compile()).not.toThrow();
+  });
+
+  it('rejects a finite model IS whose scaled section IS overflows', () => {
+    expect(() => parse(deck('ISPERL=9e108')).compile()).toThrow(InvalidCircuitError);
+  });
+
+  it('accepts zero series resistance even when length times lumps overflows', () => {
+    const input = 'U1 in out 0 UM L=1e308 N=3\n.model UM URC(K=2 RPERL=1e-308 CPERL=0 ISPERL=1e-308)';
+    expect(() => parse(input).compile()).not.toThrow();
+  });
 });

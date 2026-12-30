@@ -67,18 +67,31 @@ export function expandUrc(name: string, nodes: string[], params: Record<string, 
     throw new InvalidCircuitError(`URC '${name}' ladder values are outside the finite numeric range`);
   }
   const diode = model.params.ISPERL !== undefined;
+  let is = diode ? length * model.params.ISPERL * (p - 1) / denominator : 0;
+  if (diode && !Number.isFinite(is)) {
+    const factor = (p - 1) / denominator;
+    is = length * (model.params.ISPERL * factor);
+    if (is === 0 && factor !== 0 && model.params.ISPERL !== 0) {
+      is = (length * factor) * model.params.ISPERL;
+    }
+  }
+  let rs = length * lumps * (model.params.RSPERL ?? 0);
+  if (!Number.isFinite(rs)) rs = (length * (model.params.RSPERL ?? 0)) * lumps;
   const diodeModel: ModelParams | undefined = diode ? {
-    name: `${name}:diodemod`, type: 'D', params: {
-      CJO: c1, IS: length * model.params.ISPERL * (p - 1) / denominator,
-      RS: length * lumps * (model.params.RSPERL ?? 0),
-    },
+    name: `${name}:diodemod`, type: 'D', params: { CJO: c1, IS: is, RS: rs },
   } : undefined;
+  if (diodeModel && !Object.values(diodeModel.params).every(Number.isFinite)) {
+    throw new InvalidCircuitError(`URC '${name}' derived diode values are outside the finite numeric range`);
+  }
   const devices: UrcDevice[] = [];
   let [left, right] = nodes;
   for (let i = 1; i <= lumps; i++) {
     const lo = i === lumps ? `${name}:hi${i}` : `${name}:lo${i}`;
     const hi = `${name}:hi${i}`;
     const area = p ** (i - 1);
+    if (![area, area * r1, area * c1, ...(diode ? [area * is] : [])].every(Number.isFinite)) {
+      throw new InvalidCircuitError(`URC '${name}' section ${i} values are outside the finite numeric range`);
+    }
     devices.push({ type: 'R', name: `${name}:rlo${i}`, nodes: [left, lo], value: area * r1 },
       { type: 'R', name: `${name}:rhi${i}`, nodes: [hi, right], value: area * r1 });
     for (const [side, node] of (i === lumps ? [['lo', lo]] : [['lo', lo], ['hi', hi]])) {
