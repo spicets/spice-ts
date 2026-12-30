@@ -3507,7 +3507,7 @@ export class Circuit {
         if (model && (level === 8 || level === 49) && isSupportedBsim3Version(model.version)) {
           // BSIM3, every revision (b3set.c/b3v32set.c, acmMod = 0): RSH*NRD and RSH*NRS,
           // NRD = NRS = 1 square by default, in front of drain/source prime nodes (#691).
-          const series = bsim3SeriesResistances(desc.name, model.params, desc.params);
+          const series = bsim3SeriesResistances(desc.name, model.params, desc.params, model.version);
           let [drain, gate, source] = desc.nodes;
           const bulk = desc.nodes[3] ?? source;
           if (series.drain !== 0) {
