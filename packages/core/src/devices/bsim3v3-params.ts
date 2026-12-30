@@ -562,6 +562,9 @@ export function bsim3SeriesResistances(
       const givenSquares = lookup(instance, squares);
       const sheetSquares = givenSquares ?? (acmMod === 2 ? (lookup(card, 'hdif') ?? 0) * (lookup(card, 'wmlt') ?? 1) / width : 0);
       const value = length / width * (lookup(card, r) ?? 0) + rsh * sheetSquares + (lookup(card, rc) ?? 0);
+      if (acmMod === 2 && value < 0) {
+        throw new UnsupportedModelParameterError(deviceName, 'ACM', `ACM=2 negative ${r === 'rd' ? 'drain' : 'source'} series resistance is not supported`, { model: 'BSIM3' });
+      }
       return value > 0 ? value / m : 0;
     };
     return { drain: resistance('rd', 'rdc', 'nrd'), source: resistance('rs', 'rsc', 'nrs') };
