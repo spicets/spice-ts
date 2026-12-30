@@ -33,7 +33,7 @@ describe('native diode TLEV=1', () => {
     }
   });
 
-  it.each([2, 3, -1])('rejects unsupported TLEV=%s', async level => {
+  it.each([3, -1])('rejects unsupported TLEV=%s', async level => {
     await expect(op(27, level)).rejects.toMatchObject({ code: 'UNSUPPORTED_MODEL_PARAMETER' });
   });
 

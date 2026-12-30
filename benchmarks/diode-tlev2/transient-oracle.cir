@@ -1,0 +1,14 @@
+TLEV2 transient charge control
+V1 in 0 PULSE(-1 0 1u 0.1u 0.1u 3u 8u)
+R1 in out 100k
+D1 out 0 dm area=2 pj=3 m=4
+.model dm D(level=1 tlev=2 cjo=10p vj=0.8 m=0.4 cjsw=4p vjsw=0.7 mjsw=0.3 eg=1.3 gap1=0.001 gap2=700)
+.temp 100
+.tran 0.1u 3u 0 0.02u
+.control
+set numdgt=15
+run
+linearize v(out)
+print v(out)
+.endc
+.end

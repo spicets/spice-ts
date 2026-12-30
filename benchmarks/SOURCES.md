@@ -324,6 +324,20 @@ The committed receipt is consumed and hash-checked by the WASM MOS1 tests.
 This is bounded MOS1 OP evidence, not a general parity or speed claim.
 
 
+## Diode TLEV=2 temperature law (#3149)
+
+`benchmarks/diode-tlev2/native-sweep.cir`, `native-breakdown.cir`, and
+`transient-oracle.cir` are project-authored MIT fixtures. The generated OP and
+AC decks in `benchmarks/diode-tlev2/compare.ts` and the comparator itself are
+also project-authored under the repository's MIT license. No third-party
+netlists are copied. The temperature law follows ngspice-47's BSD-3-Clause
+[`diotemp.c`](https://github.com/imr/ngspice/blob/ngspice-47/src/spicelib/devices/dio/diotemp.c).
+From the repository root, run `pnpm build`, then
+`spice-heavy pnpm exec tsx benchmarks/diode-tlev2/compare.ts` with ngspice-47
+on PATH. Run the separate transient reference with
+`ngspice -b benchmarks/diode-tlev2/transient-oracle.cir`; its sample mapping is
+documented in `benchmarks/diode-tlev2/README.md`.
+
 ## Diode junction temperature laws (#1533)
 
 `benchmarks/diode-temperature/generate.py` generates original project-authored
