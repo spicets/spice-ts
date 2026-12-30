@@ -54,7 +54,7 @@ R2 out 0 1k
   it('ignores legacy unsupported device selections without inventing vectors', async () => {
     const deck = `legacy save\nV1 in 0 0\nR1 in 0 1k\n.save @m1[igb] @r1[foo] @missing[i] @v1[i] @r1[i]\n.dc V1 0 1 1\n.end`;
     const result = await simulate(deck);
-    expect([...result.dcSweep!.deviceVectors.keys()]).toEqual(['@r1[i]']);
+    expect([...result.dcSweep!.deviceVectors.keys()]).toEqual(['@v1[i]', '@r1[i]']);
   });
 
   it.each(['@r1', '@r1[', '@r1[]', '@r1[i](garbage)'])(
