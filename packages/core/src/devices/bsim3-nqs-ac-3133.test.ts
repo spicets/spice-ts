@@ -2,6 +2,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../simulate.js';
+import { parse } from '../parser/index.js';
+import { MNAAssembler } from '../mna/assembler.js';
+import { BSIM3v3 } from './bsim3v3.js';
 
 type Sample = Record<string, [number, number]>;
 type Case = { pmos: boolean; nqs: number; deck: string; sha256: string; samples: Sample[] };
@@ -58,6 +61,20 @@ describe('BSIM3 NQSMOD AC (#3133)', () => {
       expect(a[i].magnitude).toBeCloseTo(b[i].magnitude, 10);
       expect(a[i].phase).toBeCloseTo(b[i].phase, 8);
     }
+  });
+
+  it('includes frequency-dependent relaxation in direct AC stamps', () => {
+    const compiled = parse(testDeck(false, 1)).compile();
+    const device = compiled.devices.find((d): d is BSIM3v3 => d instanceof BSIM3v3)!;
+    const direct = new MNAAssembler(compiled.nodeCount, compiled.branchCount);
+    const split = new MNAAssembler(compiled.nodeCount, compiled.branchCount);
+    const omega = 2 * Math.PI * 1e10;
+    device.stampAC(direct.getStampContext(), omega);
+    device.stampDynamic(split.getStampContext());
+    device.stampFrequencyConductance(split.getStampContext(), omega);
+    const values = (a: MNAAssembler) => Array.from({ length: compiled.nodeCount }, (_, r) =>
+      Array.from({ length: compiled.nodeCount }, (_, c) => [a.G.get(r, c), a.C.get(r, c)]));
+    expect(values(direct)).toEqual(values(split));
   });
 
   it('rejects pole-zero analysis with NQSMOD rather than omitting its dynamics', async () => {
