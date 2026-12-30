@@ -182,13 +182,16 @@ export const MESA_JUNCTION_GMIN = 1e-12;
 export function resolveMESAModel(model: ModelParams, temperature = 27, nominalTemperature = 27): MESAModel {
   if (model.type !== 'NMF') throw new Error(`Unsupported MESA model type: '${model.type}'`);
   const level = model.params.LEVEL ?? 2;
-  if (level !== 2 && level !== 3) throw new Error(`Unsupported NMF model level: ${level}`);
   for (const name of Object.keys(model.params)) {
     if (!MODEL_PARAMETERS.has(name)) {
       throw new UnsupportedModelParameterError('', name,
         `Unsupported NMF level-${level} model parameter: '${name}'`, { model: 'MESA', modelName: model.name });
     }
+    if (!Number.isFinite(model.params[name])) {
+      throw new InvalidCircuitError(`NMF MESA model '${model.name}' parameter ${name} must be finite`);
+    }
   }
+  if (level !== 2 && level !== 3) throw new Error(`Unsupported NMF model level: ${level}`);
   for (const [name, alias] of ALIASES) {
     if (model.params[name] !== undefined && model.params[alias] !== undefined) {
       throw new Error(`NMF level-${level} model may specify only one of '${alias}' and '${name}'`);
@@ -266,6 +269,11 @@ export function resolveMESAModel(model: ModelParams, temperature = 27, nominalTe
   ].some(value => !(value > 0)) || (level === 3 && [
     resolved.DU, resolved.NDU, resolved.TH, resolved.NDELTA, resolved.BETA,
   ].some(value => !(value > 0)));
+  for (const [name, value] of Object.entries(resolved)) {
+    if (typeof value === 'number' && !Number.isFinite(value)) {
+      throw new InvalidCircuitError(`NMF MESA model '${model.name}' resolved ${name} must be finite`);
+    }
+  }
   if (invalid) throw new Error(`Invalid NMF level-${level} model parameter value`);
   return resolved;
 }
@@ -274,6 +282,9 @@ export function resolveMESAInstance(params: Record<string, number> = {}, tempera
   for (const name of Object.keys(params)) {
     if (!INSTANCE_PARAMETERS.has(name)) {
       throw new InvalidCircuitError(`Unsupported NMF MESA instance parameter: '${name}'`);
+    }
+    if (name !== 'TS' && name !== 'TD' && !Number.isFinite(params[name])) {
+      throw new InvalidCircuitError(`NMF MESA instance parameter ${name} must be finite`);
     }
   }
   // ngspice mesaparam.c: TS/TD are given in Celsius; unset they are CKTtemp + DTEMP.
@@ -304,15 +315,23 @@ export function mesaSeriesResistances(model: MESAModel, instance: MESAInstancePa
   const scale = (value: number, temperature: number): number => {
     if (value === 0) return 0;
     const dt = temperature - (model.nominalTemperature ?? MESA_NOMINAL_TEMPERATURE);
-    return value * (1 + model.TC1 * dt + model.TC2 * dt * dt);
+    const scaled = value * (1 + model.TC1 * dt + model.TC2 * dt * dt);
+    if (Number.isFinite(scaled)) return scaled;
+    return value + value * model.TC1 * dt + value * model.TC2 * dt * dt;
   };
-  return {
+  const resistances = {
     RD: scale(model.RD, instance.TD),
     RS: scale(model.RS, instance.TS),
     RG: scale(model.RG, instance.TS),
     RI: scale(model.RI, instance.TS),
     RF: scale(model.RF, instance.TD),
   };
+  for (const [name, value] of Object.entries(resistances)) {
+    if (!Number.isFinite(value)) {
+      throw new InvalidCircuitError(`NMF MESA temperature-scaled ${name} must be finite`);
+    }
+  }
+  return resistances;
 }
 
 /** ngspice `MESAtemp` for one instance. */
@@ -344,7 +363,14 @@ export function mesaInstanceState(model: MESAModel, instance: MESAInstanceParams
   const depth = model.LEVEL === 3 ? model.DU : model.D;
   const n0 = EPSILON_GAAS * tEta * vts / CHARGE / depth;
   const fieldTemperature = Math.exp(ts / model.TF);
-  return {
+  const frequencyCorner = model.FLO === 0 ? 0 : model.FLO * fieldTemperature;
+  const intrinsicResistance = (value: number, temperature: number): number => {
+    if (value === 0) return 0;
+    const dt = temperature - nominal;
+    const scaled = value * (1 + model.TC1 * dt + model.TC2 * dt ** 2);
+    return Number.isFinite(scaled) ? scaled : value + value * model.TC1 * dt + value * model.TC2 * dt * dt;
+  };
+  const state = {
     model,
     instance,
     vts,
@@ -367,11 +393,18 @@ export function mesaInstanceState(model: MESAModel, instance: MESAInstanceParams
     csatfs: 0.5 * model.ASTAR * ts * ts * Math.exp(-tPhib / (BOLTZMANN * ts)) * L * W,
     csatfd: 0.5 * model.ASTAR * td * td * Math.exp(-tPhib / (BOLTZMANN * td)) * L * W,
     ggrwl: model.GGR * L * W * Math.exp(model.XCHI * (ts - nominal)),
-    fl: model.FLO * fieldTemperature,
-    delf: model.DELFO * fieldTemperature,
-    tRdi: model.RDI === 0 ? 0 : model.RDI * (1 + model.TC1 * (td - nominal) + model.TC2 * (td - nominal) ** 2),
-    tRsi: model.RSI === 0 ? 0 : model.RSI * (1 + model.TC1 * (ts - nominal) + model.TC2 * (ts - nominal) ** 2),
+    fl: model.DELFO === 0 && !Number.isFinite(frequencyCorner) ? 0 : frequencyCorner,
+    delf: model.DELFO === 0 ? 0 : model.DELFO * fieldTemperature,
+    tRdi: intrinsicResistance(model.RDI, td),
+    tRsi: intrinsicResistance(model.RSI, ts),
   };
+  for (const [name, value] of Object.entries(state)) {
+    if (name === 'nsb0' && model.LEVEL === 2) continue;
+    if (typeof value === 'number' && !Number.isFinite(value)) {
+      throw new InvalidCircuitError(`NMF MESA derived instance state ${name} must be finite; check model parameters, geometry and temperature`);
+    }
+  }
+  return state;
 }
 
 interface ChannelResult {
