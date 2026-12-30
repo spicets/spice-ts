@@ -82,6 +82,17 @@ describe('BSIM3 NQSMOD AC (#3133)', () => {
     await expect(simulate(pz)).rejects.toMatchObject({ code: 'UNSUPPORTED_MODEL_PARAMETER', parameter: 'NQSMOD' });
   });
 
+  it('keeps quasi-static pole-zero analysis available', async () => {
+    const pz = testDeck(false, 0).replace('.ac dec 10 1e6 1e12', '.pz in 0 out 0 cur pz');
+    await expect(simulate(pz)).resolves.toMatchObject({ poleZero: expect.anything() });
+  });
+
+  it('rejects pole-zero analysis with ACNQSMOD', async () => {
+    const pz = testDeck(false, 0).replace('ACNQSMOD=0', 'ACNQSMOD=1')
+      .replace('.ac dec 10 1e6 1e12', '.pz in 0 out 0 cur pz');
+    await expect(simulate(pz)).rejects.toMatchObject({ code: 'UNSUPPORTED_MODEL_PARAMETER', parameter: 'ACNQSMOD' });
+  });
+
   it('keeps NQSMOD noise unsupported with a structured error', async () => {
     const noise = testDeck(false, 1).replace('.ac dec 10 1e6 1e12', '.noise v(out) VIN dec 10 1e6 1e12');
     await expect(simulate(noise)).rejects.toMatchObject({ code: 'UNSUPPORTED_MODEL_PARAMETER', parameter: 'NQSMOD' });

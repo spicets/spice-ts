@@ -297,10 +297,10 @@ export class BSIM3v3 implements DeviceModel {
       throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1/2 is supported only for OP/DC', { model: 'BSIM3' });
     }
     if (this.nonQuasiStatic && (!allowAcNqs || this.acNonQuasiStatic || this.model.revision < BSIM3_REVISION.V330)) {
-      throw new UnsupportedModelParameterError(this.name, 'NQSMOD', 'BSIM3 NQS AC/noise charge stamps are not implemented', { model: 'BSIM3' });
+      throw new UnsupportedModelParameterError(this.name, 'NQSMOD', 'BSIM3 NQS charge dynamics are not implemented for this analysis or model combination', { model: 'BSIM3' });
     }
     if (!allowAcNqs && this.acNonQuasiStatic) {
-      throw new UnsupportedModelParameterError(this.name, 'ACNQSMOD', 'BSIM3 AC NQS noise transfer is not implemented', { model: 'BSIM3' });
+      throw new UnsupportedModelParameterError(this.name, 'ACNQSMOD', 'BSIM3 AC NQS transfer is not implemented for this analysis', { model: 'BSIM3' });
     }
   }
 
@@ -320,8 +320,9 @@ export class BSIM3v3 implements DeviceModel {
     }
   }
 
-  stampAC(ctx: StampContext, _omega: number): void {
+  stampAC(ctx: StampContext, omega: number): void {
     this.stampDynamic(ctx);
+    if (this.frequencyDependent) this.stampFrequencyConductance(ctx, omega);
   }
 
   get frequencyDependent(): boolean {
