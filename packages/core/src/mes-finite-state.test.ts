@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parse } from './parser/index.js';
-import { resolveMESModel, resolveMESInstance, mesSeriesResistances } from './devices/mes-model.js';
+import { resolveMESModel, resolveMESInstance, mesGateCharge, mesSeriesResistances } from './devices/mes-model.js';
 
 const deck = (model: string, instance = '') => `MES finite state
 Vd d 0 1
@@ -26,6 +26,19 @@ describe('MES finite state', () => {
     expect(() => parse(acDeck).compile()).toThrow(expect.objectContaining({
       name: 'InvalidCircuitError', message: expect.stringContaining('ALPHA'),
     }));
+  });
+  it('rejects ALPHA whose squared intrinsic charge scale underflows before AC stamping', () => {
+    const acDeck = deck('ALPHA=1e200').replace('Vd d 0 1', 'Vd d 0 0 ac 1').replace('.op', '.ac lin 1 1 1');
+    expect(() => parse(acDeck).compile()).toThrow(expect.objectContaining({
+      name: 'InvalidCircuitError', message: expect.stringContaining('ALPHA'),
+    }));
+  });
+  it('accepts a representable small charge scale at equal gate biases', () => {
+    const circuit = parse(deck('ALPHA=1e150').replace('Vd d 0 1', 'Vd d 0 0 ac 1').replace('.op', '.ac lin 1 1 1'));
+    expect(() => circuit.compile()).not.toThrow();
+    const model = resolveMESModel({ name: 'zm', type: 'NMF', params: { ALPHA: 1e150 } });
+    const charge = mesGateCharge(0, 0, model, resolveMESInstance());
+    expect(Object.values(charge).every(Number.isFinite)).toBe(true);
   });
   it('accepts ALPHA when the squared intrinsic charge scale remains finite', () => {
     expect(() => parse(deck('ALPHA=1e-153')).compile()).not.toThrow();
