@@ -49,7 +49,7 @@ describe('BJT resistor temperature laws (#1514)', () => {
     console.info(fixture.name, { maxRelativeError });
   });
 
-  it.each(['TRB', 'TRC', 'TRE', 'TLEV'])(
+  it.each(['TLEV'])(
     'still rejects unsupported %s away from TNOM', async parameter => {
       const deck = oracle[0].deck.replace('BF=150', `BF=150 ${parameter}=1`);
       await expect(simulate(deck)).rejects.toBeInstanceOf(UnsupportedTemperatureError);
