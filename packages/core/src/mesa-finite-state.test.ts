@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parse } from './parser/index.js';
+import { simulate } from './index.js';
 import { resolveMESAInstance, resolveMESAModel } from './devices/mesa-model.js';
 
 const deck = (level: number, instance: string, model = '') => `MESA finite state
@@ -9,6 +10,26 @@ Z1 d g 0 h ${instance}
 .model h nmf level=${level} ${model}
 .end
 `;
+
+it('allows level 3 to ignore overflow in the level 2 beta while matching ngspice OP', async () => {
+  const result = await simulate(`MESA level 3 inert beta
+VD d 0 1
+VG g 0 -0.5
+VS s 0 0
+Z1 d g s h L=1 W=1
+.model h nmf level=3 zeta=1e308
+.op
+.end`);
+  const reference = [-617.633893122282, 668.2181401535655, -50.5842470312838];
+  for (const [i, source] of ['VD', 'VG', 'VS'].entries()) {
+    expect(result.dc!.current(source)).toBeCloseTo(reference[i], 9);
+  }
+});
+
+it('still rejects overflow in the level 2 active beta', () => {
+  expect(() => parse(deck(2, 'L=1 W=1', 'zeta=1e308')).compile())
+    .toThrow(/derived instance state beta must be finite/);
+});
 
 describe.each([2, 3])('MESA level %i finite state', level => {
   it('rejects overflowed active geometry while compiling a text deck', () => {
