@@ -61,6 +61,9 @@ export function expandUrc(name: string, nodes: string[], params: Record<string, 
     throw new InvalidCircuitError(`URC '${name}' requires between 1 and 1000 lumps`);
   }
   let r1 = r0 * (p - 1) / (2 * p ** lumps - 2);
+  if (!Number.isFinite(2 * p ** lumps) && Number.isFinite(p ** lumps) && Number.isFinite(r0)) {
+    r1 = r0 * (((p - 1) / (p ** lumps - 1)) / 2);
+  }
   const denominator = p ** (lumps - 1) * (p + 1) - 2;
   let c1 = c0 * (p - 1) / denominator;
   if (!Number.isFinite(r1) && Number.isFinite(r0) && Number.isFinite(2 * p ** lumps - 2)) {
