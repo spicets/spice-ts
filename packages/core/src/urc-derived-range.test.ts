@@ -25,6 +25,16 @@ describe('URC derived numeric range', () => {
     expect(() => parse(deck('ISPERL=9e108')).compile()).toThrow(InvalidCircuitError);
   });
 
+  it('accepts a representable geometric resistor ladder despite an intermediate overflow', () => {
+    const input = 'U1 in out 0 UM L=1e200 N=3\n.model UM URC(K=3 RPERL=1e108 CPERL=0)';
+    expect(() => parse(input).compile()).not.toThrow();
+  });
+
+  it('accepts a representable geometric capacitor ladder despite an intermediate overflow', () => {
+    const input = 'U1 in out 0 UM L=1e200 N=3\n.model UM URC(K=3 RPERL=1e-200 CPERL=1e108)';
+    expect(() => parse(input).compile()).not.toThrow();
+  });
+
   it('accepts zero series resistance even when length times lumps overflows', () => {
     const input = 'U1 in out 0 UM L=1e308 N=3\n.model UM URC(K=2 RPERL=1e-308 CPERL=0 ISPERL=1e-308)';
     expect(() => parse(input).compile()).not.toThrow();

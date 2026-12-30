@@ -60,9 +60,15 @@ export function expandUrc(name: string, nodes: string[], params: Record<string, 
   if (!Number.isFinite(lumps) || lumps < 1 || lumps > 1000) {
     throw new InvalidCircuitError(`URC '${name}' requires between 1 and 1000 lumps`);
   }
-  const r1 = r0 * (p - 1) / (2 * p ** lumps - 2);
+  let r1 = r0 * (p - 1) / (2 * p ** lumps - 2);
   const denominator = p ** (lumps - 1) * (p + 1) - 2;
-  const c1 = c0 * (p - 1) / denominator;
+  let c1 = c0 * (p - 1) / denominator;
+  if (!Number.isFinite(r1) && Number.isFinite(r0) && Number.isFinite(2 * p ** lumps - 2)) {
+    r1 = r0 * ((p - 1) / (2 * p ** lumps - 2));
+  }
+  if (!Number.isFinite(c1) && Number.isFinite(c0) && Number.isFinite(denominator)) {
+    c1 = c0 * ((p - 1) / denominator);
+  }
   if (![r0, c0, r1, c1, p ** lumps].every(Number.isFinite) || r1 <= 0) {
     throw new InvalidCircuitError(`URC '${name}' ladder values are outside the finite numeric range`);
   }
