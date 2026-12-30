@@ -55,6 +55,20 @@ describe('BSIM3 prime node namespace', () => {
       await expect(simulate(deck(`m1.${side}`, side, false, 0, 'N', 1e9, '3.2.4'))).rejects.toBeInstanceOf(InvalidCircuitError);
     });
   }
+  it.each(['drain', 'source'])('rejects an XSPICE analog output colliding with the %s prime node', async side => {
+    const input = `* XSPICE analog collision
+VIN in 0 1
+VD d 0 0.3
+VG g 0 0.9
+A1 in M1.${side.toUpperCase()} amp
+.model amp gain(gain=2)
+M1 d g 0 0 mod L=1u W=2u
+.model mod NMOS (LEVEL=8 VERSION=3.3.0 RSH=1k)
+.op
+.end`;
+    await expect(simulate(input)).rejects.toThrow(new RegExp(`M1.*${side}.*rename`, 'i'));
+    await expect(simulate(input.replace(`M1.${side.toUpperCase()} amp`, 'renamed amp'))).resolves.toBeDefined();
+  });
   it('rejects a collision with a flattened subcircuit instance', async () => {
     const input = `* subcircuit collision
 .subckt cell d g s
