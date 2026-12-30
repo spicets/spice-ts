@@ -3184,6 +3184,19 @@ export class Circuit {
 
   private expandPassiveParasitics(descriptors: DeviceDescriptor[]): DeviceDescriptor[] {
     const result: DeviceDescriptor[] = [];
+    const occupiedNodes = new Set(descriptors.flatMap(desc => {
+      if (desc.type !== 'A') return desc.nodes.map(node => node.toLowerCase());
+      const model = this._xspiceModels.get(desc.modelName!.toUpperCase());
+      const prepared = prepareXspiceInstance(
+        desc.xspice!, model?.pspiceSwitch ? undefined : model,
+        this._models.has(desc.modelName!) || model?.pspiceSwitch !== undefined, GROUND_NODE,
+      );
+      return [
+        ...prepared.nodes,
+        ...prepared.connections.flatMap(connection => connection.ports.flatMap(port =>
+          port.type === 'd' && port.positive !== undefined ? [port.positive] : [])),
+      ].map(node => node.toLowerCase());
+    }));
 
     for (const desc of descriptors) {
       if (desc.type === 'C') {
@@ -3508,6 +3521,12 @@ export class Circuit {
           // BSIM3, every revision (b3set.c/b3v32set.c, acmMod = 0): RSH*NRD and RSH*NRS,
           // NRD = NRS = 1 square by default, in front of drain/source prime nodes (#691).
           const series = bsim3SeriesResistances(desc.name, model.params, desc.params, model.version);
+          for (const terminal of ['drain', 'source'] as const) {
+            const prime = internalNodeName(desc.name, terminal);
+            if (series[terminal] !== 0 && occupiedNodes.has(prime.toLowerCase())) {
+              throw new InvalidCircuitError(`BSIM3 '${desc.name}' internal ${terminal} node '${prime}' collides with a circuit node; rename the circuit node`);
+            }
+          }
           let [drain, gate, source] = desc.nodes;
           const bulk = desc.nodes[3] ?? source;
           if (series.drain !== 0) {
