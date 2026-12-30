@@ -3240,7 +3240,13 @@ deck bytes. See the fixture README for commands, fixed tolerances and errors.
 
 - Self-authored MIT decks and generator in `packages/core/src/devices/bsim4/__fixtures__/mobmod1`. Deck bytes are hashed and used unchanged except for native-only extra `.save` vector selection. No third-party decks copied.
 - Reference: ngspice-47, BSIM4 ECL-2.0, [b4ld.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4ld.c), [b4set.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4set.c), [b4temp.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4temp.c). Reproduce with `spice-heavy python3 packages/core/src/devices/bsim4/__fixtures__/mobmod1/generate.py --check`.
+
 - Before: unsupported. After: 24 OP/DC cases, 672 terminal-current samples, maximum/RMS absolute error 1.3011e-18/2.6952e-19 A and relative error 1/0.3536 (near-zero body current); 504 derivative samples max/RMS absolute error 3.9032e-18/4.5788e-19 S and relative error 1.7897e-14/1.6389e-15. All samples pass 1e-12 absolute plus 2e-5 relative. No speed claim.
+
+## BSIM4 MOBMOD=3 static mobility (#3214)
+
+- Self-authored MIT decks and generator in `packages/core/src/devices/bsim4/__fixtures__/mobmod3`; only native extra `.save` vector selection is added for ngspice.
+- Reference: ngspice-47 commit `a80f6e3e95d51534905b1f23410a951802666656`, BSIM4 ECL-2.0, [b4temp.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4temp.c#L1604-L1647) and [b4ld.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4ld.c#L1565-L1589). Reproduce with `spice-heavy python3 packages/core/src/devices/bsim4/__fixtures__/mobmod3/generate.py --check`.
 
 ## BSIM3 NQSMOD AC (#3133)
 
