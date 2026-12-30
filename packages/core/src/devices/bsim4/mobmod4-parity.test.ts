@@ -77,7 +77,7 @@ describe('BSIM4 MOBMOD=4 ngspice-47 static parity', () => {
     expect(Math.abs(currents[3] - currents[1])).toBeGreaterThan(1e-8);
     expect(Math.abs(currents[3] - currents[2])).toBeGreaterThan(1e-8);
   });
-  it.each([3, 5, 6, 7])('keeps MOBMOD=%i unsupported', mobmod => {
+  it.each([3, 6, 7])('keeps MOBMOD=%i unsupported', mobmod => {
     expect(() => setupBsim4Model({ mobmod })).toThrow(UnsupportedModelParameterError);
   });
   it.each(['.ac lin 2 1k 2k', '.tran 1n 2n', '.noise v(d) Vg dec 2 1k 10k'])('rejects %s explicitly', async analysis => {
