@@ -5,6 +5,11 @@ import { simulate } from '../simulate.js';
 import { JFET, NJF_LEVEL1_PARAMETERS, NJF_LEVEL2_PARAMETERS } from './jfet.js';
 
 describe('JFET finite state', () => {
+  it.each([1, -1] as const)('simulates level 2 with VTO equal to PB for polarity %s', async polarity => {
+    const type = polarity === 1 ? 'NJF' : 'PJF';
+    const result = await simulate(`level 2 operating point\nVDD vdd 0 ${10 * polarity}\nVIN gate 0 ${-polarity}\nRload vdd out 2000\nJ1 out gate 0 JM\n.model JM ${type} (LEVEL=2 VTO=1 BETA=1m RD=10 RS=20)\n.op\n.end`);
+    expect(result.dc!.voltage('out')).toBeCloseTo(polarity * 9.999999977979767, 8);
+  });
   for (const level of [1, 2]) {
     for (const polarity of [1, -1] as const) {
       const supported = level === 1 ? NJF_LEVEL1_PARAMETERS : NJF_LEVEL2_PARAMETERS;
