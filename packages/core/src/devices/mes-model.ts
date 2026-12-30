@@ -109,7 +109,7 @@ export function resolveMESModel(model: ModelParams): MESModel {
     || !(resolved.ALPHA > 0) || !(resolved.PB > 0) || !(resolved.IS > 0)) {
     throw new Error('Invalid NMF level-1 model parameter value');
   }
-  if (!Number.isFinite(1 / resolved.ALPHA)) {
+  if (!Number.isFinite((1 / resolved.ALPHA) ** 2)) {
     throw new InvalidCircuitError('NMF level-1 ALPHA produces a nonfinite intrinsic charge scale');
   }
   return resolved;

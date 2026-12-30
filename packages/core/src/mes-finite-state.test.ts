@@ -27,6 +27,9 @@ describe('MES finite state', () => {
       name: 'InvalidCircuitError', message: expect.stringContaining('ALPHA'),
     }));
   });
+  it('accepts ALPHA when the squared intrinsic charge scale remains finite', () => {
+    expect(() => parse(deck('ALPHA=1e-153')).compile()).not.toThrow();
+  });
   it('rejects a finite scaled junction current with unrepresentable zero-bias conductance', () => {
     expect(() => parse(deck('IS=1e308')).compile()).toThrow(expect.objectContaining({ name: 'InvalidCircuitError' }));
   });
