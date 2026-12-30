@@ -120,7 +120,7 @@ const CHARGE_STORAGE_PARAMETERS = [
 ] as const;
 
 /**
- * bjttemp.c fields whose temperature laws are not implemented (TLEV != 0
+ * bjttemp.c fields whose temperature laws are not implemented (TLEV > 1
  * and the per-parameter coefficients, with the TRB/TRC/TRE aliases). They only
  * act away from TNOM, where they are rejected rather than ignored (#374).
  */
@@ -736,6 +736,12 @@ export class BJT implements DeviceModel {
       throw new InvalidCircuitError(`BJT '${this.name}' effective temperature must be finite and above absolute zero`);
     }
     const dt = effective - this.nominal.TNOM;
+    if (this.suppliedParams.TLEV === 1) {
+      const factor = 1 + this.nominal.XTB * dt;
+      if (!(factor > 0) || !Number.isFinite(factor)) {
+        throw new InvalidCircuitError(`BJT '${this.name}' temperature-adjusted beta factor must be finite and positive`);
+      }
+    }
     const adjustedItf = this.nominal.ITF * (1 + (this.suppliedParams.TITF1 ?? 0) * dt
       + (this.suppliedParams.TITF2 ?? 0) * dt * dt);
     if (!Number.isFinite(adjustedItf)) {
@@ -839,9 +845,10 @@ export class BJT implements DeviceModel {
   }
 
   /**
-   * ngspice-47 bjttemp.c (TLEV = TLEVC = 0) at the device temperature:
+   * ngspice-47 bjttemp.c (TLEV = 0 or 1, TLEVC = 0) at the device temperature:
    * IS and ISS scale by exp(factlog), factlog = (T/TNOM - 1)*EG/vt +
-   * XTI*ln(T/TNOM); BF and BR by bfactor = (T/TNOM)^XTB unless their
+   * XTI*ln(T/TNOM); bfactor = (T/TNOM)^XTB for TLEV=0 or 1+XTB*dT
+   * for TLEV=1. BF and BR scale by bfactor unless their
    * respective TBF1/TBF2 or TBR1/TBR2 was given, in which case use the
    * corresponding polynomial in delta T, including explicitly given zeros. ISE by
    * exp(factlog/NE)/bfactor and ISC by exp(factlog/NC)/bfactor; the B-E, B-C
@@ -853,7 +860,7 @@ export class BJT implements DeviceModel {
    */
   private applyTemperature(): void {
     assertNoUnsupportedTemperatureParameters(
-      this.name, { ...this.suppliedParams, TLEVC: this.suppliedParams.TLEVC === 1 ? 0 : this.suppliedParams.TLEVC }, UNSUPPORTED_TEMPERATURE_PARAMETERS,
+      this.name, { ...this.suppliedParams, TLEV: this.suppliedParams.TLEV === 1 ? 0 : this.suppliedParams.TLEV, TLEVC: this.suppliedParams.TLEVC === 1 ? 0 : this.suppliedParams.TLEVC }, UNSUPPORTED_TEMPERATURE_PARAMETERS,
       this.temperature, this.nominal.TNOM,
     );
     const nominal = this.nominal;
@@ -913,7 +920,7 @@ export class BJT implements DeviceModel {
     params.RBM = nominal.RBM * (1 + nominal.TRM1 * dt + nominal.TRM2 * dt * dt);
     params.RC = nominal.RC * (1 + nominal.TRC1 * dt + nominal.TRC2 * dt * dt);
     params.RE = nominal.RE * (1 + nominal.TRE1 * dt + nominal.TRE2 * dt * dt);
-    const bfactor = Math.exp(ratlog * nominal.XTB);
+    const bfactor = this.suppliedParams.TLEV === 1 ? 1 + nominal.XTB * dt : Math.exp(ratlog * nominal.XTB);
     params.IS = nominal.IS * Math.exp(factlog);
     params.ISS = nominal.ISS * Math.exp(split ? factlog / nominal.NR : factlog);
     params.ISE = nominal.ISE * Math.exp(factlog / nominal.NE) / bfactor;
