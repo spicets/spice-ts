@@ -4,6 +4,7 @@ import { simulate } from '../simulate.js';
 import { parse } from '../parser/index.js';
 import { BSIM3v3 } from './bsim3v3.js';
 import { UnsupportedModelParameterError } from '../errors.js';
+import { Circuit } from '../circuit.js';
 
 const reference = JSON.parse(readFileSync(new URL('../../../../benchmarks/bsim3-acm3-3216/ngspice-47.json', import.meta.url), 'utf8')) as {
   cases: { name: string; deck: string; currents: number[]; sweepDeck: string; sweep: { voltage: number; currents: number[] }[] }[];
@@ -48,6 +49,13 @@ describe('BSIM3 ACM3 static junction geometry', () => {
   });
   it.each(['-1', '4', '1.5'])('rejects GEO=%s outside the supported slice', async geo => {
     await expect(simulate(reference.cases[0].deck.replace('W=2u', `W=2u GEO=${geo}`))).rejects.toThrow(/GEO/);
+  });
+  it.each(['GEO', 'geo', 'GeO'])('uses builder parameter %s for ACM3 drain geometry', key => {
+    const circuit = new Circuit();
+    circuit.addModel({ name: 'MOD', type: 'NMOS', params: { LEVEL: 8, ACM: 3, JS: 100, JSW: 2e-4, WMLT: 0.5, XW: 0.2e-6, HDIF: 0.4e-6 } });
+    circuit.addMOSFET('M1', 'd', 'g', '0', 'MOD', { W: 2e-6, L: 1e-6, [key]: 1 });
+    const device = circuit.compile().devices.find((item): item is BSIM3v3 => item instanceof BSIM3v3)!;
+    expect(device.size.drainSatCurrent).toBeCloseTo(1.04e-10, 20);
   });
   it('keeps instance and model geometry independent', () => {
     const deck = reference.cases.find(item => item.name === 'n-w2-b0.1-0-default')!.deck
