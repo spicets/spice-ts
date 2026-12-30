@@ -280,7 +280,7 @@ export function resolveBsim3Model(
 export interface BSIM3v3InstanceParams {
   W?: number; L?: number;
   AS?: number; AD?: number; PS?: number; PD?: number;
-  DELVTO?: number; MULU0?: number; M?: number;
+  DELVTO?: number; MULU0?: number; M?: number; GEO?: number;
 }
 
 /**
@@ -480,20 +480,23 @@ export function computeBsim3Size(
     const current = perimeter * model.values.wmlt * model.jctTempSatCurDensity
       + perimeter * model.jctSidewallTempSatCurDensity;
     p.sourceSatCurrent = p.drainSatCurrent = current > 0 ? current : 1e-14;
-  } else if (model.values.acm === 2) {
+  } else if (model.values.acm === 2 || model.values.acm === 3) {
     const { wmlt, xw, hdif } = model.values;
     const width = W * wmlt + xw;
-    const defaultArea = 2 * hdif * wmlt * width;
-    const defaultPerimeter = 4 * hdif * wmlt + 2 * width;
-    const current = (areaKey: string, perimeterKey: string): number => {
+    const geo = instanceValue(inst, 'GEO') ?? 0;
+    const current = (areaKey: string, perimeterKey: string, outer: boolean): number => {
+      const defaultArea = (outer ? 2 : 1) * hdif * wmlt * width;
+      const defaultPerimeter = model.values.acm === 2
+        ? 4 * hdif * wmlt + 2 * width
+        : outer ? 4 * hdif * wmlt + width : 2 * hdif * wmlt;
       const area = instanceValue(inst, areaKey);
       const perimeter = instanceValue(inst, perimeterKey);
       const value = (area === undefined ? defaultArea : area * wmlt * wmlt) * model.jctTempSatCurDensity
         + (perimeter === undefined ? defaultPerimeter : perimeter * wmlt) * model.jctSidewallTempSatCurDensity;
       return value > 0 ? value : 1e-14;
     };
-    p.sourceSatCurrent = current('AS', 'PS');
-    p.drainSatCurrent = current('AD', 'PD');
+    p.sourceSatCurrent = current('AS', 'PS', model.values.acm === 2 || geo === 0 || geo === 1);
+    p.drainSatCurrent = current('AD', 'PD', model.values.acm === 2 || geo === 0 || geo === 2);
   } else {
     p.sourceSatCurrent = sourceTempSatCurrent;
     p.drainSatCurrent = drainTempSatCurrent;
@@ -531,7 +534,7 @@ function saturationCurrent(model: BSIM3Model, area: number, perimeter: number): 
  * RSH * NRS, and a prime node exists only when one is non-zero. b3ld.c stamps
  * `m * drainConductance`, so the parallel multiplier divides the resistance.
  * A non-positive product gives no conductance in b3temp.c and, here, no
- * resistor. ACM=1/2 on LEVEL=8 is accepted only when all explicit and sheet
+ * resistor. ACM=1/2/3 on LEVEL=8 is accepted only when all explicit and sheet
  * resistances are zero; other ACM modes remain unsupported.
  */
 export function bsim3SeriesResistances(
@@ -544,7 +547,7 @@ export function bsim3SeriesResistances(
     return undefined;
   };
   const acmMod = lookup(card, 'acm') ?? 0;
-  if ((acmMod === 1 || acmMod === 2) && lookup(card, 'level') === 8
+  if ((acmMod === 1 || acmMod === 2 || acmMod === 3) && lookup(card, 'level') === 8
       && ['rd', 'rs', 'rdc', 'rsc', 'rsh'].every(key => (lookup(card, key) ?? 0) === 0)) {
     return { drain: 0, source: 0 };
   }
