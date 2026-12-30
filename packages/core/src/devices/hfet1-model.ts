@@ -1,5 +1,5 @@
 import type { ModelParams } from '../types.js';
-import { UnsupportedModelParameterError } from '../errors.js';
+import { InvalidCircuitError, UnsupportedModelParameterError } from '../errors.js';
 import { DEVICE_GMIN } from './device.js';
 
 export interface HFET1InstanceParams {
@@ -69,6 +69,9 @@ export function resolveHFET1Model(model: ModelParams): HFET1Model {
         `Unsupported NHFET level-5 model parameter: '${name}'; hfettemp.c:71-73,89-91 temperature laws are not ported`,
         { modelName: model.name, model: 'HFET1' });
     }
+    if (!Number.isFinite(model.params[name])) {
+      throw new InvalidCircuitError(`NHFET level-5 model ${model.name}: ${name} must be finite`);
+    }
   }
   if (model.params.VT0 !== undefined && model.params.VTO !== undefined) {
     throw new Error("NHFET level-5 model may specify only one of 'VT0' and 'VTO'");
@@ -112,8 +115,11 @@ export function resolveHFET1Instance(params: Record<string, number> = {}): HFET1
   }
   const instance = { L: params.L ?? 1e-6, W: params.W ?? 20e-6,
     TEMP: params.TEMP, DTEMP: params.DTEMP };
-  if (instance.L <= 0 || instance.W <= 0) {
-    throw new Error('NHFET level-5 instance L and W must be positive');
+  if (!Number.isFinite(instance.L) || !Number.isFinite(instance.W) || instance.L <= 0 || instance.W <= 0) {
+    throw new InvalidCircuitError('NHFET level-5 instance L and W must be finite and positive');
+  }
+  if (!Number.isFinite(instance.L * instance.W)) {
+    throw new InvalidCircuitError('NHFET level-5 instance L * W must be finite');
   }
   return instance;
 }
