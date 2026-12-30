@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { simulate } from '../simulate.js';
 import { InvalidCircuitError } from '../errors.js';
 
-function deck(node: string, side: 'drain' | 'source', other: boolean, acm: number, polarity: 'N' | 'P', rsh = 1e9, version = '3.3.0'): string {
+function deck(node: string, side: 'drain' | 'source', other: boolean, acm: number, polarity: 'N' | 'P', rsh = 1e9, version = '3.3.0', gateVoltage = 0.9): string {
   const d = !other && side === 'drain' ? node : 'd';
   const s = !other && side === 'source' ? node : 's';
   const sign = polarity === 'N' ? 1 : -1;
   return `* BSIM3 namespace probe
 VD ${d} 0 ${0.3 * sign}
-VG g 0 ${0.9 * sign}
+VG g 0 ${gateVoltage * sign}
 VS ${s} 0 0
 VB b 0 0
 ${other ? `RX ${node} 0 1k` : ''}
@@ -20,15 +20,16 @@ M1 ${d} g ${s} b mod L=1u W=2u NRD=1 NRS=1
 
 describe('BSIM3 prime node namespace', () => {
   const references = [
-    { acm: 0, polarity: 'N', currents: [-3.0969141647101177e-13, 0, 1.199077949743644e-18, 3.096902173930664e-13] },
-    { acm: 0, polarity: 'P', currents: [3.096906536555343e-13, 0, -4.365569579539327e-19, -3.096902170985463e-13] },
-    { acm: 1, polarity: 'N', currents: [-1.964531581493781e-10, 0, 1.3068225981942891e-19, 1.9645315801869584e-10] },
-    { acm: 1, polarity: 'P', currents: [1.964531575207587e-10, 0, -4.850223771244681e-20, -1.964531574722565e-10] },
-    { acm: 2, polarity: 'N', currents: [-3.0969141647101177e-13, 0, 1.199077949743644e-18, 3.096902173930664e-13] },
-    { acm: 2, polarity: 'P', currents: [3.096906536555343e-13, 0, -4.365569579539327e-19, -3.096902170985463e-13] },
+    // ngspice-47, RSH=1k and |VGS|=3 V put both devices in conduction.
+    { acm: 0, polarity: 'N', currents: [-2.96542e-5, 0, 2.965417e-5, 3.168223e-13] },
+    { acm: 0, polarity: 'P', currents: [1.295907e-5, 0, -1.29591e-5, -3.13941e-13] },
+    { acm: 1, polarity: 'N', currents: [-2.96544e-5, 0, 2.965403e-5, 3.367467e-10] },
+    { acm: 1, polarity: 'P', currents: [1.295927e-5, 0, -1.29590e-5, -2.79117e-10] },
+    { acm: 2, polarity: 'N', currents: [-2.96542e-5, 0, 2.965417e-5, 3.168223e-13] },
+    { acm: 2, polarity: 'P', currents: [1.295907e-5, 0, -1.29591e-5, -3.13941e-13] },
   ] as const;
   it.each(references)('matches ngspice for the renamed ACM$acm $polarity control', async ({ acm, polarity, currents }) => {
-    const result = await simulate(deck('renamed', 'drain', false, acm, polarity));
+    const result = await simulate(deck('renamed', 'drain', false, acm, polarity, 1e3, '3.3.0', 3));
     const actual = ['VD', 'VG', 'VS', 'VB'].map(source => result.dc!.current(source));
     actual.forEach((value, i) => expect(Math.abs(value - currents[i])).toBeLessThanOrEqual(1e-12 + 2e-5 * Math.abs(currents[i])));
     expect(Math.abs(actual.reduce((a, b) => a + b, 0))).toBeLessThanOrEqual(1e-12);
@@ -68,6 +69,33 @@ M1 d g 0 0 mod L=1u W=2u
 .end`;
     await expect(simulate(input)).rejects.toThrow(new RegExp(`M1.*${side}.*rename`, 'i'));
     await expect(simulate(input.replace(`M1.${side.toUpperCase()} amp`, 'renamed amp'))).resolves.toBeDefined();
+  });
+  it('rejects a collision with an XSPICE analog input', async () => {
+    const input = `* XSPICE analog input collision
+VD d 0 0.3
+VG g 0 0.9
+A1 m1.drain out amp
+.model amp gain(gain=2)
+M1 d g 0 0 mod L=1u W=2u
+.model mod NMOS (LEVEL=8 VERSION=3.3.0 RSH=1k)
+.op
+.end`;
+    await expect(simulate(input)).rejects.toThrow(/M1.*drain.*rename/i);
+  });
+  it('rejects a flattened XSPICE analog node collision', async () => {
+    const input = `* scoped XSPICE collision
+.subckt cell d g
+A1 g M1.DRAIN amp
+M1 d g 0 0 mod L=1u W=2u
+.ends cell
+VD d 0 0.3
+VG g 0 0.9
+X1 d g cell
+.model amp gain(gain=2)
+.model mod NMOS (LEVEL=8 VERSION=3.3.0 RSH=1k)
+.op
+.end`;
+    await expect(simulate(input)).rejects.toThrow(/x1.*m1.*drain.*rename/i);
   });
   it('rejects a collision with a flattened subcircuit instance', async () => {
     const input = `* subcircuit collision

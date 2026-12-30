@@ -3184,7 +3184,15 @@ export class Circuit {
 
   private expandPassiveParasitics(descriptors: DeviceDescriptor[]): DeviceDescriptor[] {
     const result: DeviceDescriptor[] = [];
-    const occupiedNodes = new Set(descriptors.flatMap(desc => desc.nodes.map(node => node.toLowerCase())));
+    const occupiedNodes = new Set(descriptors.flatMap(desc => {
+      if (desc.type !== 'A') return desc.nodes.map(node => node.toLowerCase());
+      const model = this._xspiceModels.get(desc.modelName!.toUpperCase());
+      const prepared = prepareXspiceInstance(
+        desc.xspice!, model?.pspiceSwitch ? undefined : model,
+        this._models.has(desc.modelName!) || model?.pspiceSwitch !== undefined, GROUND_NODE,
+      );
+      return prepared.nodes.map(node => node.toLowerCase());
+    }));
 
     for (const desc of descriptors) {
       if (desc.type === 'C') {
