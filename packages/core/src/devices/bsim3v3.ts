@@ -5,7 +5,7 @@ import { DEVICE_GMIN } from './device.js';
 import { UnsupportedModelParameterError } from '../errors.js';
 import { stampChargeCurrent, TransientChargeState } from './charge-state.js';
 import type { BSIM3Model, BSIM3Size, BSIM3v3InstanceParams } from './bsim3v3-params.js';
-import { BSIM3_REVISION, CONST_VT0, computeBsim3Size, resolveBsim3Model, NOMINAL_TEMPERATURE_K } from './bsim3v3-params.js';
+import { BSIM3_REVISION, CONST_VT0, bsim3InstanceGeo, computeBsim3Size, resolveBsim3Model, NOMINAL_TEMPERATURE_K } from './bsim3v3-params.js';
 import { fetlim, limvds, pnjlim, stepScale } from './devsup.js';
 
 /** ngspice const.h CONSTCtoK. */
@@ -92,7 +92,7 @@ export class BSIM3v3 implements DeviceModel {
       if (version !== undefined && version !== '3.3.0') {
         throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=3 requires VERSION=3.3.0', { model: 'BSIM3' });
       }
-      const geo = Object.entries(instanceParams).find(([key]) => key.toUpperCase() === 'GEO')?.[1] ?? 0;
+      const geo = bsim3InstanceGeo(instanceParams);
       if (!Number.isInteger(geo) || geo < 0 || geo > 3) {
         throw new UnsupportedModelParameterError(this.name, 'GEO', 'ACM=3 supports GEO=0 through 3', { model: 'BSIM3' });
       }

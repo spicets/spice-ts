@@ -296,6 +296,10 @@ function instanceValue(inst: Readonly<Record<string, number | undefined>>, name:
   return inst[name] ?? inst[name.toLowerCase()];
 }
 
+export function bsim3InstanceGeo(inst: BSIM3v3InstanceParams | Readonly<Record<string, number | undefined>>): number {
+  return Object.entries(inst).find(([key]) => key.toUpperCase() === 'GEO')?.[1] ?? 0;
+}
+
 /**
  * b3set.c / b3v32set.c instance channel length and width: L and W default to
  * 5 um, and the bsim3v32 device scales L by the lmlt model parameter.
@@ -483,7 +487,7 @@ export function computeBsim3Size(
   } else if (model.values.acm === 2 || model.values.acm === 3) {
     const { wmlt, xw, hdif } = model.values;
     const width = W * wmlt + xw;
-    const geo = instanceValue(inst, 'GEO') ?? 0;
+    const geo = bsim3InstanceGeo(inst);
     const current = (areaKey: string, perimeterKey: string, outer: boolean): number => {
       const defaultArea = (outer ? 2 : 1) * hdif * wmlt * width;
       const defaultPerimeter = model.values.acm === 2
