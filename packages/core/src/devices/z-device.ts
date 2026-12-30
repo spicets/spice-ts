@@ -21,11 +21,12 @@ export type ResolvedZModel =
   | { kind: 'mes'; model: MESModel };
 
 export function resolveZModel(model: ModelParams, temperature = 27, nominalTemperature = 27): ResolvedZModel {
-  if (model.type !== 'NHFET' && model.type !== 'NMF') {
+  if (model.type !== 'NHFET' && model.type !== 'NMF' && model.type !== 'PMF') {
     throw new Error(`Unsupported Z-card model type: '${model.type}'`);
   }
   // ngspice INPfindLev: an absent LEVEL is 1; the value is rounded to an integer.
   const level = Math.floor((model.params.LEVEL ?? 1) + 0.5);
+  if (model.type === 'PMF' && level > 1) throw new Error(`Unsupported PMF model level: ${level}`);
   if (level <= 1) return { kind: 'mes', model: resolveMESModel(model) };
   if (level <= 4) return { kind: 'mesa', model: resolveMESAModel(model, temperature, nominalTemperature) };
   if (level === 5) return { kind: 'hfet', model: resolveHFET1Model(model) };

@@ -50,7 +50,9 @@ export class MES implements DeviceModel {
   outputCurrents(solution: Float64Array, gmin = this.junctionGmin): { cd: number; cg: number; is: number } {
     const voltage = (node: number): number => node < 0 ? 0 : solution[node];
     const [drain, gate, source] = this.nodes.map(voltage);
-    const point = evaluateMES(gate - source, gate - drain, this.model, this.instance, gmin);
+    // MESask exposes the normalized MESload state, not the physical PMF terminal signs.
+    const p = this.model.polarity;
+    const point = evaluateMES(p * (gate - source), p * (gate - drain), this.model, this.instance, gmin);
     const cd = point.drainCurrent - point.gateDrainCurrent;
     const cg = point.gateSourceCurrent + point.gateDrainCurrent;
     return { cd, cg, is: -cd - cg };
@@ -59,7 +61,8 @@ export class MES implements DeviceModel {
   outputDerivatives(solution: Float64Array): { gm: number; gds: number } {
     const voltage = (node: number): number => node < 0 ? 0 : solution[node];
     const [drain, gate, source] = this.nodes.map(voltage);
-    const { gm, gds } = evaluateMES(gate - source, gate - drain, this.model, this.instance);
+    const p = this.model.polarity;
+    const { gm, gds } = evaluateMES(p * (gate - source), p * (gate - drain), this.model, this.instance);
     return { gm, gds };
   }
 
@@ -67,20 +70,21 @@ export class MES implements DeviceModel {
     const [drain, gate, source] = this.nodes;
     const initializing = ctx.operatingPointPhase === 'junction'
       || (ctx.operatingPointPhase === 'fixed' && this.instance.OFF);
+    const p = this.model.polarity;
     const { vgs, vgd } = initializing
-      ? { vgs: this.instance.OFF ? 0 : -1, vgd: this.instance.OFF ? 0 : -1 }
+      ? { vgs: this.instance.OFF ? 0 : -p, vgd: this.instance.OFF ? 0 : -p }
       : this.voltages(ctx);
-    const point = evaluateMES(vgs, vgd, this.model, this.instance, ctx.gmin ?? this.junctionGmin);
-    this.lastLoad = { vgs, vgd, cg: point.gateSourceCurrent + point.gateDrainCurrent,
-      cd: point.drainCurrent - point.gateDrainCurrent, ggs: point.gateSourceConductance,
+    const point = evaluateMES(p * vgs, p * vgd, this.model, this.instance, ctx.gmin ?? this.junctionGmin);
+    this.lastLoad = { vgs, vgd, cg: p * (point.gateSourceCurrent + point.gateDrainCurrent),
+      cd: p * (point.drainCurrent - point.gateDrainCurrent), ggs: point.gateSourceConductance,
       ggd: point.gateDrainConductance, gm: point.gm, gds: point.gds };
     const vds = vgs - vgd;
     stampChannel(ctx, drain, gate, source, point.gm, point.gds,
-      point.drainCurrent - point.gm * vgs - point.gds * vds);
+      p * point.drainCurrent - point.gm * vgs - point.gds * vds);
     stampJunction(ctx, gate, source, point.gateSourceConductance,
-      point.gateSourceCurrent - point.gateSourceConductance * vgs);
+      p * point.gateSourceCurrent - point.gateSourceConductance * vgs);
     stampJunction(ctx, gate, drain, point.gateDrainConductance,
-      point.gateDrainCurrent - point.gateDrainConductance * vgd);
+      p * point.gateDrainCurrent - point.gateDrainConductance * vgd);
   }
 
   /** MESacLoad: capacitances qggnew returns at the operating point. */
