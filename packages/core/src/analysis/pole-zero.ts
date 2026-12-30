@@ -1,6 +1,7 @@
 import type { CompiledCircuit } from '../circuit.js';
 import type { StampContext } from '../devices/device.js';
 import { VoltageSource } from '../devices/voltage-source.js';
+import { BSIM3v3 } from '../devices/bsim3v3.js';
 import { InvalidCircuitError } from '../errors.js';
 import { MNAAssembler } from '../mna/assembler.js';
 import { PoleZeroResult, type PoleZeroValue } from '../results.js';
@@ -178,7 +179,10 @@ function buildLinearizedSystem(
     if (device.stampSmallSignal) device.stampSmallSignal(context);
     else device.stamp(context);
   }
-  for (const device of compiled.devices) device.stampDynamic?.(context);
+  for (const device of compiled.devices) {
+    if (device instanceof BSIM3v3) device.assertQuasiStaticSmallSignal(false);
+    device.stampDynamic?.(context);
+  }
   for (let index = 0; index < compiled.nodeCount; index++) {
     assembler.G.add(index, index, options.gmin);
   }
