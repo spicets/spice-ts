@@ -3191,7 +3191,11 @@ export class Circuit {
         desc.xspice!, model?.pspiceSwitch ? undefined : model,
         this._models.has(desc.modelName!) || model?.pspiceSwitch !== undefined, GROUND_NODE,
       );
-      return prepared.nodes.map(node => node.toLowerCase());
+      return [
+        ...prepared.nodes,
+        ...prepared.connections.flatMap(connection => connection.ports.flatMap(port =>
+          port.type === 'd' && port.positive !== undefined ? [port.positive] : [])),
+      ].map(node => node.toLowerCase());
     }));
 
     for (const desc of descriptors) {

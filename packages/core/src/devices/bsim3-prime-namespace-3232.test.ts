@@ -86,6 +86,20 @@ M1 d g 0 0 mod L=1u W=2u
     const control = await simulate(input.replace(`M1.${side.toUpperCase()}`, 'renamed'));
     expect(control.dc!.current('VD')).toBeCloseTo(-0.00002965416543451873, 12);
   });
+  it.each(['drain', 'source'])('rejects an XSPICE digital input colliding with the %s prime node', async side => {
+    const input = `* XSPICE digital input collision
+VD d 0 0.3
+VG g 0 3
+A1 [m1.${side}] [out] dac
+.model dac dac_bridge
+M1 d g 0 0 mod L=1u W=2u
+.model mod NMOS (LEVEL=8 VERSION=3.3.0 RSH=1k)
+.op
+.end`;
+    await expect(simulate(input)).rejects.toThrow(new RegExp(`M1.*${side}.*rename`, 'i'));
+    const control = await simulate(input.replace(`m1.${side}`, 'renamed'));
+    expect(control.dc!.current('VD')).toBeCloseTo(-0.00002965416543451873, 12);
+  });
   it('rejects a collision with an XSPICE analog input', async () => {
     const input = `* XSPICE analog input collision
 VD d 0 0.3
