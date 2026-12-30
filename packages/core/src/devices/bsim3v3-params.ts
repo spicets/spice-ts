@@ -539,7 +539,7 @@ function saturationCurrent(model: BSIM3Model, area: number, perimeter: number): 
  * `m * drainConductance`, so the parallel multiplier divides the resistance.
  * A non-positive product gives no conductance in b3temp.c and, here, no
  * resistor. LEVEL=8 ACM=1 uses devsup.c ACM_SourceDrainResistances with
- * NRD/NRS defaulting to zero. ACM=2/3 require zero series resistance.
+ * NRD/NRS defaulting to zero. ACM=2 uses HDIF for omitted squares.
  */
 export function bsim3SeriesResistances(
   deviceName: string,
@@ -554,12 +554,17 @@ export function bsim3SeriesResistances(
   const acmMod = lookup(card, 'acm') ?? 0;
   const instance = inst ?? {};
   const m = lookup(instance, 'm') ?? 1;
-  if (acmMod === 1 && lookup(card, 'level') === 8 && (version === undefined || version === '3.3.0')) {
+  if ((acmMod === 1 || acmMod === 2) && lookup(card, 'level') === 8 && (version === undefined || version === '3.3.0')) {
     const width = (lookup(instance, 'w') ?? 5e-6) * (lookup(card, 'wmlt') ?? 1) + (lookup(card, 'xw') ?? 0);
     const length = (lookup(card, 'ld') ?? 0) + (lookup(card, 'ldif') ?? 0);
     const rsh = lookup(card, 'rsh') ?? 0;
     const resistance = (r: string, rc: string, squares: string): number => {
-      const value = length / width * (lookup(card, r) ?? 0) + rsh * (lookup(instance, squares) ?? 0) + (lookup(card, rc) ?? 0);
+      const givenSquares = lookup(instance, squares);
+      const sheetSquares = givenSquares ?? (acmMod === 2 ? (lookup(card, 'hdif') ?? 0) * (lookup(card, 'wmlt') ?? 1) / width : 0);
+      const value = length / width * (lookup(card, r) ?? 0) + rsh * sheetSquares + (lookup(card, rc) ?? 0);
+      if (acmMod === 2 && value < 0) {
+        throw new UnsupportedModelParameterError(deviceName, 'ACM', `ACM=2 negative ${r === 'rd' ? 'drain' : 'source'} series resistance is not supported`, { model: 'BSIM3' });
+      }
       return value > 0 ? value / m : 0;
     };
     return { drain: resistance('rd', 'rdc', 'nrd'), source: resistance('rs', 'rsc', 'nrs') };
