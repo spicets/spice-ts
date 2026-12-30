@@ -70,6 +70,22 @@ M1 d g 0 0 mod L=1u W=2u
     await expect(simulate(input)).rejects.toThrow(new RegExp(`M1.*${side}.*rename`, 'i'));
     await expect(simulate(input.replace(`M1.${side.toUpperCase()} amp`, 'renamed amp'))).resolves.toBeDefined();
   });
+  it.each(['drain', 'source'])('rejects an XSPICE digital output colliding with the %s prime node', async side => {
+    const input = `* XSPICE digital collision
+VIN in 0 5
+VD d 0 0.3
+VG g 0 3
+A1 [in] [M1.${side.toUpperCase()}] adc
+.model adc adc_bridge
+M1 d g 0 0 mod L=1u W=2u
+.model mod NMOS (LEVEL=8 VERSION=3.3.0 RSH=1k)
+.op
+.end`;
+    await expect(simulate(input)).rejects.toBeInstanceOf(InvalidCircuitError);
+    await expect(simulate(input)).rejects.toThrow(new RegExp(`M1.*${side}.*rename`, 'i'));
+    const control = await simulate(input.replace(`M1.${side.toUpperCase()}`, 'renamed'));
+    expect(control.dc!.current('VD')).toBeCloseTo(-0.00002965416543451873, 12);
+  });
   it('rejects a collision with an XSPICE analog input', async () => {
     const input = `* XSPICE analog input collision
 VD d 0 0.3
