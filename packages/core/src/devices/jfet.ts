@@ -69,7 +69,7 @@ function applyTemperature(p: JFETParams, card: Record<string, number>, temperatu
   if (!Number.isFinite(temperature) || temperature <= 0 || !Number.isFinite(nominal) || nominal <= 0) {
     throw new Error('JFET TEMP and TNOM must be finite and above absolute zero');
   }
-  p.bFactor = (1 - p.B) / (p.PB - p.VTO);
+  if (p.LEVEL === 1) p.bFactor = (1 - p.B) / (p.PB - p.VTO);
   p.FC = Math.min(p.FC, 0.95);
   const correction = (kelvin: number): number => {
     const gap = 1.16 - 7.02e-4 * kelvin * kelvin / (kelvin + 1108);
