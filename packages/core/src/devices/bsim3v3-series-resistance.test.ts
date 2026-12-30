@@ -67,8 +67,8 @@ describe('BSIM3 RSH * NRD/NRS series resistance (#691)', () => {
     expect(parse(deck(bare, 'NRD=4 NRS=4')).compile().devices.some(d => d instanceof Resistor)).toBe(false);
   });
 
-  it('rejects ACM != 0, whose ACM resistances and defaults are not implemented', async () => {
-    const card = nmos.replace(/LEVEL\s*=\s*8/i, 'LEVEL=8 ACM=1');
+  it('rejects ACM=2 nonzero resistances and preserves explicit ACM=0', async () => {
+    const card = nmos.replace(/LEVEL\s*=\s*8/i, 'LEVEL=8 ACM=2');
     await expect(simulate(deck(card, ''))).rejects.toBeInstanceOf(UnsupportedModelParameterError);
     const explicitZero = nmos.replace(/LEVEL\s*=\s*8/i, 'LEVEL=8 ACM=0');
     const result = await simulate(deck(explicitZero, ''));

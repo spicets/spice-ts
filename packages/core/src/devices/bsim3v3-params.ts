@@ -538,19 +538,32 @@ function saturationCurrent(model: BSIM3Model, area: number, perimeter: number): 
  * RSH * NRS, and a prime node exists only when one is non-zero. b3ld.c stamps
  * `m * drainConductance`, so the parallel multiplier divides the resistance.
  * A non-positive product gives no conductance in b3temp.c and, here, no
- * resistor. ACM=1/2/3 on LEVEL=8 is accepted only when all explicit and sheet
- * resistances are zero; other ACM modes remain unsupported.
+ * resistor. LEVEL=8 ACM=1 uses devsup.c ACM_SourceDrainResistances with
+ * NRD/NRS defaulting to zero. ACM=2/3 require zero series resistance.
  */
 export function bsim3SeriesResistances(
   deviceName: string,
   card: Readonly<Record<string, number>>,
   inst: Readonly<Record<string, number | undefined>> | undefined,
+  version?: string,
 ): { drain: number; source: number } {
   const lookup = (record: Readonly<Record<string, number | undefined>>, key: string): number | undefined => {
     for (const [k, v] of Object.entries(record)) if (k.toLowerCase() === key) return v;
     return undefined;
   };
   const acmMod = lookup(card, 'acm') ?? 0;
+  const instance = inst ?? {};
+  const m = lookup(instance, 'm') ?? 1;
+  if (acmMod === 1 && lookup(card, 'level') === 8 && (version === undefined || version === '3.3.0')) {
+    const width = (lookup(instance, 'w') ?? 5e-6) * (lookup(card, 'wmlt') ?? 1) + (lookup(card, 'xw') ?? 0);
+    const length = (lookup(card, 'ld') ?? 0) + (lookup(card, 'ldif') ?? 0);
+    const rsh = lookup(card, 'rsh') ?? 0;
+    const resistance = (r: string, rc: string, squares: string): number => {
+      const value = length / width * (lookup(card, r) ?? 0) + rsh * (lookup(instance, squares) ?? 0) + (lookup(card, rc) ?? 0);
+      return value > 0 ? value / m : 0;
+    };
+    return { drain: resistance('rd', 'rdc', 'nrd'), source: resistance('rs', 'rsc', 'nrs') };
+  }
   if ((acmMod === 1 || acmMod === 2 || acmMod === 3) && lookup(card, 'level') === 8
       && ['rd', 'rs', 'rdc', 'rsc', 'rsh'].every(key => (lookup(card, key) ?? 0) === 0)) {
     return { drain: 0, source: 0 };
@@ -563,9 +576,7 @@ export function bsim3SeriesResistances(
       { model: 'BSIM3' },
     );
   }
-  const instance = inst ?? {};
   const sheetResistance = lookup(card, 'rsh') ?? 0;
-  const m = lookup(instance, 'm') ?? 1;
   const resistance = (squares: number): number => {
     const value = sheetResistance * squares;
     return value > 0 ? value / m : 0;
