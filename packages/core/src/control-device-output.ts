@@ -26,10 +26,12 @@ export function savedCurrentVectors(
   compiled: Pick<CompiledCircuit, 'devices' | 'simulationOptions'>,
   explicit: readonly string[] = [],
   jfetDc = false,
+  dcSweep = jfetDc,
 ): string[] {
   const names = new Set(explicit.map(name => name.toLowerCase()));
   if (!compiled.simulationOptions.savecurrents) return [...names];
   for (const device of compiled.devices) {
+    if (dcSweep && device instanceof VoltageSource) continue;
     if (jfetDc && device instanceof JFET && device.params.LEVEL === 1) {
       for (const parameter of ['id', 'ig', 'is', 'igd']) names.add(`@${device.name.toLowerCase()}[${parameter}]`);
       continue;
