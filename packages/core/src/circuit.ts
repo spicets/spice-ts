@@ -1148,7 +1148,11 @@ export class Circuit {
       ? (descriptor.modelName && descriptor.type !== 'X' ? this._models.get(descriptor.modelName) : undefined)
       : this._models.get(name);
     if (!model) return `no top-level .model named '${name}'`;
-    model.params = { ...model.params, [parameter.toUpperCase()]: value };
+    const key = parameter.toUpperCase();
+    const params = { ...model.params };
+    delete params[key];
+    params[key] = value;
+    model.params = params;
     return undefined;
   }
 
@@ -2336,11 +2340,20 @@ export class Circuit {
       }
     }
     if (hasNMF) {
+      const boundedMesaSP = this._analyses.some(analysis => analysis.type === 'sp')
+        && expandedDescriptors.filter(desc =>
+          desc.type === 'Z' && this._models.get(desc.modelName!)?.type === 'NMF').every(desc => {
+          const model = this._models.get(desc.modelName!)!;
+          return resolveZModel(model, this._temperature, this._nominalTemperature).kind === 'mesa'
+            && Math.floor((model.params.LEVEL ?? 1) + 0.5) === 2
+            && (model.params.RD ?? 0) === 0 && (model.params.RS ?? 0) === 0 && (model.params.RG ?? 0) === 0;
+        });
       const unsupported = this._poleZeroAnalyses.length > 0
         ? 'pz'
         : this._analyses.find(analysis =>
           analysis.type !== 'op' && analysis.type !== 'dc' && analysis.type !== 'tran'
           && analysis.type !== 'ac' && analysis.type !== 'noise'
+          && !(analysis.type === 'sp' && boundedMesaSP)
           && !(analysis.type === 'sens' && analysis.mode === 'dc'))?.type;
       if (unsupported) {
         throw new InvalidCircuitError(
@@ -2366,13 +2379,14 @@ export class Circuit {
 
     const hasBoundedVBIC = expandedDescriptors.some(desc =>
       desc.type === 'Q' && isVBICLevel(this._models.get(desc.modelName!)?.params.LEVEL));
-    const quasiBJT = expandedDescriptors.find(desc => desc.type === 'Q'
+    for (const quasiBJT of expandedDescriptors.filter(desc => desc.type === 'Q'
       && !isVBICLevel(this._models.get(desc.modelName!)?.params.LEVEL)
-      && (this._models.get(desc.modelName!)?.params.RCO ?? 0) > 0);
-    if (quasiBJT) {
+      && (this._models.get(desc.modelName!)?.params.RCO ?? 0) > 0)) {
+      const qco = this._models.get(quasiBJT.modelName!)?.params.QCO ?? 0;
       const unsupported = this._poleZeroAnalyses.length > 0 ? 'pz'
         : this._analyses.find(analysis =>
-          analysis.type !== 'op' && analysis.type !== 'dc' && analysis.type !== 'ac')?.type;
+          analysis.type !== 'op' && analysis.type !== 'dc' && analysis.type !== 'ac'
+          && !(analysis.type === 'tran' && qco >= 0))?.type;
       if (unsupported) {
         throw new UnsupportedModelParameterError(quasiBJT.name, 'RCO',
           `BJT quasi-saturation supports only static op/dc; ${unsupported} is unsupported`);
@@ -2783,6 +2797,7 @@ export class Circuit {
               desc.params ?? {}, polarity);
             bsim4.assertAnalyses([
               ...this._analyses.map(analysis => analysis.type),
+              ...(requestedAnalysis ? [requestedAnalysis] : []),
               ...(this._poleZeroAnalyses.length > 0 ? ['pz'] : []),
             ]);
             devices.push(bsim4);
@@ -3146,6 +3161,10 @@ export class Circuit {
       const model = this._models.get(desc.modelName!);
       if (!model) throw new InvalidCircuitError(`LTRA '${desc.name}' references unknown model '${desc.modelName}'`);
       const resolved = resolveLtraModel(model);
+      if (resolved.specialCase === 'RG') {
+        const unsupported = this._analyses.find(analysis => !['op', 'dc', 'ac', 'tran'].includes(analysis.type));
+        if (unsupported) throw new InvalidCircuitError(`LTRA RG .${unsupported.type} analysis is unsupported`);
+      }
       if (resolved.specialCase === 'RC' && this._analyses.some(analysis => analysis.type === 'tran')) {
         throw new InvalidCircuitError('LTRA RC transient analysis is unsupported');
       }

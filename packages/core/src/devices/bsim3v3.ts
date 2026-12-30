@@ -85,6 +85,9 @@ export class BSIM3v3 implements DeviceModel {
   ) {
     this.polarity = polarity;
     [this.model, this.size, this.chargeInputs] = this.temperatureDependent(NOMINAL_TEMPERATURE_K);
+    if ((this.model.values.acm === 1 || this.model.values.acm === 2) && this.model.revision !== BSIM3_REVISION.V330) {
+      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1/2 is only supported for BSIM3 3.3', { model: 'BSIM3' });
+    }
     this.nonQuasiStatic = effectiveSelector(modelParams, instanceParams as Record<string, number>, 'nqsmod') === 1;
     this.acNonQuasiStatic = this.model.revision >= BSIM3_REVISION.V330
       && effectiveSelector(modelParams, instanceParams as Record<string, number>, 'acnqsmod') === 1;
@@ -288,13 +291,16 @@ export class BSIM3v3 implements DeviceModel {
     }
   }
 
-  /** Transient-NQS AC and frequency-dependent noise remain outside this port. */
+  /** Noise and unsupported AC combinations remain outside this port. */
   assertQuasiStaticSmallSignal(allowAcNqs = true): void {
-    if (this.nonQuasiStatic) {
-      throw new UnsupportedModelParameterError(this.name, 'NQSMOD', 'BSIM3 NQS AC/noise charge stamps are not implemented', { model: 'BSIM3' });
+    if (this.model.values.acm === 1 || this.model.values.acm === 2) {
+      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1/2 is supported only for OP/DC', { model: 'BSIM3' });
+    }
+    if (this.nonQuasiStatic && (!allowAcNqs || this.acNonQuasiStatic || this.model.revision < BSIM3_REVISION.V330)) {
+      throw new UnsupportedModelParameterError(this.name, 'NQSMOD', 'BSIM3 NQS charge dynamics are not implemented for this analysis or model combination', { model: 'BSIM3' });
     }
     if (!allowAcNqs && this.acNonQuasiStatic) {
-      throw new UnsupportedModelParameterError(this.name, 'ACNQSMOD', 'BSIM3 AC NQS noise transfer is not implemented', { model: 'BSIM3' });
+      throw new UnsupportedModelParameterError(this.name, 'ACNQSMOD', 'BSIM3 AC NQS transfer is not implemented for this analysis', { model: 'BSIM3' });
     }
   }
 
@@ -314,17 +320,45 @@ export class BSIM3v3 implements DeviceModel {
     }
   }
 
-  stampAC(ctx: StampContext, _omega: number): void {
+  stampAC(ctx: StampContext, omega: number): void {
     this.stampDynamic(ctx);
+    if (this.frequencyDependent) this.stampFrequencyConductance(ctx, omega);
   }
 
   get frequencyDependent(): boolean {
-    return this.acNonQuasiStatic;
+    return this.acNonQuasiStatic || this.nonQuasiStatic;
   }
 
-  /** ngspice-47 b3acld.c:50-100: H=1/(1+j*omega*taunet), added to the QS stamp. */
+  /** ngspice-47 b3acld.c charge-node Schur complement and ACNQSMOD transfer. */
   stampFrequencyConductance(ctx: StampContext, omega: number): void {
     this.assertQuasiStaticSmallSignal();
+    if (this.nonQuasiStatic) {
+      // At DC qdef=0. Eliminating the native qNode gives
+      // i_relax = j*omega*rate/(rate + j*omega) * d(qcheq)/dV.
+      // This delays charge only, unlike ACNQSMOD's delayed channel current.
+      const tc = this.evaluateCharges(ctx);
+      const ic = tc.intrinsic;
+      const equilibrium = -(ic.qgate + ic.qbulk);
+      const rate = this.relaxationRate(equilibrium);
+      const forward = this.terminalVoltages(node => node >= 0 ? ctx.getVoltage(node) : 0)[1] >= 0;
+      const small = Math.abs(equilibrium) <= 1e-5 * this.chargeInputs.coxWL;
+      const effective = small ? (this.chargeInputs.xpart < 0.5 ? 0.4 : this.chargeInputs.xpart > 0.5 ? 0 : 0.5) : ic.qdrn / equilibrium;
+      const partition = forward ? effective : 1 - effective;
+      const [d, g, s, b] = this.nodes;
+      const controls = [forward ? d : s, g, forward ? s : d, b];
+      const q = [-(ic.cgdb + ic.cbdb), -(ic.cggb + ic.cbgb), -(ic.cgsb + ic.cbsb),
+        ic.cgdb + ic.cbdb + ic.cggb + ic.cbgb + ic.cgsb + ic.cbsb];
+      const factor = rate / (rate * rate + omega * omega);
+      for (let col = 0; col < 4; col++) {
+        for (const [row, weight] of [[g, -1], [d, partition], [s, 1 - partition]]) {
+          if (row < 0 || controls[col] < 0) continue;
+          const value = this.multiplier * weight * q[col] * factor;
+          ctx.stampG(row, controls[col], value * omega * omega);
+          ctx.stampC(row, controls[col], value * rate);
+        }
+      }
+      return;
+    }
     if (!this.acNonQuasiStatic) return;
     const [vgs, vds, vbs] = this.terminalVoltages(node => node >= 0 ? ctx.getVoltage(node) : 0);
     const forward = vds >= 0;
@@ -371,6 +405,9 @@ export class BSIM3v3 implements DeviceModel {
    * CKTag[0] times the charge Jacobian (the gc**b terms).
    */
   stampTransientCharge(ctx: StampContext, integration: ChargeIntegration): void {
+    if (this.model.values.acm === 1 || this.model.values.acm === 2) {
+      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1/2 is supported only for OP/DC', { model: 'BSIM3' });
+    }
     const tc = this.evaluateCharges(ctx);
     const charges = this.charges;
     charges.begin(integration);

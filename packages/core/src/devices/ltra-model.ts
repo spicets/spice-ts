@@ -3,16 +3,17 @@ import type { ModelParams } from '../types.js';
 /**
  * ngspice-47 LTRA (lossy transmission line) model mathematics, ported from
  * src/spicelib/devices/ltra (ltraset.c, ltratemp.c, ltramisc.c). Only the
- * G=0 special cases are supported: LC and RLC in DC/AC/transient, and RC in
- * DC/AC only (its transient convolution kernel is not implemented).
+ * G=0 LC and RLC work in DC/AC/transient, and RC in DC/AC only. The RG
+ * special case supports operating point, DC sweep, small-signal AC and transient.
  */
 
-export type LtraSpecialCase = 'LC' | 'RLC' | 'RC';
+export type LtraSpecialCase = 'LC' | 'RLC' | 'RC' | 'RG';
 
 export interface ResolvedLtraModel {
   resistancePerLength: number;
   inductancePerLength: number;
   capacitancePerLength: number;
+  conductancePerLength: number;
   length: number;
   specialCase: LtraSpecialCase;
   /** Characteristic impedance sqrt(L/C) (ngspice LTRAimped). */
@@ -93,15 +94,17 @@ export function resolveLtraModel(
     throw new Error(`Unsupported lossy transmission-line model type '${model.type}'`);
   }
   const conductance = model.params.G ?? 0;
-  if (!Number.isFinite(conductance) || conductance !== 0) {
-    throw new Error('Unsupported LTRA model: only G=0 is supported');
-  }
   const resistancePerLength = requireFinite(model.params, 'R', value => value >= 0);
   const inductancePerLength = requireFinite(model.params, 'L', value => value >= 0);
   if (inductancePerLength === 0 && resistancePerLength === 0) {
     throw new Error('Unsupported LTRA model: R and L cannot both be zero');
   }
-  const capacitancePerLength = requireFinite(model.params, 'C', value => value > 0);
+  const isRg = Number.isFinite(conductance) && conductance > 0 && resistancePerLength > 0
+    && inductancePerLength === 0 && model.params.C === 0;
+  if (conductance !== 0 && !isRg) {
+    throw new Error('Unsupported LTRA model: G must be zero except for the RG special case');
+  }
+  const capacitancePerLength = requireFinite(model.params, 'C', value => isRg ? value === 0 : value > 0);
   const length = requireFinite(model.params, 'LEN', value => value > 0);
   // ltraset.c: REL defaults to 1. It steers the LTRAaccept breakpoints.
   const breakpointReltol = optionalNonNegative(model.params, 'REL') ?? 1;
@@ -116,8 +119,8 @@ export function resolveLtraModel(
   const stLineAbstol = optionalNonNegative(model.params, 'COMPACTABS') || tolerances.abstol;
 
   // ltratemp.c
-  const specialCase: LtraSpecialCase = inductancePerLength === 0 ? 'RC' : resistancePerLength === 0 ? 'LC' : 'RLC';
-  const impedance = Math.sqrt(inductancePerLength / capacitancePerLength);
+  const specialCase: LtraSpecialCase = isRg ? 'RG' : inductancePerLength === 0 ? 'RC' : resistancePerLength === 0 ? 'LC' : 'RLC';
+  const impedance = isRg ? Math.sqrt(resistancePerLength / conductance) : Math.sqrt(inductancePerLength / capacitancePerLength);
   const delay = Math.sqrt(inductancePerLength * capacitancePerLength) * length;
   let alpha = 0;
   let attenuation = 1;
@@ -137,6 +140,7 @@ export function resolveLtraModel(
     resistancePerLength,
     inductancePerLength,
     capacitancePerLength,
+    conductancePerLength: conductance,
     length,
     specialCase,
     impedance,

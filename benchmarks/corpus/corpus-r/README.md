@@ -11,8 +11,8 @@ Provenance, licences, upstream/adapted SHA256 and selection are in [SOURCES.md](
 - spice-ts: {"success":4,"failed":2,"unsupported":7}
 - Outcomes: {"matched":2,"mismatch":1,"not-compared":0,"spice-ts-loss":0,"ngspice-failed":1,"both-failed":9}
 - Classified (spice-ts unsupported/failed split out): {"unsupported":7,"failed":2,"ngspice-failed":1,"matched":2,"mismatch":1}
-- Outcome SHA256: `3763a360d7fe07771284e39e80eacffbca9974163a397aac82a093894948f37a`
-- Core tree: `4833f3087394ad7e1654c0830e2b0413d3633532`
+- Outcome SHA256: `d32531e84e871d1d283d5cf947a2b4418fa2ccffcce600aad1921f72bf01f61d`
+- Core tree: `aec7fa09af9071ea9c65c9a84f3fd753c187173c`
 
 | ID | Outcome | ngspice | spice-ts | Worst normalized error | First error (ngspice / spice-ts) |
 |---|---|---|---|---|---|
@@ -32,7 +32,10 @@ Provenance, licences, upstream/adapted SHA256 and selection are in [SOURCES.md](
 
 ## Reproducibility limitation
 
-The earlier unseeded receipt drifted between runs for r-12 (#1780). The staged seed makes the ngspice reference repeatable but does not establish that the engines draw the same random values. The fine-reference starts from the same staged input before its documented timestep adaptation. No tolerance or metric changed.
+The earlier unseeded receipt drifted between runs for r-12 (#1780). For each statistical fixture, the sampled instance parameters are checked against two native ngspice probes. The fine-reference starts from the same staged input before its documented timestep adaptation. No tolerance or metric changed.
+
+- r-12: sampled inputs verified equal (maximum relative delta 0).
+- r-13: sampled-input equality is NOT established. Both sampling evaluations failed.
 
 ## Measurement and losses
 
@@ -41,7 +44,6 @@ Unchanged corpus-f runner, corpus-h owned-child orchestration, 1% normalized pea
 ngspice-success rows: 3; matched: 2; gaps requiring issues: 1. Rejected decks do not provide successful device or analysis parity evidence. Reference rejections and both-failed rows remain visible; null is not zero error.
 
 - r-8: https://github.com/spicets/spice-ts/issues/1698
-- r-12: https://github.com/spicets/spice-ts/issues/1780
 
 ## Transient fine-step reference (#592)
 
@@ -54,5 +56,9 @@ ngspice-success rows: 3; matched: 2; gaps requiring issues: 1. Rejected decks do
 | r-8 | mismatch | 0.356 (i(vds1)) | 0.254 (i(vgs)) | 0.264 (i(vgs)) | 1e-10 |  |
 | r-12 | matched | 0.00741 (i(vin1)) | 0.127 (i(vdddev)) | 0.129 (i(vdddev)) | 2e-9 |  |
 
+
+r-8: both engines differ from the fine reference by more than 0.01.
+
+r-12: both engines differ from the fine reference by more than 0.01.
 
 Verify: `pnpm exec tsx --test benchmarks/corpus/corpus-r/corpus-r.test.ts`. Rerun with `spice-heavy pnpm exec tsx benchmarks/corpus/corpus-r/parity.ts --check --jobs 1`. Aggregate refresh is deferred to the nightly job; no aggregate policy or tolerance changed.

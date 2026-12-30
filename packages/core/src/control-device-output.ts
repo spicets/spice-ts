@@ -8,6 +8,7 @@ import { Inductor } from './devices/inductor.js';
 import { Diode } from './devices/diode.js';
 import { VDMOS } from './devices/vdmos.js';
 import { MOSFET } from './devices/mosfet.js';
+import { MOS2 } from './devices/mos2.js';
 import { JFET } from './devices/jfet.js';
 import { MESA } from './devices/mesa.js';
 import { HFET1 } from './devices/hfet1.js';
@@ -24,10 +25,15 @@ import { InvalidCircuitError } from './errors.js';
 export function savedCurrentVectors(
   compiled: Pick<CompiledCircuit, 'devices' | 'simulationOptions'>,
   explicit: readonly string[] = [],
+  jfetDc = false,
 ): string[] {
   const names = new Set(explicit.map(name => name.toLowerCase()));
   if (!compiled.simulationOptions.savecurrents) return [...names];
   for (const device of compiled.devices) {
+    if (jfetDc && device instanceof JFET && device.params.LEVEL === 1) {
+      for (const parameter of ['id', 'ig', 'is', 'igd']) names.add(`@${device.name.toLowerCase()}[${parameter}]`);
+      continue;
+    }
     if (device instanceof BJT) {
       for (const parameter of ['ic', 'ib', 'ie']) names.add(`@${device.name.toLowerCase()}[${parameter}]`);
       continue;
@@ -118,7 +124,7 @@ export function deviceOutputVector(
   const wanted = name.toLowerCase();
   const device = state.devices.find(candidate => candidate.name.toLowerCase() === wanted)
     // Compiled subcircuit names are X1.M1; ngspice saves use M.X1.M1.
-    ?? state.devices.find(candidate => candidate instanceof MOSFET && candidate.name.includes('.')
+    ?? state.devices.find(candidate => (candidate instanceof MOSFET || candidate instanceof MOS2) && candidate.name.includes('.')
       && `m.${candidate.name}`.toLowerCase() === wanted)
     ?? state.devices.find(candidate => candidate instanceof BJT && candidate.name.includes('.')
       && `q.${candidate.name}`.toLowerCase() === wanted);
@@ -145,7 +151,7 @@ export function deviceOutputVector(
       ? state.diodeConductances.get(name) : device.outputConductance(solution, state.deviceGmin);
     return conductance === undefined ? undefined : [conductance];
   }
-  if (state.jfetDc && device instanceof JFET && (key === 'id' || key === 'ig' || key === 'is')) {
+  if (state.jfetDc && device instanceof JFET && (key === 'id' || key === 'ig' || key === 'is' || key === 'igd')) {
     const currents = device.outputCurrents(solution, state.deviceGmin);
     return currents === undefined ? undefined : [currents[key]];
   }
@@ -176,7 +182,7 @@ export function deviceOutputVector(
     return [device.outputDerivatives(solution)[key]];
   }
   if (device instanceof MOSFET && key === 'id') return [device.outputDrainCurrent()];
-  if (device instanceof MOSFET && (key === 'gm' || key === 'gds' || key === 'gmbs')) return [device.outputDerivative(key)];
+  if ((device instanceof MOSFET || device instanceof MOS2) && (key === 'gm' || key === 'gds' || key === 'gmbs')) return [device.outputDerivative(key)];
   if (device instanceof BJT && (key === 'ic' || key === 'ib' || key === 'ie')) {
     return [device.outputTerminalCurrents()[key]];
   }
@@ -191,6 +197,10 @@ export function deviceOutputVector(
   }
   if (device instanceof CurrentSource && key === 'current') {
     return device.lastCurrent === undefined ? undefined : [device.lastCurrent];
+  }
+  // ngspice-47 binds the first source terminal to ISRCnegNode (isrcdefs.h).
+  if (device instanceof CurrentSource && key === 'v') {
+    return [voltage(device.nodes[1]) - voltage(device.nodes[0])];
   }
   // ngspice-47 reports current-source power from the *unscaled DC parameter*,
   // not ISRCcurrent. In particular m and time-dependent loads do not affect it.

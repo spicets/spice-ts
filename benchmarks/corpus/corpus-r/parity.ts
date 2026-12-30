@@ -10,12 +10,26 @@ import { gapBucket } from '../corpus-l/parity.js';
 import { fineReferenceSection } from '../../fine-reference.js';
 import { ROOT, hash } from './ingest.js';
 import { stageSeedPolicy } from '../corpus-f/seed-policy.js';
+import { sampleParameters, type SampledParameters } from './oracle/sampled-parameters.js';
 
 // Reuse the existing owned-child runner, metrics and global 1% threshold unchanged.
 const report = parityReport({ name: 'corpus-r', root: ROOT, scriptUrl: import.meta.url,
   title: '# corpus-r: public Xyce semiconductor transients, DC device sweeps and noise circuits (#1777)',
   earlierRules: 'corpus-l/i/h/f', gapIssues: {}, followUpIssues: [], gapBucket, stageInput: stageSeedPolicy });
-type Receipt = CorpusHReport & { classCounts: Record<string, number>; gapLinks: Record<string, string>; coreTree: string; sourceAdaptation: string; environment: CorpusHReport['environment'] & { perFixtureRuntimeMs?: Record<string, { ngspice: number; spiceTs: number }> } };
+type Receipt = CorpusHReport & { fixtures: (CorpusHReport['fixtures'][number] & { sampledParameters?: SampledParameters })[]; classCounts: Record<string, number>; gapLinks: Record<string, string>; coreTree: string; sourceAdaptation: string; environment: CorpusHReport['environment'] & { perFixtureRuntimeMs?: Record<string, { ngspice: number; spiceTs: number }> } };
+export function checkSampleReceipt(id: string, recorded: unknown, measured: SampledParameters | undefined) {
+  if (JSON.stringify(recorded) !== JSON.stringify(measured)) throw new Error(`sampled parameter receipt drift: ${id}`);
+}
+export function checkGapLinks(r: Pick<Receipt, 'fixtures' | 'gapLinks'>) {
+  for (const f of r.fixtures) {
+    if (f.outcome === 'matched' && Object.hasOwn(r.gapLinks, f.id)) throw new Error(`stale gap link: ${f.id}`);
+    if (f.ngspice.status === 'success' && f.outcome !== 'matched' && !r.gapLinks[f.id]) throw new Error(`untriaged ngspice-success gap: ${f.id}`);
+  }
+}
+export function sampledRow(detailed: ReturnType<typeof reduceRow>, input: Buffer) {
+  const sampledParameters = sampleParameters(input);
+  return { ...detailed, executionSha256: hash(input), ...(sampledParameters ? { sampledParameters } : {}) };
+}
 export function renderMarkdown(r: Receipt) {
   return `# corpus-r: Xyce semiconductor transients, DC device sweeps and noise (#1777)
 
@@ -39,7 +53,9 @@ ${r.fixtures.map(f => `| ${f.id} | ${f.outcome} | ${f.ngspice.status} | ${f.spic
 
 ## Reproducibility limitation
 
-The earlier unseeded receipt drifted between runs for r-12 (#1780). The staged seed makes the ngspice reference repeatable but does not establish that the engines draw the same random values. The fine-reference starts from the same staged input before its documented timestep adaptation. No tolerance or metric changed.
+The earlier unseeded receipt drifted between runs for r-12 (#1780). For each statistical fixture, the sampled instance parameters are checked against two native ngspice probes. The fine-reference starts from the same staged input before its documented timestep adaptation. No tolerance or metric changed.
+
+${r.fixtures.filter(f => f.sampledParameters).map(f => f.sampledParameters?.status === 'verified' ? `- ${f.id}: sampled inputs verified equal (maximum relative delta ${f.sampledParameters.maxRelDelta}).` : `- ${f.id}: sampled-input equality is NOT established. Both sampling evaluations failed.`).join('\n')}
 
 ## Measurement and losses
 
@@ -50,6 +66,8 @@ ngspice-success rows: ${r.fixtures.filter(f => f.ngspice.status === 'success').l
 ${Object.entries(r.gapLinks).map(([id, url]) => `- ${id}: ${url}`).join('\n')}
 
 ${fineReferenceSection(r.fixtures.map(f => ({ label: f.id, status: f.outcome, fineReference: f.fineReference }))).join('\n')}
+
+${r.fixtures.filter(f => (f.fineReference?.spiceTsVsFine?.worst ?? 0) > 0.01 && (f.fineReference?.ngspiceDefaultVsFine?.worst ?? 0) > 0.01).map(f => `${f.id}: both engines differ from the fine reference by more than 0.01.`).join('\n\n')}
 
 Verify: \`pnpm exec tsx --test ${ROOT}/corpus-r.test.ts\`. Rerun with \`spice-heavy pnpm exec tsx ${ROOT}/parity.ts --check --jobs 1\`. Aggregate refresh is deferred to the nightly job; no aggregate policy or tolerance changed.
 `;
@@ -84,16 +102,19 @@ async function main() {
         r.environment.perFixtureRuntimeMs[circuit.id] = { ngspice: middle - start, spiceTs: performance.now() - middle };
         const detailed = reduceRow(circuit, ng, spice);
         if (detailed.outcome !== r.fixtures[i].outcome) throw new Error(`summary/detail outcome drift: ${circuit.id}`);
-        r.fixtures[i] = { ...detailed, executionSha256: hash(input), ...(r.fixtures[i].fineReference ? { fineReference: r.fixtures[i].fineReference } : {}) };
+        const row = sampledRow(detailed, input);
+        if (previous) checkSampleReceipt(circuit.id, previous.fixtures[i].sampledParameters, row.sampledParameters);
+        const { sampledParameters, ...rest } = row;
+        r.fixtures[i] = { ...rest, ...(r.fixtures[i].fineReference ? { fineReference: r.fixtures[i].fineReference } : {}), ...(sampledParameters ? { sampledParameters } : {}) };
       }
       Object.assign(r, report.summarize(r.fixtures));
     }
     r.classCounts = {};
     r.gapLinks = JSON.parse(await readFile(`${ROOT}/gaps.json`, 'utf8'));
+    if (check) checkGapLinks(r);
     for (const f of r.fixtures) {
       const key = f.spiceTs.status === 'unsupported' ? 'unsupported' : f.spiceTs.status === 'failed' ? 'failed' : f.outcome;
       r.classCounts[key] = (r.classCounts[key] ?? 0) + 1;
-      if (check && f.ngspice.status === 'success' && f.outcome !== 'matched' && !r.gapLinks[f.id]) throw new Error(`untriaged ngspice-success gap: ${f.id}`);
     }
     r.coreTree = spawnSync('git', ['rev-parse', 'HEAD:packages/core'], { encoding: 'utf8' }).stdout.trim();
     r.policy.input = 'byte-identical staged execution deck for both engines';

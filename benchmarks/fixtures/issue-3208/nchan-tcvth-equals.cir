@@ -1,0 +1,10 @@
+VDMOS issue 3208 nchan-tcvth-equals
+.options TEMP=75 RELTOL=1e-10 ABSTOL=1e-15 VNTOL=1e-12
+Vd d 0 5
+Vg g 0 4
+M1 d g 0 power
+.model power vdmos (nchan kp=1 tnom=27 vto=2 TCVTH=-0.001 vtotc=-0.002
++ tcvth=-0.003)
+.op
+.dc Vg 0 5 1
+.end

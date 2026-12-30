@@ -195,11 +195,13 @@ describe('b4temp static preprocessing', () => {
     expect(() => run({ ...card, lint: 1e-6 })).toThrow(InvalidCircuitError);
     expect(() => run({ ...card, dwj: 2e-6 })).toThrow(InvalidCircuitError);
   });
-  it.each([1, 2, 3])('retains fail-closed TEMPMOD=%s', tempmod => {
+  it.each([4])('retains fail-closed TEMPMOD=%s', tempmod => {
     expect(() => run({ ...card, tempmod })).toThrow(UnsupportedModelParameterError);
   });
-  it('rejects enabled unported trap-assisted junction current and DTEMP', () => {
-    expect(() => run({ ...card, jtss: 1e-7 })).toThrow(UnsupportedModelParameterError);
+  it('accepts ported trap-assisted junction current and rejects DTEMP', () => {
+    expect(() => run({ ...card, jtss: 1e-7 })).not.toThrow();
+    expect(() => run({ ...card, jtssws: 1e-7 })).not.toThrow();
+    expect(() => run({ ...card, jtsswgs: 1e-7 })).not.toThrow();
     expect(() => run(card, { ...geometry, dtemp: 10 })).toThrow(UnsupportedModelParameterError);
   });
 });

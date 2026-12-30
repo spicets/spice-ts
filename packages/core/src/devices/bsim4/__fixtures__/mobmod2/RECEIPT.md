@@ -1,0 +1,9 @@
+# BSIM4 MOBMOD=2 oracle, issue #3196
+
+The generated decks are self-authored for this issue and licensed MIT. Their exact text and SHA-256 digests are in `ngspice-47.json`. The generator invokes ngspice-47 with ASCII raw output and captures all four voltage-source terminal currents and native OP/DC derivatives. Reproduce with `spice-heavy python3 packages/core/src/devices/bsim4/__fixtures__/mobmod2/generate.py --check`.
+
+The native source is the existing pinned ngspice-47 tree at commit [a80f6e3e95d51534905b1f23410a951802666656](https://github.com/ngspice/ngspice/tree/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4), Educational Community License 2.0. `b4ld.c` implements the selector 2 channel mobility law; `b4temp.c` bins EU and clamps negative EU, and `b4set.c` establishes the mode-dependent defaults.
+
+The 32 decks cover both polarities, 27 and 85 °C, two L/W/NF/M combinations, Vds 0.1 and 0.7 V, body bias, a six-point gate sweep, and default or explicitly varied EU/UA/UC. They exercise OP and DC with identical netlists. Before admission, the model failed as unsupported and numerical errors were unavailable. After admission, 896 terminal current samples have max absolute error 1.1926223897340549e-18 A and RMS 1.0037074625006127e-19 A; max relative error 1.596212814080583e-11 and RMS 1.127258230060585e-12 using a 1e-30 A floor. All pass max(1e-12 A, 1e-6 * |reference|). No sample exceeds the bound. KCL is checked to 1e-12 A per point.
+
+For 672 native gm/gds/gmb samples, max absolute error is 1.1709383462843448e-17 S and RMS 7.608529213365922e-19 S; max relative error is 1.0237203374915073e-9 and RMS 3.995917143107038e-11 with a 1e-30 S floor. Central differences use a 10 µV step and an absolute-plus-relative 1e-12 S + 20 ppm tolerance to allow finite-difference truncation and roundoff. This matrix is not a claim about unsupported analyses or other BSIM4 model options.

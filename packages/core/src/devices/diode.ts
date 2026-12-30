@@ -10,12 +10,18 @@ import { pnjlim } from './devsup.js';
 
 export interface DiodeParams {
   IS: number;
+  JTUN?: number;
+  /** Sidewall tunneling saturation current per unit PJ, multiplied by PJ*M. */
+  JTUNSW?: number;
+  NTUN?: number;
+  XTITUN?: number;
+  KEG?: number;
   N: number;
   BV: number;
   IBV: number;
   /**
    * First-order breakdown-voltage temperature coefficient. By default it is
-   * ngspice-47 TCV (V/K): BV(T) = BV - TBV1 * (T - TNOM). With LEVEL=2 it is the
+   * ngspice-47 TCV: additive for TLEV=0 and relative for TLEV=1. With LEVEL=2 it is the
    * PSpice/Xyce relative coefficient: BV(T) = BV * (1 + TBV1*dT + TBV2*dT^2).
    */
   TBV1: number;
@@ -26,8 +32,10 @@ export interface DiodeParams {
    * the LEVEL=2 PSpice slice keeps NBV = 1.
    */
   NBV: number;
-  /** Diode model level; only LEVEL=2 changes the breakdown law here. */
+  /** Diode model level; LEVEL=2 uses the PSpice breakdown law. */
   LEVEL?: number;
+  /** Native ngspice temperature selector, supported values 0, 1 and 2. */
+  TLEV?: number;
   TNOM: number;
   /** Series resistance (per AREA*M) at the device temperature. */
   RS: number;
@@ -61,6 +69,8 @@ export interface DiodeParams {
   TT?: number;
   /** Junction capacitance temperature law: 0 = band-gap, 1 = linear about 27 C. */
   TLEVC?: number;
+  GAP1?: number;
+  GAP2?: number;
   /** Linear bottom/sidewall capacitance coefficients (1/K), used with TLEVC=1. */
   CTA?: number;
   CTP?: number;
@@ -156,7 +166,7 @@ const UNSUPPORTED_MODEL_PARAMETERS: ReadonlyMap<string, string> = new Map([
 /** ngspice dioload.c applies the knee only above this junction current. */
 const KNEE_CURRENT_THRESHOLD = 1e-18;
 const UNSUPPORTED_BREAKDOWN_TEMPERATURE_PARAMETERS = new Set([
-  'IBVL', 'NBVL', 'TLEV',
+  'IBVL', 'NBVL',
 ]);
 /**
  * Fields the LEVEL=2 PSpice breakdown law cannot honour: it keeps NBV = 1 and
@@ -167,6 +177,7 @@ const LAW_SPECIFIC_UNSUPPORTED: Readonly<Record<'ngspice' | 'pspice', ReadonlyMa
   ngspice: new Map(),
   pspice: new Map([
     ['NBV', 'the LEVEL=2 PSpice breakdown law uses NBV=1'],
+    ['TLEV', 'the LEVEL=2 PSpice breakdown law does not support TLEV'],
     ['TCV', 'TCV is the ngspice-47 linear coefficient; LEVEL=2 uses TBV1/TBV2'],
   ]),
 };
@@ -226,6 +237,9 @@ interface SidewallJunction {
 /** Temperature-resolved junction law shared by the DC, AC and noise paths. */
 interface Junction {
   thermalVoltage: number;
+  tunnelingCurrent: number;
+  sidewallTunnelingCurrent: number;
+  tunnelingVoltage: number;
   /**
    * Total bottom + sidewall saturation current (diotemp.c totalSatCur): it
    * sets the critical voltage and the breakdown knee.
@@ -270,6 +284,7 @@ export class Diode implements DeviceModel {
   readonly suppliedParams: Readonly<Partial<DiodeParams>>;
   readonly modelWarnings: readonly string[];
   private temperature = 27;
+  private circuitTemperature = 27;
   private readonly nominal: DiodeNominalParams;
   /**
    * The sidewall has its own NS characteristic (ngspice DIOsatSWCurGiven &&
@@ -349,6 +364,24 @@ export class Diode implements DeviceModel {
       }
     }
     const params = canonicalDiodeModelParams(name, modelParams);
+    for (const field of ['JTUN', 'JTUNSW', 'NTUN', 'XTITUN', 'KEG'] as const) {
+      const value = params[field];
+      if (value !== undefined && (!Number.isFinite(value)
+        || (field === 'NTUN' && value <= 0) || ((field === 'JTUN' || field === 'JTUNSW') && value < 0))) {
+        throw new UnsupportedModelParameterError(name, field, 'invalid tunneling parameter');
+      }
+    }
+    if (((params.JTUN ?? 0) !== 0 || (params.JTUNSW ?? 0) !== 0) && ((params.LEVEL ?? 1) !== 1
+      || instanceParams.THERMAL || (this.#seriesResistanceParams.RSW ?? 0) !== 0
+      || (params.CJO ?? 0) !== 0 || (params.CJSW ?? 0) !== 0 || (params.TT ?? 0) !== 0)) {
+      throw new UnsupportedModelParameterError(name, params.JTUN ? 'JTUN' : 'JTUNSW', 'only nonthermal LEVEL=1 without RSW or junction charge is supported');
+    }
+    if (params.TLEV !== undefined && (params.LEVEL ?? 1) !== 1) {
+      throw new UnsupportedModelParameterError(name, 'TLEV', 'only native LEVEL=1 is implemented');
+    }
+    if (params.TLEV !== undefined && params.TLEV !== 0 && params.TLEV !== 1 && params.TLEV !== 2) {
+      throw new UnsupportedModelParameterError(name, 'TLEV', 'only TLEV=0, 1 and 2 are implemented');
+    }
     if (params.TLEVC !== undefined && params.TLEVC !== 0 && params.TLEVC !== 1) {
       throw new UnsupportedModelParameterError(name, 'TLEVC', 'only TLEVC=0 and TLEVC=1 are implemented');
     }
@@ -387,6 +420,7 @@ export class Diode implements DeviceModel {
       // ngspice-47 diosetup.c:131-133: NBV defaults to the emission coefficient N.
       NBV: pspiceBreakdownLaw ? 1 : params.NBV ?? params.N ?? 1,
       LEVEL: params.LEVEL,
+      TLEV: params.TLEV ?? 0,
       TNOM: params.TNOM ?? 27,
       RS: (params.RS ?? 0) / effectiveArea,
       TRS1: params.TRS1 ?? 0,
@@ -404,6 +438,8 @@ export class Diode implements DeviceModel {
       FCS: params.FCS ?? 0.5,
       TT: params.TT ?? 0,
       TLEVC: params.TLEVC ?? 0,
+      GAP1: params.GAP1 ?? 7.02e-4,
+      GAP2: params.GAP2 ?? 1108,
       CTA: params.CTA ?? 0,
       CTP: params.CTP ?? 0,
       TPB: params.TPB ?? 0,
@@ -419,7 +455,7 @@ export class Diode implements DeviceModel {
       IKF: (params.IKF ?? 0) >= MIN_KNEE_CURRENT ? params.IKF! * effectiveArea : 0,
       IKR: (params.IKR ?? 0) >= MIN_KNEE_CURRENT ? params.IKR! * effectiveArea : 0,
       IKP: (params.IKP ?? 0) >= MIN_KNEE_CURRENT ? params.IKP! * effectivePerimeter : 0,
-      EG: params.EG ?? 1.11,
+      EG: params.EG ?? (params.TLEV === 2 ? 1.16 : 1.11),
       XTI: params.XTI ?? 3,
     };
     this.nominal = {
@@ -444,6 +480,7 @@ export class Diode implements DeviceModel {
   }
 
   beginTransientNewton(): void {
+    if (this.suppliedParams.JTUN || this.suppliedParams.JTUNSW) throw new InvalidCircuitError('Transient diode tunneling is not supported');
     // ngspice MODEINITPRED copies CKTstate1 into CKTstate0, so a new or
     // retried timepoint limits against the accepted junction voltage.
     if (this.acceptedJunctionVoltage !== undefined) {
@@ -524,6 +561,7 @@ export class Diode implements DeviceModel {
   }
 
   setTemperature(value: number): void {
+    this.circuitTemperature = value;
     // ngspice-47 dio.c:14-15, dioparam.c:51-57, diotemp.c:291-296:
     // TEMP replaces CKTtemp and DTEMP, including for self-heating instances.
     this.ambientTemperature = this.instanceParams.TEMP ?? value + (this.instanceParams.DTEMP ?? 0);
@@ -574,8 +612,24 @@ export class Diode implements DeviceModel {
       params.VJSW = nominal.VJSW;
     } else {
       // diotemp.c:82-91,98-107: only the bottom grading is temperature adjusted.
-      const bottom = temperatureJunction(nominal.VJ, nominal.CJ0, params.M, kelvin, nominalKelvin);
-      const sidewall = temperatureJunction(nominal.VJSW, nominal.CJSW, params.MJSW!, kelvin, nominalKelvin);
+      const junctionTemperature = params.TLEV === 2
+        ? (potential: number, capacitance: number, grading: number) => {
+          const factor = (t: number) => {
+            const gap = params.EG! - params.GAP1! * t * t / (t + params.GAP2!);
+            return gap - t * 1.1150877 / 300.15 - 3 * K_OVER_Q * t * Math.log(t / 300.15);
+          };
+          const pbo = (potential - factor(nominalKelvin)) / (nominalKelvin / 300.15);
+          const updated = factor(kelvin) + kelvin / 300.15 * pbo;
+          return {
+            potential: updated,
+            capacitance: capacitance / (1 + grading * (4e-4 * (nominalKelvin - 300.15) - (potential - pbo) / pbo))
+              * (1 + grading * (4e-4 * (kelvin - 300.15) - (updated - pbo) / pbo)),
+          };
+        }
+        : (potential: number, capacitance: number, grading: number) =>
+          temperatureJunction(potential, capacitance, grading, kelvin, nominalKelvin);
+      const bottom = junctionTemperature(nominal.VJ, nominal.CJ0, params.M);
+      const sidewall = junctionTemperature(nominal.VJSW, nominal.CJSW, params.MJSW!);
       params.VJ = bottom.potential;
       params.CJ0 = bottom.capacitance;
       params.VJSW = sidewall.potential;
@@ -591,8 +645,11 @@ export class Diode implements DeviceModel {
     const activationEnergy = params.EG!;
     const exponent = params.XTI!;
     const ratio = kelvin / nominalKelvin;
+    const gap = (t: number) => activationEnergy - params.GAP1! * t * t / (t + params.GAP2!);
     const saturationScale = (emission: number) => Math.exp(
-      (ratio - 1) * activationEnergy / (emission * vt) + exponent / emission * Math.log(ratio),
+      (params.TLEV === 2
+        ? (gap(nominalKelvin) / (K_OVER_Q * nominalKelvin) - gap(kelvin) / vt) / emission
+        : (ratio - 1) * activationEnergy / (emission * vt)) + exponent / emission * Math.log(ratio),
     );
     this.bottomSaturationCurrent = nominal.areaSaturationCurrent * saturationScale(params.N);
     this.sidewallSaturationCurrent = nominal.sidewallSaturationCurrent * saturationScale(params.NS!);
@@ -603,6 +660,10 @@ export class Diode implements DeviceModel {
     return this.temperature;
   }
 
+  getCircuitTemperature(): number {
+    return this.circuitTemperature;
+  }
+
   /**
    * Kept for the `.disto` driver. The thermal voltage is kT/q in every mode now,
    * so distortion no longer needs a different junction law.
@@ -611,9 +672,22 @@ export class Diode implements DeviceModel {
 
   private junction(): Junction {
     const vt = thermalVoltageAt(this.temperature);
+    const ratio = (this.temperature + KELVIN_OFFSET) / (this.params.TNOM + KELVIN_OFFSET);
+    const ntun = this.suppliedParams.NTUN ?? 30;
+    const jtun = this.suppliedParams.JTUN ?? 0;
+    const tunnelingCurrent = jtun === 0 ? 0 : jtun * (this.instanceParams.AREA ?? 1)
+      * (this.instanceParams.M ?? 1) * Math.exp((ratio - 1) * (this.suppliedParams.KEG ?? 1)
+        * this.params.EG! / (ntun * vt) + (this.suppliedParams.XTITUN ?? 3) / ntun * Math.log(ratio));
+    const jtunsw = this.suppliedParams.JTUNSW ?? 0;
+    const sidewallTunnelingCurrent = jtunsw === 0 ? 0 : jtunsw * (this.instanceParams.PJ ?? 0)
+      * (this.instanceParams.M ?? 1) * Math.exp((ratio - 1) * (this.suppliedParams.KEG ?? 1)
+        * this.params.EG! / (ntun * vt) + (this.suppliedParams.XTITUN ?? 3) / ntun * Math.log(ratio));
     const ownCharacteristic = this.separateSidewall;
     return {
       thermalVoltage: this.params.N * vt,
+      tunnelingCurrent,
+      sidewallTunnelingCurrent,
+      tunnelingVoltage: ntun * vt,
       saturationCurrent: this.params.IS,
       bottomSaturationCurrent: this.bottomSaturationCurrent,
       sidewall: this.suppliedParams.JSW !== undefined
@@ -691,7 +765,7 @@ export class Diode implements DeviceModel {
   }
 
   private breakdownParams(): BreakdownParams | undefined {
-    const { BV, IBV, TBV1, TBV2, NBV, TNOM, LEVEL } = this.params;
+    const { BV, IBV, TBV1, TBV2, NBV, TNOM, LEVEL, TLEV } = this.params;
     if (!Number.isFinite(BV) || BV <= 0 || !Number.isFinite(IBV) || IBV <= 0) {
       return undefined;
     }
@@ -701,8 +775,8 @@ export class Diode implements DeviceModel {
       voltage: LEVEL === 2
         // PSpice/Xyce level-2 law (#319).
         ? BV * (1 + TBV1 * delta + TBV2 * delta * delta)
-        // ngspice-47 diotemp.c:211-212 (TLEV=0): BV(T) = BV - TCV*(T - TNOM).
-        : BV - TBV1 * delta,
+        // ngspice-47 diotemp.c:211-215: TLEV=0 is additive, otherwise multiplicative.
+        : TLEV !== 0 ? BV * (1 - TBV1 * delta) : BV - TBV1 * delta,
       // ngspice-47 diotemp.c:216-217 (LEVEL=1): cbv = M*IBV. The instance
       // multiplier scales IBV like it scales IS; AREA does not scale IBV.
       current: IBV * (this.instanceParams.M ?? 1),
@@ -772,10 +846,11 @@ export class Diode implements DeviceModel {
 
   /** Thermal fluctuation sources and their electro-thermal correlations are not modeled. */
   get supportsNoise(): boolean {
-    return !this.selfHeating;
+    return !this.selfHeating && !this.suppliedParams.JTUN && !this.suppliedParams.JTUNSW;
   }
 
   stampSmallSignal(ctx: StampContext): void {
+    if (this.suppliedParams.JTUN || this.suppliedParams.JTUNSW) throw new InvalidCircuitError('AC diode tunneling is not supported');
     // stampThermal evaluates dI/dT and the power derivatives at the converged
     // hot operating point.
     this.stamp(ctx);
@@ -892,6 +967,7 @@ export class Diode implements DeviceModel {
   }
 
   stampDynamic(ctx: StampContext): void {
+    if (this.suppliedParams.JTUN || this.suppliedParams.JTUNSW) throw new InvalidCircuitError('Dynamic diode tunneling is not supported');
     const { CJ0, CJSW, VJ, VJSW, M, MJSW, FC, FCS, TT, RS } = this.params;
     if (!CJ0 && !CJSW && !TT) return;
 
@@ -1294,7 +1370,7 @@ function diodeCurrent(
 
 /**
  * Junction current as ngspice-47 dioload.c computes it without RSW: the
- * bottom current cdb and, when JSW is given, the sidewall current cdsw, each
+ * bottom current cdb and sidewall current cdsw (JSW and/or JTUNSW), each
  * with its own knee (IKF/IKR on cdb, IKP on cdsw). The caller adds GMIN*vd.
  */
 function junctionCurrent(
@@ -1302,14 +1378,19 @@ function junctionCurrent(
   junction: Junction,
 ): { current: number; conductance: number } {
   const bottom = bottomCurrent(voltage, junction);
-  if (!junction.sidewall) return bottom;
-  const sidewall = applyForwardKnee(
-    sidewallCurrent(voltage, junction.sidewall, junction),
-    junction.sidewallKneeCurrent,
-  );
+  if (!junction.sidewall && junction.sidewallTunnelingCurrent === 0) return bottom;
+  const sidewall = junction.sidewall
+    ? sidewallCurrent(voltage, junction.sidewall, junction)
+    : { current: 0, conductance: 0 };
+  if (junction.sidewallTunnelingCurrent !== 0) {
+    const exponential = Math.exp(-voltage / junction.tunnelingVoltage);
+    sidewall.current -= junction.sidewallTunnelingCurrent * (exponential - 1);
+    sidewall.conductance += junction.sidewallTunnelingCurrent * exponential / junction.tunnelingVoltage;
+  }
+  const sidewallWithKnee = applyForwardKnee(sidewall, junction.sidewallKneeCurrent);
   return {
-    current: bottom.current + sidewall.current,
-    conductance: bottom.conductance + sidewall.conductance,
+    current: bottom.current + sidewallWithKnee.current,
+    conductance: bottom.conductance + sidewallWithKnee.conductance,
   };
 }
 
@@ -1324,6 +1405,11 @@ function bottomCurrent(
 ): { current: number; conductance: number } {
   const { thermalVoltage, bottomSaturationCurrent, kneeCurrent, reverseKneeCurrent } = junction;
   const current = pnJunctionCurrent(voltage, thermalVoltage, bottomSaturationCurrent, junction, voltage);
+  if (junction.tunnelingCurrent !== 0) {
+    const exponential = Math.exp(-voltage / junction.tunnelingVoltage);
+    current.current -= junction.tunnelingCurrent * (exponential - 1);
+    current.conductance += junction.tunnelingCurrent * exponential / junction.tunnelingVoltage;
+  }
   return voltage >= -3 * thermalVoltage
     ? applyForwardKnee(current, kneeCurrent)
     : applyReverseKnee(current, reverseKneeCurrent);

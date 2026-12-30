@@ -3,7 +3,7 @@ import { ParseError } from '../errors.js';
 
 // INPdevParse uses INPevaluate for instance fields, not passive-value RKM.
 function parsePassiveInstanceNumber(token: string): number {
-  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?(meg|mil|[tgkmunpfa])?(?:\d+[a-z]*|[a-z\u0080-\uffff]*)$/i.exec(token);
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?(?:(meg|mil|[tgkmunpfa])(?:\d+[a-z]*|[a-z\u0080-\uffff]*)|[a-z\u0080-\uffff]*)$/i.exec(token);
   if (!match || (!match[2] && !match[3])) return parseNumber(token);
   const [, sign, integer, fraction = '', exponent, scale] = match;
   let mantissa = accumulateDigits(accumulateDigits(0, integer), fraction);
@@ -195,7 +195,7 @@ export function parsePassiveElement(
         if (!modelFirstCapacitorLead) value = assignedValue;
         continue;
       }
-      params[key] = key === 'M' || key === 'IC'
+      params[key] = ['M', 'IC', 'TEMP', 'DTEMP', 'TC1', 'TC2', 'SCALE'].includes(key)
         ? parsePassiveInstanceNumber(rawValue)
         : parseNumber(rawValue);
     } catch (error) {

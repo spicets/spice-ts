@@ -214,7 +214,7 @@ export class JFET implements DeviceModel {
   }
 
   /** ngspice-47 jfetask.c returns normalized load currents, including for PJF. */
-  outputCurrents(solution: Float64Array, gmin = DEVICE_GMIN): { id: number; ig: number; is: number } | undefined {
+  outputCurrents(solution: Float64Array, gmin = DEVICE_GMIN): { id: number; ig: number; is: number; igd: number } | undefined {
     if (this.params.LEVEL !== 1) return undefined;
     const voltage = (node: number): number => node >= 0 ? this.polarity * solution[node] : 0;
     const [d, g, s] = this.nodes.map(voltage);
@@ -227,12 +227,12 @@ export class JFET implements DeviceModel {
       ? channelCurrent(vgs, vds, this.params).current
       : -channelCurrent(vgd, -vds, this.params).current;
     const id = channel - gd;
-    return { id, ig, is: -id - ig };
+    return { id, ig, is: -id - ig, igd: gd };
   }
 
   /** ngspice-47 jfetload/jfetask channel derivatives, including AREA and M. */
   outputDerivatives(solution: Float64Array): { gm: number; gds: number } | undefined {
-    if (this.params.LEVEL !== 1) return undefined;
+    if (this.params.LEVEL !== 1 && this.params.LEVEL !== 2) return undefined;
     const voltage = (node: number): number => node >= 0 ? this.polarity * solution[node] : 0;
     const [d, g, s] = this.nodes.map(voltage);
     const vds = d - s;

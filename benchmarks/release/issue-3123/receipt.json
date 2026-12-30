@@ -1,0 +1,1887 @@
+{
+  "head": "4061a8e7a995c82a0c900a9478b4e17226291116",
+  "dirty": false,
+  "nodeVersion": "v22.23.4",
+  "pnpmVersion": "10.28.1",
+  "platform": "darwin",
+  "arch": "arm64",
+  "cpu": "Apple M5 Pro",
+  "tsxVersion": "4.21.0",
+  "baseline": {
+    "version": "0.4.0",
+    "integrity": "sha512-GuNqj+ITjxqbgNiTdQ0O7wUlrziKqAUN4mC6vAf8gnb0NOO6bkB99YwbbjB4cmu2cSckwIjbPjss3iwuueO5vA=="
+  },
+  "candidate": {
+    "version": "0.5.0"
+  },
+  "footprints": {
+    "baseline": 995645,
+    "candidate": 1187744
+  },
+  "method": "shared-host provisional; nine rotated fresh processes, identical deck and normalized ESM layouts; tsx is candidate with loader",
+  "rows": [
+    {
+      "id": "resistor-mesh-op-100",
+      "deckSha256": "9a6856f0169ed37c5db10c1455d1cfd50c6cbca938f7539ee88b05b28127d78c",
+      "probe": "n9_9",
+      "actualNodes": 100,
+      "samples": {
+        "baseline": [
+          {
+            "round": 1,
+            "runtimeMs": 34.00979200000002,
+            "wallMs": 148.030167,
+            "phases": {
+              "importMs": 14.629708999999991,
+              "parseMs": 5.2967080000000095,
+              "simulateMs": 9.753500000000003,
+              "mapMs": 4.111291999999992
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 2,
+            "runtimeMs": 34.090500000000006,
+            "wallMs": 142.30566700000054,
+            "phases": {
+              "importMs": 14.225959000000003,
+              "parseMs": 5.184333000000009,
+              "simulateMs": 10.342292,
+              "mapMs": 4.116916999999987
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 3,
+            "runtimeMs": 31.00649999999999,
+            "wallMs": 134.32479100000273,
+            "phases": {
+              "importMs": 13.353583,
+              "parseMs": 4.7637089999999915,
+              "simulateMs": 8.745999999999995,
+              "mapMs": 3.9607499999999902
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 4,
+            "runtimeMs": 30.290416000000008,
+            "wallMs": 134.05054199999722,
+            "phases": {
+              "importMs": 13.016542000000001,
+              "parseMs": 4.579416000000009,
+              "simulateMs": 8.664375000000007,
+              "mapMs": 3.836291000000003
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 5,
+            "runtimeMs": 29.79608300000001,
+            "wallMs": 129.90233300000182,
+            "phases": {
+              "importMs": 12.611790999999997,
+              "parseMs": 4.554874999999996,
+              "simulateMs": 8.603625000000008,
+              "mapMs": 3.8582910000000084
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 6,
+            "runtimeMs": 30.496375,
+            "wallMs": 126.47366599999805,
+            "phases": {
+              "importMs": 13.284458999999998,
+              "parseMs": 4.523957999999993,
+              "simulateMs": 8.572790999999995,
+              "mapMs": 3.9226249999999965
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 7,
+            "runtimeMs": 30.781625000000005,
+            "wallMs": 132.3654169999936,
+            "phases": {
+              "importMs": 12.958375000000004,
+              "parseMs": 4.460125000000005,
+              "simulateMs": 9.15958400000001,
+              "mapMs": 4.027708000000004
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 8,
+            "runtimeMs": 29.882542,
+            "wallMs": 129.78629199999705,
+            "phases": {
+              "importMs": 12.613583000000006,
+              "parseMs": 4.384208000000001,
+              "simulateMs": 8.774833000000001,
+              "mapMs": 3.934207999999998
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 9,
+            "runtimeMs": 31.657332999999994,
+            "wallMs": 135.49049999999988,
+            "phases": {
+              "importMs": 13.458332999999996,
+              "parseMs": 4.821041999999991,
+              "simulateMs": 9.219249999999988,
+              "mapMs": 3.964917
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          }
+        ],
+        "candidate": [
+          {
+            "round": 1,
+            "runtimeMs": 37.666792,
+            "wallMs": 136.16091699999993,
+            "phases": {
+              "importMs": 18.662041000000002,
+              "parseMs": 5.466207999999995,
+              "simulateMs": 9.359416999999993,
+              "mapMs": 3.980499999999992
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 2,
+            "runtimeMs": 35.934708,
+            "wallMs": 136.77287499999875,
+            "phases": {
+              "importMs": 17.629999999999995,
+              "parseMs": 5.230665999999999,
+              "simulateMs": 9.017125000000007,
+              "mapMs": 3.8721669999999904
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 3,
+            "runtimeMs": 36.35225,
+            "wallMs": 138.447959000001,
+            "phases": {
+              "importMs": 17.80087499999999,
+              "parseMs": 5.456834000000001,
+              "simulateMs": 9.006833,
+              "mapMs": 3.9010410000000064
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 4,
+            "runtimeMs": 35.726,
+            "wallMs": 136.143167000002,
+            "phases": {
+              "importMs": 17.50529200000001,
+              "parseMs": 5.1393329999999935,
+              "simulateMs": 9.028374999999997,
+              "mapMs": 3.869375000000005
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 5,
+            "runtimeMs": 37.277708000000004,
+            "wallMs": 139.5447920000006,
+            "phases": {
+              "importMs": 17.884,
+              "parseMs": 5.737333000000007,
+              "simulateMs": 9.528208000000006,
+              "mapMs": 3.9356659999999977
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 6,
+            "runtimeMs": 36.632125,
+            "wallMs": 140.45758300000307,
+            "phases": {
+              "importMs": 17.883666000000005,
+              "parseMs": 5.257292000000007,
+              "simulateMs": 9.286583000000007,
+              "mapMs": 4.013291999999993
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 7,
+            "runtimeMs": 35.311042,
+            "wallMs": 129.2879580000008,
+            "phases": {
+              "importMs": 17.402957999999998,
+              "parseMs": 5.063791999999992,
+              "simulateMs": 8.820250000000001,
+              "mapMs": 3.8434579999999983
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 8,
+            "runtimeMs": 35.087417,
+            "wallMs": 137.0487920000014,
+            "phases": {
+              "importMs": 17.137749999999997,
+              "parseMs": 5.113334000000009,
+              "simulateMs": 8.72333300000001,
+              "mapMs": 3.9363750000000124
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 9,
+            "runtimeMs": 37.774167000000006,
+            "wallMs": 143.88216699999612,
+            "phases": {
+              "importMs": 18.379707999999994,
+              "parseMs": 5.831000000000003,
+              "simulateMs": 9.292333,
+              "mapMs": 4.0648339999999905
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          }
+        ],
+        "candidate-with-tsx": [
+          {
+            "round": 1,
+            "runtimeMs": 61.794999999999845,
+            "wallMs": 1221.271917,
+            "phases": {
+              "importMs": 40.677291000000196,
+              "parseMs": 5.943042000000105,
+              "simulateMs": 10.357541999999967,
+              "mapMs": 4.592958000000181
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 2,
+            "runtimeMs": 58.272500000000036,
+            "wallMs": 1056.9278750000012,
+            "phases": {
+              "importMs": 39.00545800000009,
+              "parseMs": 5.5691249999999854,
+              "simulateMs": 9.575375000000008,
+              "mapMs": 3.8930840000000444
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 3,
+            "runtimeMs": 53.5021660000001,
+            "wallMs": 1074.6293750000004,
+            "phases": {
+              "importMs": 35.56195799999989,
+              "parseMs": 5.039582999999993,
+              "simulateMs": 8.812625000000025,
+              "mapMs": 3.8878330000000005
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 4,
+            "runtimeMs": 52.369707999999946,
+            "wallMs": 1038.9564580000006,
+            "phases": {
+              "importMs": 34.59512499999994,
+              "parseMs": 4.906458000000043,
+              "simulateMs": 8.725500000000011,
+              "mapMs": 3.933667000000014
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 5,
+            "runtimeMs": 55.73404199999993,
+            "wallMs": 1057.1426250000004,
+            "phases": {
+              "importMs": 36.94050000000004,
+              "parseMs": 5.352541999999971,
+              "simulateMs": 9.337041999999997,
+              "mapMs": 3.8756669999999076
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 6,
+            "runtimeMs": 53.772042000000056,
+            "wallMs": 1057.1155829999989,
+            "phases": {
+              "importMs": 35.363083000000074,
+              "parseMs": 5.067458999999985,
+              "simulateMs": 9.222833000000037,
+              "mapMs": 3.919083999999998
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 7,
+            "runtimeMs": 62.80979200000013,
+            "wallMs": 1095.7296669999996,
+            "phases": {
+              "importMs": 41.2505000000001,
+              "parseMs": 5.958707999999888,
+              "simulateMs": 10.995999999999867,
+              "mapMs": 4.331165999999939
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 8,
+            "runtimeMs": 51.57037500000001,
+            "wallMs": 1026.0141250000015,
+            "phases": {
+              "importMs": 33.80420800000002,
+              "parseMs": 4.804666999999995,
+              "simulateMs": 8.961667000000034,
+              "mapMs": 3.814375000000041
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          },
+          {
+            "round": 9,
+            "runtimeMs": 53.53487499999994,
+            "wallMs": 1061.7415000000037,
+            "phases": {
+              "importMs": 35.363833,
+              "parseMs": 5.123292000000106,
+              "simulateMs": 8.928875000000062,
+              "mapMs": 3.928957999999966
+            },
+            "hash": "ed416259b4329460b95d24454f8f017ac10dd0032748710911915f85167a1c65"
+          }
+        ]
+      }
+    },
+    {
+      "id": "resistor-mesh-op-1000",
+      "deckSha256": "4835acd7c195232545220d0ea0e015ed66e9c1e84b118d54eb0d6886b177edf7",
+      "probe": "n31_31",
+      "actualNodes": 1024,
+      "samples": {
+        "baseline": [
+          {
+            "round": 1,
+            "runtimeMs": 72.198584,
+            "wallMs": 192.93558400000006,
+            "phases": {
+              "importMs": 14.803749999999994,
+              "parseMs": 15.003582999999992,
+              "simulateMs": 37.047709,
+              "mapMs": 5.110083000000003
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 2,
+            "runtimeMs": 68.57254200000001,
+            "wallMs": 198.1354169999995,
+            "phases": {
+              "importMs": 14.445542000000003,
+              "parseMs": 14.003625,
+              "simulateMs": 34.977125,
+              "mapMs": 4.930833000000007
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 3,
+            "runtimeMs": 68.02766599999998,
+            "wallMs": 185.22508300000118,
+            "phases": {
+              "importMs": 13.848459000000005,
+              "parseMs": 14.713791999999998,
+              "simulateMs": 34.055875000000015,
+              "mapMs": 5.183458999999999
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 4,
+            "runtimeMs": 63.50474999999999,
+            "wallMs": 166.80120800000077,
+            "phases": {
+              "importMs": 12.6815,
+              "parseMs": 12.809416999999996,
+              "simulateMs": 33.15091699999999,
+              "mapMs": 4.669624999999996
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 5,
+            "runtimeMs": 62.97683300000001,
+            "wallMs": 164.07183299999815,
+            "phases": {
+              "importMs": 12.620083999999991,
+              "parseMs": 12.586749999999995,
+              "simulateMs": 32.98866699999999,
+              "mapMs": 4.592833000000013
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 6,
+            "runtimeMs": 63.923333000000014,
+            "wallMs": 169.57079199999862,
+            "phases": {
+              "importMs": 13.353291999999996,
+              "parseMs": 13.368209000000007,
+              "simulateMs": 32.38408300000002,
+              "mapMs": 4.612332999999978
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 7,
+            "runtimeMs": 65.44137500000001,
+            "wallMs": 169.66787499999919,
+            "phases": {
+              "importMs": 12.963791999999998,
+              "parseMs": 12.938792000000007,
+              "simulateMs": 34.694458999999995,
+              "mapMs": 4.655457999999982
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 8,
+            "runtimeMs": 67.66162500000002,
+            "wallMs": 173.2445000000007,
+            "phases": {
+              "importMs": 13.201959000000002,
+              "parseMs": 14.438333,
+              "simulateMs": 35.073375,
+              "mapMs": 4.750957999999997
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 9,
+            "runtimeMs": 62.96087499999999,
+            "wallMs": 168.19820899999468,
+            "phases": {
+              "importMs": 12.724416000000005,
+              "parseMs": 12.685624999999987,
+              "simulateMs": 32.6965,
+              "mapMs": 4.667625000000015
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          }
+        ],
+        "candidate": [
+          {
+            "round": 1,
+            "runtimeMs": 80.92729200000001,
+            "wallMs": 203.80279199999995,
+            "phases": {
+              "importMs": 20.991916999999987,
+              "parseMs": 15.513708000000008,
+              "simulateMs": 38.80250000000001,
+              "mapMs": 5.380458000000004
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 2,
+            "runtimeMs": 83.982,
+            "wallMs": 212.22795899999983,
+            "phases": {
+              "importMs": 20.261791000000002,
+              "parseMs": 14.57712500000001,
+              "simulateMs": 42.87258299999999,
+              "mapMs": 6.049542000000002
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 3,
+            "runtimeMs": 74.07908300000001,
+            "wallMs": 184.11666700000205,
+            "phases": {
+              "importMs": 18.965165999999996,
+              "parseMs": 13.88945799999999,
+              "simulateMs": 36.11358399999999,
+              "mapMs": 4.900833000000006
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 4,
+            "runtimeMs": 68.322708,
+            "wallMs": 170.04237499999726,
+            "phases": {
+              "importMs": 17.308542000000003,
+              "parseMs": 12.931792000000002,
+              "simulateMs": 33.303292,
+              "mapMs": 4.583041999999978
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 5,
+            "runtimeMs": 70.29879100000001,
+            "wallMs": 171.63075000000026,
+            "phases": {
+              "importMs": 18.050250000000005,
+              "parseMs": 12.801458999999994,
+              "simulateMs": 34.426292000000004,
+              "mapMs": 4.816666999999995
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 6,
+            "runtimeMs": 69.81233299999998,
+            "wallMs": 172.8898330000011,
+            "phases": {
+              "importMs": 18.209666,
+              "parseMs": 13.011415999999997,
+              "simulateMs": 33.794167,
+              "mapMs": 4.604082999999974
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 7,
+            "runtimeMs": 69.61675,
+            "wallMs": 179.49933299999975,
+            "phases": {
+              "importMs": 18.101833,
+              "parseMs": 13.242791999999994,
+              "simulateMs": 33.462374999999994,
+              "mapMs": 4.6052919999999915
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 8,
+            "runtimeMs": 73.81062499999999,
+            "wallMs": 182.53374999999505,
+            "phases": {
+              "importMs": 19.439583,
+              "parseMs": 13.701833000000008,
+              "simulateMs": 35.71187499999999,
+              "mapMs": 4.711250000000007
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 9,
+            "runtimeMs": 68.26679199999998,
+            "wallMs": 172.02645800000028,
+            "phases": {
+              "importMs": 17.068749999999994,
+              "parseMs": 12.734875000000002,
+              "simulateMs": 33.59370799999999,
+              "mapMs": 4.674499999999995
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          }
+        ],
+        "candidate-with-tsx": [
+          {
+            "round": 1,
+            "runtimeMs": 104.82233399999996,
+            "wallMs": 1289.031708,
+            "phases": {
+              "importMs": 41.58070899999984,
+              "parseMs": 16.458958000000166,
+              "simulateMs": 41.000375000000076,
+              "mapMs": 5.544040999999879
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 2,
+            "runtimeMs": 119.48133400000006,
+            "wallMs": 1370.6634999999997,
+            "phases": {
+              "importMs": 47.48395800000003,
+              "parseMs": 15.683958999999959,
+              "simulateMs": 49.56070799999998,
+              "mapMs": 6.460500000000138
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 3,
+            "runtimeMs": 98.14741600000002,
+            "wallMs": 1108.8995419999992,
+            "phases": {
+              "importMs": 35.52166700000009,
+              "parseMs": 13.78287499999999,
+              "simulateMs": 41.80929200000003,
+              "mapMs": 6.81795800000009
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 4,
+            "runtimeMs": 92.31883400000004,
+            "wallMs": 1075.955833,
+            "phases": {
+              "importMs": 36.30379199999993,
+              "parseMs": 14.571124999999938,
+              "simulateMs": 36.109416999999894,
+              "mapMs": 5.1283750000000055
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 5,
+            "runtimeMs": 86.20054200000015,
+            "wallMs": 1072.4028340000004,
+            "phases": {
+              "importMs": 34.64087500000005,
+              "parseMs": 13.498208999999974,
+              "simulateMs": 32.93558299999995,
+              "mapMs": 4.917749999999842
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 6,
+            "runtimeMs": 86.14649999999995,
+            "wallMs": 1072.0629580000023,
+            "phases": {
+              "importMs": 34.119958999999994,
+              "parseMs": 13.232457999999951,
+              "simulateMs": 33.40283299999999,
+              "mapMs": 5.188458999999966
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 7,
+            "runtimeMs": 86.11862500000007,
+            "wallMs": 1066.0556250000009,
+            "phases": {
+              "importMs": 34.43279199999995,
+              "parseMs": 13.261291000000028,
+              "simulateMs": 33.416749999999865,
+              "mapMs": 4.812124999999924
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 8,
+            "runtimeMs": 88.17304200000001,
+            "wallMs": 1103.613959000002,
+            "phases": {
+              "importMs": 34.50187500000004,
+              "parseMs": 13.906708000000094,
+              "simulateMs": 34.90687500000013,
+              "mapMs": 4.66254200000003
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          },
+          {
+            "round": 9,
+            "runtimeMs": 87.49245899999994,
+            "wallMs": 1109.9166659999973,
+            "phases": {
+              "importMs": 34.919167000000016,
+              "parseMs": 13.501334000000043,
+              "simulateMs": 33.880334000000175,
+              "mapMs": 4.989333999999872
+            },
+            "hash": "0bdeb5ebc76d9c186f3faac98716b4f0bd1aa2c817c5502d01ae2b062786b418"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rc-ladder-tran-1000",
+      "deckSha256": "fba1bc892ddc98276eb21c68ecca41582c07ddf05dcd56ccbebcbc22294d786b",
+      "probe": "n10",
+      "actualNodes": 1000,
+      "samples": {
+        "baseline": [
+          {
+            "round": 1,
+            "runtimeMs": 109.86520900000001,
+            "wallMs": 244.456416,
+            "phases": {
+              "importMs": 15.387292000000002,
+              "parseMs": 17.863084000000015,
+              "simulateMs": 65.643583,
+              "mapMs": 10.734000000000009
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 2,
+            "runtimeMs": 101.784625,
+            "wallMs": 228.22304200000144,
+            "phases": {
+              "importMs": 14.856332999999992,
+              "parseMs": 16.446458000000007,
+              "simulateMs": 60.239374999999995,
+              "mapMs": 9.998208999999974
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 3,
+            "runtimeMs": 93.247125,
+            "wallMs": 209.15229100000033,
+            "phases": {
+              "importMs": 13.353083999999996,
+              "parseMs": 15.031375000000011,
+              "simulateMs": 55.01741700000001,
+              "mapMs": 9.642541999999992
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 4,
+            "runtimeMs": 96.73970800000001,
+            "wallMs": 209.14645799999926,
+            "phases": {
+              "importMs": 13.319416999999987,
+              "parseMs": 15.000833,
+              "simulateMs": 58.02837500000001,
+              "mapMs": 10.184625000000011
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 5,
+            "runtimeMs": 90.968334,
+            "wallMs": 199.59295799999745,
+            "phases": {
+              "importMs": 13.097542000000004,
+              "parseMs": 14.457832999999994,
+              "simulateMs": 54.36637499999999,
+              "mapMs": 8.84975
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 6,
+            "runtimeMs": 92.25745800000001,
+            "wallMs": 206.45679199999722,
+            "phases": {
+              "importMs": 13.074291000000002,
+              "parseMs": 14.423459000000008,
+              "simulateMs": 56.03937499999999,
+              "mapMs": 8.521625
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 7,
+            "runtimeMs": 99.06587499999999,
+            "wallMs": 215.0840840000019,
+            "phases": {
+              "importMs": 12.942875,
+              "parseMs": 14.954125000000005,
+              "simulateMs": 60.632542000000015,
+              "mapMs": 10.323542000000003
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 8,
+            "runtimeMs": 91.58800000000001,
+            "wallMs": 200.6389579999959,
+            "phases": {
+              "importMs": 12.537082999999996,
+              "parseMs": 14.197666999999996,
+              "simulateMs": 55.27308400000001,
+              "mapMs": 9.393374999999992
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 9,
+            "runtimeMs": 94.615166,
+            "wallMs": 208.35083300000406,
+            "phases": {
+              "importMs": 13.10875,
+              "parseMs": 15.298333999999997,
+              "simulateMs": 57.065250000000006,
+              "mapMs": 8.939625000000007
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          }
+        ],
+        "candidate": [
+          {
+            "round": 1,
+            "runtimeMs": 109.22275,
+            "wallMs": 229.68437499999982,
+            "phases": {
+              "importMs": 18.638125000000002,
+              "parseMs": 16.109624999999994,
+              "simulateMs": 65.42195900000002,
+              "mapMs": 8.843874999999997
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 2,
+            "runtimeMs": 104.99008400000001,
+            "wallMs": 221.3055829999994,
+            "phases": {
+              "importMs": 18.652207999999987,
+              "parseMs": 16.265292000000002,
+              "simulateMs": 61.59454199999999,
+              "mapMs": 8.260958000000016
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 3,
+            "runtimeMs": 107.04979200000001,
+            "wallMs": 224.1137090000011,
+            "phases": {
+              "importMs": 19.221500000000006,
+              "parseMs": 16.758875000000003,
+              "simulateMs": 62.45654200000001,
+              "mapMs": 8.393957999999998
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 4,
+            "runtimeMs": 103.41733300000001,
+            "wallMs": 212.2826669999995,
+            "phases": {
+              "importMs": 17.60312499999999,
+              "parseMs": 16.141875,
+              "simulateMs": 61.369208999999984,
+              "mapMs": 8.103916999999996
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 5,
+            "runtimeMs": 101.07991700000001,
+            "wallMs": 213.00487500000236,
+            "phases": {
+              "importMs": 18.092375000000004,
+              "parseMs": 15.844250000000002,
+              "simulateMs": 59.083083,
+              "mapMs": 7.837583999999993
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 6,
+            "runtimeMs": 108.397833,
+            "wallMs": 224.07624999999825,
+            "phases": {
+              "importMs": 18.771625,
+              "parseMs": 16.340625000000003,
+              "simulateMs": 64.38866699999998,
+              "mapMs": 8.681624999999997
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 7,
+            "runtimeMs": 105.25025000000001,
+            "wallMs": 225.02454099999886,
+            "phases": {
+              "importMs": 20.089624999999998,
+              "parseMs": 16.918292000000008,
+              "simulateMs": 59.90700000000001,
+              "mapMs": 8.093041999999997
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 8,
+            "runtimeMs": 101.87404200000002,
+            "wallMs": 215.1555840000001,
+            "phases": {
+              "importMs": 18.478624999999994,
+              "parseMs": 15.791624999999996,
+              "simulateMs": 59.701167,
+              "mapMs": 7.687749999999994
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 9,
+            "runtimeMs": 98.17304100000001,
+            "wallMs": 210.8648330000069,
+            "phases": {
+              "importMs": 17.496042000000003,
+              "parseMs": 14.682707999999991,
+              "simulateMs": 57.830625,
+              "mapMs": 7.974667000000011
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          }
+        ],
+        "candidate-with-tsx": [
+          {
+            "round": 1,
+            "runtimeMs": 140.66949999999997,
+            "wallMs": 1365.8500000000004,
+            "phases": {
+              "importMs": 43.45016700000019,
+              "parseMs": 20.490499999999884,
+              "simulateMs": 69.13479200000006,
+              "mapMs": 7.345792000000074
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 2,
+            "runtimeMs": 134.74704099999985,
+            "wallMs": 1403.0919169999997,
+            "phases": {
+              "importMs": 42.83699999999999,
+              "parseMs": 17.904834000000164,
+              "simulateMs": 65.8777500000001,
+              "mapMs": 7.869666000000052
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 3,
+            "runtimeMs": 125.41075000000001,
+            "wallMs": 1221.0103340000005,
+            "phases": {
+              "importMs": 37.40366700000004,
+              "parseMs": 17.914874999999938,
+              "simulateMs": 62.182415999999876,
+              "mapMs": 7.670208000000002
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 4,
+            "runtimeMs": 114.88312499999995,
+            "wallMs": 1128.891042000003,
+            "phases": {
+              "importMs": 34.422416999999996,
+              "parseMs": 15.459125000000085,
+              "simulateMs": 58.07229199999995,
+              "mapMs": 6.723541000000068
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 5,
+            "runtimeMs": 119.97699999999998,
+            "wallMs": 1119.353415999998,
+            "phases": {
+              "importMs": 36.217084,
+              "parseMs": 17.82020799999998,
+              "simulateMs": 58.94304100000011,
+              "mapMs": 6.782249999999976
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 6,
+            "runtimeMs": 120.84170799999993,
+            "wallMs": 1113.4204160000008,
+            "phases": {
+              "importMs": 36.389542000000006,
+              "parseMs": 16.543334000000073,
+              "simulateMs": 60.67170899999985,
+              "mapMs": 7.0349579999999605
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 7,
+            "runtimeMs": 118.226583,
+            "wallMs": 1113.8722080000007,
+            "phases": {
+              "importMs": 35.94033300000001,
+              "parseMs": 16.412958000000003,
+              "simulateMs": 58.802332999999976,
+              "mapMs": 6.860582999999906
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 8,
+            "runtimeMs": 117.7270840000001,
+            "wallMs": 1107.7024170000004,
+            "phases": {
+              "importMs": 35.61254199999996,
+              "parseMs": 16.472125000000005,
+              "simulateMs": 58.717667000000006,
+              "mapMs": 6.722500000000082
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          },
+          {
+            "round": 9,
+            "runtimeMs": 115.63250000000005,
+            "wallMs": 1138.2637499999983,
+            "phases": {
+              "importMs": 34.98358300000007,
+              "parseMs": 15.862749999999892,
+              "simulateMs": 57.798958000000084,
+              "mapMs": 6.779583000000002
+            },
+            "hash": "c6650c94ecfe01f7a47b0a3674ae766cdc8678942b61da25d148881cbbcb9b92"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cmos-inverter-chain-tran-100",
+      "deckSha256": "cbe0a8433dba390c5e17856b89c4d13c3c06bbe116f8997d5db78d47228afd85",
+      "probe": "s20",
+      "actualNodes": 100,
+      "samples": {
+        "baseline": [
+          {
+            "round": 1,
+            "runtimeMs": 115.996791,
+            "wallMs": 239.03729199999998,
+            "phases": {
+              "importMs": 16.654040999999992,
+              "parseMs": 8.833124999999995,
+              "simulateMs": 83.666375,
+              "mapMs": 6.59129200000001
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 2,
+            "runtimeMs": 86.17875,
+            "wallMs": 192.5418750000008,
+            "phases": {
+              "importMs": 13.087833000000003,
+              "parseMs": 6.431333000000009,
+              "simulateMs": 61.882833000000005,
+              "mapMs": 4.576333999999974
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 3,
+            "runtimeMs": 99.29149999999998,
+            "wallMs": 210.46579199999906,
+            "phases": {
+              "importMs": 14.301292000000004,
+              "parseMs": 6.790374999999997,
+              "simulateMs": 73.14679199999999,
+              "mapMs": 4.836332999999996
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 4,
+            "runtimeMs": 84.095875,
+            "wallMs": 192.64920800000255,
+            "phases": {
+              "importMs": 13.092332999999996,
+              "parseMs": 6.27225,
+              "simulateMs": 60.09075,
+              "mapMs": 4.459791999999993
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 5,
+            "runtimeMs": 85.05054100000001,
+            "wallMs": 192.0761249999996,
+            "phases": {
+              "importMs": 14.031749999999988,
+              "parseMs": 6.3065,
+              "simulateMs": 59.914792000000006,
+              "mapMs": 4.598582999999991
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 6,
+            "runtimeMs": 83.90866700000001,
+            "wallMs": 186.20954199999687,
+            "phases": {
+              "importMs": 12.53479200000001,
+              "parseMs": 6.0535,
+              "simulateMs": 60.291416999999996,
+              "mapMs": 4.843500000000006
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 7,
+            "runtimeMs": 83.586458,
+            "wallMs": 186.61583300000348,
+            "phases": {
+              "importMs": 12.467666999999992,
+              "parseMs": 6.073250000000002,
+              "simulateMs": 60.188124999999985,
+              "mapMs": 4.682416000000018
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 8,
+            "runtimeMs": 86.32933400000002,
+            "wallMs": 184.8924579999948,
+            "phases": {
+              "importMs": 12.552999999999997,
+              "parseMs": 6.141916999999992,
+              "simulateMs": 62.89812500000001,
+              "mapMs": 4.558540999999991
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 9,
+            "runtimeMs": 85.35825000000001,
+            "wallMs": 187.89808400000038,
+            "phases": {
+              "importMs": 12.614292000000006,
+              "parseMs": 5.994415999999987,
+              "simulateMs": 61.92929099999999,
+              "mapMs": 4.63454200000001
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          }
+        ],
+        "candidate": [
+          {
+            "round": 1,
+            "runtimeMs": 106.95433400000002,
+            "wallMs": 249.25829200000044,
+            "phases": {
+              "importMs": 22.75695800000001,
+              "parseMs": 9.792833000000002,
+              "simulateMs": 69.702583,
+              "mapMs": 4.440874999999977
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 2,
+            "runtimeMs": 103.08716600000001,
+            "wallMs": 212.20950000000084,
+            "phases": {
+              "importMs": 19.245541000000003,
+              "parseMs": 8.395792,
+              "simulateMs": 70.629875,
+              "mapMs": 4.609083000000027
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 3,
+            "runtimeMs": 99.03212500000001,
+            "wallMs": 209.78900000000067,
+            "phases": {
+              "importMs": 18.859459,
+              "parseMs": 8.251874999999998,
+              "simulateMs": 66.99908299999998,
+              "mapMs": 4.717874999999992
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 4,
+            "runtimeMs": 99.54304200000001,
+            "wallMs": 207.61175000000003,
+            "phases": {
+              "importMs": 18.293499999999995,
+              "parseMs": 8.630667000000003,
+              "simulateMs": 67.78783299999999,
+              "mapMs": 4.620249999999999
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 5,
+            "runtimeMs": 93.646458,
+            "wallMs": 199.7128330000014,
+            "phases": {
+              "importMs": 17.783249999999995,
+              "parseMs": 7.621832999999995,
+              "simulateMs": 63.523584,
+              "mapMs": 4.530167000000006
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 6,
+            "runtimeMs": 92.718416,
+            "wallMs": 196.79141700000037,
+            "phases": {
+              "importMs": 17.371667000000002,
+              "parseMs": 7.526832999999996,
+              "simulateMs": 63.04304099999999,
+              "mapMs": 4.591540999999978
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 7,
+            "runtimeMs": 92.511708,
+            "wallMs": 196.57058300000062,
+            "phases": {
+              "importMs": 17.206041999999997,
+              "parseMs": 7.453291000000007,
+              "simulateMs": 63.111374999999995,
+              "mapMs": 4.566541999999998
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 8,
+            "runtimeMs": 95.49570800000001,
+            "wallMs": 199.6785830000008,
+            "phases": {
+              "importMs": 17.585416999999993,
+              "parseMs": 7.378749999999997,
+              "simulateMs": 66.00012500000001,
+              "mapMs": 4.347124999999977
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 9,
+            "runtimeMs": 93.55308299999999,
+            "wallMs": 198.40924999999697,
+            "phases": {
+              "importMs": 17.511167,
+              "parseMs": 7.740583000000001,
+              "simulateMs": 63.474042,
+              "mapMs": 4.64833299999998
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          }
+        ],
+        "candidate-with-tsx": [
+          {
+            "round": 1,
+            "runtimeMs": 121.56737499999986,
+            "wallMs": 1309.1715839999997,
+            "phases": {
+              "importMs": 36.45216699999992,
+              "parseMs": 7.996249999999918,
+              "simulateMs": 71.23470799999996,
+              "mapMs": 5.66212500000006
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 2,
+            "runtimeMs": 117.08966699999996,
+            "wallMs": 1177.1625000000004,
+            "phases": {
+              "importMs": 36.609958000000006,
+              "parseMs": 7.948167000000012,
+              "simulateMs": 67.83704200000011,
+              "mapMs": 4.486499999999978
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 3,
+            "runtimeMs": 115.37933299999997,
+            "wallMs": 1125.4306250000009,
+            "phases": {
+              "importMs": 35.77187500000002,
+              "parseMs": 7.709666999999968,
+              "simulateMs": 67.10841699999992,
+              "mapMs": 4.57287499999984
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 4,
+            "runtimeMs": 114.72575000000006,
+            "wallMs": 1108.236499999999,
+            "phases": {
+              "importMs": 36.05987499999992,
+              "parseMs": 7.856083000000012,
+              "simulateMs": 66.10633399999995,
+              "mapMs": 4.507082999999966
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 5,
+            "runtimeMs": 117.53449999999998,
+            "wallMs": 1118.3587079999998,
+            "phases": {
+              "importMs": 37.73366699999997,
+              "parseMs": 7.665416999999934,
+              "simulateMs": 67.50295800000015,
+              "mapMs": 4.420415999999932
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 6,
+            "runtimeMs": 110.51312500000006,
+            "wallMs": 1118.4195000000036,
+            "phases": {
+              "importMs": 34.80124999999998,
+              "parseMs": 7.353999999999928,
+              "simulateMs": 63.87524999999994,
+              "mapMs": 4.285457999999835
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 7,
+            "runtimeMs": 115.45524999999986,
+            "wallMs": 1127.6654580000031,
+            "phases": {
+              "importMs": 35.368875,
+              "parseMs": 7.589417000000026,
+              "simulateMs": 67.93950000000007,
+              "mapMs": 4.351667000000134
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 8,
+            "runtimeMs": 112.0100829999999,
+            "wallMs": 1120.3509589999958,
+            "phases": {
+              "importMs": 34.80150000000003,
+              "parseMs": 7.413542000000007,
+              "simulateMs": 64.93425000000002,
+              "mapMs": 4.672667000000047
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          },
+          {
+            "round": 9,
+            "runtimeMs": 110.55724999999995,
+            "wallMs": 1088.7783750000017,
+            "phases": {
+              "importMs": 34.467667000000006,
+              "parseMs": 7.448208000000022,
+              "simulateMs": 64.16083400000002,
+              "mapMs": 4.285374999999931
+            },
+            "hash": "8006844a9d0ec6756420c2d23e6206a6cfaed508a917926d02fa8d888cc750ee"
+          }
+        ]
+      }
+    }
+  ],
+  "summary": [
+    {
+      "id": "resistor-mesh-op-100",
+      "metrics": {
+        "baseline": {
+          "wallMs": {
+            "median": 134.05054199999722,
+            "q1": 129.90233300000182,
+            "q3": 135.49049999999988,
+            "iqr": 5.588166999998066
+          },
+          "runtimeMs": {
+            "median": 30.781625000000005,
+            "q1": 30.290416000000008,
+            "q3": 31.657332999999994,
+            "iqr": 1.3669169999999866
+          },
+          "phases": {
+            "importMs": {
+              "median": 13.284458999999998,
+              "q1": 12.958375000000004,
+              "q3": 13.458332999999996,
+              "iqr": 0.49995799999999235
+            },
+            "parseMs": {
+              "median": 4.579416000000009,
+              "q1": 4.523957999999993,
+              "q3": 4.821041999999991,
+              "iqr": 0.2970839999999981
+            },
+            "simulateMs": {
+              "median": 8.774833000000001,
+              "q1": 8.664375000000007,
+              "q3": 9.219249999999988,
+              "iqr": 0.5548749999999814
+            },
+            "mapMs": {
+              "median": 3.9607499999999902,
+              "q1": 3.9226249999999965,
+              "q3": 4.027708000000004,
+              "iqr": 0.10508300000000759
+            }
+          }
+        },
+        "candidate": {
+          "wallMs": {
+            "median": 137.0487920000014,
+            "q1": 136.16091699999993,
+            "q3": 139.5447920000006,
+            "iqr": 3.383875000000671
+          },
+          "runtimeMs": {
+            "median": 36.35225,
+            "q1": 35.726,
+            "q3": 37.277708000000004,
+            "iqr": 1.551708000000005
+          },
+          "phases": {
+            "importMs": {
+              "median": 17.80087499999999,
+              "q1": 17.50529200000001,
+              "q3": 17.884,
+              "iqr": 0.37870799999998894
+            },
+            "parseMs": {
+              "median": 5.257292000000007,
+              "q1": 5.1393329999999935,
+              "q3": 5.466207999999995,
+              "iqr": 0.32687500000000114
+            },
+            "simulateMs": {
+              "median": 9.028374999999997,
+              "q1": 9.006833,
+              "q3": 9.292333,
+              "iqr": 0.285499999999999
+            },
+            "mapMs": {
+              "median": 3.9356659999999977,
+              "q1": 3.8721669999999904,
+              "q3": 3.980499999999992,
+              "iqr": 0.10833300000000179
+            }
+          }
+        },
+        "candidate-with-tsx": {
+          "wallMs": {
+            "median": 1057.1426250000004,
+            "q1": 1056.9278750000012,
+            "q3": 1074.6293750000004,
+            "iqr": 17.701499999999214
+          },
+          "runtimeMs": {
+            "median": 53.772042000000056,
+            "q1": 53.5021660000001,
+            "q3": 58.272500000000036,
+            "iqr": 4.770333999999934
+          },
+          "phases": {
+            "importMs": {
+              "median": 35.56195799999989,
+              "q1": 35.363083000000074,
+              "q3": 39.00545800000009,
+              "iqr": 3.6423750000000155
+            },
+            "parseMs": {
+              "median": 5.123292000000106,
+              "q1": 5.039582999999993,
+              "q3": 5.5691249999999854,
+              "iqr": 0.5295419999999922
+            },
+            "simulateMs": {
+              "median": 9.222833000000037,
+              "q1": 8.928875000000062,
+              "q3": 9.575375000000008,
+              "iqr": 0.6464999999999463
+            },
+            "mapMs": {
+              "median": 3.919083999999998,
+              "q1": 3.8878330000000005,
+              "q3": 3.933667000000014,
+              "iqr": 0.045834000000013475
+            }
+          }
+        }
+      },
+      "candidateBaselineWallRatio": 1.0223665637995276,
+      "slower": true
+    },
+    {
+      "id": "resistor-mesh-op-1000",
+      "metrics": {
+        "baseline": {
+          "wallMs": {
+            "median": 169.66787499999919,
+            "q1": 168.19820899999468,
+            "q3": 185.22508300000118,
+            "iqr": 17.0268740000065
+          },
+          "runtimeMs": {
+            "median": 65.44137500000001,
+            "q1": 63.50474999999999,
+            "q3": 68.02766599999998,
+            "iqr": 4.522915999999995
+          },
+          "phases": {
+            "importMs": {
+              "median": 13.201959000000002,
+              "q1": 12.724416000000005,
+              "q3": 13.848459000000005,
+              "iqr": 1.1240430000000003
+            },
+            "parseMs": {
+              "median": 13.368209000000007,
+              "q1": 12.809416999999996,
+              "q3": 14.438333,
+              "iqr": 1.6289160000000038
+            },
+            "simulateMs": {
+              "median": 34.055875000000015,
+              "q1": 32.98866699999999,
+              "q3": 34.977125,
+              "iqr": 1.9884580000000085
+            },
+            "mapMs": {
+              "median": 4.669624999999996,
+              "q1": 4.655457999999982,
+              "q3": 4.930833000000007,
+              "iqr": 0.27537500000002524
+            }
+          }
+        },
+        "candidate": {
+          "wallMs": {
+            "median": 179.49933299999975,
+            "q1": 172.02645800000028,
+            "q3": 184.11666700000205,
+            "iqr": 12.090209000001778
+          },
+          "runtimeMs": {
+            "median": 70.29879100000001,
+            "q1": 69.61675,
+            "q3": 74.07908300000001,
+            "iqr": 4.462333000000015
+          },
+          "phases": {
+            "importMs": {
+              "median": 18.209666,
+              "q1": 18.050250000000005,
+              "q3": 19.439583,
+              "iqr": 1.3893329999999935
+            },
+            "parseMs": {
+              "median": 13.242791999999994,
+              "q1": 12.931792000000002,
+              "q3": 13.88945799999999,
+              "iqr": 0.957665999999989
+            },
+            "simulateMs": {
+              "median": 34.426292000000004,
+              "q1": 33.59370799999999,
+              "q3": 36.11358399999999,
+              "iqr": 2.5198759999999965
+            },
+            "mapMs": {
+              "median": 4.711250000000007,
+              "q1": 4.6052919999999915,
+              "q3": 4.900833000000006,
+              "iqr": 0.29554100000001426
+            }
+          }
+        },
+        "candidate-with-tsx": {
+          "wallMs": {
+            "median": 1103.613959000002,
+            "q1": 1072.4028340000004,
+            "q3": 1109.9166659999973,
+            "iqr": 37.51383199999691
+          },
+          "runtimeMs": {
+            "median": 88.17304200000001,
+            "q1": 86.20054200000015,
+            "q3": 98.14741600000002,
+            "iqr": 11.946873999999866
+          },
+          "phases": {
+            "importMs": {
+              "median": 34.919167000000016,
+              "q1": 34.50187500000004,
+              "q3": 36.30379199999993,
+              "iqr": 1.8019169999998894
+            },
+            "parseMs": {
+              "median": 13.78287499999999,
+              "q1": 13.498208999999974,
+              "q3": 14.571124999999938,
+              "iqr": 1.0729159999999638
+            },
+            "simulateMs": {
+              "median": 34.90687500000013,
+              "q1": 33.416749999999865,
+              "q3": 41.000375000000076,
+              "iqr": 7.583625000000211
+            },
+            "mapMs": {
+              "median": 5.1283750000000055,
+              "q1": 4.917749999999842,
+              "q3": 5.544040999999879,
+              "iqr": 0.6262910000000375
+            }
+          }
+        }
+      },
+      "candidateBaselineWallRatio": 1.0579453122755302,
+      "slower": true
+    },
+    {
+      "id": "rc-ladder-tran-1000",
+      "metrics": {
+        "baseline": {
+          "wallMs": {
+            "median": 209.14645799999926,
+            "q1": 206.45679199999722,
+            "q3": 215.0840840000019,
+            "iqr": 8.627292000004672
+          },
+          "runtimeMs": {
+            "median": 94.615166,
+            "q1": 92.25745800000001,
+            "q3": 99.06587499999999,
+            "iqr": 6.808416999999977
+          },
+          "phases": {
+            "importMs": {
+              "median": 13.10875,
+              "q1": 13.074291000000002,
+              "q3": 13.353083999999996,
+              "iqr": 0.2787929999999932
+            },
+            "parseMs": {
+              "median": 15.000833,
+              "q1": 14.457832999999994,
+              "q3": 15.298333999999997,
+              "iqr": 0.8405010000000033
+            },
+            "simulateMs": {
+              "median": 57.065250000000006,
+              "q1": 55.27308400000001,
+              "q3": 60.239374999999995,
+              "iqr": 4.966290999999984
+            },
+            "mapMs": {
+              "median": 9.642541999999992,
+              "q1": 8.939625000000007,
+              "q3": 10.184625000000011,
+              "iqr": 1.2450000000000045
+            }
+          }
+        },
+        "candidate": {
+          "wallMs": {
+            "median": 221.3055829999994,
+            "q1": 213.00487500000236,
+            "q3": 224.1137090000011,
+            "iqr": 11.108833999998751
+          },
+          "runtimeMs": {
+            "median": 104.99008400000001,
+            "q1": 101.87404200000002,
+            "q3": 107.04979200000001,
+            "iqr": 5.175749999999994
+          },
+          "phases": {
+            "importMs": {
+              "median": 18.638125000000002,
+              "q1": 18.092375000000004,
+              "q3": 18.771625,
+              "iqr": 0.6792499999999961
+            },
+            "parseMs": {
+              "median": 16.141875,
+              "q1": 15.844250000000002,
+              "q3": 16.340625000000003,
+              "iqr": 0.49637500000000045
+            },
+            "simulateMs": {
+              "median": 61.369208999999984,
+              "q1": 59.701167,
+              "q3": 62.45654200000001,
+              "iqr": 2.755375000000015
+            },
+            "mapMs": {
+              "median": 8.103916999999996,
+              "q1": 7.974667000000011,
+              "q3": 8.393957999999998,
+              "iqr": 0.419290999999987
+            }
+          }
+        },
+        "candidate-with-tsx": {
+          "wallMs": {
+            "median": 1128.891042000003,
+            "q1": 1113.8722080000007,
+            "q3": 1221.0103340000005,
+            "iqr": 107.13812599999983
+          },
+          "runtimeMs": {
+            "median": 119.97699999999998,
+            "q1": 117.7270840000001,
+            "q3": 125.41075000000001,
+            "iqr": 7.683665999999903
+          },
+          "phases": {
+            "importMs": {
+              "median": 36.217084,
+              "q1": 35.61254199999996,
+              "q3": 37.40366700000004,
+              "iqr": 1.7911250000000791
+            },
+            "parseMs": {
+              "median": 16.543334000000073,
+              "q1": 16.412958000000003,
+              "q3": 17.904834000000164,
+              "iqr": 1.4918760000001612
+            },
+            "simulateMs": {
+              "median": 58.94304100000011,
+              "q1": 58.717667000000006,
+              "q3": 62.182415999999876,
+              "iqr": 3.4647489999998697
+            },
+            "mapMs": {
+              "median": 6.860582999999906,
+              "q1": 6.779583000000002,
+              "q3": 7.345792000000074,
+              "iqr": 0.5662090000000717
+            }
+          }
+        }
+      },
+      "candidateBaselineWallRatio": 1.0581368918043077,
+      "slower": true
+    },
+    {
+      "id": "cmos-inverter-chain-tran-100",
+      "metrics": {
+        "baseline": {
+          "wallMs": {
+            "median": 192.0761249999996,
+            "q1": 186.61583300000348,
+            "q3": 192.64920800000255,
+            "iqr": 6.033374999999069
+          },
+          "runtimeMs": {
+            "median": 85.35825000000001,
+            "q1": 84.095875,
+            "q3": 86.32933400000002,
+            "iqr": 2.2334590000000105
+          },
+          "phases": {
+            "importMs": {
+              "median": 13.087833000000003,
+              "q1": 12.552999999999997,
+              "q3": 14.031749999999988,
+              "iqr": 1.478749999999991
+            },
+            "parseMs": {
+              "median": 6.27225,
+              "q1": 6.073250000000002,
+              "q3": 6.431333000000009,
+              "iqr": 0.3580830000000077
+            },
+            "simulateMs": {
+              "median": 61.882833000000005,
+              "q1": 60.188124999999985,
+              "q3": 62.89812500000001,
+              "iqr": 2.710000000000022
+            },
+            "mapMs": {
+              "median": 4.63454200000001,
+              "q1": 4.576333999999974,
+              "q3": 4.836332999999996,
+              "iqr": 0.25999900000002185
+            }
+          }
+        },
+        "candidate": {
+          "wallMs": {
+            "median": 199.7128330000014,
+            "q1": 198.40924999999697,
+            "q3": 209.78900000000067,
+            "iqr": 11.379750000003696
+          },
+          "runtimeMs": {
+            "median": 95.49570800000001,
+            "q1": 93.55308299999999,
+            "q3": 99.54304200000001,
+            "iqr": 5.989959000000027
+          },
+          "phases": {
+            "importMs": {
+              "median": 17.783249999999995,
+              "q1": 17.511167,
+              "q3": 18.859459,
+              "iqr": 1.3482920000000007
+            },
+            "parseMs": {
+              "median": 7.740583000000001,
+              "q1": 7.526832999999996,
+              "q3": 8.395792,
+              "iqr": 0.8689590000000038
+            },
+            "simulateMs": {
+              "median": 66.00012500000001,
+              "q1": 63.474042,
+              "q3": 67.78783299999999,
+              "iqr": 4.313790999999995
+            },
+            "mapMs": {
+              "median": 4.591540999999978,
+              "q1": 4.530167000000006,
+              "q3": 4.620249999999999,
+              "iqr": 0.09008299999999281
+            }
+          }
+        },
+        "candidate-with-tsx": {
+          "wallMs": {
+            "median": 1120.3509589999958,
+            "q1": 1118.3587079999998,
+            "q3": 1127.6654580000031,
+            "iqr": 9.306750000003376
+          },
+          "runtimeMs": {
+            "median": 115.37933299999997,
+            "q1": 112.0100829999999,
+            "q3": 117.08966699999996,
+            "iqr": 5.079584000000068
+          },
+          "phases": {
+            "importMs": {
+              "median": 35.77187500000002,
+              "q1": 34.80150000000003,
+              "q3": 36.45216699999992,
+              "iqr": 1.6506669999998849
+            },
+            "parseMs": {
+              "median": 7.665416999999934,
+              "q1": 7.448208000000022,
+              "q3": 7.856083000000012,
+              "iqr": 0.40787499999999
+            },
+            "simulateMs": {
+              "median": 67.10841699999992,
+              "q1": 64.93425000000002,
+              "q3": 67.83704200000011,
+              "iqr": 2.9027920000000904
+            },
+            "mapMs": {
+              "median": 4.486499999999978,
+              "q1": 4.351667000000134,
+              "q3": 4.57287499999984,
+              "iqr": 0.22120799999970586
+            }
+          }
+        }
+      },
+      "candidateBaselineWallRatio": 1.0397587571073803,
+      "slower": true
+    }
+  ],
+  "allColdWallMediansAtMostBaseline": false
+}
