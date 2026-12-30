@@ -42,10 +42,15 @@ export class HFET1 implements DeviceModel {
     if (!Number.isFinite(mobility) || mobility <= 0) {
       throw new InvalidCircuitError(`${this.name}: HFET1 effective mobility must be finite and positive`);
     }
+    const threshold = this.model.VTO - this.model.KVTO * (kelvin - 300.15);
+    const lambda = this.model.LAMBDA + this.model.KLAMBDA * (kelvin - 300.15);
+    if (!Number.isFinite(threshold) || !Number.isFinite(lambda)) {
+      throw new InvalidCircuitError(`${this.name}: HFET1 effective threshold and lambda must be finite`);
+    }
     this.instance.thermalVoltage = 1.380649e-23 * kelvin / 1.602176634e-19;
     this.instance.effectiveMobility = mobility;
-    this.instance.effectiveThreshold = this.model.VTO - this.model.KVTO * (kelvin - 300.15);
-    this.instance.effectiveLambda = this.model.LAMBDA + this.model.KLAMBDA * (kelvin - 300.15);
+    this.instance.effectiveThreshold = threshold;
+    this.instance.effectiveLambda = lambda;
     this.circuitTemperature = celsius;
   }
 
