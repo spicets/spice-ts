@@ -16,7 +16,7 @@ import { Capacitor } from './devices/capacitor.js';
 import { Inductor } from './devices/inductor.js';
 import { MutualInductor, validateCoupledInductors } from './devices/mutual-inductor.js';
 import { Diode, canonicalDiodeModelParams, diodeZeroBiasCapacitance } from './devices/diode.js';
-import { BJT, hasBiasDependentBaseResistance } from './devices/bjt.js';
+import { BJT, hasBiasDependentBaseResistance, normalizeBJTModelParams } from './devices/bjt.js';
 import { VBIC, isVBICLevel, resolveVBICParams, vbicNodeCount } from './devices/vbic.js';
 import { MOSFET } from './devices/mosfet.js';
 import { EKV26 } from './devices/ekv.js';
@@ -3372,7 +3372,8 @@ export class Circuit {
           let [collector, base, emitter] = terminals;
           // ngspice-47 bjtload.c: with RBM != RB the base resistance depends on
           // the bias, so the device stamps it on a fifth (external base) node.
-          const variableBaseResistance = hasBiasDependentBaseResistance(model.params);
+          const bjtParams = normalizeBJTModelParams(model.params);
+          const variableBaseResistance = hasBiasDependentBaseResistance(bjtParams);
           const externalBase = base;
           for (const [parameter, terminal] of [
             ['RC', collector], ['RB', base], ['RE', emitter],
@@ -3388,9 +3389,9 @@ export class Circuit {
               type: 'R', name: `${desc.name}.${parameter}`, nodes: [terminal, internal],
               value: resistance / instanceScale,
               params: {
-                TC1: model.params[`T${parameter}1`] ?? 0,
-                TC2: model.params[`T${parameter}2`] ?? 0,
-                TNOM: model.params.TNOM ?? model.params.TREF ?? this._nominalTemperature ?? NOMINAL_TEMPERATURE_C,
+                TC1: bjtParams[`T${parameter}1`] ?? 0,
+                TC2: bjtParams[`T${parameter}2`] ?? 0,
+                TNOM: bjtParams.TNOM ?? this._nominalTemperature ?? NOMINAL_TEMPERATURE_C,
                 ...(desc.params?.TEMP !== undefined ? { TEMP: desc.params.TEMP } : {}),
                 ...(desc.params?.DTEMP !== undefined ? { DTEMP: desc.params.DTEMP } : {}),
               },

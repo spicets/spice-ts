@@ -104,6 +104,9 @@ const MODEL_PARAMETER_ALIASES: Readonly<Record<string, string>> = {
   C4: 'ISC',
   NK: 'NKF',
   TREF: 'TNOM',
+  TRB: 'TRB1',
+  TRC: 'TRC1',
+  TRE: 'TRE1',
   PE: 'VJE',
   ME: 'MJE',
   PC: 'VJC',
@@ -121,11 +124,10 @@ const CHARGE_STORAGE_PARAMETERS = [
 
 /**
  * bjttemp.c fields whose temperature laws are not implemented (TLEV != 0
- * and the per-parameter coefficients, with the TRB/TRC/TRE aliases). They only
+ * and the per-parameter coefficients). They only
  * act away from TNOM, where they are rejected rather than ignored (#374).
  */
 const UNSUPPORTED_TEMPERATURE_PARAMETERS = [
-  'TRB', 'TRC', 'TRE',
   'TLEV', 'TLEVC',
   'TIS1', 'TIS2', 'TISE1', 'TISE2',
   'TISC1', 'TISC2', 'TISS1', 'TISS2',
@@ -333,13 +335,18 @@ function junctionStepScale(
   return Math.min(1, Math.max(0, (limited - previousVoltage) / delta));
 }
 
-export function resolveBJTParams(
-  supplied: Partial<BJTParams> & Record<string, number>,
-): BJTParams {
+export function normalizeBJTModelParams(supplied: Record<string, number>): Record<string, number> {
   const params: Record<string, number> = {};
   for (const [name, value] of Object.entries(supplied)) {
     params[MODEL_PARAMETER_ALIASES[name] ?? name] = value;
   }
+  return params;
+}
+
+export function resolveBJTParams(
+  supplied: Partial<BJTParams> & Record<string, number>,
+): BJTParams {
+  const params = normalizeBJTModelParams(supplied);
   for (const name of Object.keys(supplied)) {
     if (name !== 'polarity' && !SUPPORTED_MODEL_PARAMETERS.has(name)) {
       throw new Error(`Unsupported bounded BJT model parameter: '${name}'`);
