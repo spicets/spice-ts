@@ -8,7 +8,7 @@ I1 out 0 100u`;
 
 describe('independent source DC save inventory', () => {
   it.each(['top-level', 'control'])('omits automatic voltage aliases in %s DC', async kind => {
-    const analysis = kind === 'control' ? '.control\ndc V1 0 0.3 0.1\n.endc' : '.dc V1 0 0.3 0.1';
+    const analysis = kind === 'control' ? '.control\nsave all\ndc V1 0 0.3 0.1\n.endc' : '.dc V1 0 0.3 0.1';
     const result = await simulate(`source inventory\n.option savecurrents\n${body}\n${analysis}\n.end`);
     const sweep = kind === 'control' ? result.control!.runs[0].result.dcSweep! : result.dcSweep!;
     expect([...sweep.deviceVectors.keys()].sort()).toEqual(['@i1[current]', '@r1[i]', '@r2[i]']);
