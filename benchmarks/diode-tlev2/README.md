@@ -2,9 +2,8 @@
 
 `transient-oracle.cir` is the project-authored transient test circuit in
 `packages/core/src/devices/diode-tlev2.test.ts`, released under this repository's
-MIT license. It is not a third-party circuit. The broader project-authored diode
-fixture family is registered in `benchmarks/SOURCES.md`, diode junction
-temperature laws (#1533).
+MIT license. It is not a third-party circuit. These fixtures and their comparator
+are registered in `benchmarks/SOURCES.md`, diode TLEV=2 temperature law (#3149).
 
 Run `ngspice -b benchmarks/diode-tlev2/transient-oracle.cir` with ngspice-47.
 The deck runs at 100 °C with the same model, pulse and transient settings as the
