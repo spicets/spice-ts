@@ -95,8 +95,13 @@ function applyTemperature(p: JFETParams, card: Record<string, number>, temperatu
   }
 }
 
-export function resolveNJFETParams(params: Record<string, number>): JFETParams {
+export function resolveNJFETParams(params: Record<string, number>, instanceName?: string): JFETParams {
   const level = params.LEVEL ?? 1;
+  for (const [parameter, value] of Object.entries(params)) {
+    if (!Number.isFinite(value)) {
+      throw new InvalidCircuitError(`Invalid NJF level-${level} model parameter value${instanceName ? ` for ${instanceName}` : ''}: ${parameter}=${value}`);
+    }
+  }
   if (level !== 1 && level !== 2) throw new Error(`Unsupported NJF model level: ${level}`);
 
   const supported = level === 1 ? NJF_LEVEL1_PARAMETERS : NJF_LEVEL2_PARAMETERS;
@@ -190,25 +195,45 @@ export class JFET implements DeviceModel {
   ) {
     this.sensitivityCard = { ...params };
     this.sensitivityEnvironment = { ...environment };
-    this.params = resolveNJFETParams(params);
+    this.params = resolveNJFETParams(params, name);
     this.params.TNOM = params.TNOM ?? environment.nominalTemperatureC ?? 27;
     const temperatureC = instance.TEMP ?? ((environment.temperatureC ?? 27) + (instance.DTEMP ?? 0));
     this.temperatureC = temperatureC;
+    if (!Number.isFinite(temperatureC) || temperatureC <= -273.15
+      || !Number.isFinite(this.params.TNOM) || this.params.TNOM <= -273.15) {
+      throw new InvalidCircuitError(`JFET ${name}: TEMP and TNOM must be finite and above absolute zero`);
+    }
     applyTemperature(this.params, params, temperatureC);
     this.thermalVoltage = (temperatureC + 273.15) * K_OVER_Q * this.params.N;
+    for (const [parameter, value] of Object.entries({ ...this.params, thermalVoltage: this.thermalVoltage })) {
+      if (!Number.isFinite(value)) {
+        throw new InvalidCircuitError(`JFET ${name}: temperature-adjusted ${parameter} is not finite`);
+      }
+    }
     const area = instance.AREA ?? 1;
     this.multiplicity = instance.M ?? 1;
     if (!Number.isFinite(area) || area <= 0
       || !Number.isFinite(this.multiplicity) || this.multiplicity <= 0) {
-      throw new Error('JFET AREA and M must be finite and positive');
+      throw new InvalidCircuitError(`JFET ${name}: AREA and M must be finite and positive`);
     }
     // ngspice jfetload/jfet2load: AREA scales intrinsic currents/charges;
     // M multiplies the complete device stamp, including junction gmin.
     const scale = area * this.multiplicity;
-    for (const key of ['BETA', 'IS', 'CGS', 'CGD'] as const) this.params[key] *= scale;
+    if (!Number.isFinite(scale) || scale === 0) {
+      throw new InvalidCircuitError(`JFET ${name}: AREA*M is outside the finite numeric range`);
+    }
+    for (const key of ['BETA', 'IS', 'CGS', 'CGD'] as const) {
+      this.params[key] *= scale;
+      if (!Number.isFinite(this.params[key])) {
+        throw new InvalidCircuitError(`JFET ${name}: scaled ${key} is not finite`);
+      }
+    }
     // PSids uses DELTA / AREA; applying M to BETA also requires undoing it
     // in the heating coefficient so independent parallel copies stay independent.
     this.params.DELTA /= scale;
+    if (!Number.isFinite(this.params.DELTA)) {
+      throw new InvalidCircuitError(`JFET ${name}: scaled DELTA is not finite`);
+    }
     this.storesCharge = this.params.CGS !== 0 || this.params.CGD !== 0;
     this.integratesTransientCharge = this.storesCharge;
   }
