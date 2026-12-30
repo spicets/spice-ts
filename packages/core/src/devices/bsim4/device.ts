@@ -107,6 +107,9 @@ export class BSIM4 implements DeviceModel {
   }
   assertAnalyses(analyses: readonly string[]): void {
     for (const analysis of analyses) {
+      if (analysis !== 'op' && analysis !== 'dc' && this.model.values.wpemod === 1) {
+        throw new UnsupportedModelParameterError(this.name, analysis, 'WPEMOD=1 is supported only in OP/DC', { model: 'BSIM4' });
+      }
       if (analysis !== 'op' && analysis !== 'dc' && this.model.values.permod === 0) {
         throw new UnsupportedModelParameterError(this.name, analysis, 'PERMOD=0 is supported only in OP/DC', { model: 'BSIM4' });
       }

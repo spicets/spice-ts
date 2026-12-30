@@ -125,11 +125,11 @@ export function setupBsim4Model(
       if (key === 'igcmod' && value !== 0 && value !== 1) unsupported(raw, 'only IGCMOD=0/1 is ported');
       if (key === 'igbmod' && value !== 0 && value !== 1) unsupported(raw, 'only IGBMOD=0/1 is ported');
       if (key === 'diomod' && ![0, 1, 2].includes(value)) unsupported(raw, 'expected DIOMOD=0, 1 or 2');
-      if (baseline !== undefined && value !== baseline && !(key === 'permod' && value === 0) && !(['mobmod', 'rgatemod', 'rbodymod', 'tempmod'].includes(key) && value === 1) && !(key === 'mobmod' && [2, 3, 4, 5].includes(value)) && !(key === 'tempmod' && [2, 3].includes(value)) && !(key === 'rgatemod' && [2, 3].includes(value))) unsupported(raw, 'nonbaseline selector path is not ported; no silent upstream reset');
+      if (baseline !== undefined && value !== baseline && !(key === 'permod' && value === 0) && !(['mobmod', 'rgatemod', 'rbodymod', 'tempmod', 'wpemod'].includes(key) && value === 1) && !(key === 'mobmod' && [2, 3, 4, 5].includes(value)) && !(key === 'tempmod' && [2, 3].includes(value)) && !(key === 'rgatemod' && [2, 3].includes(value))) unsupported(raw, 'nonbaseline selector path is not ported; no silent upstream reset');
       if (['rbpb', 'rbpd', 'rbps', 'rbdb', 'rbsb'].includes(key) && value <= 0) throw new InvalidCircuitError(`BSIM4 ${raw} must be positive`);
       if (key === 'gbmin' && value < 0) throw new InvalidCircuitError('BSIM4 gbmin must be nonnegative');
       const neutral = (LAYOUT_DEFAULTS as Readonly<Record<string, number>>)[key];
-      if (neutral !== undefined && value !== neutral) unsupported(raw, 'stress/well-proximity path is not ported');
+      if (neutral !== undefined && value !== neutral && !['web', 'wec', 'kvth0we', 'k2we', 'ku0we'].includes(key)) unsupported(raw, 'stress/well-proximity path is not ported');
       if (parameter === 'binunit' && value !== 1 && value !== 2) unsupported(raw, 'unported binunit value (b4temp.c size binning)');
       if (parameter === 'paramchk' && value !== 0 && value !== 1) unsupported(raw, 'unported parameter-check mode (b4set.c:91-92)');
       values[parameter] = value;
@@ -137,6 +137,14 @@ export function setupBsim4Model(
     given.add(parameter);
   }
   applyModelDefaults(values, given, nominalTemperatureK);
+  if (values.wpemod === 0) {
+    for (const key of ['web', 'wec', 'kvth0we', 'k2we', 'ku0we'] as const) {
+      if (values[key] !== 0) unsupported(key, 'nondefault well-proximity parameter requires WPEMOD=1');
+    }
+  }
+  if (values.wpemod === 1 && (values.mobmod !== 0 || values.rbodymod !== 0 || values.rgatemod !== 0)) {
+    unsupported('wpemod', 'well-proximity combinations with alternate mobility or body/gate networks are not ported');
+  }
   return Object.freeze({ values: Object.freeze(values), given: readonlySet(given) });
 }
 
@@ -173,12 +181,15 @@ export function setupBsim4Instance(
     if (['geomod', 'rgeomod', 'trnqsmod', 'acnqsmod', 'wnflag'].includes(key) && value !== 0) {
       unsupported(raw, 'instance selector path is not ported');
     }
-    // b4temp.c:1704-1756. WPE has no validated implementation yet.
-    if (['sca', 'scb', 'scc', 'sc'].includes(key) && value !== values[parameter]) {
+    // Automatic SC-distance derivation is outside the explicit-integral subset.
+    if ((key === 'sc' || (m.wpemod === 0 && ['sca', 'scb', 'scc'].includes(key))) && value !== values[parameter]) {
       unsupported(raw, 'nondefault instance well-proximity layout is not ported');
     }
     values[parameter] = value;
     given.add(parameter);
+  }
+  if (m.wpemod === 1 && (values.rbodymod !== 0 || values.rgatemod !== 0)) {
+    unsupported('wpemod', 'well-proximity combinations with body/gate networks are not ported');
   }
   // b4set.c:2331-2332 uses the instance multiplier, not a fixed 1.
   if (!given.has('mult_fn')) values.mult_fn = values.mult_i;

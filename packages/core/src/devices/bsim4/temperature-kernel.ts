@@ -1349,6 +1349,13 @@ export function applyTemperature(
 
   applyLod(model, here, pParam, Temp, Lnew, Wnew);
 
+  if (model.wpemod === 1) {
+    const sceff = Math.max(0, here.sca) + model.web * Math.max(0, here.scb) + model.wec * Math.max(0, here.scc);
+    here.vth0 += pParam.kvth0we * sceff;
+    here.k2 += pParam.k2we * sceff;
+    // ngspice-47 overwrites the KU0WE mobility correction below.
+  }
+
   // b4temp.c:1758-1794
   /* adding delvto  */
   here.vth0 += here.delvto;
