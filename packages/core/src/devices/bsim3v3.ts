@@ -85,8 +85,8 @@ export class BSIM3v3 implements DeviceModel {
   ) {
     this.polarity = polarity;
     [this.model, this.size, this.chargeInputs] = this.temperatureDependent(NOMINAL_TEMPERATURE_K);
-    if ((this.model.values.acm === 1 || this.model.values.acm === 2 || this.model.values.acm === 3) && this.model.revision !== BSIM3_REVISION.V330) {
-      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1/2/3 is only supported for BSIM3 3.3', { model: 'BSIM3' });
+    if ((this.model.values.acm === 1 || this.model.values.acm === 2 || this.model.values.acm === 3 || this.model.values.acm === 12) && this.model.revision !== BSIM3_REVISION.V330) {
+      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1/2/3/12 is only supported for BSIM3 3.3', { model: 'BSIM3' });
     }
     if (this.model.values.acm === 3) {
       if (version !== undefined && version !== '3.3.0') {
@@ -95,6 +95,23 @@ export class BSIM3v3 implements DeviceModel {
       const geo = bsim3InstanceGeo(instanceParams);
       if (!Number.isInteger(geo) || geo < 0 || geo > 3) {
         throw new UnsupportedModelParameterError(this.name, 'GEO', 'ACM=3 supports GEO=0 through 3', { model: 'BSIM3' });
+      }
+    }
+    if (this.model.values.acm === 12) {
+      if (version !== undefined && version !== '3.3.0') {
+        throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=12 requires VERSION=3.3.0', { model: 'BSIM3' });
+      }
+      if (this.model.values.calcacm !== 0 && this.model.values.calcacm !== 1) {
+        throw new UnsupportedModelParameterError(this.name, 'CALCACM', 'ACM=12 requires CALCACM=0 or 1', { model: 'BSIM3' });
+      }
+      for (const [key, value] of Object.entries(instanceParams)) {
+        if (['AD', 'AS', 'PD', 'PS'].includes(key.toUpperCase()) && (!Number.isFinite(value) || value < 0)) {
+          throw new UnsupportedModelParameterError(this.name, key, 'ACM=12 requires nonnegative finite geometry', { model: 'BSIM3' });
+        }
+      }
+      const { wmlt, hdif, xw } = this.model.values;
+      if (!Number.isFinite(wmlt) || wmlt <= 0 || !Number.isFinite(hdif) || hdif < 0 || !Number.isFinite(xw) || !Number.isFinite(this.size.width * wmlt + xw) || this.size.width * wmlt + xw <= 0) {
+        throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=12 requires valid junction geometry', { model: 'BSIM3' });
       }
     }
     this.nonQuasiStatic = effectiveSelector(modelParams, instanceParams as Record<string, number>, 'nqsmod') === 1;
@@ -302,8 +319,8 @@ export class BSIM3v3 implements DeviceModel {
 
   /** Noise and unsupported AC combinations remain outside this port. */
   assertQuasiStaticSmallSignal(allowAcNqs = true): void {
-    if (this.model.values.acm === 1 || this.model.values.acm === 2 || this.model.values.acm === 3) {
-      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1/2/3 is supported only for OP/DC', { model: 'BSIM3' });
+    if (this.model.values.acm === 1 || this.model.values.acm === 2 || this.model.values.acm === 3 || this.model.values.acm === 12) {
+      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1/2/3/12 is supported only for OP/DC', { model: 'BSIM3' });
     }
     if (this.nonQuasiStatic && (!allowAcNqs || this.acNonQuasiStatic || this.model.revision < BSIM3_REVISION.V330)) {
       throw new UnsupportedModelParameterError(this.name, 'NQSMOD', 'BSIM3 NQS charge dynamics are not implemented for this analysis or model combination', { model: 'BSIM3' });
@@ -414,8 +431,8 @@ export class BSIM3v3 implements DeviceModel {
    * CKTag[0] times the charge Jacobian (the gc**b terms).
    */
   stampTransientCharge(ctx: StampContext, integration: ChargeIntegration): void {
-    if (this.model.values.acm === 1 || this.model.values.acm === 2 || this.model.values.acm === 3) {
-      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1/2/3 is supported only for OP/DC', { model: 'BSIM3' });
+    if (this.model.values.acm === 1 || this.model.values.acm === 2 || this.model.values.acm === 3 || this.model.values.acm === 12) {
+      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1/2/3/12 is supported only for OP/DC', { model: 'BSIM3' });
     }
     const tc = this.evaluateCharges(ctx);
     const charges = this.charges;

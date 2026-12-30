@@ -113,7 +113,7 @@ const ALIASES: Readonly<Record<string, string>> = {
  * card values. Binned l/w/p coefficients default to 0 and are not listed.
  */
 const FIXED_DEFAULTS: Readonly<Record<string, number>> = {
-  mobmod: 1, binunit: 1, capmod: 3, acm: 0, xpart: 0,
+  mobmod: 1, binunit: 1, capmod: 3, acm: 0, calcacm: 0, xpart: 0,
   tox: 150.0e-10,
   cdsc: 2.4e-4, cdscb: 0, cdscd: 0, cit: 0, nfactor: 1, xj: 0.15e-6,
   vsat: 8.0e4, at: 3.3e4, a0: 1.0, ags: 0, a1: 0, a2: 1.0, keta: -0.047,
@@ -484,13 +484,20 @@ export function computeBsim3Size(
     const current = perimeter * model.values.wmlt * model.jctTempSatCurDensity
       + perimeter * model.jctSidewallTempSatCurDensity;
     p.sourceSatCurrent = p.drainSatCurrent = current > 0 ? current : 1e-14;
-  } else if (model.values.acm === 2 || model.values.acm === 3) {
+  } else if (model.values.acm === 12 && model.values.calcacm === 0) {
+    const current = (area: number, perimeter: number): number => {
+      const value = area * model.jctTempSatCurDensity + perimeter * model.jctSidewallTempSatCurDensity;
+      return value > 0 ? value : 1e-14;
+    };
+    p.sourceSatCurrent = current(p.sourceArea, p.sourcePerimeter);
+    p.drainSatCurrent = current(p.drainArea, p.drainPerimeter);
+  } else if (model.values.acm === 2 || model.values.acm === 3 || model.values.acm === 12) {
     const { wmlt, xw, hdif } = model.values;
     const width = W * wmlt + xw;
     const geo = bsim3InstanceGeo(inst);
     const current = (areaKey: string, perimeterKey: string, outer: boolean): number => {
       const defaultArea = (outer ? 2 : 1) * hdif * wmlt * width;
-      const defaultPerimeter = model.values.acm === 2
+      const defaultPerimeter = model.values.acm !== 3
         ? 4 * hdif * wmlt + 2 * width
         : outer ? 4 * hdif * wmlt + width : 2 * hdif * wmlt;
       const area = instanceValue(inst, areaKey);
@@ -499,8 +506,8 @@ export function computeBsim3Size(
         + (perimeter === undefined ? defaultPerimeter : perimeter * wmlt) * model.jctSidewallTempSatCurDensity;
       return value > 0 ? value : 1e-14;
     };
-    p.sourceSatCurrent = current('AS', 'PS', model.values.acm === 2 || geo === 0 || geo === 1);
-    p.drainSatCurrent = current('AD', 'PD', model.values.acm === 2 || geo === 0 || geo === 2);
+    p.sourceSatCurrent = current('AS', 'PS', model.values.acm !== 3 || geo === 0 || geo === 1);
+    p.drainSatCurrent = current('AD', 'PD', model.values.acm !== 3 || geo === 0 || geo === 2);
   } else {
     p.sourceSatCurrent = sourceTempSatCurrent;
     p.drainSatCurrent = drainTempSatCurrent;
@@ -569,7 +576,7 @@ export function bsim3SeriesResistances(
     };
     return { drain: resistance('rd', 'rdc', 'nrd'), source: resistance('rs', 'rsc', 'nrs') };
   }
-  if ((acmMod === 1 || acmMod === 2 || acmMod === 3) && lookup(card, 'level') === 8
+  if ((acmMod === 1 || acmMod === 2 || acmMod === 3 || acmMod === 12) && lookup(card, 'level') === 8
       && ['rd', 'rs', 'rdc', 'rsc', 'rsh'].every(key => (lookup(card, key) ?? 0) === 0)) {
     return { drain: 0, source: 0 };
   }
