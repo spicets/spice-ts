@@ -1,5 +1,11 @@
 # Benchmark sources
 
+## VDMOS alias precedence (#3208)
+
+[`fixtures/issue-3208/`](fixtures/issue-3208/README.md) contains 24 original
+project-authored decks and their generator under the [MIT licence](../LICENSE).
+The README documents their provenance and ngspice-47 oracle reproduction.
+
 ## BJT ITF temperature coefficients (#3193)
 
 The original MIT-licensed decks, generator and ngspice-47 oracle are documented
