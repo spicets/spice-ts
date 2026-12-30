@@ -400,6 +400,7 @@ export function mesaInstanceState(model: MESAModel, instance: MESAInstanceParams
   };
   for (const [name, value] of Object.entries(state)) {
     if (name === 'nsb0' && model.LEVEL === 2) continue;
+    if (name === 'beta' && model.LEVEL === 3) continue;
     if (typeof value === 'number' && !Number.isFinite(value)) {
       throw new InvalidCircuitError(`NMF MESA derived instance state ${name} must be finite; check model parameters, geometry and temperature`);
     }
