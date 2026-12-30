@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parse } from './parser/index.js';
+import { resolveMESModel, resolveMESInstance, mesSeriesResistances } from './devices/mes-model.js';
 
 const deck = (model: string, instance = '') => `MES finite state
 Vd d 0 1
@@ -17,4 +18,36 @@ describe('MES finite state', () => {
       }));
     },
   );
+  it('rejects ALPHA whose intrinsic charge scale cannot be represented', () => {
+    expect(() => parse(deck('ALPHA=1e-320')).compile()).toThrow(expect.objectContaining({ name: 'InvalidCircuitError' }));
+  });
+  it('rejects a finite scaled junction current with unrepresentable zero-bias conductance', () => {
+    expect(() => parse(deck('IS=1e308')).compile()).toThrow(expect.objectContaining({ name: 'InvalidCircuitError' }));
+  });
+  it.each(['AREA=1e309', 'AREA=-1e309'])('rejects nonfinite text instance %s before stamping', instance => {
+    expect(() => parse(deck('', instance)).compile()).toThrow();
+  });
+  it.each(['CGS', 'CGD'])('rejects unrepresentable %s scale', parameter => {
+    expect(() => parse(deck(`${parameter}=1e200`, 'AREA=1e200')).compile()).toThrow(expect.objectContaining({ name: 'InvalidCircuitError' }));
+  });
+  it.each(['RD', 'RS'])('rejects unrepresentable %s series conductance', parameter => {
+    expect(() => parse(deck(`${parameter}=1e-200`, 'AREA=1e200')).compile()).toThrow(expect.objectContaining({ name: 'InvalidCircuitError' }));
+  });
+  it.each([NaN, Infinity, -Infinity])('rejects nonfinite programmatic model and instance parameters %s', value => {
+    for (const name of ['VTO', 'ALPHA', 'BETA', 'LAMBDA', 'B', 'RD', 'RS', 'CGS', 'CGD', 'PB', 'IS', 'FC', 'KF', 'AF']) {
+      const model = { name: 'zm', type: 'NMF' as const, params: { [name]: value } };
+      expect(() => resolveMESModel(model)).toThrow(expect.objectContaining({ name: 'InvalidCircuitError', message: expect.stringContaining(name) }));
+      const circuit = parse(deck(''));
+      circuit.addModel(model);
+      expect(() => circuit.compile()).toThrow(expect.objectContaining({ name: 'InvalidCircuitError', message: expect.stringContaining(name) }));
+    }
+    for (const name of ['AREA', 'M', 'OFF']) {
+      expect(() => resolveMESInstance({ [name]: value })).toThrow(expect.objectContaining({ name: 'InvalidCircuitError' }));
+    }
+  });
+  it('preserves inert zero resistances and representable extremes', () => {
+    expect(() => parse(deck('BETA=1e200 IS=1e-200 CGS=0 CGD=0', 'AREA=1e200 M=1e-200')).compile()).not.toThrow();
+    const model = resolveMESModel({ name: 'z', type: 'NMF', params: { BETA: 0, IS: 1e-200 } });
+    expect(mesSeriesResistances(model, resolveMESInstance({ AREA: 1e160, M: 1e160 }))).toEqual({ RD: 0, RS: 0 });
+  });
 });
