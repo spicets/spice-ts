@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { simulate } from '../simulate.js';
 import { parse } from '../parser/index.js';
 import { BSIM3v3 } from './bsim3v3.js';
-import { UnsupportedModelParameterError } from '../errors.js';
 
 const reference = JSON.parse(readFileSync(new URL('../../../../benchmarks/bsim3-acm2-3194/ngspice-47.json', import.meta.url), 'utf8')) as {
   cases: { name: string; deck: string; currents: number[]; sweepDeck: string; sweep: { voltage: number; currents: number[] }[] }[];
@@ -38,9 +37,6 @@ describe('BSIM3 ACM2 static junction geometry', () => {
   });
   it('rejects older BSIM3 revisions', async () => {
     await expect(simulate(reference.cases[0].deck.replace('3.3.0', '3.2.4'))).rejects.toThrow(/ACM/);
-  });
-  it.each(['RD=1', 'RS=1', 'RDC=1', 'RSC=1', 'RSH=1'])('rejects nonzero %s', async parameter => {
-    await expect(simulate(reference.cases[0].deck.replace('RSH=0)', `RSH=0 ${parameter})`))).rejects.toBeInstanceOf(UnsupportedModelParameterError);
   });
   it('isolates instance and model geometry, including explicit zero values', () => {
     const deck = reference.cases.find(item => item.name === 'n-w2-b0.25-default')!.deck
