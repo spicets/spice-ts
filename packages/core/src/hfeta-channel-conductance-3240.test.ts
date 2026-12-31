@@ -31,6 +31,16 @@ describe('HFETA channel conductance scale', () => {
     expect(hfet1ConductanceScale({ L: 1e-100, W: 1e-310 }, 1e100) / 1.602176634e-129).toBeCloseTo(1, 13);
   });
 
+  it('recovers precision after a nonzero subnormal intermediate', () => {
+    expect(() => compile('1e-10', '1e-304', 'mu=1e100')).not.toThrow();
+    expect(hfet1ConductanceScale({ L: 1e-10, W: 1e-304 }, 1e100) / 1.602176634e-213).toBeCloseTo(1, 14);
+  });
+
+  it('recovers precision when the mobility product is subnormal', () => {
+    expect(() => compile('1e-200', '1e-200', 'mu=1e-100')).not.toThrow();
+    expect(hfet1ConductanceScale({ L: 1e-200, W: 1e-200 }, 1e-100) / 1.602176634e-119).toBeCloseTo(1, 14);
+  });
+
   it('accepts ordinary NHFET with TEMP and DTEMP and inactive leakage', () => {
     expect(() => compile('1u', '10u', '', 'nhfet', 'temp=60 dtemp=10')).not.toThrow();
     expect(() => compile('1u', '10u', '', 'nhfet', 'dtemp=10')).not.toThrow();
