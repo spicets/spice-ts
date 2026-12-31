@@ -5,7 +5,15 @@ import { UnsupportedModelParameterError } from '../../errors.js';
 import { BSIM4 } from './device.js';
 import { cases } from './mobmod2-ac-vectors.js';
 
+function exceedsComponentTolerance(error: number, reference: number): boolean {
+  return error > Math.max(1e-12, 1e-6 * Math.abs(reference));
+}
+
 describe('BSIM4 MOBMOD=2 quasi-static AC', () => {
+  it('rejects a five ppm component error', () => {
+    const reference = -0.3599764324606227;
+    expect(exceedsComponentTolerance(5e-6 * Math.abs(reference), reference)).toBe(true);
+  });
   it('matches ngspice-47 complex common-source output and currents', async () => {
     let max = 0, sum = 0, count = 0;
     const losses: string[] = [];
@@ -30,7 +38,7 @@ describe('BSIM4 MOBMOD=2 quasi-static AC', () => {
             const reference = c.rows[i][1 + 2 * j + k];
             const error = Math.abs(actual[k] - reference);
             max = Math.max(max, error); sum += error * error; count++;
-            if (error > 1e-12 + 2e-5 * Math.abs(reference)) losses.push(`${c.pol} ${c.temp} ${i} ${j} ${k} actual=${actual[k]} reference=${reference} error=${error}`);
+            if (exceedsComponentTolerance(error, reference)) losses.push(`${c.pol} ${c.temp} ${i} ${j} ${k} actual=${actual[k]} reference=${reference} error=${error}`);
           }
         }
       }
