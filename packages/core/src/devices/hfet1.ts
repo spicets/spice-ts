@@ -32,9 +32,9 @@ export class HFET1 implements DeviceModel {
     readonly instance: HFET1InstanceParams,
     circuitTemperature = 27,
   ) {
-    for (const density of [model.JS1S, model.JS1D]) {
+    for (const [density, density2] of [[model.JS1S, model.JS2S], [model.JS1D, model.JS2D]]) {
       const primary = hfet1LeakageScale(density, instance);
-      if (!Number.isFinite(primary) || (primary !== 0 && !Number.isFinite(hfet1LeakageScale(1.15e6, instance)))) {
+      if (!Number.isFinite(primary) || (primary !== 0 && !Number.isFinite(hfet1LeakageScale(density2, instance)))) {
         throw new InvalidCircuitError(`${name}: HFET1 active leakage scale must be finite`);
       }
     }
