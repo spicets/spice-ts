@@ -38,6 +38,8 @@ export interface HFET1Model {
   VSIGMAT: number;
   JS1S: number;
   JS1D: number;
+  M1S: number;
+  M1D: number;
   NMAX: number;
 }
 
@@ -55,7 +57,7 @@ export interface HFET1Evaluation {
 
 const MODEL_PARAMETERS = new Set([
   'LEVEL', 'RD', 'RS', 'RDI', 'RSI', 'M', 'LAMBDA', 'VS', 'MU', 'VT0', 'VTO', 'ETA',
-  'SIGMA0', 'VSIGMA', 'VSIGMAT', 'JS1S', 'JS1D', 'NMAX', 'KMU', 'KVTO', 'KLAMBDA', 'DI', 'DELTAD', 'DELTA', 'EPSI',
+  'SIGMA0', 'VSIGMA', 'VSIGMAT', 'JS1S', 'JS1D', 'M1S', 'M1D', 'NMAX', 'KMU', 'KVTO', 'KLAMBDA', 'DI', 'DELTAD', 'DELTA', 'EPSI',
 ]);
 const BOLTZMANN = 1.380649e-23;
 const CHARGE = 1.602176634e-19;
@@ -104,6 +106,8 @@ export function resolveHFET1Model(model: ModelParams): HFET1Model {
     VSIGMAT: model.params.VSIGMAT ?? 0.3,
     JS1S: model.params.JS1S ?? 1,
     JS1D: model.params.JS1D ?? 1,
+    M1S: model.params.M1S ?? 1.32,
+    M1D: model.params.M1D ?? 1.32,
     NMAX: model.params.NMAX ?? 2e16,
   };
   if (resolved.RD < 0 || resolved.RS < 0 || resolved.RDI < 0 || resolved.RSI < 0 || resolved.M <= 0
@@ -266,10 +270,9 @@ export function hfet1LeakageScale(density: number, instance: HFET1InstanceParams
     : area < 1 ? density * area / 2 : density * (area / 2);
 }
 
-function leakage(voltage: number, density: number, instance: HFET1InstanceParams, gmin: number): { current: number; conductance: number } {
+function leakage(voltage: number, density: number, m1: number, instance: HFET1InstanceParams, gmin: number): { current: number; conductance: number } {
   const is1 = hfet1LeakageScale(density, instance);
   const is2 = is1 === 0 ? 0 : hfet1LeakageScale(1.15e6, instance);
-  const m1 = 1.32;
   const m2 = 6.9;
   const vt1 = (instance.thermalVoltage ?? THERMAL_VOLTAGE) * m1;
   const vt2 = (instance.thermalVoltage ?? THERMAL_VOLTAGE) * m2;
@@ -308,6 +311,9 @@ function leakage(voltage: number, density: number, instance: HFET1InstanceParams
   const gateResistanceLeakage = 40 * instance.L * instance.W / 2;
   current += gateResistanceLeakage * voltage * exponential;
   conductance += gateResistanceLeakage * exponential * (1 - argument);
+  if (!Number.isFinite(current) || !Number.isFinite(conductance)) {
+    throw new InvalidCircuitError('NHFET level-5 gate leakage state must be finite');
+  }
   return { current, conductance };
 }
 
@@ -347,8 +353,8 @@ export function evaluateHFET1(
     - intrinsic(evaluationVGS - hGS, evaluationVDS, model, instance).drainCurrent) / (2 * hGS);
   const gds = (intrinsic(evaluationVGS, evaluationVDS + hDS, model, instance).drainCurrent
     - intrinsic(evaluationVGS, evaluationVDS - hDS, model, instance).drainCurrent) / (2 * hDS);
-  const gateSource = leakage(vGS, model.JS1S, instance, gmin);
-  const gateDrain = leakage(vGS - vDS, model.JS1D, instance, gmin);
+  const gateSource = leakage(vGS, model.JS1S, model.M1S, instance, gmin);
+  const gateDrain = leakage(vGS - vDS, model.JS1D, model.M1D, instance, gmin);
   const evaluation = {
     ...result,
     gm,
