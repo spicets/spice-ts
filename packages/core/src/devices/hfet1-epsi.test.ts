@@ -87,6 +87,17 @@ ZB db g 0 hb L=1u W=10u
     await expect(simulate(deck('1e308', 0.3, 27, '.op'))).rejects.toThrow(InvalidCircuitError);
   });
 
+  it.each(['.op', '.dc VD 0.05 0.15 0.05'])('rejects overflowing channel states for %s', async (analysis) => {
+    await expect(simulate(deck('1e100', 0.3, 27, analysis))).rejects.toThrow(InvalidCircuitError);
+  });
+
+  it.each(['.ac lin 1 1k 1k', '.tran 1n 3n'])('accepts parsed default EPSI dynamics for %s', async (analysis) => {
+    const explicit = deck('1.0841057991999999e-10', 0.3, 27, analysis);
+    const omitted = explicit.replace('epsi=1.0841057991999999e-10 ', '');
+    const expected = await simulate(omitted);
+    expect(await simulate(explicit)).toEqual(expected);
+  });
+
   it.each(['.ac lin 1 1k 1k', '.tran 1n 3n'])('rejects nondefault EPSI dynamics for %s', async (analysis) => {
     await expect(simulate(deck('8e-11', 0.3, 27, analysis))).rejects.toThrow(UnsupportedModelParameterError);
   });
