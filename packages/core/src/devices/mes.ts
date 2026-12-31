@@ -94,7 +94,8 @@ export class MES implements DeviceModel {
   stampDynamic(ctx: StampContext): void {
     const [drain, gate, source] = this.nodes;
     const { vgs, vgd } = this.voltages(ctx);
-    const { capGS, capGD } = mesGateCharge(vgs, vgd, this.model, this.instance);
+    const p = this.model.polarity;
+    const { capGS, capGD } = mesGateCharge(p * vgs, p * vgd, this.model, this.instance);
     stampCapacitance(ctx, gate, source, capGS);
     stampCapacitance(ctx, gate, drain, capGD);
   }

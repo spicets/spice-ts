@@ -2311,8 +2311,8 @@ export class Circuit {
           && (analysis.source.toUpperCase() === 'TEMP' || analysis.secondary?.source.toUpperCase() === 'TEMP')) ? 'temperature sweep'
         : requestedAnalysis === 'tran' ? 'tran'
           : this._poleZeroAnalyses.length > 0 ? 'pz'
-            : this._analyses.find(analysis => analysis.type !== 'op' && analysis.type !== 'dc')?.type;
-      if (unsupported) throw new InvalidCircuitError(`PMF supports only .op and .dc; ${unsupported} is unsupported`);
+            : this._analyses.find(analysis => analysis.type !== 'op' && analysis.type !== 'dc' && analysis.type !== 'ac')?.type;
+      if (unsupported) throw new InvalidCircuitError(`PMF supports only .op, .dc and .ac; ${unsupported} is unsupported`);
     }
     if (this._analyses.some(analysis => analysis.type === 'sens' && analysis.mode === 'dc')) {
       const unsupported = expandedDescriptors.find(desc =>
