@@ -317,7 +317,7 @@ export function mesaSeriesResistances(model: MESAModel, instance: MESAInstancePa
     const dt = temperature - (model.nominalTemperature ?? MESA_NOMINAL_TEMPERATURE);
     const scaled = value * (1 + model.TC1 * dt + model.TC2 * dt * dt);
     if (Number.isFinite(scaled)) return scaled;
-    return value + value * model.TC1 * dt + value * model.TC2 * dt * dt;
+    return value + (value * model.TC1 * dt + value * model.TC2 * dt * dt);
   };
   const resistances = {
     RD: scale(model.RD, instance.TD),
@@ -368,7 +368,7 @@ export function mesaInstanceState(model: MESAModel, instance: MESAInstanceParams
     if (value === 0) return 0;
     const dt = temperature - nominal;
     const scaled = value * (1 + model.TC1 * dt + model.TC2 * dt ** 2);
-    return Number.isFinite(scaled) ? scaled : value + value * model.TC1 * dt + value * model.TC2 * dt * dt;
+    return Number.isFinite(scaled) ? scaled : value + (value * model.TC1 * dt + value * model.TC2 * dt * dt);
   };
   const state = {
     model,
@@ -401,6 +401,7 @@ export function mesaInstanceState(model: MESAModel, instance: MESAInstanceParams
   for (const [name, value] of Object.entries(state)) {
     if (name === 'nsb0' && model.LEVEL === 2) continue;
     if (name === 'beta' && model.LEVEL === 3) continue;
+    if (name === 'tLambdahf' && state.delf === 0) continue;
     if (typeof value === 'number' && !Number.isFinite(value)) {
       throw new InvalidCircuitError(`NMF MESA derived instance state ${name} must be finite; check model parameters, geometry and temperature`);
     }
