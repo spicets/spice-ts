@@ -2,6 +2,7 @@ import type { CompiledCircuit } from '../circuit.js';
 import type { StampContext } from '../devices/device.js';
 import { VoltageSource } from '../devices/voltage-source.js';
 import { BSIM3v3 } from '../devices/bsim3v3.js';
+import { JFET } from '../devices/jfet.js';
 import { InvalidCircuitError } from '../errors.js';
 import { MNAAssembler } from '../mna/assembler.js';
 import { PoleZeroResult, type PoleZeroValue } from '../results.js';
@@ -181,6 +182,9 @@ function buildLinearizedSystem(
   }
   for (const device of compiled.devices) {
     if (device instanceof BSIM3v3) device.assertQuasiStaticSmallSignal(false);
+    if (device instanceof JFET && device.params.CDS !== 0) {
+      throw new InvalidCircuitError(`.pz does not support JFET level 2 CDS for '${device.name}'`);
+    }
     device.stampDynamic?.(context);
   }
   for (let index = 0; index < compiled.nodeCount; index++) {

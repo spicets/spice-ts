@@ -25,6 +25,7 @@ export interface JFETParams {
   RS: number;
   CGS: number;
   CGD: number;
+  CDS: number;
   PB: number;
   IS: number;
   B: number;
@@ -48,7 +49,7 @@ export const NJF_LEVEL1_PARAMETERS = new Set<keyof JFETParams>([
 
 export const NJF_LEVEL2_PARAMETERS = new Set<keyof JFETParams>([
   'LEVEL', 'VTO', 'BETA', 'LAMBDA', 'DELTA', 'THETA', 'RD', 'RS',
-  'CGS', 'CGD', 'PB', 'IS', 'FC', 'KF', 'AF', 'TNOM', 'N', 'XI', 'Z', 'XC', 'ACGAM', 'VST',
+  'CGS', 'CGD', 'CDS', 'PB', 'IS', 'FC', 'KF', 'AF', 'TNOM', 'N', 'XI', 'Z', 'XC', 'ACGAM', 'VST',
 ]);
 
 const K_OVER_Q = 1.38064852e-23 / 1.6021766208e-19;
@@ -129,6 +130,7 @@ export function resolveNJFETParams(params: Record<string, number>, instanceName?
     RS: params.RS ?? 0,
     CGS: params.CGS ?? 0,
     CGD: params.CGD ?? 0,
+    CDS: params.CDS ?? 0,
     PB: params.PB ?? 1,
     IS: params.IS ?? 1e-14,
     B: params.B ?? 1,
@@ -146,7 +148,7 @@ export function resolveNJFETParams(params: Record<string, number>, instanceName?
 
   const invalid = [
     ['BETA', resolved.BETA < 0], ['RD', resolved.RD < 0], ['RS', resolved.RS < 0],
-    ['CGS', resolved.CGS < 0], ['CGD', resolved.CGD < 0], ['PB', resolved.PB <= 0],
+    ['CGS', resolved.CGS < 0], ['CGD', resolved.CGD < 0], ['CDS', resolved.CDS < 0], ['PB', resolved.PB <= 0],
     ['IS', resolved.IS <= 0], ['FC', resolved.FC <= 0 || resolved.FC >= 1],
     ['DELTA', resolved.DELTA < 0], ['N', !Number.isFinite(resolved.N) || resolved.N <= 0],
     ['XI', !Number.isFinite(resolved.XI) || resolved.XI === 0 || resolved.XI === -1],
@@ -155,7 +157,7 @@ export function resolveNJFETParams(params: Record<string, number>, instanceName?
   ] as const;
   for (const [parameter, isInvalid] of invalid) {
     if (isInvalid) {
-      throw new InvalidCircuitError(`Invalid NJF level-${level} model parameter value: ${parameter}=${resolved[parameter]}`);
+      throw new InvalidCircuitError(`Invalid NJF level-${level} model parameter value${instanceName ? ` for ${instanceName}` : ''}: ${parameter}=${resolved[parameter]}`);
     }
   }
   return resolved;
@@ -222,7 +224,7 @@ export class JFET implements DeviceModel {
     if (!Number.isFinite(scale) || scale === 0) {
       throw new InvalidCircuitError(`JFET ${name}: AREA*M is outside the finite numeric range`);
     }
-    for (const key of ['BETA', 'IS', 'CGS', 'CGD'] as const) {
+    for (const key of ['BETA', 'IS', 'CGS', 'CGD', 'CDS'] as const) {
       this.params[key] *= scale;
       if (!Number.isFinite(this.params[key])) {
         throw new InvalidCircuitError(`JFET ${name}: scaled ${key} is not finite`);
@@ -234,7 +236,7 @@ export class JFET implements DeviceModel {
     if (!Number.isFinite(this.params.DELTA)) {
       throw new InvalidCircuitError(`JFET ${name}: scaled DELTA is not finite`);
     }
-    this.storesCharge = this.params.CGS !== 0 || this.params.CGD !== 0;
+    this.storesCharge = this.params.CGS !== 0 || this.params.CGD !== 0 || this.params.CDS !== 0;
     this.integratesTransientCharge = this.storesCharge;
   }
 
@@ -351,6 +353,7 @@ export class JFET implements DeviceModel {
       const q = this.psCharge(vG - vS, vG - vD, false);
       stampCapacitance(ctx, nG, nD, q.cgd);
       stampCapacitance(ctx, nG, nS, q.cgs);
+      if (this.params.CDS !== 0) stampCapacitance(ctx, nD, nS, this.params.CDS);
       return;
     }
     this.stampJunctionCapacitance(ctx, nG, nD, vG - vD, this.params.CGD);
@@ -358,6 +361,7 @@ export class JFET implements DeviceModel {
   }
 
   stampTransientCharge(ctx: StampContext, integration: ChargeIntegration): void {
+    if (this.params.CDS !== 0) throw new InvalidCircuitError(`.tran does not support JFET level 2 CDS for '${this.name}'`);
     const [nD, nG, nS] = this.nodes;
     const charges = this.charges;
     charges.begin(integration);
@@ -381,6 +385,7 @@ export class JFET implements DeviceModel {
   }
 
   acceptTransientStep(ctx: StampContext): void {
+    if (this.params.CDS !== 0) throw new InvalidCircuitError(`.tran does not support JFET level 2 CDS for '${this.name}'`);
     if (!this.integratesTransientCharge) return;
     const [nD, nG, nS] = this.nodes;
     const vG = nG >= 0 ? ctx.getVoltage(nG) : 0;
