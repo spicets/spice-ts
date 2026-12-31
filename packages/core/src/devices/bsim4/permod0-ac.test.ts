@@ -2,8 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { simulate } from '../../simulate.js';
 import { cases } from './permod0-ac-vectors.js';
 
+function componentError(actual: number, reference: number): number {
+  return Math.abs(actual - reference);
+}
+
 // Self-authored MIT decks; generated twice with ngspice-47.
 describe('BSIM4 PERMOD AC against ngspice-47', () => {
+  it.each([[NaN, 0], [Infinity, 0], [0, NaN], [0, Infinity], [Number.MAX_VALUE, -Number.MAX_VALUE]])(
+    'rejects non-finite component errors for actual=%s reference=%s', (actual, reference) => {
+      expect(() => componentError(actual, reference)).toThrow();
+    },
+  );
   it.each([0, 1])('PERMOD=%i matches output and source currents and conserves current', async permod => {
     let max = 0, sum = 0, count = 0, maxKcl = 0;
     const losses: string[] = [];
@@ -21,7 +30,7 @@ describe('BSIM4 PERMOD AC against ngspice-47', () => {
           const imag = point.magnitude * Math.sin(point.phase * Math.PI / 180);
           if (j > 0) { kr += real; ki += imag; }
           for (const [actual, reference] of [[real, c.rows[i][1 + 2 * j]], [imag, c.rows[i][2 + 2 * j]]]) {
-            const error = Math.abs(actual - reference);
+            const error = componentError(actual, reference);
             max = Math.max(max, error); sum += error * error; count++;
             if (error > 1e-12 + 2e-5 * Math.abs(reference)) losses.push(`${c.pol} nf=${c.nf} ${c.edge} ${c.temp}C sidewall=${c.sidewall} permod=${c.permod} freq=${i} vector=${j} actual=${actual} reference=${reference}`);
           }
