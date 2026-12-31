@@ -2340,6 +2340,19 @@ export class Circuit {
       }
     }
     if (hasNMF) {
+      const multipliedMesa = expandedDescriptors.find(desc => {
+        if (desc.type !== 'Z' || (desc.params?.M ?? 1) === 1) return false;
+        const model = this._models.get(desc.modelName!);
+        return model?.type === 'NMF'
+          && resolveZModel(model, this._temperature, this._nominalTemperature).kind === 'mesa';
+      });
+      if (multipliedMesa) {
+        const unsupported = requestedAnalysis === 'tran' ? 'tran'
+          : this._poleZeroAnalyses.length > 0 ? 'pz'
+            : this._analyses.find(analysis => analysis.type !== 'op' && analysis.type !== 'dc')?.type;
+        if (unsupported) throw new UnsupportedModelParameterError(multipliedMesa.name, 'M',
+          `MESA instance multiplicity supports only .op and .dc; .${unsupported} is unsupported`);
+      }
       const boundedMesaSP = this._analyses.some(analysis => analysis.type === 'sp')
         && expandedDescriptors.filter(desc =>
           desc.type === 'Z' && this._models.get(desc.modelName!)?.type === 'NMF').every(desc => {
@@ -3601,7 +3614,7 @@ export class Circuit {
         if (!model) throw new InvalidCircuitError(`Z-card '${desc.name}' references unknown model '${modelName}'`);
         const resolved = resolveZModel(model, this._temperature, this._nominalTemperature);
         const source = desc.zSource;
-        if (resolved.kind !== 'mes' && desc.params?.M !== undefined && source) {
+        if (resolved.kind === 'hfet' && desc.params?.M !== undefined && source) {
           throw new ParseError(`Unsupported Z-card instance parameter: 'M' for ${resolved.kind}`, source.line, source.context);
         }
         const expansion = expandZDevice(
@@ -3613,7 +3626,9 @@ export class Circuit {
         );
         // ngspice HFETA and MESA have no DEVnoise callback, including their internal resistances.
         for (const resistor of expansion.resistors) {
-          result.push({ type: 'R', ...resistor, ...(resolved.kind === 'hfet' || resolved.kind === 'mesa' ? { params: { NOISY: 0 } } : {}) });
+          result.push({ type: 'R', ...resistor,
+            ...(resolved.kind === 'mesa' ? { value: resistor.value / (desc.params?.M ?? 1) } : {}),
+            ...(resolved.kind === 'hfet' || resolved.kind === 'mesa' ? { params: { NOISY: 0 } } : {}) });
         }
         result.push({ ...desc, nodes: expansion.nodes });
         continue;

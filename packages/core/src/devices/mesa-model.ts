@@ -12,7 +12,7 @@ import { InvalidCircuitError, UnsupportedModelParameterError } from '../errors.j
  * preprocessing; TS/TD override circuit TEMP + DTEMP independently.
  *
  * Still rejected rather than ignored: LEVEL=4 (`mesa3()`), sidegating
- * (KS/VSG) and the instance multiplier M.
+ * (KS/VSG).
  */
 export interface MESAInstanceParams {
   /** Original Celsius side overrides, retained for circuit temperature updates. */
@@ -21,6 +21,7 @@ export interface MESAInstanceParams {
   deltaTemperature?: number;
   L: number;
   W: number;
+  M: number;
   /** Source-side temperature in kelvin (ngspice MESAts). */
   TS: number;
   /** Drain-side temperature in kelvin (ngspice MESAtd). */
@@ -166,7 +167,7 @@ const MODEL_PARAMETERS = new Set([
 const ALIASES: readonly (readonly [string, string])[] = [
   ['VTO', 'VT0'], ['PHIB1', 'TPHIB'], ['XCHI', 'TGGR'], ['TVTO', 'ALPHAT'],
 ];
-const INSTANCE_PARAMETERS = new Set(['L', 'W', 'TS', 'TD', 'DTEMP']);
+const INSTANCE_PARAMETERS = new Set(['L', 'W', 'M', 'TS', 'TD', 'DTEMP']);
 
 // ngspice-47 include/ngspice/const.h
 const CHARGE = 1.6021766208e-19;
@@ -295,12 +296,14 @@ export function resolveMESAInstance(params: Record<string, number> = {}, tempera
     ...(params.DTEMP === undefined ? {} : { deltaTemperature: params.DTEMP }),
     L: params.L ?? 1e-6,
     W: params.W ?? 20e-6,
+    M: params.M ?? 1,
     TS: params.TS === undefined ? local : params.TS + CELSIUS_TO_KELVIN,
     TD: params.TD === undefined ? local : params.TD + CELSIUS_TO_KELVIN,
   };
   if (!(instance.L > 0) || !(instance.W > 0)) {
     throw new Error('NMF MESA instance L and W must be positive');
   }
+  if (!(instance.M > 0)) throw new InvalidCircuitError('NMF MESA instance M must be finite and positive');
   if (![instance.TS, instance.TD].every(value => Number.isFinite(value) && value > 0)) {
     throw new InvalidCircuitError('NMF MESA instance temperatures must be above 0 K and finite');
   }
