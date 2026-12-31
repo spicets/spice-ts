@@ -204,9 +204,18 @@ function intrinsic(vGS: number, vDS: number, model: HFET1Model, instance: HFET1I
   return { drainCurrent, capGS, capGD };
 }
 
+export function hfet1LeakageScale(density: number, instance: HFET1InstanceParams): number {
+  const value = density * instance.W * instance.L / 2;
+  if (Number.isFinite(value)) return value;
+  const area = instance.W * instance.L;
+  return area === 0
+    ? (density * Math.min(instance.W, instance.L)) * (Math.max(instance.W, instance.L) / 2)
+    : area < 1 ? density * area / 2 : density * (area / 2);
+}
+
 function leakage(voltage: number, density: number, instance: HFET1InstanceParams, gmin: number): { current: number; conductance: number } {
-  const is1 = density * instance.W * instance.L / 2;
-  const is2 = 1.15e6 * instance.W * instance.L / 2;
+  const is1 = hfet1LeakageScale(density, instance);
+  const is2 = is1 === 0 ? 0 : hfet1LeakageScale(1.15e6, instance);
   const m1 = 1.32;
   const m2 = 6.9;
   const vt1 = (instance.thermalVoltage ?? THERMAL_VOLTAGE) * m1;
