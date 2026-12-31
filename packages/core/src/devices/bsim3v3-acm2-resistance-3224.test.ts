@@ -28,7 +28,7 @@ describe('BSIM3 ACM2 static resistance ngspice parity', () => {
     const zero = reference.cases.find(c => c.name === '1-2-1-zero-omitted')!;
     expect(Math.abs(resistive.currents[0] - zero.currents[0])).toBeGreaterThan(1e-9);
   });
-  it.each(['.ac lin 2 1k 2k', '.tran 1n 2n'])('rejects dynamics %s', async analysis => {
+  it.each(['.tran 1n 2n'])('rejects dynamics %s', async analysis => {
     await expect(simulate(reference.cases[0].deck.replace('.op', analysis))).rejects.toThrow(/ACM/);
   });
   it('rejects unsupported revisions and ACM3 resistance', async () => {

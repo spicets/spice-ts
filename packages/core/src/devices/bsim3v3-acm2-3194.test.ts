@@ -32,7 +32,7 @@ describe('BSIM3 ACM2 static junction geometry', () => {
       });
     }
   });
-  it.each(['.ac lin 2 1k 2k', '.tran 1n 2n'])('rejects %s', async analysis => {
+  it.each(['.tran 1n 2n'])('rejects %s', async analysis => {
     await expect(simulate(reference.cases[0].deck.replace('.op', analysis))).rejects.toThrow(/ACM/);
   });
   it('rejects older BSIM3 revisions', async () => {

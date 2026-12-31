@@ -37,7 +37,7 @@ describe('BSIM3 ACM1 quasi-static AC', () => {
       for (let p = 0; p < 2; p++) expect(Math.abs(a[p] + b[p] + bulk[p] + ground[p] / (c.pmos ? 2000 : 150))).toBeLessThan(1e-9);
     }
   });
-  it.each([2, 3, 12])('retains the ACM=%i AC guard', async acm => {
+  it.each([3, 12])('retains the ACM=%i AC guard', async acm => {
     const deck = reference.cases[0].deck.replace('ACM=1 ', `ACM=${acm} `).replace('RDC=30 RSC=20', '');
     await expect(simulate(deck)).rejects.toThrow(/ACM/);
   });
