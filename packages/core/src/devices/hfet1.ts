@@ -4,6 +4,7 @@ import {
 import { stampChargeBranch, stampChargeCurrent, TransientChargeState } from './charge-state.js';
 import {
   evaluateHFET1,
+  hfet1LeakageScale,
   type HFET1InstanceParams,
   type HFET1Model,
 } from './hfet1-model.js';
@@ -29,6 +30,12 @@ export class HFET1 implements DeviceModel {
     readonly instance: HFET1InstanceParams,
     circuitTemperature = 27,
   ) {
+    for (const density of [model.JS1S, model.JS1D]) {
+      const primary = hfet1LeakageScale(density, instance);
+      if (!Number.isFinite(primary) || (primary !== 0 && !Number.isFinite(hfet1LeakageScale(1.15e6, instance)))) {
+        throw new InvalidCircuitError(`${name}: HFET1 active leakage scale must be finite`);
+      }
+    }
     this.setTemperature(circuitTemperature);
   }
 
