@@ -28,7 +28,7 @@ describe('BSIM3 ACM1 static resistance ngspice parity', () => {
     expect(result.drain).toBeCloseTo(drain, 12);
     expect(result.source).toBeCloseTo(source, 12);
   });
-  it.each(['.ac lin 2 1k 2k', '.tran 1n 2n'])('rejects dynamics with resistance: %s', async analysis => {
+  it.each(['.tran 1n 2n'])('rejects dynamics with resistance: %s', async analysis => {
     await expect(simulate(reference.cases[0].deck.replace('.op', analysis))).rejects.toThrow(/ACM/);
   });
   it('rejects unsupported revisions with resistance', async () => {

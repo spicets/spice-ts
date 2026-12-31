@@ -54,6 +54,10 @@ export function chargeParams(model: BSIM3Model, size: BSIM3Size): BSIM3ChargePar
     : [unitSidewall * (perimeter - weff), unitGateSidewall * weff]);
   const [czbdsw, czbdswg] = sidewall(size.drainPerimeter);
   const [czbssw, czbsswg] = sidewall(size.sourcePerimeter);
+  // devsup.c ACM_junctionCapacitances: ACM=1 ignores explicit AD/AS/PD/PS.
+  const acm1Width = size.width * m.wmlt + m.xw;
+  const acm1Area = acm1Width * m.wmlt * unitArea;
+  const acm1Sidewall = acm1Width * unitSidewall;
   return {
     revision: model.revision,
     capMod: m.capmod,
@@ -64,8 +68,10 @@ export function chargeParams(model: BSIM3Model, size: BSIM3Size): BSIM3ChargePar
     vfbzb: size.instVfbzb,
     cgdo: size.cgdo, cgso: size.cgso, cgbo: size.cgbo,
     cgdl: size.weffCV * size.cgdl, cgsl: size.weffCV * size.cgsl, ckappa: size.ckappa,
-    czbd: unitArea * size.drainArea, czbdsw, czbdswg,
-    czbs: unitArea * size.sourceArea, czbssw, czbsswg,
+    czbd: m.acm === 1 ? acm1Area : unitArea * size.drainArea,
+    czbdsw: m.acm === 1 ? acm1Sidewall : czbdsw, czbdswg: m.acm === 1 ? 0 : czbdswg,
+    czbs: m.acm === 1 ? acm1Area : unitArea * size.sourceArea,
+    czbssw: m.acm === 1 ? acm1Sidewall : czbssw, czbsswg: m.acm === 1 ? 0 : czbsswg,
     mj: m.mj, mjsw: m.mjsw, mjswg: m.mjswg,
     phiB: potential(m.pb, m.tpb), phiBSW: potential(m.pbsw, m.tpbsw), phiBSWG: potential(m.pbswg, m.tpbswg),
   };

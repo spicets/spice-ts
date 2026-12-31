@@ -319,8 +319,8 @@ export class BSIM3v3 implements DeviceModel {
 
   /** Noise and unsupported AC combinations remain outside this port. */
   assertQuasiStaticSmallSignal(allowAcNqs = true): void {
-    if (this.model.values.acm === 1 || this.model.values.acm === 2 || this.model.values.acm === 3 || this.model.values.acm === 12) {
-      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1/2/3/12 is supported only for OP/DC', { model: 'BSIM3' });
+    if ((this.model.values.acm === 1 && (!allowAcNqs || this.nonQuasiStatic || this.acNonQuasiStatic)) || this.model.values.acm === 2 || this.model.values.acm === 3 || this.model.values.acm === 12) {
+      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1 supports only quasi-static AC and OP/DC; ACM=2/3/12 supports only OP/DC', { model: 'BSIM3' });
     }
     if (this.nonQuasiStatic && (!allowAcNqs || this.acNonQuasiStatic || this.model.revision < BSIM3_REVISION.V330)) {
       throw new UnsupportedModelParameterError(this.name, 'NQSMOD', 'BSIM3 NQS charge dynamics are not implemented for this analysis or model combination', { model: 'BSIM3' });
