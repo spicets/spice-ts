@@ -17,6 +17,7 @@ describe('BSIM3 ACM3 quasi-static AC', () => {
     expect(ac.frequencies).toHaveLength(c.samples.length);
     for (const [signal, name, floor] of signals) {
       const actual = signal.startsWith('v(') ? ac.voltage(name) : ac.current(name);
+      expect(actual, signal).toHaveLength(c.samples.length);
       const polarErrors = actual.map((v, i) => {
         const [re, im] = c.samples[i][signal];
         const magnitude = Math.hypot(re, im);
