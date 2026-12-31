@@ -61,10 +61,10 @@ describe('BSIM4 PERMOD=0 native static perimeter', () => {
     expect(run(zero, { pd: 0 }).instance.Pdeff).toBe(0);
     expect(run(zero, { ps: 8e-6 }).instance.Pseff).toBe(8e-6);
   });
-  it.each(['.ac lin 2 1k 2k', '.tran 1n 2n', '.noise v(d) Vg dec 2 1k 10k'])('rejects unported %s', async analysis => {
+  it.each(['.tran 1n 2n', '.noise v(d) Vg dec 2 1k 10k'])('rejects unported %s', async analysis => {
     const deck = oracle.cases[0].deck.replace(/\.op[\s\S]*?\.end/, `${analysis}\n.end`);
     await expect(simulate(deck)).rejects.toBeInstanceOf(UnsupportedModelParameterError);
-    await expect(simulate(deck)).rejects.toThrow('PERMOD=0 is supported only in OP/DC');
+    await expect(simulate(deck)).rejects.toThrow('PERMOD=0 is supported only in OP/DC/AC');
   });
   it.each([-1, 2])('rejects PERMOD=%i', permod => {
     expect(() => setupBsim4Model({ permod })).toThrow(UnsupportedModelParameterError);

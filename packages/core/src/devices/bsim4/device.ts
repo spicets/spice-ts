@@ -110,8 +110,8 @@ export class BSIM4 implements DeviceModel {
       if (analysis !== 'op' && analysis !== 'dc' && this.model.values.wpemod === 1) {
         throw new UnsupportedModelParameterError(this.name, analysis, 'WPEMOD=1 is supported only in OP/DC', { model: 'BSIM4' });
       }
-      if (analysis !== 'op' && analysis !== 'dc' && this.model.values.permod === 0) {
-        throw new UnsupportedModelParameterError(this.name, analysis, 'PERMOD=0 is supported only in OP/DC', { model: 'BSIM4' });
+      if (analysis !== 'op' && analysis !== 'dc' && analysis !== 'ac' && this.model.values.permod === 0) {
+        throw new UnsupportedModelParameterError(this.name, analysis, 'PERMOD=0 is supported only in OP/DC/AC', { model: 'BSIM4' });
       }
       if (analysis !== 'op' && analysis !== 'dc' && [1, 2, 3, 4, 5].includes(this.model.values.mobmod)) {
         throw new UnsupportedModelParameterError(this.name, analysis, `MOBMOD=${this.model.values.mobmod} is supported only in OP/DC`, { model: 'BSIM4' });
