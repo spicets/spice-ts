@@ -110,8 +110,16 @@ describe('HFETA instance M static', () => {
   });
 
   it.each(['RD', 'RS'])('rejects %s when M scales it below the resistor minimum', async parameter => {
-    const input = deck('3', '3', 'op').replace('RD=60 RS=60', `${parameter}=1e-12`);
-    await expect(simulate(input)).rejects.toThrow(/Z1.*M.*series resistance/i);
+    for (const [resistance, multiplier] of [['1e-12', '3'], ['1e-6', '1e7'], ['1e-13', '1']]) {
+      const input = deck(multiplier, '3', 'op').replace('RD=60 RS=60', `${parameter}=${resistance}`);
+      await expect(simulate(input)).rejects.toThrow(/Z1.*M.*series resistance/i);
+    }
+  });
+
+  it.each(['RD', 'RS'])('accepts %s at the resistor minimum after scaling', async parameter => {
+    const input = deck('3', '3', 'op').replace('RD=60 RS=60', `${parameter}=3e-12`);
+    const result = await simulate(input);
+    expect(result.warnings.some(warning => /too small/.test(warning.message))).toBe(false);
   });
 
   it.each(['.tran 1n 2n', '.ac lin 2 1 2'])('rejects unsupported dynamic M for %s', async analysis => {

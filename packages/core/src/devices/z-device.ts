@@ -1,6 +1,7 @@
 import type { ModelParams } from '../types.js';
 import { InvalidCircuitError, UnsupportedModelParameterError } from '../errors.js';
 import type { DeviceModel } from './device.js';
+import { RESISTANCE_MIN } from './resistor-model.js';
 import { HFET1 } from './hfet1.js';
 import { resolveHFET1Instance, resolveHFET1Model, type HFET1Model } from './hfet1-model.js';
 import { MES } from './mes.js';
@@ -69,7 +70,7 @@ export function expandZDevice(
     const multiplier = instance.M ?? 1;
     for (const resistance of [resolved.model.RD, resolved.model.RS]) {
       const scaled = resistance / multiplier;
-      if (resistance > 0 && (!Number.isFinite(scaled) || scaled === 0 || !Number.isFinite(1 / scaled) || 1 / scaled === 0)) {
+      if (resistance > 0 && (!Number.isFinite(scaled) || scaled < RESISTANCE_MIN || !Number.isFinite(1 / scaled) || 1 / scaled === 0)) {
         throw Object.assign(new InvalidCircuitError(`${name}: HFETA instance M produces unrepresentable series resistance`), sourceContext);
       }
     }
