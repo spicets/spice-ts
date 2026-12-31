@@ -142,7 +142,7 @@ export function setupBsim4Model(
       if (values[key] !== 0) unsupported(key, 'nondefault well-proximity parameter requires WPEMOD=1');
     }
   }
-  if (values.wpemod === 1 && (values.mobmod !== 0 || values.rbodymod !== 0 || values.rgatemod !== 0)) {
+  if (values.wpemod === 1 && (![0, 1].includes(values.mobmod) || values.rbodymod !== 0 || values.rgatemod !== 0)) {
     unsupported('wpemod', 'well-proximity combinations with alternate mobility or body/gate networks are not ported');
   }
   return Object.freeze({ values: Object.freeze(values), given: readonlySet(given) });

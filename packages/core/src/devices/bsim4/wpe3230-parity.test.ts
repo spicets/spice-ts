@@ -94,7 +94,8 @@ M1 d g s b nch l=1u w=2u sca=0.1 scb=0.2 scc=0.3
     const nodes = { d: 1, g: 2, s: 0, b: 3 };
     const model = setupBsim4Model({ wpemod: 1 });
     expect(() => setupBsim4Instance(model, { sc: 1e-6 }, nodes)).toThrow(UnsupportedModelParameterError);
-    for (const key of ['mobmod', 'rbodymod', 'rgatemod']) expect(() => setupBsim4Model({ wpemod: 1, [key]: 1 })).toThrow(UnsupportedModelParameterError);
+    for (const mobmod of [2, 3, 4, 5]) expect(() => setupBsim4Model({ wpemod: 1, mobmod })).toThrow(UnsupportedModelParameterError);
+    for (const key of ['rbodymod', 'rgatemod']) expect(() => setupBsim4Model({ wpemod: 1, [key]: 1 })).toThrow(UnsupportedModelParameterError);
     for (const key of ['rbodymod', 'rgatemod']) expect(() => setupBsim4Instance(model, { [key]: 1 }, nodes)).toThrow(UnsupportedModelParameterError);
   });
   it('keeps WPE derivatives finite and instances isolated', () => {
