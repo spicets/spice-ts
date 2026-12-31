@@ -28,7 +28,7 @@ M1 d g 0 0 DUT L=1u W=4u
 ${analysis}
 .end
 `;
-    await expect(simulate(deck)).rejects.toThrow('TEMPMOD=2 is supported only in OP/DC');
+    await expect(simulate(deck)).rejects.toThrow('TEMPMOD=2 is supported only in OP/DC and quasi-static AC');
   });
   it('isolates model instances and restores TNOM after temperature changes', () => {
     const card = { version: '4.8.2', tempmod: 2, tnom: 27, ua1: 0.001, at: 0.001, prt: 0.002, rdsw: 100 };

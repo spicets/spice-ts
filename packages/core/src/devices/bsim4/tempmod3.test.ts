@@ -19,7 +19,7 @@ M1 d g s b DUT L=1u W=4u NF=2 M=1
 `);
     expect(Number.isFinite(result.dc!.current('Vd'))).toBe(true);
   });
-  it.each(['.ac lin 2 1k 2k', '.tran 1n 2n'])('rejects unported %s analysis', async analysis => {
+  it.each(['.tran 1n 2n'])('rejects unported %s analysis', async analysis => {
     const deck = `Original MIT BSIM4 TEMPMOD=3 analysis boundary
 .model DUT NMOS LEVEL=54 VERSION=4.8.2 TEMPMOD=3
 Vd d 0 0.7
@@ -28,7 +28,7 @@ M1 d g 0 0 DUT L=1u W=4u
 ${analysis}
 .end
 `;
-    await expect(simulate(deck)).rejects.toThrow('TEMPMOD=3 is supported only in OP/DC');
+    await expect(simulate(deck)).rejects.toThrow('TEMPMOD=3 is supported only in OP/DC and quasi-static AC');
   });
   it('isolates model instances and restores TNOM after temperature changes', () => {
     const card = { version: '4.8.2', tempmod: 3, tnom: 27, ua1: 0.001, at: 0.001, prt: 0.002, rdsw: 100 };
