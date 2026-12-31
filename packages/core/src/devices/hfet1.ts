@@ -189,7 +189,8 @@ export class HFET1 implements DeviceModel {
   }
 
   private assertDefaultDepthForDynamics(): void {
-    if (this.model.EPSI !== 12.244 * 8.85418e-12) {
+    // The SPICE numeric parser rounds the decimal spelling of the default up one ULP.
+    if (this.model.EPSI !== 12.244 * 8.85418e-12 && this.model.EPSI !== 1.0841057992e-10) {
       throw new UnsupportedModelParameterError(this.name, 'EPSI', 'Non-default HFETA permittivity is supported only for OP/DC', { model: 'HFET1' });
     }
     if (this.model.DI !== 0.04e-6 || this.model.DELTAD !== 4.5e-9) {

@@ -218,6 +218,9 @@ function intrinsic(vGS: number, vDS: number, model: HFET1Model, instance: HFET1I
   if (nsm < 1e-38) return { drainCurrent: 0, capGS: cf, capGD: cf };
 
   const compression = (nsm / model.NMAX) ** gamma;
+  if (!Number.isFinite(compression)) {
+    throw new InvalidCircuitError('NHFET level-5 channel carrier compression must be finite');
+  }
   const ns = nsm / (1 + compression) ** (1 / gamma);
   const gchi = gchi0 * ns;
   const gch = gchi / (1 + gchi * (rsi + rdi));
@@ -346,7 +349,7 @@ export function evaluateHFET1(
     - intrinsic(evaluationVGS, evaluationVDS - hDS, model, instance).drainCurrent) / (2 * hDS);
   const gateSource = leakage(vGS, model.JS1S, instance, gmin);
   const gateDrain = leakage(vGS - vDS, model.JS1D, instance, gmin);
-  return {
+  const evaluation = {
     ...result,
     gm,
     gds,
@@ -355,4 +358,11 @@ export function evaluateHFET1(
     gateDrainCurrent: gateDrain.current,
     gateDrainConductance: gateDrain.conductance,
   };
+  if (!Number.isFinite(result.drainCurrent) || !Number.isFinite(result.capGS) || !Number.isFinite(result.capGD)
+    || !Number.isFinite(gm) || !Number.isFinite(gds)
+    || !Number.isFinite(gateSource.current) || !Number.isFinite(gateSource.conductance)
+    || !Number.isFinite(gateDrain.current) || !Number.isFinite(gateDrain.conductance)) {
+    throw new InvalidCircuitError('NHFET level-5 evaluation must be finite');
+  }
+  return evaluation;
 }
