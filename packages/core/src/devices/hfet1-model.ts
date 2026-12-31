@@ -132,8 +132,10 @@ interface IntrinsicResult {
 
 export function hfet1ConductanceScale(instance: HFET1InstanceParams, mobility: number): number {
   const { W, L } = instance;
-  const usual = CHARGE * W * mobility / L;
-  if (Number.isFinite(usual) && usual !== 0) return usual;
+  const chargeWidth = CHARGE * W;
+  const numerator = chargeWidth * mobility;
+  const usual = numerator / L;
+  if (chargeWidth >= 2 ** -1022 && numerator >= 2 ** -1022 && Number.isFinite(usual) && usual !== 0) return usual;
 
   const values = [CHARGE, W, mobility, L];
   const exponents = values.map(value => Math.min(1023, Math.floor(Math.log2(value))));
