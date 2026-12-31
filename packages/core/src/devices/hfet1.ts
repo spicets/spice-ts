@@ -63,7 +63,7 @@ export class HFET1 implements DeviceModel {
       throw new InvalidCircuitError(`${this.name}: HFET1 effective threshold and lambda must be finite`);
     }
     this.instance.thermalVoltage = 1.380649e-23 * kelvin / 1.602176634e-19;
-    const n0 = 12.244 * 8.85418e-12 * this.model.ETA * this.instance.thermalVoltage
+    const n0 = this.model.EPSI * this.model.ETA * this.instance.thermalVoltage
       / (2 * 1.602176634e-19 * (this.model.DI + this.model.DELTAD));
     if (!Number.isFinite(n0) || n0 <= 0) {
       throw new InvalidCircuitError(`${this.name}: HFET1 channel depth produces invalid carrier density`);
@@ -189,6 +189,10 @@ export class HFET1 implements DeviceModel {
   }
 
   private assertDefaultDepthForDynamics(): void {
+    // The SPICE numeric parser rounds the decimal spelling of the default up one ULP.
+    if (this.model.EPSI !== 12.244 * 8.85418e-12 && this.model.EPSI !== 1.0841057992e-10) {
+      throw new UnsupportedModelParameterError(this.name, 'EPSI', 'Non-default HFETA permittivity is supported only for OP/DC', { model: 'HFET1' });
+    }
     if (this.model.DI !== 0.04e-6 || this.model.DELTAD !== 4.5e-9) {
       throw new UnsupportedModelParameterError(this.name, 'DI/DELTAD', 'Non-default HFETA channel depth is supported only for OP/DC', { model: 'HFET1' });
     }
