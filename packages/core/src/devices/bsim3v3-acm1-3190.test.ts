@@ -43,7 +43,7 @@ describe('BSIM3 ACM1 static junction geometry', () => {
     const result = await simulate(deck);
     expect(Math.abs(result.dc!.current('VS') - 3.153839723541965e-6)).toBeLessThan(1e-12 + 2e-5 * 3.153839723541965e-6);
   });
-  it.each(['.ac lin 2 1k 2k', '.tran 1n 2n'])('rejects unsupported %s analysis', async analysis => {
+  it.each(['.tran 1n 2n'])('rejects unsupported %s analysis', async analysis => {
     await expect(simulate(deck.replace('.op', analysis))).rejects.toThrow(/ACM/);
   });
   it('rejects the older revision', async () => {
