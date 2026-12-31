@@ -29,6 +29,8 @@ export interface HFET1Model {
   VTO: number;
   KVTO: number;
   ETA: number;
+  DI: number;
+  DELTAD: number;
   SIGMA0: number;
   VSIGMA: number;
   VSIGMAT: number;
@@ -51,7 +53,7 @@ export interface HFET1Evaluation {
 
 const MODEL_PARAMETERS = new Set([
   'LEVEL', 'RD', 'RS', 'RDI', 'RSI', 'M', 'LAMBDA', 'VS', 'MU', 'VT0', 'VTO', 'ETA',
-  'SIGMA0', 'VSIGMA', 'VSIGMAT', 'JS1S', 'JS1D', 'NMAX', 'KMU', 'KVTO', 'KLAMBDA',
+  'SIGMA0', 'VSIGMA', 'VSIGMAT', 'JS1S', 'JS1D', 'NMAX', 'KMU', 'KVTO', 'KLAMBDA', 'DI', 'DELTAD',
 ]);
 const BOLTZMANN = 1.380649e-23;
 const CHARGE = 1.602176634e-19;
@@ -91,6 +93,8 @@ export function resolveHFET1Model(model: ModelParams): HFET1Model {
     VTO: model.params.VT0 ?? model.params.VTO ?? 0.15,
     KVTO: model.params.KVTO ?? 0,
     ETA: model.params.ETA ?? 1.28,
+    DI: model.params.DI ?? 0.04e-6,
+    DELTAD: model.params.DELTAD ?? 4.5e-9,
     SIGMA0: model.params.SIGMA0 ?? 0.057,
     VSIGMA: model.params.VSIGMA ?? 0.1,
     VSIGMAT: model.params.VSIGMAT ?? 0.3,
@@ -101,8 +105,12 @@ export function resolveHFET1Model(model: ModelParams): HFET1Model {
   if (resolved.RD < 0 || resolved.RS < 0 || resolved.RDI < 0 || resolved.RSI < 0 || resolved.M <= 0
     || resolved.VS <= 0 || resolved.MU <= 0 || resolved.ETA <= 0
     || resolved.VSIGMA <= 0 || resolved.JS1S < 0 || resolved.JS1D < 0
-    || resolved.NMAX <= 0) {
+    || resolved.NMAX <= 0 || resolved.DI < 0) {
     throw new Error('Invalid NHFET level-5 model parameter value');
+  }
+  if (!Number.isFinite(resolved.DI + resolved.DELTAD) || resolved.DI + resolved.DELTAD <= 0
+    || !Number.isFinite(CHARGE * resolved.NMAX * resolved.DI / EPSILON)) {
+    throw new InvalidCircuitError('NHFET level-5 channel depth derived state must be finite');
   }
   return resolved;
 }
@@ -143,8 +151,8 @@ function intrinsic(vGS: number, vDS: number, model: HFET1Model, instance: HFET1I
 
   const { L, W } = instance;
   const vt = instance.thermalVoltage ?? THERMAL_VOLTAGE;
-  const di = 0.04e-6;
-  const deltad = 4.5e-9;
+  const di = model.DI;
+  const deltad = model.DELTAD;
   const delta = 3;
   const gamma = 3;
   const rsi = model.RSI;
