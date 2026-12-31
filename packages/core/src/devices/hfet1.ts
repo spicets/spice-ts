@@ -4,6 +4,7 @@ import {
 import { stampChargeBranch, stampChargeCurrent, TransientChargeState } from './charge-state.js';
 import {
   evaluateHFET1,
+  hfet1ConductanceScale,
   hfet1LeakageScale,
   hfet1SaturationScale,
   type HFET1InstanceParams,
@@ -52,6 +53,9 @@ export class HFET1 implements DeviceModel {
     const mobility = this.model.MU - this.model.KMU * (kelvin - 300.15);
     if (!Number.isFinite(mobility) || mobility <= 0) {
       throw new InvalidCircuitError(`${this.name}: HFET1 effective mobility must be finite and positive`);
+    }
+    if (!Number.isFinite(hfet1ConductanceScale(this.instance, mobility))) {
+      throw new InvalidCircuitError(`${this.name}: HFET1 channel conductance scale must be finite`);
     }
     const threshold = this.model.VTO - this.model.KVTO * (kelvin - 300.15);
     const lambda = this.model.LAMBDA + this.model.KLAMBDA * (kelvin - 300.15);

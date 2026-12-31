@@ -130,6 +130,23 @@ interface IntrinsicResult {
   capGD: number;
 }
 
+export function hfet1ConductanceScale(instance: HFET1InstanceParams, mobility: number): number {
+  const { W, L } = instance;
+  const usual = CHARGE * W * mobility / L;
+  if (Number.isFinite(usual) && usual !== 0) return usual;
+
+  const values = [CHARGE, W, mobility, L];
+  const exponents = values.map(value => Math.min(1023, Math.floor(Math.log2(value))));
+  const mantissas = values.map((value, i) => value / 2 ** exponents[i]);
+  let m = mantissas[0] * mantissas[1] * mantissas[2] / mantissas[3];
+  let e = exponents[0] + exponents[1] + exponents[2] - exponents[3];
+  while (m >= 2) { m /= 2; e++; }
+  while (m < 1) { m *= 2; e--; }
+  if (e > 1023) return (m * 2 ** 1023) * 2 ** (e - 1023);
+  if (e < -1022) return (m * 2 ** -1022) * 2 ** (e + 1022);
+  return m * 2 ** e;
+}
+
 export function hfet1SaturationScale(model: HFET1Model, instance: HFET1InstanceParams): number {
   const { NMAX, VS } = model;
   const { W } = instance;
@@ -164,7 +181,7 @@ function intrinsic(vGS: number, vDS: number, model: HFET1Model, instance: HFET1I
   const cf = 0.5 * EPSILON * W;
   const n0 = EPSILON * model.ETA * vt / (2 * CHARGE * (di + deltad));
   const mobility = instance.effectiveMobility ?? model.MU;
-  const gchi0 = CHARGE * W * mobility / L;
+  const gchi0 = hfet1ConductanceScale(instance, mobility);
   const imax = hfet1SaturationScale(model, instance);
   const vl = model.VS / mobility * L;
 
