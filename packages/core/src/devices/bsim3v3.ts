@@ -133,7 +133,25 @@ export class BSIM3v3 implements DeviceModel {
     } catch (error) {
       throw new RangeError(`BSIM3 '${this.name}': ${(error as Error).message}`);
     }
-    return [model, size, chargeParams(model, size)];
+    const cp = chargeParams(model, size);
+    if (model.values.acm !== 3) return [model, size, cp];
+    // ngspice-47 devsup.c ACM_junctionCapacitances, case 3. GEO selects
+    // outer or shared diffusion independently for the physical terminals.
+    const { wmlt, xw, hdif, cj, cjsw, cjswg, tcj, tcjsw } = model.values;
+    const width = size.width * wmlt + xw;
+    const geo = bsim3InstanceGeo(this.instanceParams);
+    const value = (key: string) => Object.entries(this.instanceParams).find(([name]) => name.toUpperCase() === key)?.[1];
+    const junction = (areaKey: string, perimeterKey: string, outer: boolean) => {
+      const area = value(areaKey);
+      const perimeter = value(perimeterKey);
+      const a = area === undefined ? (outer ? 2 : 1) * hdif * wmlt * width : area * wmlt * wmlt;
+      const p = perimeter === undefined ? (outer ? 4 * hdif * wmlt + width : 2 * hdif * wmlt) : perimeter * wmlt;
+      return [a * cj * Math.max(0, 1 + tcj * (model.temp - model.tnom)),
+        p * cjsw * Math.max(0, 1 + tcjsw * (model.temp - model.tnom)), width * cjswg];
+    };
+    const [czbd, czbdsw, czbdswg] = junction('AD', 'PD', geo === 0 || geo === 2);
+    const [czbs, czbssw, czbsswg] = junction('AS', 'PS', geo === 0 || geo === 1);
+    return [model, size, { ...cp, czbd, czbdsw, czbdswg, czbs, czbssw, czbsswg }];
   }
 
   /**
@@ -319,8 +337,8 @@ export class BSIM3v3 implements DeviceModel {
 
   /** Noise and unsupported AC combinations remain outside this port. */
   assertQuasiStaticSmallSignal(allowAcNqs = true): void {
-    if ((this.model.values.acm === 1 && (!allowAcNqs || this.nonQuasiStatic || this.acNonQuasiStatic)) || this.model.values.acm === 2 || this.model.values.acm === 3 || this.model.values.acm === 12) {
-      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1 supports only quasi-static AC and OP/DC; ACM=2/3/12 supports only OP/DC', { model: 'BSIM3' });
+    if (((this.model.values.acm === 1 || this.model.values.acm === 3) && (!allowAcNqs || this.nonQuasiStatic || this.acNonQuasiStatic)) || this.model.values.acm === 2 || this.model.values.acm === 12) {
+      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1/3 supports only quasi-static AC and OP/DC; ACM=2/12 supports only OP/DC', { model: 'BSIM3' });
     }
     if (this.nonQuasiStatic && (!allowAcNqs || this.acNonQuasiStatic || this.model.revision < BSIM3_REVISION.V330)) {
       throw new UnsupportedModelParameterError(this.name, 'NQSMOD', 'BSIM3 NQS charge dynamics are not implemented for this analysis or model combination', { model: 'BSIM3' });
