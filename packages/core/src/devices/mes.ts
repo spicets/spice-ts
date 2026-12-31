@@ -6,6 +6,7 @@ import {
   evaluateMES,
   mesGateCharge,
   MES_JUNCTION_GMIN,
+  validateMESScales,
   type MESInstanceParams,
   type MESModel,
 } from './mes-model.js';
@@ -39,7 +40,9 @@ export class MES implements DeviceModel {
     readonly model: MESModel,
     readonly instance: MESInstanceParams,
     readonly junctionGmin = MES_JUNCTION_GMIN,
-  ) {}
+  ) {
+    validateMESScales(model, instance);
+  }
 
   private voltages(ctx: StampContext): { vgs: number; vgd: number } {
     const [drain, gate, source] = this.nodes;
