@@ -32,7 +32,7 @@ export interface BSIM3ChargeParams {
   readonly phiB: number; readonly phiBSW: number; readonly phiBSWG: number;
 }
 
-export function chargeParams(model: BSIM3Model, size: BSIM3Size): BSIM3ChargeParams {
+export function chargeParams(model: BSIM3Model, size: BSIM3Size, inst: Readonly<Record<string, number | undefined>> = {}): BSIM3ChargeParams {
   const m = model.values;
   // b3temp.c junction capacitance temperature dependence. b3v32temp.c (3.2,
   // 3.2.2) scales the card values in place instead of into the *TempJctCap
@@ -58,6 +58,18 @@ export function chargeParams(model: BSIM3Model, size: BSIM3Size): BSIM3ChargePar
   const acm1Width = size.width * m.wmlt + m.xw;
   const acm1Area = acm1Width * m.wmlt * unitArea;
   const acm1Sidewall = acm1Width * unitSidewall;
+  // devsup.c ACM=2 uses CJGATE as the sidewall capacitance when the perimeter is short.
+  const acm2Junction = (areaKey: string, perimeterKey: string): [number, number, number] => {
+    const area = inst[areaKey] ?? inst[areaKey.toLowerCase()];
+    const perimeter = inst[perimeterKey] ?? inst[perimeterKey.toLowerCase()];
+    const a = area === undefined ? 2 * m.hdif * m.wmlt * acm1Width : area * m.wmlt * m.wmlt;
+    const p = perimeter === undefined ? 4 * m.hdif * m.wmlt + 2 * acm1Width : perimeter * m.wmlt;
+    return p > acm1Width
+      ? [a * unitArea, (p - acm1Width) * unitSidewall, acm1Width * unitGateSidewall]
+      : [a * unitArea, p * unitGateSidewall, 0];
+  };
+  const [acm2d, acm2dsw, acm2dswg] = acm2Junction('AD', 'PD');
+  const [acm2s, acm2ssw, acm2sswg] = acm2Junction('AS', 'PS');
   return {
     revision: model.revision,
     capMod: m.capmod,
@@ -68,10 +80,10 @@ export function chargeParams(model: BSIM3Model, size: BSIM3Size): BSIM3ChargePar
     vfbzb: size.instVfbzb,
     cgdo: size.cgdo, cgso: size.cgso, cgbo: size.cgbo,
     cgdl: size.weffCV * size.cgdl, cgsl: size.weffCV * size.cgsl, ckappa: size.ckappa,
-    czbd: m.acm === 1 ? acm1Area : unitArea * size.drainArea,
-    czbdsw: m.acm === 1 ? acm1Sidewall : czbdsw, czbdswg: m.acm === 1 ? 0 : czbdswg,
-    czbs: m.acm === 1 ? acm1Area : unitArea * size.sourceArea,
-    czbssw: m.acm === 1 ? acm1Sidewall : czbssw, czbsswg: m.acm === 1 ? 0 : czbsswg,
+    czbd: m.acm === 1 ? acm1Area : m.acm === 2 ? acm2d : unitArea * size.drainArea,
+    czbdsw: m.acm === 1 ? acm1Sidewall : m.acm === 2 ? acm2dsw : czbdsw, czbdswg: m.acm === 1 ? 0 : m.acm === 2 ? acm2dswg : czbdswg,
+    czbs: m.acm === 1 ? acm1Area : m.acm === 2 ? acm2s : unitArea * size.sourceArea,
+    czbssw: m.acm === 1 ? acm1Sidewall : m.acm === 2 ? acm2ssw : czbssw, czbsswg: m.acm === 1 ? 0 : m.acm === 2 ? acm2sswg : czbsswg,
     mj: m.mj, mjsw: m.mjsw, mjswg: m.mjswg,
     phiB: potential(m.pb, m.tpb), phiBSW: potential(m.pbsw, m.tpbsw), phiBSWG: potential(m.pbswg, m.tpbswg),
   };

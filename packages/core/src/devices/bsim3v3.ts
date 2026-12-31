@@ -133,7 +133,7 @@ export class BSIM3v3 implements DeviceModel {
     } catch (error) {
       throw new RangeError(`BSIM3 '${this.name}': ${(error as Error).message}`);
     }
-    const cp = chargeParams(model, size);
+    const cp = chargeParams(model, size, this.instanceParams as Record<string, number>);
     if (model.values.acm !== 3) return [model, size, cp];
     // ngspice-47 devsup.c ACM_junctionCapacitances, case 3. GEO selects
     // outer or shared diffusion independently for the physical terminals.
@@ -337,8 +337,8 @@ export class BSIM3v3 implements DeviceModel {
 
   /** Noise and unsupported AC combinations remain outside this port. */
   assertQuasiStaticSmallSignal(allowAcNqs = true): void {
-    if (((this.model.values.acm === 1 || this.model.values.acm === 3) && (!allowAcNqs || this.nonQuasiStatic || this.acNonQuasiStatic)) || this.model.values.acm === 2 || this.model.values.acm === 12) {
-      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1/3 supports only quasi-static AC and OP/DC; ACM=2/12 supports only OP/DC', { model: 'BSIM3' });
+    if (((this.model.values.acm === 1 || this.model.values.acm === 2 || this.model.values.acm === 3) && (!allowAcNqs || this.nonQuasiStatic || this.acNonQuasiStatic)) || this.model.values.acm === 12) {
+      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1/2/3 supports only quasi-static AC and OP/DC; ACM=12 supports only OP/DC', { model: 'BSIM3' });
     }
     if (this.nonQuasiStatic && (!allowAcNqs || this.acNonQuasiStatic || this.model.revision < BSIM3_REVISION.V330)) {
       throw new UnsupportedModelParameterError(this.name, 'NQSMOD', 'BSIM3 NQS charge dynamics are not implemented for this analysis or model combination', { model: 'BSIM3' });

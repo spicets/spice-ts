@@ -29,6 +29,8 @@ export interface HFET1Model {
   VTO: number;
   KVTO: number;
   ETA: number;
+  DI: number;
+  DELTAD: number;
   SIGMA0: number;
   VSIGMA: number;
   VSIGMAT: number;
@@ -51,7 +53,7 @@ export interface HFET1Evaluation {
 
 const MODEL_PARAMETERS = new Set([
   'LEVEL', 'RD', 'RS', 'RDI', 'RSI', 'M', 'LAMBDA', 'VS', 'MU', 'VT0', 'VTO', 'ETA',
-  'SIGMA0', 'VSIGMA', 'VSIGMAT', 'JS1S', 'JS1D', 'NMAX', 'KMU', 'KVTO', 'KLAMBDA',
+  'SIGMA0', 'VSIGMA', 'VSIGMAT', 'JS1S', 'JS1D', 'NMAX', 'KMU', 'KVTO', 'KLAMBDA', 'DI', 'DELTAD',
 ]);
 const BOLTZMANN = 1.380649e-23;
 const CHARGE = 1.602176634e-19;
@@ -91,6 +93,8 @@ export function resolveHFET1Model(model: ModelParams): HFET1Model {
     VTO: model.params.VT0 ?? model.params.VTO ?? 0.15,
     KVTO: model.params.KVTO ?? 0,
     ETA: model.params.ETA ?? 1.28,
+    DI: model.params.DI ?? 0.04e-6,
+    DELTAD: model.params.DELTAD ?? 4.5e-9,
     SIGMA0: model.params.SIGMA0 ?? 0.057,
     VSIGMA: model.params.VSIGMA ?? 0.1,
     VSIGMAT: model.params.VSIGMAT ?? 0.3,
@@ -101,8 +105,12 @@ export function resolveHFET1Model(model: ModelParams): HFET1Model {
   if (resolved.RD < 0 || resolved.RS < 0 || resolved.RDI < 0 || resolved.RSI < 0 || resolved.M <= 0
     || resolved.VS <= 0 || resolved.MU <= 0 || resolved.ETA <= 0
     || resolved.VSIGMA <= 0 || resolved.JS1S < 0 || resolved.JS1D < 0
-    || resolved.NMAX <= 0) {
+    || resolved.NMAX <= 0 || resolved.DI < 0) {
     throw new Error('Invalid NHFET level-5 model parameter value');
+  }
+  if (!Number.isFinite(resolved.DI + resolved.DELTAD) || resolved.DI + resolved.DELTAD <= 0
+    || !Number.isFinite(CHARGE * resolved.NMAX * resolved.DI / EPSILON)) {
+    throw new InvalidCircuitError('NHFET level-5 channel depth derived state must be finite');
   }
   return resolved;
 }
@@ -130,6 +138,37 @@ interface IntrinsicResult {
   capGD: number;
 }
 
+export function hfet1ConductanceScale(instance: HFET1InstanceParams, mobility: number): number {
+  const { W, L } = instance;
+  const chargeWidth = CHARGE * W;
+  const numerator = chargeWidth * mobility;
+  const usual = numerator / L;
+  if (chargeWidth >= 2 ** -1022 && numerator >= 2 ** -1022 && Number.isFinite(usual) && usual !== 0) return usual;
+
+  const values = [CHARGE, W, mobility, L];
+  const exponents = values.map(value => Math.min(1023, Math.floor(Math.log2(value))));
+  const mantissas = values.map((value, i) => value / 2 ** exponents[i]);
+  let m = mantissas[0] * mantissas[1] * mantissas[2] / mantissas[3];
+  let e = exponents[0] + exponents[1] + exponents[2] - exponents[3];
+  while (m >= 2) { m /= 2; e++; }
+  while (m < 1) { m *= 2; e--; }
+  if (e > 1023) return (m * 2 ** 1023) * 2 ** (e - 1023);
+  if (e < -1022) return (m * 2 ** -1022) * 2 ** (e + 1022);
+  return m * 2 ** e;
+}
+
+export function hfet1SaturationScale(model: HFET1Model, instance: HFET1InstanceParams): number {
+  const { NMAX, VS } = model;
+  const { W } = instance;
+  const usual = CHARGE * NMAX * VS * W;
+  if (Number.isFinite(usual)) return usual;
+  for (const [a, b, c] of [[NMAX, W, VS], [VS, NMAX, W], [VS, W, NMAX], [W, NMAX, VS], [W, VS, NMAX]]) {
+    const result = CHARGE * a * b * c;
+    if (Number.isFinite(result) && result !== 0) return result;
+  }
+  return usual;
+}
+
 function intrinsic(vGS: number, vDS: number, model: HFET1Model, instance: HFET1InstanceParams): IntrinsicResult {
   if (vDS < 0) {
     // ngspice-47 hfetload.c negates vds for inverse operation and then calls
@@ -143,8 +182,8 @@ function intrinsic(vGS: number, vDS: number, model: HFET1Model, instance: HFET1I
 
   const { L, W } = instance;
   const vt = instance.thermalVoltage ?? THERMAL_VOLTAGE;
-  const di = 0.04e-6;
-  const deltad = 4.5e-9;
+  const di = model.DI;
+  const deltad = model.DELTAD;
   const delta = 3;
   const gamma = 3;
   const rsi = model.RSI;
@@ -152,8 +191,8 @@ function intrinsic(vGS: number, vDS: number, model: HFET1Model, instance: HFET1I
   const cf = 0.5 * EPSILON * W;
   const n0 = EPSILON * model.ETA * vt / (2 * CHARGE * (di + deltad));
   const mobility = instance.effectiveMobility ?? model.MU;
-  const gchi0 = CHARGE * W * mobility / L;
-  const imax = CHARGE * model.NMAX * model.VS * W;
+  const gchi0 = hfet1ConductanceScale(instance, mobility);
+  const imax = hfet1SaturationScale(model, instance);
   const vl = model.VS / mobility * L;
 
   const vgt0 = vGS - (instance.effectiveThreshold ?? model.VTO);
