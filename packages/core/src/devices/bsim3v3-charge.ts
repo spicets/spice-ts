@@ -70,6 +70,16 @@ export function chargeParams(model: BSIM3Model, size: BSIM3Size, inst: Readonly<
   };
   const [acm2d, acm2dsw, acm2dswg] = acm2Junction('AD', 'PD');
   const [acm2s, acm2ssw, acm2sswg] = acm2Junction('AS', 'PS');
+  // ngspice-47 devsup.c ACM=12 uses unscaled gate-sidewall capacitance.
+  const acm12Junction = (areaKey: string, perimeterKey: string): [number, number, number] => {
+    const area = inst[areaKey] ?? inst[areaKey.toLowerCase()];
+    const perimeter = inst[perimeterKey] ?? inst[perimeterKey.toLowerCase()];
+    const a = m.calcacm === 1 ? (area === undefined ? 2 * m.hdif * m.wmlt * acm1Width : area * m.wmlt * m.wmlt) : area ?? 0;
+    const p = m.calcacm === 1 ? (perimeter === undefined ? 4 * m.hdif * m.wmlt + 2 * acm1Width : perimeter * m.wmlt) : perimeter ?? 0;
+    return [a * unitArea, Math.max(0, p - acm1Width) * unitSidewall, Math.min(p, acm1Width) * m.cjswg];
+  };
+  const [acm12d, acm12dsw, acm12dswg] = acm12Junction('AD', 'PD');
+  const [acm12s, acm12ssw, acm12sswg] = acm12Junction('AS', 'PS');
   return {
     revision: model.revision,
     capMod: m.capmod,
@@ -80,10 +90,10 @@ export function chargeParams(model: BSIM3Model, size: BSIM3Size, inst: Readonly<
     vfbzb: size.instVfbzb,
     cgdo: size.cgdo, cgso: size.cgso, cgbo: size.cgbo,
     cgdl: size.weffCV * size.cgdl, cgsl: size.weffCV * size.cgsl, ckappa: size.ckappa,
-    czbd: m.acm === 1 ? acm1Area : m.acm === 2 ? acm2d : unitArea * size.drainArea,
-    czbdsw: m.acm === 1 ? acm1Sidewall : m.acm === 2 ? acm2dsw : czbdsw, czbdswg: m.acm === 1 ? 0 : m.acm === 2 ? acm2dswg : czbdswg,
-    czbs: m.acm === 1 ? acm1Area : m.acm === 2 ? acm2s : unitArea * size.sourceArea,
-    czbssw: m.acm === 1 ? acm1Sidewall : m.acm === 2 ? acm2ssw : czbssw, czbsswg: m.acm === 1 ? 0 : m.acm === 2 ? acm2sswg : czbsswg,
+    czbd: m.acm === 12 ? acm12d : m.acm === 1 ? acm1Area : m.acm === 2 ? acm2d : unitArea * size.drainArea,
+    czbdsw: m.acm === 12 ? acm12dsw : m.acm === 1 ? acm1Sidewall : m.acm === 2 ? acm2dsw : czbdsw, czbdswg: m.acm === 12 ? acm12dswg : m.acm === 1 ? 0 : m.acm === 2 ? acm2dswg : czbdswg,
+    czbs: m.acm === 12 ? acm12s : m.acm === 1 ? acm1Area : m.acm === 2 ? acm2s : unitArea * size.sourceArea,
+    czbssw: m.acm === 12 ? acm12ssw : m.acm === 1 ? acm1Sidewall : m.acm === 2 ? acm2ssw : czbssw, czbsswg: m.acm === 12 ? acm12sswg : m.acm === 1 ? 0 : m.acm === 2 ? acm2sswg : czbsswg,
     mj: m.mj, mjsw: m.mjsw, mjswg: m.mjswg,
     phiB: potential(m.pb, m.tpb), phiBSW: potential(m.pbsw, m.tpbsw), phiBSWG: potential(m.pbswg, m.tpbswg),
   };
