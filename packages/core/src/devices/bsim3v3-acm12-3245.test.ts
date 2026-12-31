@@ -32,7 +32,11 @@ describe('BSIM3 ACM12 static junction geometry', () => {
   it.each(['AD=-1p', 'AS=-1p', 'PD=-1u', 'PS=-1u'])('rejects invalid %s', async parameter => {
     await expect(simulate(reference.cases[0].deck.replace('L=1u', `L=1u ${parameter}`))).rejects.toBeInstanceOf(UnsupportedModelParameterError);
   });
-  it.each(['.ac lin 2 1k 2k', '.tran 1n 2n', '.noise v(d) VD dec 2 1k 2k'])('rejects %s', async analysis => {
+  it('accepts quasi-static AC', async () => {
+    const result = await simulate(reference.cases[0].deck.replace('.op', '.ac lin 2 1k 2k'));
+    expect(result.ac!.frequencies.length).toBeGreaterThan(0);
+  });
+  it.each(['.tran 1n 2n', '.noise v(d) VD dec 2 1k 2k'])('rejects %s', async analysis => {
     await expect(simulate(reference.cases[0].deck.replace('.op', analysis))).rejects.toBeInstanceOf(UnsupportedModelParameterError);
   });
   it('rejects unsupported revision and level', async () => {
