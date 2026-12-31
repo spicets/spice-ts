@@ -29,6 +29,7 @@ export interface HFET1Model {
   VTO: number;
   KVTO: number;
   ETA: number;
+  EPSI: number;
   DI: number;
   DELTAD: number;
   DELTA: number;
@@ -54,7 +55,7 @@ export interface HFET1Evaluation {
 
 const MODEL_PARAMETERS = new Set([
   'LEVEL', 'RD', 'RS', 'RDI', 'RSI', 'M', 'LAMBDA', 'VS', 'MU', 'VT0', 'VTO', 'ETA',
-  'SIGMA0', 'VSIGMA', 'VSIGMAT', 'JS1S', 'JS1D', 'NMAX', 'KMU', 'KVTO', 'KLAMBDA', 'DI', 'DELTAD', 'DELTA',
+  'SIGMA0', 'VSIGMA', 'VSIGMAT', 'JS1S', 'JS1D', 'NMAX', 'KMU', 'KVTO', 'KLAMBDA', 'DI', 'DELTAD', 'DELTA', 'EPSI',
 ]);
 const BOLTZMANN = 1.380649e-23;
 const CHARGE = 1.602176634e-19;
@@ -94,6 +95,7 @@ export function resolveHFET1Model(model: ModelParams): HFET1Model {
     VTO: model.params.VT0 ?? model.params.VTO ?? 0.15,
     KVTO: model.params.KVTO ?? 0,
     ETA: model.params.ETA ?? 1.28,
+    EPSI: model.params.EPSI ?? EPSILON,
     DI: model.params.DI ?? 0.04e-6,
     DELTAD: model.params.DELTAD ?? 4.5e-9,
     DELTA: model.params.DELTA ?? 3,
@@ -110,8 +112,11 @@ export function resolveHFET1Model(model: ModelParams): HFET1Model {
     || resolved.NMAX <= 0 || resolved.DI < 0) {
     throw new Error('Invalid NHFET level-5 model parameter value');
   }
+  if (resolved.EPSI <= 0) {
+    throw new InvalidCircuitError('NHFET level-5 EPSI must be positive');
+  }
   if (!Number.isFinite(resolved.DI + resolved.DELTAD) || resolved.DI + resolved.DELTAD <= 0
-    || !Number.isFinite(CHARGE * resolved.NMAX * resolved.DI / EPSILON)) {
+    || !Number.isFinite(CHARGE * resolved.NMAX * resolved.DI / resolved.EPSI)) {
     throw new InvalidCircuitError('NHFET level-5 channel depth derived state must be finite');
   }
   if (resolved.DELTA <= 0 || !Number.isFinite(resolved.DELTA * resolved.DELTA)
@@ -194,8 +199,8 @@ function intrinsic(vGS: number, vDS: number, model: HFET1Model, instance: HFET1I
   const gamma = 3;
   const rsi = model.RSI;
   const rdi = model.RDI;
-  const cf = 0.5 * EPSILON * W;
-  const n0 = EPSILON * model.ETA * vt / (2 * CHARGE * (di + deltad));
+  const cf = 0.5 * model.EPSI * W;
+  const n0 = model.EPSI * model.ETA * vt / (2 * CHARGE * (di + deltad));
   const mobility = instance.effectiveMobility ?? model.MU;
   const gchi0 = hfet1ConductanceScale(instance, mobility);
   const imax = hfet1SaturationScale(model, instance);
@@ -213,6 +218,9 @@ function intrinsic(vGS: number, vDS: number, model: HFET1Model, instance: HFET1I
   if (nsm < 1e-38) return { drainCurrent: 0, capGS: cf, capGD: cf };
 
   const compression = (nsm / model.NMAX) ** gamma;
+  if (!Number.isFinite(compression)) {
+    throw new InvalidCircuitError('NHFET level-5 channel carrier compression must be finite');
+  }
   const ns = nsm / (1 + compression) ** (1 / gamma);
   const gchi = gchi0 * ns;
   const gch = gchi / (1 + gchi * (rsi + rdi));
@@ -232,8 +240,8 @@ function intrinsic(vGS: number, vDS: number, model: HFET1Model, instance: HFET1I
 
   const eta1 = 2;
   const d1 = 0.03e-6;
-  const vt1 = model.VTO + CHARGE * model.NMAX * di / EPSILON;
-  const cgi = 1 / (d1 / EPSILON + eta1 * vt * Math.exp(-(vGS - vt1) / (eta1 * vt)));
+  const vt1 = model.VTO + CHARGE * model.NMAX * di / model.EPSI;
+  const cgi = 1 / (d1 / model.EPSI + eta1 * vt * Math.exp(-(vGS - vt1) / (eta1 * vt)));
   const cgc = W * L * (CHARGE * dnsDnsm * dnsmDvgt * (1 - vDS * model.SIGMA0 / model.VSIGMA
     * sigmaShape / ((1 + sigmaShape) ** 2)) + cgi);
   const mcDrain = 3;
@@ -341,7 +349,7 @@ export function evaluateHFET1(
     - intrinsic(evaluationVGS, evaluationVDS - hDS, model, instance).drainCurrent) / (2 * hDS);
   const gateSource = leakage(vGS, model.JS1S, instance, gmin);
   const gateDrain = leakage(vGS - vDS, model.JS1D, instance, gmin);
-  return {
+  const evaluation = {
     ...result,
     gm,
     gds,
@@ -350,4 +358,11 @@ export function evaluateHFET1(
     gateDrainCurrent: gateDrain.current,
     gateDrainConductance: gateDrain.conductance,
   };
+  if (!Number.isFinite(result.drainCurrent) || !Number.isFinite(result.capGS) || !Number.isFinite(result.capGD)
+    || !Number.isFinite(gm) || !Number.isFinite(gds)
+    || !Number.isFinite(gateSource.current) || !Number.isFinite(gateSource.conductance)
+    || !Number.isFinite(gateDrain.current) || !Number.isFinite(gateDrain.conductance)) {
+    throw new InvalidCircuitError('NHFET level-5 evaluation must be finite');
+  }
+  return evaluation;
 }
