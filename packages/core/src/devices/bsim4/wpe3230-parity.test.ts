@@ -112,7 +112,7 @@ M1 d g s b nch l=1u w=2u sca=0.1 scb=0.2 scc=0.3
       }
     }
   });
-  it.each(['.ac lin 2 1k 2k', '.tran 1n 2n', '.noise v(d) Vg dec 2 1k 10k'])('rejects dynamic WPE in %s', async analysis => {
+  it.each(['.tran 1n 2n', '.noise v(d) Vg dec 2 1k 10k'])('rejects dynamic WPE in %s', async analysis => {
     const deck = oracle.cases[0].deck.replace(/\.op[\s\S]*?\.end/, `${analysis}\n.end`);
     await expect(simulate(deck)).rejects.toBeInstanceOf(UnsupportedModelParameterError);
   });
