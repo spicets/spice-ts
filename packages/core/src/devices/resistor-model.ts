@@ -9,7 +9,7 @@ const DEFAULT_GEOMETRY = 10e-6;
 const DEFAULT_RESISTANCE = 1e-3;
 
 /** ngspice-47 resparam.c RESMIN: smallest nonzero instance resistance magnitude. */
-const RESISTANCE_MIN = 1e-12;
+export const RESISTANCE_MIN = 1e-12;
 
 /** Instance parameters a `.model R` card may default (ngspice inpgmod.c instance defaults). */
 const MODEL_INSTANCE_DEFAULTS: Record<string, string> = {
