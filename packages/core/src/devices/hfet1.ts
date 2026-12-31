@@ -86,8 +86,9 @@ export class HFET1 implements DeviceModel {
     const [drain, gate, source] = this.nodes;
     const v = (node: number): number => node >= 0 ? solution[node] : 0;
     const point = evaluateHFET1(v(gate) - v(source), v(drain) - v(source), this.model, this.instance, gmin);
-    const id = point.drainCurrent - point.gateDrainCurrent;
-    const ig = point.gateSourceCurrent + point.gateDrainCurrent;
+    const multiplier = this.instance.M ?? 1;
+    const id = multiplier * (point.drainCurrent - point.gateDrainCurrent);
+    const ig = multiplier * (point.gateSourceCurrent + point.gateDrainCurrent);
     return { id, ig, is: -id - ig };
   }
 
@@ -95,7 +96,8 @@ export class HFET1 implements DeviceModel {
     const [drain, gate, source] = this.nodes;
     const v = (node: number): number => node >= 0 ? solution[node] : 0;
     const { gm, gds } = evaluateHFET1(v(gate) - v(source), v(drain) - v(source), this.model, this.instance, gmin);
-    return { gm, gds };
+    const multiplier = this.instance.M ?? 1;
+    return { gm: multiplier * gm, gds: multiplier * gds };
   }
 
   stamp(ctx: StampContext): void {
@@ -106,6 +108,7 @@ export class HFET1 implements DeviceModel {
     const vGS = vG - vS;
     const vDS = vD - vS;
     const evaluated = evaluateHFET1(vGS, vDS, this.model, this.instance, ctx.gmin ?? DEVICE_GMIN);
+    const multiplier = this.instance.M ?? 1;
     const equivalentDrainCurrent = evaluated.drainCurrent
       - evaluated.gm * vGS - evaluated.gds * vDS;
 
@@ -114,24 +117,24 @@ export class HFET1 implements DeviceModel {
       drain,
       gate,
       source,
-      evaluated.gm,
-      evaluated.gds,
-      equivalentDrainCurrent,
+      multiplier * evaluated.gm,
+      multiplier * evaluated.gds,
+      multiplier * equivalentDrainCurrent,
     );
     stampJunction(
       ctx,
       gate,
       source,
-      evaluated.gateSourceConductance,
-      evaluated.gateSourceCurrent - evaluated.gateSourceConductance * vGS,
+      multiplier * evaluated.gateSourceConductance,
+      multiplier * (evaluated.gateSourceCurrent - evaluated.gateSourceConductance * vGS),
     );
     const vGD = vGS - vDS;
     stampJunction(
       ctx,
       gate,
       drain,
-      evaluated.gateDrainConductance,
-      evaluated.gateDrainCurrent - evaluated.gateDrainConductance * vGD,
+      multiplier * evaluated.gateDrainConductance,
+      multiplier * (evaluated.gateDrainCurrent - evaluated.gateDrainConductance * vGD),
     );
   }
 
@@ -189,6 +192,9 @@ export class HFET1 implements DeviceModel {
   }
 
   private assertDefaultDepthForDynamics(): void {
+    if ((this.instance.M ?? 1) !== 1) {
+      throw new UnsupportedModelParameterError(this.name, 'M', 'HFETA instance multiplicity is supported only for OP/DC', { model: 'HFET1' });
+    }
     // The SPICE numeric parser rounds the decimal spelling of the default up one ULP.
     if (this.model.EPSI !== 12.244 * 8.85418e-12 && this.model.EPSI !== 1.0841057992e-10) {
       throw new UnsupportedModelParameterError(this.name, 'EPSI', 'Non-default HFETA permittivity is supported only for OP/DC', { model: 'HFET1' });

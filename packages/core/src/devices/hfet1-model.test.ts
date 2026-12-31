@@ -80,8 +80,4 @@ describe('ngspice HFET1 model', () => {
     expect(() => resolveHFET1Model(model)).toThrow(message);
   });
 
-  it('rejects unsupported Z-card instance parameters', () => {
-    expect(() => resolveHFET1Instance({ L: 1e-6, W: 10e-6, M: 2 }))
-      .toThrow("Unsupported NHFET level-5 instance parameter: 'M'");
-  });
 });

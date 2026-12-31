@@ -5,6 +5,7 @@ import { DEVICE_GMIN } from './device.js';
 export interface HFET1InstanceParams {
   L: number;
   W: number;
+  M?: number;
   TEMP?: number;
   DTEMP?: number;
   thermalVoltage?: number;
@@ -132,12 +133,15 @@ export function resolveHFET1Model(model: ModelParams): HFET1Model {
 
 export function resolveHFET1Instance(params: Record<string, number> = {}): HFET1InstanceParams {
   for (const name of Object.keys(params)) {
-    if (name !== 'L' && name !== 'W' && name !== 'TEMP' && name !== 'DTEMP') {
+    if (name !== 'L' && name !== 'W' && name !== 'M' && name !== 'TEMP' && name !== 'DTEMP') {
       throw new Error(`Unsupported NHFET level-5 instance parameter: '${name}'`);
     }
   }
-  const instance = { L: params.L ?? 1e-6, W: params.W ?? 20e-6,
+  const instance = { L: params.L ?? 1e-6, W: params.W ?? 20e-6, M: params.M,
     TEMP: params.TEMP, DTEMP: params.DTEMP };
+  if (instance.M !== undefined && (!Number.isFinite(instance.M) || instance.M <= 0)) {
+    throw new InvalidCircuitError('NHFET level-5 instance M must be finite and positive');
+  }
   if (!Number.isFinite(instance.L) || !Number.isFinite(instance.W) || instance.L <= 0 || instance.W <= 0) {
     throw new InvalidCircuitError('NHFET level-5 instance L and W must be finite and positive');
   }
