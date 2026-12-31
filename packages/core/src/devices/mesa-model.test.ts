@@ -77,7 +77,7 @@ describe('ngspice MESA level-2 (NMF) model', () => {
       RDI: 0, RSI: 0, ASTAR: 4e4, GGR: 40, DEL: 0.04, N: 1, ZETA: 1, AG: 0,
     });
     expect(defaults.PHIB).toBeCloseTo(0.5, 15);
-    expect(resolveMESAInstance()).toEqual({ L: 1e-6, W: 20e-6, TS: 300.15, TD: 300.15 });
+    expect(resolveMESAInstance()).toEqual({ L: 1e-6, W: 20e-6, M: 1, TS: 300.15, TD: 300.15 });
     // mesaparam.c: TS/TD are given in Celsius.
     expect(resolveMESAInstance({ TS: 400, TD: 100 })).toMatchObject({ TS: 673.15, TD: 373.15 });
   });
@@ -91,8 +91,7 @@ describe('ngspice MESA level-2 (NMF) model', () => {
       expect(() => resolveMESAModel({ name: 'm', type: 'NMF', params: { LEVEL: 2, [name]: 1 } }))
         .toThrow(`Unsupported NMF level-2 model parameter: '${name}'`);
     }
-    expect(() => resolveMESAInstance({ M: 2 }))
-      .toThrow("Unsupported NMF MESA instance parameter: 'M'");
+    expect(resolveMESAInstance({ M: 2 }).M).toBe(2);
     expect(() => resolveMESAInstance({ L: 0 }))
       .toThrow('NMF MESA instance L and W must be positive');
   });

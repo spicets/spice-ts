@@ -90,14 +90,14 @@ export class MESA implements DeviceModel {
     const id = point.drainCurrent - point.gateDrainCurrent
       - this.model.AG * (point.gateSourceCurrent - point.gateDrainCurrent);
     const ig = point.gateSourceCurrent + point.gateDrainCurrent;
-    return { id, ig, is: -id - ig };
+    return { id: id * this.instance.M, ig: ig * this.instance.M, is: (-id - ig) * this.instance.M };
   }
 
   outputDerivatives(solution: Float64Array, gmin = this.junctionGmin): { gm: number; gds: number } {
     const [drain, gate, source] = this.terminals();
     const v = (node: number): number => node >= 0 ? solution[node] : 0;
     const { gm, gds } = evaluateMESA(v(gate) - v(source), v(gate) - v(drain), this.state, gmin);
-    return { gm, gds };
+    return { gm: gm * this.instance.M, gds: gds * this.instance.M };
   }
 
   stamp(ctx: StampContext): void {
@@ -108,13 +108,14 @@ export class MESA implements DeviceModel {
     // ngspice MESAload stamps the forward-orientation gm/gds against the
     // signed vgs/vds, with a matching equivalent current.
     const equivalentDrainCurrent = point.drainCurrent - point.gm * vgs - point.gds * vds;
-    stampChannel(ctx, drain, gate, source, point.gm, point.gds, equivalentDrainCurrent);
-    stampJunction(ctx, gate, source, point.gateSourceConductance,
-      point.gateSourceCurrent - point.gateSourceConductance * vgs);
-    stampJunction(ctx, gate, drain, point.gateDrainConductance,
-      point.gateDrainCurrent - point.gateDrainConductance * vgd);
+    const m = this.instance.M;
+    stampChannel(ctx, drain, gate, source, m * point.gm, m * point.gds, m * equivalentDrainCurrent);
+    stampJunction(ctx, gate, source, m * point.gateSourceConductance,
+      m * (point.gateSourceCurrent - point.gateSourceConductance * vgs));
+    stampJunction(ctx, gate, drain, m * point.gateDrainConductance,
+      m * (point.gateDrainCurrent - point.gateDrainConductance * vgd));
     if (this.model.AG !== 0) {
-      const correction = this.model.AG * (point.gateSourceCurrent - point.gateDrainCurrent);
+      const correction = m * this.model.AG * (point.gateSourceCurrent - point.gateDrainCurrent);
       if (drain >= 0) ctx.stampB(drain, correction);
       if (source >= 0) ctx.stampB(source, -correction);
     }

@@ -23,9 +23,9 @@ describe('Z-card model dispatch', () => {
     ].join('\n'))).rejects.toThrow('Unsupported PMF model level: 2');
   });
 
-  it('rejects Z-card instance parameters other than L and W at parse time', async () => {
+  it('rejects M on HFET Z-cards', async () => {
     await expect(simulate([
-      'z m', 'vd d 0 1', 'z1 d 0 0 n m=2', '.model n nmf level=2', '.op', '.end',
+      'z m', 'vd d 0 1', 'z1 d 0 0 n m=2', '.model n nhfet level=5', '.op', '.end',
     ].join('\n'))).rejects.toThrow("Unsupported Z-card instance parameter: 'M'");
   });
 });
