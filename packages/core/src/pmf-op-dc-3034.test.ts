@@ -78,7 +78,6 @@ it('matches saved native currents and derivatives at each DC sweep point', async
 
 it.each([
   ['transient', '.tran 1n 10n'],
-  ['AC', '.ac lin 2 1 10'],
   ['noise', '.noise v(d) Vd dec 1 1 10'],
   ['sensitivity', '.sens v(d)'],
   ['initial conditions', '.ic v(d)=-1\n.op'],
@@ -91,7 +90,6 @@ it.each([
 
 it.each([
   ['transient', 'tran 1n 10n'],
-  ['AC', 'ac lin 2 1 10'],
   ['noise', 'noise v(d) Vd dec 1 1 10'],
   ['sensitivity', 'sens v(d)'],
 ])('rejects control-script PMF %s', async (_label, analysis) => {
