@@ -9,7 +9,7 @@ import {
   type HFET1InstanceParams,
   type HFET1Model,
 } from './hfet1-model.js';
-import { InvalidCircuitError } from '../errors.js';
+import { InvalidCircuitError, UnsupportedModelParameterError } from '../errors.js';
 
 export class HFET1 implements DeviceModel {
   readonly branches: number[] = [];
@@ -59,6 +59,11 @@ export class HFET1 implements DeviceModel {
       throw new InvalidCircuitError(`${this.name}: HFET1 effective threshold and lambda must be finite`);
     }
     this.instance.thermalVoltage = 1.380649e-23 * kelvin / 1.602176634e-19;
+    const n0 = 12.244 * 8.85418e-12 * this.model.ETA * this.instance.thermalVoltage
+      / (2 * 1.602176634e-19 * (this.model.DI + this.model.DELTAD));
+    if (!Number.isFinite(n0) || n0 <= 0) {
+      throw new InvalidCircuitError(`${this.name}: HFET1 channel depth produces invalid carrier density`);
+    }
     this.instance.effectiveMobility = mobility;
     this.instance.effectiveThreshold = threshold;
     this.instance.effectiveLambda = lambda;
@@ -127,6 +132,7 @@ export class HFET1 implements DeviceModel {
   }
 
   stampDynamic(ctx: StampContext): void {
+    this.assertDefaultDepthForDynamics();
     const [drain, gate, source] = this.nodes;
     const evaluated = evaluateHFET1(
       voltage(ctx, gate) - voltage(ctx, source),
@@ -144,6 +150,7 @@ export class HFET1 implements DeviceModel {
   }
 
   stampTransientCharge(ctx: StampContext, integration: ChargeIntegration): void {
+    this.assertDefaultDepthForDynamics();
     const [drain, gate, source] = this.nodes;
     const vGS = voltage(ctx, gate) - voltage(ctx, source);
     const vGD = voltage(ctx, gate) - voltage(ctx, drain);
@@ -175,6 +182,12 @@ export class HFET1 implements DeviceModel {
 
   resetTransient(): void {
     this.charges.reset();
+  }
+
+  private assertDefaultDepthForDynamics(): void {
+    if (this.model.DI !== 0.04e-6 || this.model.DELTAD !== 4.5e-9) {
+      throw new UnsupportedModelParameterError(this.name, 'DI/DELTAD', 'Non-default HFETA channel depth is supported only for OP/DC', { model: 'HFET1' });
+    }
   }
 
   /** ngspice HFETAtrunc: qgs and qgd. */
