@@ -109,6 +109,11 @@ describe('HFETA instance M static', () => {
     await expect(simulate(deck('1e-320', '3', 'op'))).rejects.toThrow(/Z1.*M.*series resistance/i);
   });
 
+  it.each(['RD', 'RS'])('rejects %s when M scales it below the resistor minimum', async parameter => {
+    const input = deck('3', '3', 'op').replace('RD=60 RS=60', `${parameter}=1e-12`);
+    await expect(simulate(input)).rejects.toThrow(/Z1.*M.*series resistance/i);
+  });
+
   it.each(['.tran 1n 2n', '.ac lin 2 1 2'])('rejects unsupported dynamic M for %s', async analysis => {
     await expect(simulate(deck('3', '3', 'op').replace('\n.op\n', `\n${analysis}\n`))).rejects.toThrow(/multiplicity.*only for OP\/DC/i);
   });
