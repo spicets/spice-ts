@@ -77,8 +77,8 @@ describe('BSIM4 MOBMOD=2 ngspice-47 static parity', () => {
     expect(Math.abs(currents[2] - currents[0])).toBeGreaterThan(1e-8);
     expect(Math.abs(currents[2] - currents[1])).toBeGreaterThan(1e-8);
   });
-  it.each(['.ac lin 2 1k 2k', '.tran 1n 2n'])('rejects %s explicitly', async analysis => {
+  it.each(['.tran 1n 2n'])('rejects %s explicitly', async analysis => {
     const deck = oracle.cases[0].deck.replace(/\.op[\s\S]*?\.end/, `${analysis}\n.end`);
-    await expect(simulate(deck)).rejects.toThrow('MOBMOD=2 is supported only in OP/DC');
+    await expect(simulate(deck)).rejects.toThrow('MOBMOD=2 is supported only in OP/DC/AC');
   });
 });

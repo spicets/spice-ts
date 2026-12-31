@@ -113,8 +113,9 @@ export class BSIM4 implements DeviceModel {
       if (analysis !== 'op' && analysis !== 'dc' && analysis !== 'ac' && this.model.values.permod === 0) {
         throw new UnsupportedModelParameterError(this.name, analysis, 'PERMOD=0 is supported only in OP/DC/AC', { model: 'BSIM4' });
       }
-      if (analysis !== 'op' && analysis !== 'dc' && [1, 2, 3, 4, 5].includes(this.model.values.mobmod)) {
-        throw new UnsupportedModelParameterError(this.name, analysis, `MOBMOD=${this.model.values.mobmod} is supported only in OP/DC`, { model: 'BSIM4' });
+      if (analysis !== 'op' && analysis !== 'dc' && [1, 2, 3, 4, 5].includes(this.model.values.mobmod)
+        && !(analysis === 'ac' && this.model.values.mobmod === 2)) {
+        throw new UnsupportedModelParameterError(this.name, analysis, `MOBMOD=${this.model.values.mobmod} is supported only in OP/DC${this.model.values.mobmod === 2 ? '/AC' : ''}`, { model: 'BSIM4' });
       }
       if (analysis !== 'op' && analysis !== 'dc' && analysis !== 'ac' && (this.model.values.tempmod === 2 || this.model.values.tempmod === 3)) {
         throw new UnsupportedModelParameterError(this.name, analysis, `TEMPMOD=${this.model.values.tempmod} is supported only in OP/DC and quasi-static AC`, { model: 'BSIM4' });
