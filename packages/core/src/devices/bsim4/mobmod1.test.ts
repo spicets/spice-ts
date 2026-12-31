@@ -19,7 +19,7 @@ M1 d g s b DUT L=1u W=4u
 `);
     expect(Number.isFinite(result.dc!.current('Vd'))).toBe(true);
   });
-  it.each(['.ac lin 2 1k 2k', '.tran 1n 2n'])('rejects %s explicitly', async analysis => {
+  it.each(['.tran 1n 2n'])('rejects %s explicitly', async analysis => {
     await expect(simulate(`BSIM4 mobility boundary\n.model DUT NMOS LEVEL=54 MOBMOD=1\nVd d 0 0.7\nVg g 0 1.1\nM1 d g 0 0 DUT L=1u W=4u\n${analysis}\n.end\n`)).rejects.toThrow('MOBMOD=1 is supported only in OP/DC');
   });
   it('isolates instances and restores nominal temperature', () => {
