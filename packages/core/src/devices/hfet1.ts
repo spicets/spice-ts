@@ -5,6 +5,7 @@ import { stampChargeBranch, stampChargeCurrent, TransientChargeState } from './c
 import {
   evaluateHFET1,
   hfet1LeakageScale,
+  hfet1SaturationScale,
   type HFET1InstanceParams,
   type HFET1Model,
 } from './hfet1-model.js';
@@ -35,6 +36,9 @@ export class HFET1 implements DeviceModel {
       if (!Number.isFinite(primary) || (primary !== 0 && !Number.isFinite(hfet1LeakageScale(1.15e6, instance)))) {
         throw new InvalidCircuitError(`${name}: HFET1 active leakage scale must be finite`);
       }
+    }
+    if (!Number.isFinite(hfet1SaturationScale(model, instance))) {
+      throw new InvalidCircuitError(`${name}: HFET1 channel saturation scale must be finite`);
     }
     this.setTemperature(circuitTemperature);
   }

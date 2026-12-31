@@ -130,6 +130,18 @@ interface IntrinsicResult {
   capGD: number;
 }
 
+export function hfet1SaturationScale(model: HFET1Model, instance: HFET1InstanceParams): number {
+  const { NMAX, VS } = model;
+  const { W } = instance;
+  const usual = CHARGE * NMAX * VS * W;
+  if (Number.isFinite(usual)) return usual;
+  for (const [a, b, c] of [[NMAX, W, VS], [VS, NMAX, W], [VS, W, NMAX], [W, NMAX, VS], [W, VS, NMAX]]) {
+    const result = CHARGE * a * b * c;
+    if (Number.isFinite(result) && result !== 0) return result;
+  }
+  return usual;
+}
+
 function intrinsic(vGS: number, vDS: number, model: HFET1Model, instance: HFET1InstanceParams): IntrinsicResult {
   if (vDS < 0) {
     // ngspice-47 hfetload.c negates vds for inverse operation and then calls
@@ -153,7 +165,7 @@ function intrinsic(vGS: number, vDS: number, model: HFET1Model, instance: HFET1I
   const n0 = EPSILON * model.ETA * vt / (2 * CHARGE * (di + deltad));
   const mobility = instance.effectiveMobility ?? model.MU;
   const gchi0 = CHARGE * W * mobility / L;
-  const imax = CHARGE * model.NMAX * model.VS * W;
+  const imax = hfet1SaturationScale(model, instance);
   const vl = model.VS / mobility * L;
 
   const vgt0 = vGS - (instance.effectiveThreshold ?? model.VTO);
