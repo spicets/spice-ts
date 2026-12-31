@@ -8,7 +8,7 @@ afterEach(() => {
   vi.resetModules();
 });
 
-async function captureReference(changed: 'frequency' | 'signal' | 'real-frequency') {
+async function captureReference(changed: 'frequency' | 'signal' | 'signal-imaginary' | 'real-frequency') {
   let calls = 0;
   let output = '';
   vi.doMock('node:child_process', () => ({
@@ -18,7 +18,8 @@ async function captureReference(changed: 'frequency' | 'signal' | 'real-frequenc
       const real = changed === 'real-frequency' && repeat ? 2 : 1;
       const imaginary = changed === 'frequency' ? repeat + 4 : 4;
       const signal = changed === 'signal' && repeat ? 3 : 2;
-      writeFileSync(join(options.cwd!, 'wave.raw'), `Title: test\nVariables:\n 0 frequency frequency\n 1 v(out) voltage\nValues:\n 0 ${real},${imaginary}\n ${signal},5\n`);
+      const signalImaginary = changed === 'signal-imaginary' && repeat ? 6 : 5;
+      writeFileSync(join(options.cwd!, 'wave.raw'), `Title: test\nVariables:\n 0 frequency frequency\n 1 v(out) voltage\nValues:\n 0 ${real},${imaginary}\n ${signal},${signalImaginary}\n`);
       return '';
     },
   }));
@@ -40,7 +41,7 @@ describe('BSIM3 ACM3 AC reference generation', () => {
     for (const c of reference.cases) expect(c.samples).toEqual([{ frequency: [1, 0], 'v(out)': [2, 5] }]);
   });
 
-  it.each(['signal', 'real-frequency'] as const)('rejects differing %s values', async changed => {
+  it.each(['signal', 'signal-imaginary', 'real-frequency'] as const)('rejects differing %s values', async changed => {
     await expect(captureReference(changed)).rejects.toThrow('native runs differ');
   });
 });

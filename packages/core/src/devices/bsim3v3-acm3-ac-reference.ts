@@ -21,6 +21,8 @@ try {
       const samples = [];
       for (let i = 0; i < lines.length; i += names.length) {
         const entries = lines.slice(i, i + names.length).map((line, j) => (j === 0 ? line.trim().split(/\s+/)[1] : line.trim()).split(',').map(Number));
+        // ngspice initializes only the real component of the frequency vector.
+        entries[names.indexOf('frequency')][1] = 0;
         samples.push(Object.fromEntries(names.map((name, j) => [name, entries[j]])));
       }
       return samples;
