@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parse } from './parser/index.js';
 import { simulate } from './index.js';
-import { resolveMESAInstance, resolveMESAModel } from './devices/mesa-model.js';
+import { mesaInstanceState, mesaSeriesResistances, resolveMESAInstance, resolveMESAModel } from './devices/mesa-model.js';
 
 const deck = (level: number, instance: string, model = '') => `MESA finite state
 VD d 0 1
@@ -80,6 +80,22 @@ describe.each([2, 3])('MESA level %i finite state', level => {
   it('accepts a representable scaled resistance despite an overflowing intermediate factor', () => {
     expect(() => parse(deck(level, 'TS=127 TD=127', 'RD=1e-200 RTC1=1e308')).compile()).not.toThrow();
     expect(() => parse(deck(level, 'TS=127 TD=127', 'RDI=1e-200 RTC1=1e308')).compile()).not.toThrow();
+  });
+
+  it('preserves nominal resistance when overflowing temperature terms cancel', () => {
+    const model = resolveMESAModel({ name: 'h', type: 'NMF', params: {
+      LEVEL: level, RD: 0.125, RDI: 0.125, RSI: 0.125, RTC1: 2 ** 1023, RTC2: -(2 ** 1022),
+    } });
+    const instance = resolveMESAInstance({ TS: 29, TD: 29 });
+    expect(mesaSeriesResistances(model, instance).RD).toBe(0.125);
+    expect(mesaInstanceState(model, instance).tRdi).toBe(0.125);
+    expect(mesaInstanceState(model, instance).tRsi).toBe(0.125);
+  });
+
+  it('accepts inactive overflowed high-frequency lambda only when DELFO is zero', () => {
+    expect(() => parse(deck(level, '', 'LAMBDA=0 TLAMBDA=-273.14 LAMBDAHF=1e308 DELFO=0')).compile()).not.toThrow();
+    expect(() => parse(deck(level, '', 'LAMBDA=0 TLAMBDA=-273.14 LAMBDAHF=1e308 DELFO=1')).compile())
+      .toThrow(/derived instance state tLambdahf must be finite/);
   });
 
   it('accepts an inert frequency corner when DELFO is zero', () => {
