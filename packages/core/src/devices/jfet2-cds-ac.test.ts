@@ -143,7 +143,11 @@ describe('JFET2 CDS AC', () => {
   });
   it('rejects deferred pole-zero analysis with nonzero CDS', async () => {
     const input = deck(rows.find(row => row.polarity === 1 && row.area === 1 && row.mult === 1 && row.cds === '1p')!);
-    await expect(simulate(input.replace('.ac lin 3 1k 1Meg', '.pz g 0 d 0 vol pz'))).rejects.toThrow(InvalidCircuitError);
+    const pz = input.replace('.ac lin 3 1k 1Meg', '.pz g 0 d 0 vol pz');
+    await expect(simulate(pz)).rejects.toThrow(InvalidCircuitError);
+    await expect(simulate(pz)).rejects.toThrow(/\.pz.*JFET.*CDS.*J1/i);
+    await expect(simulate(pz.replace(' CDS=1p', ' CDS=0'))).resolves.toBeDefined();
+    await expect(simulate(pz.replace(' CDS=1p', ''))).resolves.toBeDefined();
   });
   it('rejects transient and noise with nonzero CDS', async () => {
     const base = deck(rows.find(row => row.polarity === 1 && row.area === 1 && row.mult === 1 && row.cds === '1p')!);
