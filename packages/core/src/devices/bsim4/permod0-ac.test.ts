@@ -3,7 +3,9 @@ import { simulate } from '../../simulate.js';
 import { cases } from './permod0-ac-vectors.js';
 
 function componentError(actual: number, reference: number): number {
-  return Math.abs(actual - reference);
+  const error = Math.abs(actual - reference);
+  expect(Number.isFinite(error), `non-finite component error: actual=${actual} reference=${reference}`).toBe(true);
+  return error;
 }
 
 // Self-authored MIT decks; generated twice with ngspice-47.
