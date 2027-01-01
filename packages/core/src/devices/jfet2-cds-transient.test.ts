@@ -47,6 +47,37 @@ J1 d g s jm AREA=1 M=1
   expect(losses).toEqual([]);
 });
 
+it.each([1, -1] as const)('stamps the drain-source companion for polarity %i', (polarity) => {
+  const stamp = (cds: number) => {
+    const j = new JFET('J1', [0, 1, 2], { LEVEL: 2, CDS: cds }, polarity, { AREA: 2, M: 3 });
+    const a = new MNAAssembler(3, 0);
+    const ctx = a.getStampContext();
+    a.solution[0] = polarity;
+    a.solution[2] = 0.4 * polarity;
+    j.acceptTransientStep(ctx);
+    a.solution[0] = 2 * polarity;
+    const g = Array.from({ length: 3 }, () => [0, 0, 0]);
+    const b = [0, 0, 0];
+    j.stampTransientCharge({
+      ...ctx,
+      stampG: (row, column, value) => { g[row][column] += value; },
+      stampB: (row, value) => { b[row] += value; },
+    }, { method: 'euler', dt: 1e-9 });
+    return { g, b, voltage: [...a.solution] };
+  };
+  const withCds = stamp(1e-12);
+  const withoutCds = stamp(0);
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 3; col++) {
+      const expected = row === 1 || col === 1 ? 0 : (row === col ? 0.006 : -0.006);
+      expect(withCds.g[row][col] - withoutCds.g[row][col]).toBeCloseTo(expected, 12);
+    }
+    const residual = (s: typeof withCds) => s.g[row].reduce((sum, value, col) => sum + value * s.voltage[col], -s.b[row]);
+    const expected = row === 0 ? 0.006 * polarity : row === 2 ? -0.006 * polarity : 0;
+    expect(residual(withCds) - residual(withoutCds)).toBeCloseTo(expected, 12);
+  }
+});
+
 it('preserves accepted history across rejected trials and reset, scaling AREA and M', () => {
   for (const polarity of [1, -1] as const) {
     const j = new JFET('J1', [0, 1, 2], { LEVEL: 2, CDS: 1e-12 }, polarity, { AREA: 2, M: 3 });
