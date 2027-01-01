@@ -2,7 +2,7 @@ import type {
   ChargeIntegration, ChargeTruncation, DeviceModel, StampContext,
 } from './device.js';
 import { DEVICE_GMIN } from './device.js';
-import { UnsupportedModelParameterError } from '../errors.js';
+import { InvalidCircuitError, UnsupportedModelParameterError } from '../errors.js';
 import { stampChargeCurrent, TransientChargeState } from './charge-state.js';
 import type { BSIM3Model, BSIM3Size, BSIM3v3InstanceParams } from './bsim3v3-params.js';
 import { BSIM3_REVISION, CONST_VT0, bsim3InstanceGeo, computeBsim3Size, resolveBsim3Model, NOMINAL_TEMPERATURE_K } from './bsim3v3-params.js';
@@ -198,8 +198,13 @@ export class BSIM3v3 implements DeviceModel {
 
   /** Circuit temperature in degrees Celsius (`.options TEMP=`): reruns b3temp.c at it. */
   setTemperature(celsius: number): void {
+    const kelvin = celsius + CTOK;
+    if (!Number.isFinite(celsius) || !Number.isFinite(kelvin) || kelvin <= 0) {
+      throw new InvalidCircuitError(`BSIM3 '${this.name}' circuit temperature must be finite and above absolute zero (got ${celsius} C)`);
+    }
+    const [model, size, chargeInputs] = this.temperatureDependent(kelvin);
     this.temperature = celsius;
-    [this.model, this.size, this.chargeInputs] = this.temperatureDependent(celsius + CTOK);
+    [this.model, this.size, this.chargeInputs] = [model, size, chargeInputs];
     this.lastVon = this.polarity * this.size.instVth0;
     this.lastDC.valid = false;
     this.chargeKey.valid = false;
