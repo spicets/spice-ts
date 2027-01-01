@@ -96,7 +96,17 @@ describe('WASM current-controlled CSW', () => {
     } finally { await wasm.close(); }
   });
 
-  it.each(['VT=1', 'VH=1', 'LEVEL=1', 'IT={1}', 'IH=nope', 'IT=1e309', 'RON=1e-999', 'ROFF=1e-308mil', 'RON=0', 'ROFF=1e999', 'RON=1 garbage'])(
+  it.each(['RON=1e-999', 'ROFF=1e-308mil', 'RON=0'])(
+    'rejects invalid model %s during compilation', async model => {
+      const wasm = await createSpiceEngine({ backend: 'spice-ts-wasm' });
+      try {
+        expect(await wasm.simulate(request(`${circuit('DC 0', model)}\n.op`), { requestId: 'csw-reject' }))
+          .toMatchObject({ ok: false, error: { code: 'INVALID_CIRCUIT', phase: 'compile' } });
+      } finally { await wasm.close(); }
+    },
+  );
+
+  it.each(['VT=1', 'VH=1', 'LEVEL=1', 'IT={1}', 'IH=nope', 'IT=1e309', 'ROFF=1e999', 'RON=1 garbage'])(
     'rejects unsupported model %s', async model => {
       const wasm = await createSpiceEngine({ backend: 'spice-ts-wasm' });
       try {

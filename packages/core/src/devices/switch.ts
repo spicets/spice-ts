@@ -1,3 +1,4 @@
+import { InvalidCircuitError } from '../errors.js';
 import type { ChargeTruncation, DeviceModel, StampContext } from './device.js';
 
 /**
@@ -44,15 +45,28 @@ export function resolveSwitchModel(
   const warnings = Object.keys(params)
     .filter(key => !known.has(key))
     .map(key => `.model ${type} parameter '${key}' is not a ${type} parameter and is ignored`);
-  return {
-    model: {
-      threshold: params[keys.threshold] ?? 0,
-      hysteresis: params[keys.hysteresis] ?? 0,
-      onConductance: params.RON === undefined ? 1 : 1 / params.RON,
-      offConductance: params.ROFF === undefined ? gmin : 1 / params.ROFF,
-    },
-    warnings,
+  for (const key of known) {
+    const value = params[key];
+    if (value !== undefined && !Number.isFinite(value)) {
+      throw new InvalidCircuitError(`${type} model parameter ${key} must be finite (got ${value})`);
+    }
+  }
+  const model: SwitchModel = {
+    threshold: params[keys.threshold] ?? 0,
+    hysteresis: params[keys.hysteresis] ?? 0,
+    onConductance: params.RON === undefined ? 1 : 1 / params.RON,
+    offConductance: params.ROFF === undefined ? gmin : 1 / params.ROFF,
   };
+  validateSwitchModel(model, `${type} model`);
+  return { model, warnings };
+}
+
+function validateSwitchModel(model: SwitchModel, label: string): void {
+  for (const key of ['threshold', 'hysteresis', 'onConductance', 'offConductance'] as const) {
+    if (!Number.isFinite(model[key])) {
+      throw new InvalidCircuitError(`${label} ${key} must be finite (got ${model[key]})`);
+    }
+  }
 }
 
 /**
@@ -105,7 +119,9 @@ export abstract class SwitchBase implements DeviceModel {
     /** Instance `ON` flag (ngspice SWzero_stateGiven); default OFF. */
     readonly initiallyOn: boolean,
     readonly modelWarnings: readonly string[] = [],
-  ) {}
+  ) {
+    validateSwitchModel(model, `switch '${name}' model`);
+  }
 
   /** Control quantity: V(nc+, nc-) for S, the controlling branch current for W. */
   protected abstract readControl(ctx: StampContext): number;
