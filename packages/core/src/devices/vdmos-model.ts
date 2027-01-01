@@ -1,5 +1,6 @@
 import type { ModelParams } from '../types.js';
 import { accumulateDigits } from '../parser/tokenizer.js';
+import { InvalidCircuitError } from '../errors.js';
 
 // Model IF_REAL values use INPevaluate, not the tokenizer's RKM extension.
 // Scan each part once so even a malformed long value takes linear time.
@@ -205,6 +206,9 @@ export function resolveVdmosModel(card: ModelParams): { model: VdmosModel; warni
     if (!KNOWN_PARAMETERS.has(canonical)) {
       warnings.push(`${card.name}: unrecognized VDMOS model parameter '${key.toLowerCase()}' ignored`);
       continue;
+    }
+    if (!Number.isFinite(value)) {
+      throw new InvalidCircuitError(`VDMOS model '${card.name}': ${key} must be finite`);
     }
     raw[canonical] = value;
   }
