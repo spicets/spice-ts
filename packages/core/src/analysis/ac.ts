@@ -32,7 +32,7 @@ export function buildACRHS(compiled: CompiledCircuit): ComplexACRHS {
     const contribution = device.getACExcitation?.();
     if (!contribution) continue;
 
-    const phase = (contribution.phase * Math.PI) / 180;
+    const phase = ((contribution.phase % 360) * Math.PI) / 180;
     const re = contribution.magnitude * Math.cos(phase);
     const im = contribution.magnitude * Math.sin(phase);
     if (contribution.kind === 'branch') {
