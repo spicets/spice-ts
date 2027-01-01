@@ -442,6 +442,9 @@ export class MOS3 implements DeviceModel {
 
   setTemperature(value: number): void {
     const effective = this.instance.TEMP ?? value + (this.instance.DTEMP ?? 0);
+    if (!Number.isFinite(effective) || effective + CONSTCTOK <= 0) {
+      throw new InvalidCircuitError(`${this.name}: MOS${this.model.level} effective temperature must be finite and positive Kelvin (TEMP=${effective} C)`);
+    }
     if (effective !== this.model.TNOM - CONSTCTOK && this.model.unsupportedTemperatureParameter !== undefined) {
       throw new UnsupportedTemperatureError(this.name, effective, this.model.unsupportedTemperatureParameter);
     }
