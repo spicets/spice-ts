@@ -215,6 +215,15 @@ export class VDMOS implements DeviceModel {
     return this.circuitTemperature;
   }
 
+  captureTemperatureState(): () => void {
+    const circuitTemperature = this.circuitTemperature;
+    const tempState = this.tempState;
+    return () => {
+      this.circuitTemperature = circuitTemperature;
+      this.tempState = tempState;
+    };
+  }
+
   /** vdmostemp.c VDMOStemp + VDMOStempUpdate, including absolute Tj in Celsius. */
   private applyTemperature(junctionTemperature?: number): void {
     if (!this.thermal && !this.validTemperature(this.circuitTemperature)) {

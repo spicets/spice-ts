@@ -284,6 +284,8 @@ export interface DeviceModel {
   getTemperature?(): number;
   /** Circuit temperature before any instance TEMP or DTEMP adjustment. */
   getCircuitTemperature?(): number;
+  /** Capture the current temperature state for restoration after a sweep. */
+  captureTemperatureState?(): () => void;
   /**
    * Return times in [currentTime, stopTime] at which this device has a
    * discontinuity in its waveform or its derivatives. The transient driver

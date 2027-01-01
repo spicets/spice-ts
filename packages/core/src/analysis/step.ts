@@ -36,14 +36,15 @@ export function resolveStepTarget(compiled: CompiledCircuit, step: StepAnalysis)
     if (fixed && offNominal !== undefined) throw new UnsupportedTemperatureError(fixed.name, offNominal);
     const expressions = temperatureExpressionTarget(compiled);
     if (expressions) return { paramName: 'TEMP', resetsContinuation: true, ...expressions };
-    const originalTemperatures = devices.map(device => device.getCircuitTemperature?.() ?? device.getTemperature!());
+    const restore = devices.map(device => {
+      const original = device.getCircuitTemperature?.() ?? device.getTemperature!();
+      return device.captureTemperatureState?.() ?? (() => device.setTemperature!(original));
+    });
     return {
       paramName: 'TEMP',
       resetsContinuation: true,
       set: value => devices.forEach(device => device.setTemperature!(value)),
-      restore: () => devices.forEach((device, index) => {
-        device.setTemperature!(originalTemperatures[index]);
-      }),
+      restore: () => restore.forEach(restoreDevice => restoreDevice()),
     };
   }
 

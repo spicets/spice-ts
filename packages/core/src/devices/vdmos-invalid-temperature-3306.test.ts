@@ -84,6 +84,31 @@ M1 d g 0 power DTEMP=-310
     }
   });
 
+  it('restores a deferred state without accepting an invalid applied temperature', () => {
+    const device = new VDMOS('M1', [0, 1, 2, 0, 1, 2, 2], model, { DTEMP: -310 });
+    const restore = device.captureTemperatureState();
+    device.setTemperature(100);
+    restore();
+    expect(device.getTemperature()).toBe(27);
+    expect(() => device.evaluateChannel(3, 2)).toThrow(InvalidCircuitError);
+    expect(() => device.setTemperature(27)).toThrow(InvalidCircuitError);
+    device.setTemperature(100);
+    expect(Number.isFinite(device.evaluateChannel(3, 2).cdrain)).toBe(true);
+  });
+
+  it('returns valid stepped temperatures when the original ambient is deferred', async () => {
+    const deck = `VDMOS deferred step
+Vd d 0 2
+Vg g 0 3
+M1 d g 0 power DTEMP=-310
+.model power VDMOSN (VTO=1 KP=0.1)
+.step TEMP list 100 200
+.op
+.end`;
+    const result = await simulate(deck, { stepWorkers: false });
+    expect(result.steps).toHaveLength(2);
+  });
+
   it('allows an offset invalid at nominal when actual ambient makes it valid', async () => {
     const deck = `VDMOS valid effective temperature
 Vd d 0 2
@@ -94,6 +119,7 @@ M1 d g 0 power DTEMP=-350
 .op
 .end`;
     const result = await simulate(deck);
-    expect(Number.isFinite(result.dc!.current('Vd'))).toBe(true);
+    // ngspice-47, same deck, .op at 100 C with DTEMP=-350.
+    expect(result.dc!.current('Vd')).toBeCloseTo(-9.33707880478861, 6);
   });
 });
