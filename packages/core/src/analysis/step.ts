@@ -14,6 +14,7 @@ import { NOMINAL_TEMPERATURE_C } from '../devices/junction-temperature.js';
 import { computeUICInitialSolution } from './uic.js';
 import type { ProtocolExecutionGuard } from '../protocol/execution-guard.js';
 import { temperatureExpressionTarget } from './temperature-expressions.js';
+import { Resistor } from '../devices/resistor.js';
 
 export interface StepTarget {
   readonly paramName: string;
@@ -58,11 +59,14 @@ export function resolveStepTarget(compiled: CompiledCircuit, step: StepAnalysis)
     );
   }
   const originalValue = device.getParameter();
+  const restore = device instanceof Resistor
+    ? device.captureParameterState()
+    : () => device.setParameter!(originalValue);
   return {
     paramName: step.param,
     resetsContinuation: false,
     set: value => device.setParameter!(value),
-    restore: () => device.setParameter!(originalValue),
+    restore,
   };
 }
 
