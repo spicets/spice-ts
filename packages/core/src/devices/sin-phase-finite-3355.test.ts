@@ -13,7 +13,7 @@ describe('SIN finite phase reduction #3355', () => {
       const voltage = new VoltageSource('V1', [0, -1], 0, waveform);
       const current = new CurrentSource('I1', [0, -1], waveform);
       for (const time of [0, 0.05, 0.1, 0.2]) {
-        const t = Math.max(0, time - waveform.delay!);
+        const t = Math.max(0, time - 0.1);
         const expected = 0.25 + 2 * Math.exp(-0.2 * t) *
           Math.sin(2 * Math.PI * 3 * t + ((phase % 360) * Math.PI) / 180);
         for (const actual of [voltage.getVoltageAtTime(time), current.getCurrentAtTime(time)]) {
@@ -23,6 +23,13 @@ describe('SIN finite phase reduction #3355', () => {
       }
     });
   }
+
+  it('evaluates extreme phase at zero with no delay', () => {
+    const waveform: SinSource = { type: 'sin', offset: 0, amplitude: 1, frequency: 1, phase: Number.MAX_VALUE };
+    const expected = Math.sin((Number.MAX_VALUE % 360) * Math.PI / 180);
+    expect(new VoltageSource('V1', [0, -1], 0, waveform).getVoltageAtTime(0)).toBeCloseTo(expected, 12);
+    expect(new CurrentSource('I1', [0, -1], waveform).getCurrentAtTime(0)).toBeCloseTo(expected, 12);
+  });
 
   it('retains ordinary phased and delayed SIN values', () => {
     const waveform: SinSource = {
