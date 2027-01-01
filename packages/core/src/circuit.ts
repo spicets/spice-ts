@@ -21,7 +21,7 @@ import { VBIC, isVBICLevel, resolveVBICParams, vbicNodeCount } from './devices/v
 import { MOSFET } from './devices/mosfet.js';
 import { EKV26 } from './devices/ekv.js';
 import { MOS2, mos2SeriesResistances, resolveMOS2Model } from './devices/mos2.js';
-import { MOS3, mos3SeriesResistances, resolveMOS3Model } from './devices/mos3.js';
+import { MOS3, mos3SeriesResistances, resolveMOS3Model, validateMOS3ModelCoefficients } from './devices/mos3.js';
 import { MOS6, mos6SeriesResistances, resolveMOS6Model } from './devices/mos6.js';
 import { createBSIM1, resolveBSIM1Model } from './devices/bsim1.js';
 import { createBSIM2, resolveBSIM2Model } from './devices/bsim2.js';
@@ -2556,7 +2556,8 @@ export class Circuit {
             step.param === desc.name || step.param.toUpperCase() === 'TEMP');
           const bi = usesBranch ? branchIndex++ : undefined;
           if (bi !== undefined) branchNames.push(desc.name);
-          devices.push(new Resistor(desc.name, nodeIndices, resolved.resistance, bi, resolved.parameters));
+          const resistance = Number.isFinite(resolved.resistance) ? resolved.resistance : resolved;
+          devices.push(new Resistor(desc.name, nodeIndices, resistance, bi, resolved.parameters));
           break;
         }
         case 'V': {
@@ -3544,6 +3545,9 @@ export class Circuit {
         }
         if (model && (level === 3 || level === 9)) {
           // mos3set.c/mos9set.c: RD/RS (or RSH*NRD, RSH*NRS) in front of prime nodes, conductance M/R.
+          if (['RD', 'RS', 'RSH'].some(key => model.params[key] !== undefined && !Number.isFinite(model.params[key]))) {
+            validateMOS3ModelCoefficients(model.name, model.params, level);
+          }
           const series = mos3SeriesResistances(model.params, desc.params);
           let [drain, gate, source] = desc.nodes;
           const bulk = desc.nodes[3] ?? source;

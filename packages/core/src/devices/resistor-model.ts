@@ -23,6 +23,13 @@ export interface ResolvedResistor {
   parameters: ResistorParameters;
 }
 
+// Store the computed value separately so a caller cannot forge or mutate provenance.
+const geometryResistance = new WeakMap<ResolvedResistor, number>();
+
+export function resolvedGeometryResistance(resolved: ResolvedResistor): number | undefined {
+  return geometryResistance.get(resolved);
+}
+
 /**
  * Resolve a resistor instance against its optional `.model R` card the way
  * ngspice-47 RESupdate_conduct does: an explicit value wins, then
@@ -74,10 +81,12 @@ export function resolveResistor(
     : effectiveLength > 0 && effectiveWidth > 0
       ? Math.pow(effectiveLength, card.LF ?? 1) * Math.pow(effectiveWidth, card.WF ?? 1)
       : NaN;
+  let geometryDerived = false;
   if (resistance === undefined) {
     const sheet = card.RSH ?? 0;
     const modelResistance = card.R ?? card.RES;
     if (length * width * sheet > 0) {
+      geometryDerived = true;
       resistance = (length - 2 * (card.SHORT ?? card.DLR ?? 0))
         / (width - 2 * (card.NARROW ?? card.DW ?? 0))
         * sheet;
@@ -89,7 +98,7 @@ export function resolveResistor(
     }
   }
 
-  return {
+  const resolved: ResolvedResistor = {
     resistance,
     parameters: {
       tc1: instance.TC1 ?? card.TC1 ?? card.TC1R,
@@ -109,4 +118,6 @@ export function resolveResistor(
       warnings,
     },
   };
+  if (geometryDerived && !Number.isFinite(resistance)) geometryResistance.set(resolved, resistance);
+  return resolved;
 }

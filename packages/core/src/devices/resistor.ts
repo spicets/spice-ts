@@ -1,5 +1,6 @@
 import { InvalidCircuitError } from '../errors.js';
 import type { DeviceModel, StampContext } from './device.js';
+import { resolvedGeometryResistance, type ResolvedResistor } from './resistor-model.js';
 
 function validateFinite(name: string, label: string, value: number): void {
   if (!Number.isFinite(value)) {
@@ -69,14 +70,18 @@ export class Resistor implements DeviceModel {
   constructor(
     readonly name: string,
     readonly nodes: number[],
-    resistance: number,
+    resistance: number | ResolvedResistor,
     readonly branchIndex?: number,
     parameters: ResistorParameters = {},
   ) {
+    const nominal = typeof resistance === 'number' ? resistance : resolvedGeometryResistance(resistance);
+    if (nominal === undefined || (typeof resistance === 'number' && !Number.isFinite(nominal))) {
+      throw new InvalidCircuitError(`Resistor '${name}' resistance must be finite`);
+    }
     // Own copy: `.sens` perturbs the instance M and SCALE in place.
     this.parameters = { ...parameters };
     this.branches = branchIndex === undefined ? [] : [branchIndex];
-    this.nominalResistance = resistance;
+    this.nominalResistance = nominal;
     if (parameters.warnings?.length) this.modelWarnings = parameters.warnings;
     validateFinite(this.name, 'multiplier', parameters.multiplier ?? 1);
     validateFinite(this.name, 'scale', parameters.scale ?? 1);
