@@ -14,6 +14,13 @@ describe('finite noise power-law interval integration', () => {
     expect(Math.abs(result / expected - 1)).toBeLessThan(1e-10);
   });
 
+  it('preserves accuracy when the power-law coefficient is subnormal', () => {
+    const density = 1e-38 * 1.01 ** 142;
+    const result = integratePowerLawInterval(100, 101, density, Math.log(1e-38), Math.log(density));
+    const expected = density * 101 / 143 * (1 - 1.01 ** -143);
+    expect(Math.abs(result / expected - 1)).toBeLessThan(1e-10);
+  });
+
   it('integrates inverse-frequency power at extreme scale', () => {
     const result = integratePowerLawInterval(1e200, 2e200, 1e-20, Math.log(2e-20), Math.log(1e-20));
     expect(Math.abs(result / (2e180 * Math.log(2)) - 1)).toBeLessThan(1e-10);
