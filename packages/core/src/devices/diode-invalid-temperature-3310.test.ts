@@ -26,8 +26,19 @@ describe('diode invalid effective temperature (#3310)', () => {
     const clone = diode.withSensitivityParameter('IS', 2e-14);
     expect(clone.getTemperature()).toBe(50);
     expect(clone.getCircuitTemperature()).toBe(100);
-    expect(() => diode.setTemperature(NaN)).toThrow();
-    expect(diode.getCircuitTemperature()).toBe(100);
+  });
+
+  it.each(invalid)('accepts overridden ambient %s with a valid TEMP', value => {
+    const diode = new Diode('D1', [0, -1], { RS: 10, TRS1: 0.01 }, false, { TEMP: 50, DTEMP: -400 });
+    diode.setTemperature(100);
+    const params = { ...diode.params };
+    expect(() => diode.setTemperature(value)).not.toThrow();
+    expect(diode.getTemperature()).toBe(50);
+    expect(diode.getCircuitTemperature()).toBe(value);
+    expect(diode.params).toEqual(params);
+    const clone = diode.withSensitivityParameter('IS', 2e-14);
+    expect(clone.getTemperature()).toBe(50);
+    expect(clone.getCircuitTemperature()).toBe(value);
   });
 
   it('rejects an invalid effective DTEMP atomically', () => {
