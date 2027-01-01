@@ -509,7 +509,7 @@ export function requireStopTimeForDefaults(name: string, waveform: SourceWavefor
 export function evaluateSin(s: SinSource, time: number): number {
   const delay = s.delay ?? 0;
   const damping = s.damping ?? 0;
-  const phase = s.phase ?? 0;
+  const phase = (s.phase ?? 0) % 360;
   const t = Math.max(0, time - delay);
   return s.offset + s.amplitude * Math.exp(-damping * t) *
     Math.sin(2 * Math.PI * s.frequency * t + (phase * Math.PI) / 180);
