@@ -15,6 +15,7 @@ describe('coupled inductor adaptive flux history #3375', () => {
   it.each([
     { name: 'large positive', a: 1e200, b: 1e200, k: 0.5, m: 5e199, ia: 1, ib: 1 },
     { name: 'large zero', a: 1e200, b: 1e200, k: 0, m: 0, ia: 1, ib: 1 },
+    { name: 'subnormal product', a: 1e-160, b: 1e-160, k: 0.5, m: 5e-161, ia: 1, ib: 1 },
     { name: 'tiny negative', a: 1e-200, b: 1e-200, k: -0.5, m: -5e-201, ia: 1, ib: 1 },
     { name: 'mixed signed', a: 1e200, b: 1e-200, k: -0.5, m: -0.5, ia: 1e-200, ib: 1 },
     { name: 'ordinary', a: 4, b: 9, k: 0.5, m: 3, ia: 1, ib: 1 },
