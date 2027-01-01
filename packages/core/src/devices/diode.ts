@@ -470,7 +470,7 @@ export class Diode implements DeviceModel {
       RS: this.params.RS,
     };
     this.separateSidewall = params.NS !== undefined && params.JSW !== undefined;
-    this.setTemperature(27);
+    this.initializeTemperature(27);
     this.limitsOwnJunctions = this.params.RS === 0;
     this.storesCharge = Boolean(this.params.CJ0 || this.params.CJSW || this.params.TT);
     // A two-terminal RS fallback cannot carry the internal junction charge, so
@@ -561,6 +561,14 @@ export class Diode implements DeviceModel {
   }
 
   setTemperature(value: number): void {
+    const effective = this.instanceParams.TEMP ?? value + (this.instanceParams.DTEMP ?? 0);
+    if (!Number.isFinite(effective) || effective + KELVIN_OFFSET <= 0) {
+      throw new InvalidCircuitError(`Invalid diode temperature for '${this.name}': ${effective} C`);
+    }
+    this.initializeTemperature(value);
+  }
+
+  private initializeTemperature(value: number): void {
     this.circuitTemperature = value;
     // ngspice-47 dio.c:14-15, dioparam.c:51-57, diotemp.c:291-296:
     // TEMP replaces CKTtemp and DTEMP, including for self-heating instances.
@@ -569,11 +577,28 @@ export class Diode implements DeviceModel {
     this.applyTemperature();
   }
 
+  captureTemperatureState(): () => void {
+    const circuit = this.circuitTemperature;
+    const ambient = this.ambientTemperature;
+    const temperature = this.temperature;
+    const params = { ...this.params };
+    const bottom = this.bottomSaturationCurrent;
+    const sidewall = this.sidewallSaturationCurrent;
+    return () => {
+      this.circuitTemperature = circuit;
+      this.ambientTemperature = ambient;
+      this.temperature = temperature;
+      Object.assign(this.params, params);
+      this.bottomSaturationCurrent = bottom;
+      this.sidewallSaturationCurrent = sidewall;
+    };
+  }
+
   /** Reconstruct nominal model and temperature caches for one instance stamp. */
   withSensitivityParameter(parameter: 'IS' | 'N', value: number): Diode {
     const copy = new Diode(this.name, this.nodes, { ...this.suppliedParams, [parameter]: value },
       this.hasExternalSeriesResistance, this.instanceParams, this.currentControlNode, this.seriesResistanceParams);
-    copy.setTemperature(this.ambientTemperature - (this.instanceParams.DTEMP ?? 0));
+    copy.initializeTemperature(this.circuitTemperature);
     return copy;
   }
 
