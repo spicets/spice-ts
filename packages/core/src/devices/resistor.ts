@@ -1,8 +1,8 @@
 import { InvalidCircuitError } from '../errors.js';
 import type { DeviceModel, StampContext } from './device.js';
 
-function validateTemperature(name: string, label: string, celsius: number): void {
-  if (!Number.isFinite(celsius)) {
+function validateFinite(name: string, label: string, value: number): void {
+  if (!Number.isFinite(value)) {
     throw new InvalidCircuitError(`Resistor '${name}' ${label} must be finite`);
   }
 }
@@ -78,8 +78,11 @@ export class Resistor implements DeviceModel {
     this.branches = branchIndex === undefined ? [] : [branchIndex];
     this.nominalResistance = resistance;
     if (parameters.warnings?.length) this.modelWarnings = parameters.warnings;
-    validateTemperature(this.name, 'nominal temperature', parameters.tnom ?? 27);
-    validateTemperature(this.name, 'effective temperature', this.getTemperature());
+    validateFinite(this.name, 'multiplier', parameters.multiplier ?? 1);
+    validateFinite(this.name, 'scale', parameters.scale ?? 1);
+    if (parameters.acResistance !== undefined) validateFinite(this.name, 'AC resistance', parameters.acResistance);
+    validateFinite(this.name, 'nominal temperature', parameters.tnom ?? 27);
+    validateFinite(this.name, 'effective temperature', this.getTemperature());
     this.applyTemperature();
   }
 
@@ -89,6 +92,7 @@ export class Resistor implements DeviceModel {
   }
 
   set conductance(value: number) {
+    validateFinite(this.name, 'conductance', value);
     this.conductanceValue = value;
     conductanceRevision++;
   }
@@ -123,11 +127,13 @@ export class Resistor implements DeviceModel {
   }
 
   setAcResistance(value: number): void {
+    validateFinite(this.name, 'AC resistance', value);
     this.parameters.acResistance = value;
     this.applyTemperature();
   }
 
   setParameter(value: number): void {
+    validateFinite(this.name, 'resistance', value);
     this.nominalResistance = value;
     this.applyTemperature();
   }
@@ -142,6 +148,7 @@ export class Resistor implements DeviceModel {
   }
 
   setMultiplier(value: number): void {
+    validateFinite(this.name, 'multiplier', value);
     this.parameters.multiplier = value;
     this.applyTemperature();
   }
@@ -152,6 +159,7 @@ export class Resistor implements DeviceModel {
   }
 
   setScale(value: number): void {
+    validateFinite(this.name, 'scale', value);
     this.parameters.scale = value;
     this.applyTemperature();
   }
@@ -159,7 +167,7 @@ export class Resistor implements DeviceModel {
   /** Set the circuit temperature (°C); an instance `TEMP` still overrides it. */
   setTemperature(value: number): void {
     const effective = this.parameters.temperature ?? value + (this.parameters.deltaTemperature ?? 0);
-    validateTemperature(this.name, 'effective temperature', effective);
+    validateFinite(this.name, 'effective temperature', effective);
     this.temperature = value;
     this.applyTemperature();
   }
@@ -187,7 +195,8 @@ export class Resistor implements DeviceModel {
       ? Math.pow(1.01, tce * delta)
       : ((tc2 * delta) + tc1) * delta + 1;
     this.resistance = this.nominalResistance * factor * scale / multiplier;
-    this.conductance = multiplier / (this.nominalResistance * factor * scale);
+    this.conductanceValue = multiplier / (this.nominalResistance * factor * scale);
+    conductanceRevision++;
     this.acConductance = acResistance === undefined
       ? undefined
       : multiplier / (acResistance * factor * scale);

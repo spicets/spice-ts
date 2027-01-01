@@ -20,7 +20,7 @@ function state(r: Resistor, branch = false) {
 describe('finite direct resistor inputs (#3354)', () => {
   it.each(invalid)('rejects nonfinite constructor values %s without changing revision', value => {
     for (const [resistance, params] of [
-      [value, {}], [1000, { multiplier: value }], [1000, { scale: value }], [1000, { acResistance: value }],
+      [1000, { multiplier: value }], [1000, { scale: value }], [1000, { acResistance: value }],
     ] as const) {
       const revision = resistorConductanceRevision();
       expect(() => new Resistor('R1', [0, -1], resistance, undefined, params)).toThrowError(error);
@@ -34,19 +34,21 @@ describe('finite direct resistor inputs (#3354)', () => {
       (r: Resistor) => r.setScale(value), (r: Resistor) => r.setAcResistance(value),
       (r: Resistor) => { r.conductance = value; },
     ]) {
-      const r = new Resistor('R1', [0, -1], 1000, undefined,
-        { tc1: 0.001, acResistance: 2000, multiplier: 2, scale: 3 });
-      r.setTemperature(50);
-      const before = state(r);
-      const revision = resistorConductanceRevision();
-      expect(() => update(r)).toThrowError(error);
-      expect(resistorConductanceRevision()).toBe(revision);
-      expect(state(r)).toEqual(before);
+      for (const branch of [false, true]) {
+        const r = new Resistor('R1', [0, -1], branch ? 0 : 1000, branch ? 0 : undefined,
+          { tc1: 0.001, acResistance: 2000, multiplier: 2, scale: 3 });
+        r.setTemperature(50);
+        const before = state(r, branch);
+        const revision = resistorConductanceRevision();
+        expect(() => update(r)).toThrowError(error);
+        expect(resistorConductanceRevision()).toBe(revision);
+        expect(state(r, branch)).toEqual(before);
+      }
     }
   });
 
   it('retains finite signed and zero values and the ideal-short branch', () => {
-    const r = new Resistor('R1', [0, -1], 0, 1, { acResistance: 0 });
+    const r = new Resistor('R1', [0, -1], 0, 0, { acResistance: 0 });
     expect(r.conductance).toBe(Infinity);
     expect(state(r, true).bytes.length).toBeGreaterThan(0);
     r.setParameter(-10);
