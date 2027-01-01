@@ -178,7 +178,7 @@ export class JFET implements DeviceModel {
   /** Gate charges qgd/qgs integrated as ngspice jfetload.c (NIintegrate) when CGD or CGS is set. */
   readonly integratesTransientCharge: boolean;
   readonly storesCharge: boolean;
-  private readonly charges = new TransientChargeState(2);
+  private readonly charges = new TransientChargeState(3);
   private readonly junction = { charge: 0, capacitance: 0 };
   private psInitialized = false;
 
@@ -361,7 +361,6 @@ export class JFET implements DeviceModel {
   }
 
   stampTransientCharge(ctx: StampContext, integration: ChargeIntegration): void {
-    if (this.params.CDS !== 0) throw new InvalidCircuitError(`.tran does not support JFET level 2 CDS for '${this.name}'`);
     const [nD, nG, nS] = this.nodes;
     const charges = this.charges;
     charges.begin(integration);
@@ -372,6 +371,10 @@ export class JFET implements DeviceModel {
       const q = this.psCharge(this.polarity * vgs, this.polarity * vgd, true);
       stampChargeBranch(ctx, nG, nD, charges.current(GATE_DRAIN, q.qgd), charges.factor * q.cgd, vgd);
       stampChargeBranch(ctx, nG, nS, charges.current(GATE_SOURCE, q.qgs), charges.factor * q.cgs, vgs);
+      if (this.params.CDS !== 0) {
+        const vds = vgs - vgd;
+        stampChargeBranch(ctx, nD, nS, charges.current(DRAIN_SOURCE, this.params.CDS * vds), charges.factor * this.params.CDS, vds);
+      }
       return;
     }
     this.stampGateCharge(ctx, GATE_DRAIN, nG, nD, this.params.CGD);
@@ -382,10 +385,10 @@ export class JFET implements DeviceModel {
     const [nD, nG, nS] = this.nodes;
     stampChargeCurrent(ctx, nG, nD, this.charges.acceptedChargeCurrent(GATE_DRAIN));
     stampChargeCurrent(ctx, nG, nS, this.charges.acceptedChargeCurrent(GATE_SOURCE));
+    if (this.params.CDS !== 0) stampChargeCurrent(ctx, nD, nS, this.charges.acceptedChargeCurrent(DRAIN_SOURCE));
   }
 
   acceptTransientStep(ctx: StampContext): void {
-    if (this.params.CDS !== 0) throw new InvalidCircuitError(`.tran does not support JFET level 2 CDS for '${this.name}'`);
     if (!this.integratesTransientCharge) return;
     const [nD, nG, nS] = this.nodes;
     const vG = nG >= 0 ? ctx.getVoltage(nG) : 0;
@@ -401,6 +404,7 @@ export class JFET implements DeviceModel {
       const q = this.psCharge(this.polarity * vGS, this.polarity * vGD, this.psInitialized);
       this.charges.accept(GATE_DRAIN, q.qgd, this.polarity * vGD);
       this.charges.accept(GATE_SOURCE, q.qgs, this.polarity * vGS);
+      if (this.params.CDS !== 0) this.charges.accept(DRAIN_SOURCE, this.params.CDS * vDS);
       this.charges.commit();
       this.psInitialized = true;
       return;
@@ -419,7 +423,7 @@ export class JFET implements DeviceModel {
 
   /** ngspice JFETtrunc: qgs and qgd. */
   truncateTransientStep(ctx: StampContext, truncation: ChargeTruncation): number {
-    return this.charges.truncationTimestep(truncation, () => this.acceptTransientStep(ctx));
+    return this.charges.truncationTimestep(truncation, () => this.acceptTransientStep(ctx), [GATE_DRAIN, GATE_SOURCE]);
   }
 
   /** ngspice-47 PScharge: partition Qgg changes along both rectangular paths.
@@ -589,6 +593,7 @@ export class JFET implements DeviceModel {
 
 const GATE_DRAIN = 0;
 const GATE_SOURCE = 1;
+const DRAIN_SOURCE = 2;
 
 function channelCurrent(
   vGS: number,

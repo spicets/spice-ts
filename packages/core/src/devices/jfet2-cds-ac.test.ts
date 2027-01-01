@@ -149,11 +149,11 @@ describe('JFET2 CDS AC', () => {
     await expect(simulate(pz.replace(' CDS=1p', ' CDS=0'))).resolves.toBeDefined();
     await expect(simulate(pz.replace(' CDS=1p', ''))).resolves.toBeDefined();
   });
-  it('rejects transient and noise with nonzero CDS', async () => {
+  it('rejects noise with nonzero CDS', async () => {
     const base = deck(rows.find(row => row.polarity === 1 && row.area === 1 && row.mult === 1 && row.cds === '1p')!);
     for (const resistance of ['', ' RD=10 RS=20']) {
       const input = base.replace(' RD=10 RS=20', resistance);
-      for (const analysis of ['.tran 1n 10n', '.tran 1n 10n uic', '.noise v(d) Vg dec 1 1k 1Meg']) {
+      for (const analysis of ['.noise v(d) Vg dec 1 1k 1Meg']) {
         await expect(simulate(input.replace('.ac lin 3 1k 1Meg', analysis))).rejects.toThrow(InvalidCircuitError);
       }
     }
