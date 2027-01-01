@@ -1,3 +1,4 @@
+import { InvalidCircuitError } from '../errors.js';
 import type { DeviceModel, StampContext } from './device.js';
 
 /**
@@ -21,7 +22,11 @@ export class NodeShunt implements DeviceModel {
   readonly conductance: number;
 
   constructor(resistance: number) {
-    this.conductance = 1 / resistance;
+    const conductance = 1 / resistance;
+    if (!Number.isFinite(resistance) || !Number.isFinite(conductance)) {
+      throw new InvalidCircuitError(`Node shunt resistance must be finite with a finite reciprocal (got ${resistance})`);
+    }
+    this.conductance = conductance;
   }
 
   stamp(ctx: StampContext): void {
