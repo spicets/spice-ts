@@ -53,6 +53,16 @@ describe('EXP numerical stability', () => {
       relative(evaluate(wave, 751), 1.9016849634750064e-26);
     });
 
+    it('retains a negative scaled tail when the exponential alone underflows', () => {
+      const wave: ExpSource = { type: 'exp', v1: 0, v2: 1e300, td1: 1, tau1: 1, td2: 1, tau2: 1e-308 };
+      relative(evaluate(wave, 751), -1.9016849634750064e-26);
+    });
+
+    it('retains the difference between two underflowing exponentials', () => {
+      const wave: ExpSource = { type: 'exp', v1: 0, v2: 1e300, td1: 0, tau1: 1, td2: 1, tau2: 1 };
+      relative(evaluate(wave, 751), 1.2020941618276864e-26);
+    });
+
     it('returns the baseline when both exponents overflow', () => {
       const wave: ExpSource = { type: 'exp', v1: 0, v2: 1e300, td1: 0, tau1: 1e-308, td2: 1, tau2: 1e-308 };
       expect(evaluate(wave, 50)).toBe(0);

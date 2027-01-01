@@ -452,6 +452,18 @@ export function evaluateExp(e: ExpSource, time: number, transientTimestep = 0): 
   const fallExponent = -(time - td2) / tau2;
   const fall = time <= td2 ? 0 : -Math.expm1(fallExponent);
   let towardV2 = -Math.expm1(riseExponent) - fall;
+  const delta = e.v2 - e.v1;
+  const tailExponent = Math.max(riseExponent, fallExponent);
+  if (fall > 0.5 && tailExponent < -700 && tailExponent > -Infinity) {
+    const scale = Math.exp(tailExponent / 2);
+    const difference = fallExponent >= riseExponent
+      ? -Math.expm1(riseExponent - fallExponent)
+      : Math.expm1(fallExponent - riseExponent);
+    const scaledDelta = Number.isFinite(delta)
+      ? (delta * scale) * scale
+      : (e.v2 * scale) * scale - (e.v1 * scale) * scale;
+    return e.v1 + scaledDelta * difference;
+  }
   if (fall > 0.5 && riseExponent < Infinity && fallExponent < Infinity) {
     towardV2 = riseExponent === -Infinity && fallExponent === -Infinity
       ? 0
@@ -460,7 +472,6 @@ export function evaluateExp(e: ExpSource, time: number, transientTimestep = 0): 
       : Math.exp(riseExponent) * Math.expm1(fallExponent - riseExponent);
   }
   const towardV1 = Math.exp(riseExponent) + fall;
-  const delta = e.v2 - e.v1;
   if (Number.isFinite(delta)) {
     return Math.abs(towardV2) <= Math.abs(towardV1)
       ? e.v1 + delta * towardV2
