@@ -36,11 +36,12 @@ describe('finite SFFM phases', () => {
     const expected = await run(1e308 % 360);
     expect(actual.timeS.length).toBeGreaterThan(1);
     expect(actual.timeS).toEqual(expected.timeS);
-    expect(actual.nodeVoltages.out?.length).toBe(expected.nodeVoltages.out?.length);
+    expect(actual.voltagesV.out?.length).toBe(actual.timeS.length);
+    expect(expected.voltagesV.out?.length).toBe(expected.timeS.length);
     for (let i = 0; i < actual.timeS.length; i++) {
-      const value = actual.nodeVoltages.out![i]!;
+      const value = actual.voltagesV.out![i]!;
       expect(Number.isFinite(value)).toBe(true);
-      expect(Math.abs(value - expected.nodeVoltages.out![i]!)).toBeLessThanOrEqual(1e-12);
+      expect(Math.abs(value - expected.voltagesV.out![i]!)).toBeLessThanOrEqual(1e-12);
     }
   });
 });
