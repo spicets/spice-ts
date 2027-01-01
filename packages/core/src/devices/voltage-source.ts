@@ -512,8 +512,8 @@ export function evaluateSffm(s: SffmSource, time: number, stopTime: number | und
   let index = s.modulationIndex ?? 90;
   if (index > carrier / signal) index = carrier / signal;
   else if (index < 0) index = 0;
-  const carrierPhase = (s.carrierPhase ?? 0) * Math.PI / 180;
-  const signalPhase = (s.signalPhase ?? 0) * Math.PI / 180;
+  const carrierPhase = ((s.carrierPhase ?? 0) % 360) * Math.PI / 180;
+  const signalPhase = ((s.signalPhase ?? 0) % 360) * Math.PI / 180;
   return s.offset + s.amplitude * Math.sin(
     (2 * Math.PI * carrier * t + carrierPhase) + index * Math.sin(2 * Math.PI * signal * t + signalPhase),
   );
