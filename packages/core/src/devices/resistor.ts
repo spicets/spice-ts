@@ -142,6 +142,15 @@ export class Resistor implements DeviceModel {
     return this.nominalResistance;
   }
 
+  /** Capture the accepted nominal value, including geometry-derived infinity. */
+  captureParameterState(): () => void {
+    const nominal = this.nominalResistance;
+    return () => {
+      this.nominalResistance = nominal;
+      this.applyTemperature();
+    };
+  }
+
   /** Instance parallel multiplier `M` (ngspice RESm). */
   get multiplier(): number {
     return this.parameters.multiplier ?? 1;

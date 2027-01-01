@@ -9,7 +9,8 @@ import { solveStep } from './step.js';
 const deck = `V1 in 0 1
 R1 in 0 rmodel1 L=11u W=2u
 .model rmodel1 R RSH=1000 NARROW=1u`;
-const guard = { checkpoint: () => { throw new Error('forced solve failure'); } } as unknown as ProtocolExecutionGuard;
+const fail = () => { throw new Error('forced solve failure'); };
+const guard = { checkpoint: fail, recordResultPoint: fail } as unknown as ProtocolExecutionGuard;
 
 describe('geometry-derived resistor sweep restoration', () => {
   it.each(['success', 'failure'] as const)('restores DC sweep after %s', outcome => {

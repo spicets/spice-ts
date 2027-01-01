@@ -14,7 +14,7 @@ function state(r: Resistor, branch = false) {
   const values = [r.getParameter(), r.resistance, r.conductance, r.multiplier, r.scale,
     r.acResistance, r.acConductance];
   const stamps = [dc, ac].flatMap(a => Array.from({ length: n * n }, (_, i) => a.G.get(Math.floor(i / n), i % n)));
-  return { values, bytes: Array.from(new Uint8Array(new Float64Array(stamps).buffer)) };
+  return { values, stamps, bytes: Array.from(new Uint8Array(new Float64Array(stamps).buffer)) };
 }
 
 describe('finite direct resistor inputs (#3354)', () => {
@@ -50,7 +50,7 @@ describe('finite direct resistor inputs (#3354)', () => {
   it('retains finite signed and zero values and the ideal-short branch', () => {
     const r = new Resistor('R1', [0, -1], 0, 0, { acResistance: 0 });
     expect(r.conductance).toBe(Infinity);
-    expect(state(r, true).bytes.length).toBeGreaterThan(0);
+    expect(state(r, true).stamps).toEqual([0, 1, 1, 0, 0, 1, 1, 0]);
     r.setParameter(-10);
     r.setMultiplier(-2);
     r.setScale(-3);

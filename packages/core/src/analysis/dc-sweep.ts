@@ -214,10 +214,10 @@ function resolveSweepTarget(
   const source = matchingSources[0]!;
   if (source instanceof Resistor) {
     // Sweep the nominal instance value, retaining temperature, SCALE and M.
-    const resistance = source.getParameter();
+    const restore = source.captureParameterState();
     return {
       set: value => source.setParameter(value),
-      restore: () => source.setParameter(resistance),
+      restore,
     };
   }
   const waveform = source.waveform;
