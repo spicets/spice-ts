@@ -1,3 +1,4 @@
+import { InvalidCircuitError } from '../errors.js';
 import type { DeviceModel, StampContext } from './device.js';
 
 export class CCCS implements DeviceModel {
@@ -10,7 +11,11 @@ export class CCCS implements DeviceModel {
     /** Controlling source's branch; see {@link bindControlBranch}. */
     public controlBranchIndex: number,
     readonly gain: number,
-  ) {}
+  ) {
+    if (!Number.isFinite(gain)) {
+      throw new InvalidCircuitError(`CCCS '${name}' gain must be finite (got ${gain})`);
+    }
+  }
 
   /** Bind the controlling source's MNA branch (ngspice CCCSsetup), which may follow this card. */
   bindControlBranch(branch: number): void {
