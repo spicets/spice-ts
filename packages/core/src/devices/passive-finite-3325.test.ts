@@ -30,6 +30,7 @@ describe.each(resolvers)('$name finite primary inputs', ({ resolve, type, fallba
   it.each(fallbacks)('rejects nonfinite active %s fallback', (key) => {
     for (const value of invalid) {
       expectInvalid(() => resolve(undefined, { name: 'model', type, params: { [key]: value } }));
+      expectInvalid(() => resolve(undefined, undefined, { [key]: value }));
     }
   });
 
@@ -40,4 +41,13 @@ describe.each(resolvers)('$name finite primary inputs', ({ resolve, type, fallba
       if (type === 'L') expect(resolve(undefined, { name: 'model', type, params: { IND: 2, L: value } }).value).toBe(2);
     }
   });
+});
+
+it('preserves finite signed and zero values, multiplicity, and the parallel-resistance sentinel', () => {
+  for (const value of [-2, 0, 3]) {
+    expect(resolveCapacitorModel(value, undefined, { SCALE: -2, M: 0 }).value).toBe(value * -2 * 0);
+    expect(resolveInductorModel(value, undefined, { SCALE: -2, M: 0 }).value).toBe(value * -2);
+    expect(resolveCapacitorModel(value, undefined).parallelResistance).toBe(Infinity);
+    expect(resolveInductorModel(value, undefined).parallelResistance).toBe(Infinity);
+  }
 });
