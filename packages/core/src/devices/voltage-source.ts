@@ -433,11 +433,20 @@ export function evaluatePulse(pulse: PulseSource, time: number, transientTimeste
   if (t < rise) {
     const fraction = t / rise;
     const delta = v2 - v1;
+    const product = delta * t;
+    if (Number.isFinite(product) && (Math.abs(product) >= 2.2250738585072014e-308 || delta === 0)) {
+      return v1 + product / rise;
+    }
     return Number.isFinite(delta) ? v1 + delta * fraction : (1 - fraction) * v1 + fraction * v2;
   }
   if (t <= rise + width) return v2;
-  const fraction = (t - rise - width) / fall;
+  const elapsed = t - rise - width;
+  const fraction = elapsed / fall;
   const delta = v1 - v2;
+  const product = delta * elapsed;
+  if (Number.isFinite(product) && (Math.abs(product) >= 2.2250738585072014e-308 || delta === 0)) {
+    return v2 + product / fall;
+  }
   return Number.isFinite(delta) ? v2 + delta * fraction : (1 - fraction) * v2 + fraction * v1;
 }
 

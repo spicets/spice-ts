@@ -45,6 +45,16 @@ describe('finite PULSE interpolation', () => {
     expect(evaluatePulse(tiny, 2.5e-250) / 1e-100).toBeCloseTo(0.5, 14);
   });
 
+  it('retains the original arithmetic for ordinary edges', () => {
+    const pulse = { ...extreme, v1: -0.3, v2: 1.7, rise: 0.7, width: 0.5, fall: 0.8 };
+    for (const t of [0.1, 0.2, 0.4]) {
+      expect(evaluatePulse(pulse, t)).toBe(pulse.v1 + (pulse.v2 - pulse.v1) * t / pulse.rise);
+    }
+    for (const t of [1.3, 1.5, 1.8]) {
+      expect(evaluatePulse(pulse, t)).toBe(pulse.v2 + (pulse.v1 - pulse.v2) * (t - pulse.rise - pulse.width) / pulse.fall);
+    }
+  });
+
   it('uses the transient step as the default edge duration', () => {
     const pulse = { ...extreme, rise: 0, fall: 0 };
     expect(evaluatePulse(pulse, 0.5, 1)).toBe(0);
