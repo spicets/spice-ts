@@ -43,6 +43,10 @@ export class CurrentSource implements DeviceModel {
     multiplier = 1,
   ) {
     this.multiplier = multiplier;
+    const dc = waveform.type === 'dc' ? waveform.value : waveform.type === 'ac' ? waveform.dc : undefined;
+    if (dc !== undefined && !Number.isFinite(dc)) {
+      throw new InvalidCircuitError(`Current source '${name}' DC value must be finite (got ${dc})`);
+    }
     if (waveform.type === 'trnoise' || waveform.type === 'trrandom') {
       const noise = (noiseContext ?? new TransientNoiseContext()).register('I', name, waveform);
       this.noise = noise;
@@ -82,6 +86,10 @@ export class CurrentSource implements DeviceModel {
   stamp(ctx: StampContext): void {
     const [nPlus, nMinus] = this.nodes;
     const current = this.multiplier * this.getValue(ctx) * ctx.sourceScale;
+    if ((this.waveform.type === 'dc' || this.waveform.type === 'ac'
+      || (ctx.useDcSourceValue && this.waveform.dc !== undefined)) && !Number.isFinite(current)) {
+      throw new InvalidCircuitError(`Current source '${this.name}' DC load must be finite (got ${current})`);
+    }
     this.lastCurrent = current;
 
     // SPICE defines positive current from the first node to the second.
