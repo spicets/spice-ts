@@ -222,6 +222,31 @@ describe('production browser step worker', () => {
     }
   });
 
+  it('probes a stderr announcement arriving just before the startup deadline', async () => {
+    const profileDirectory = await mkdtemp(join(tmpdir(), 'spice-ts-late-browser-'));
+    temporaryDirectories.push(profileDirectory);
+    const server = createServer((_request, response) => {
+      response.end(JSON.stringify([{ type: 'page', webSocketDebuggerUrl: 'ws://example.test/late-page' }]));
+    });
+    await new Promise<void>(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('No test server address');
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    try {
+      const ready = pageDebuggerUrl(profileDirectory, child, 500);
+      setTimeout(() => child.stderr?.emit('data', Buffer.from(
+        `DevTools listening on ws://127.0.0.1:${address.port}/devtools/browser/test\n`,
+      )), 475);
+      await expect(ready).resolves.toBe('ws://example.test/late-page');
+    } finally {
+      await terminateProcess(child);
+      server.closeAllConnections();
+      await new Promise<void>(resolveClose => server.close(() => resolveClose()));
+    }
+  });
+
   it('retains a stderr announcement followed immediately by overflowing diagnostics', async () => {
     const profileDirectory = await mkdtemp(join(tmpdir(), 'spice-ts-noisy-browser-'));
     temporaryDirectories.push(profileDirectory);
