@@ -33,6 +33,21 @@ describe('EXP numerical stability', () => {
     for (const value of values(wave, 50)) relative(value, Math.exp(-49) * -Math.expm1(-1));
   });
 
+  it('retains the tail when the rise exponent overflows', () => {
+    const wave: ExpSource = { type: 'exp', v1: 0, v2: 1e300, td1: 0, tau1: 1e-308, td2: 1, tau2: 1 };
+    for (const value of values(wave, 50)) relative(value, 1e300 * Math.exp(-49));
+  });
+
+  it('retains the tail when the fall exponent overflows', () => {
+    const wave: ExpSource = { type: 'exp', v1: 0, v2: 1e300, td1: 0, tau1: 1, td2: 1, tau2: 1e-308 };
+    for (const value of values(wave, 50)) relative(value, -1e300 * Math.exp(-50));
+  });
+
+  it('returns the baseline when both exponents overflow', () => {
+    const wave: ExpSource = { type: 'exp', v1: 0, v2: 1e300, td1: 0, tau1: 1e-308, td2: 1, tau2: 1e-308 };
+    for (const value of values(wave, 50)) expect(value).toBe(0);
+  });
+
   it('interpolates opposite extreme endpoints without overflow', () => {
     const wave: ExpSource = { type: 'exp', v1: -1e308, v2: 1e308, td1: 0, tau1: 1, td2: 100, tau2: 1 };
     for (const time of [0.1, Math.LN2, 1, 100, 101, 110]) {
