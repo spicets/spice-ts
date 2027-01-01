@@ -30,6 +30,9 @@ export class Capacitor implements DeviceModel {
     /** Instance `SCALE` factor (ngspice CAPscale), already folded into both values. */
     readonly scale: number = 1,
   ) {
+    if (ic !== undefined && !Number.isFinite(ic)) {
+      throw new InvalidCircuitError(`Capacitor '${name}' initial condition must be finite (got ${ic})`);
+    }
     this.capacitance = capacitance;
   }
 
