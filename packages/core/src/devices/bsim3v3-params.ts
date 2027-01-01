@@ -22,7 +22,7 @@
  * the DC evaluator reads like b3ld.c.
  */
 
-import { UnsupportedModelParameterError } from '../errors.js';
+import { InvalidCircuitError, UnsupportedModelParameterError } from '../errors.js';
 
 /** b3temp.c / b3ld.c physical constants. */
 export const EPSOX = 3.453133e-11;
@@ -188,6 +188,9 @@ export function resolveBsim3Model(
   }
   const supplied: Record<string, number> = {};
   for (const [key, value] of Object.entries(card)) {
+    if (!Number.isFinite(value)) {
+      throw new InvalidCircuitError(`BSIM3 model parameter ${key} must be finite (got ${value})`);
+    }
     const lower = key.toLowerCase();
     const name = ALIASES[lower] ?? lower;
     supplied[name] = value;

@@ -21,6 +21,10 @@ describe('BSIM3 nonfinite model inputs (#3311)', () => {
     checkError(() => new BSIM3v3('M1', [0, 1, -1, -1], card, { L: 1e-6, W: 10e-6 }, 1), key);
   });
 
+  it('rejects an invalid alias even when a finite canonical value follows it', () => {
+    checkError(() => resolveBsim3Model({ vtho: NaN, VTH0: 0.5 }, 1, undefined, '3.2.2'), 'vtho');
+  });
+
   it.each([1, -1])('rejects nonfinite model inputs during public compilation, polarity %s', polarity => {
     const circuit = parse(`BSIM3\nVD d 0 1\nVG g 0 1\nM1 d g 0 0 MOD W=10u L=1u\n.model MOD ${polarity === 1 ? 'NMOS' : 'PMOS'} level=49\n.op\n.end`);
     circuit.addModel({ name: 'MOD', type: polarity === 1 ? 'NMOS' : 'PMOS', params: { LEVEL: 49, U0: Infinity } });
