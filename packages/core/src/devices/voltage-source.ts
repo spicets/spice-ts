@@ -106,7 +106,11 @@ export class VoltageSource implements DeviceModel {
     const power = this.port?.power;
     if (power) {
       // ngspice-47 vsrctemp.c/vsrcload.c PORT: sqrt(4*pwr*z0) * cos(2*pi*freq*t).
-      return Math.sqrt(4 * power.watts * this.port!.z0) * Math.cos(2 * Math.PI * power.frequency * time);
+      const angularFrequency = 2 * Math.PI * power.frequency;
+      const phase = Number.isFinite(angularFrequency)
+        ? angularFrequency * time
+        : 2 * Math.PI * (power.frequency * time);
+      return (2 * Math.sqrt(power.watts) * Math.sqrt(this.port!.z0)) * Math.cos(phase);
     }
     switch (this.waveform.type) {
       case 'dc':
