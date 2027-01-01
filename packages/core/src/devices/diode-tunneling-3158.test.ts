@@ -96,7 +96,6 @@ D1 p 0 dm
 ${analysis}
 .end
 `;
-    await expect(simulate(deck('.ac lin 1 1k 1k'))).rejects.toThrow();
     await expect(simulate(deck('.tran 1n 10n'))).rejects.toThrow();
     expect(() => new Diode('D1', [0, -1], { JTUN: 1e-6, LEVEL: 2 })).toThrow();
     expect(() => new Diode('D1', [0, -1], { JTUN: 1e-6, CJO: 1e-12 })).toThrow();

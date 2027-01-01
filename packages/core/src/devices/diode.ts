@@ -850,7 +850,10 @@ export class Diode implements DeviceModel {
   }
 
   stampSmallSignal(ctx: StampContext): void {
-    if (this.suppliedParams.JTUN || this.suppliedParams.JTUNSW) throw new InvalidCircuitError('AC diode tunneling is not supported');
+    if ((this.suppliedParams.JTUN || this.suppliedParams.JTUNSW)
+      && (this.hasExternalSeriesResistance || this.params.RS !== 0 || (this.seriesResistanceParams.RS ?? 0) !== 0)) {
+      throw new InvalidCircuitError('AC diode tunneling with series resistance is not supported');
+    }
     // stampThermal evaluates dI/dT and the power derivatives at the converged
     // hot operating point.
     this.stamp(ctx);
@@ -967,9 +970,9 @@ export class Diode implements DeviceModel {
   }
 
   stampDynamic(ctx: StampContext): void {
-    if (this.suppliedParams.JTUN || this.suppliedParams.JTUNSW) throw new InvalidCircuitError('Dynamic diode tunneling is not supported');
     const { CJ0, CJSW, VJ, VJSW, M, MJSW, FC, FCS, TT, RS } = this.params;
     if (!CJ0 && !CJSW && !TT) return;
+    if (this.suppliedParams.JTUN || this.suppliedParams.JTUNSW) throw new InvalidCircuitError('Dynamic diode tunneling is not supported');
 
     const [nA, nK] = this.nodes;
     const vA = nA >= 0 ? ctx.getVoltage(nA) : 0;
