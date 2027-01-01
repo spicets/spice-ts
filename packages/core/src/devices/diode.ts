@@ -562,7 +562,7 @@ export class Diode implements DeviceModel {
 
   setTemperature(value: number): void {
     const effective = this.instanceParams.TEMP ?? value + (this.instanceParams.DTEMP ?? 0);
-    if (!Number.isFinite(value) || !Number.isFinite(effective) || effective + KELVIN_OFFSET <= 0) {
+    if (!Number.isFinite(effective) || effective + KELVIN_OFFSET <= 0) {
       throw new InvalidCircuitError(`Invalid diode temperature for '${this.name}': ${effective} C`);
     }
     this.initializeTemperature(value);
