@@ -1,3 +1,4 @@
+import { InvalidCircuitError } from '../errors.js';
 import type { DeviceModel, StampContext } from './device.js';
 
 /**
@@ -37,6 +38,9 @@ export class Capacitor implements DeviceModel {
   }
 
   set capacitance(value: number) {
+    if (!Number.isFinite(value)) {
+      throw new InvalidCircuitError(`Capacitor '${this.name}' capacitance must be finite (got ${value})`);
+    }
     this.capacitanceValue = value;
     capacitanceRevision++;
   }
