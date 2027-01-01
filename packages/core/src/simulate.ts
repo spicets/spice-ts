@@ -1088,7 +1088,7 @@ function* streamAC(
     for (let i = 0; i < nodeNames.length; i++) {
       const re = xReal[i], im = xImag[i];
       voltages.set(nodeNames[i], {
-        magnitude: Math.sqrt(re * re + im * im),
+        magnitude: Math.hypot(re, im),
         phase: (Math.atan2(im, re) * 180) / Math.PI,
       });
     }
@@ -1096,7 +1096,7 @@ function* streamAC(
     for (let i = 0; i < branchNames.length; i++) {
       const re = xReal[nodeCount + i], im = xImag[nodeCount + i];
       currents.set(branchNames[i], {
-        magnitude: Math.sqrt(re * re + im * im),
+        magnitude: Math.hypot(re, im),
         phase: (Math.atan2(im, re) * 180) / Math.PI,
       });
     }
