@@ -2556,7 +2556,8 @@ export class Circuit {
             step.param === desc.name || step.param.toUpperCase() === 'TEMP');
           const bi = usesBranch ? branchIndex++ : undefined;
           if (bi !== undefined) branchNames.push(desc.name);
-          devices.push(new Resistor(desc.name, nodeIndices, resolved.resistance, bi, resolved.parameters));
+          const resistance = Number.isFinite(resolved.resistance) ? resolved.resistance : resolved;
+          devices.push(new Resistor(desc.name, nodeIndices, resistance, bi, resolved.parameters));
           break;
         }
         case 'V': {
