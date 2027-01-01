@@ -1,4 +1,5 @@
 import type { ModelParams } from '../types.js';
+import { InvalidCircuitError } from '../errors.js';
 
 const DEFAULT_TEMP_C = 27;
 const EPSILON_0 = 8.854214871e-12;
@@ -39,6 +40,12 @@ function mergedParams(
   instanceParams: Record<string, number> | undefined,
 ): Record<string, number> {
   return { ...(model?.params ?? {}), ...(instanceParams ?? {}) };
+}
+
+function requireFinite(value: number | undefined, name: string): void {
+  if (value !== undefined && !Number.isFinite(value)) {
+    throw new InvalidCircuitError(`${name} must be finite (got ${value})`);
+  }
 }
 
 function scale(params: Record<string, number>): number {
@@ -198,6 +205,9 @@ export function resolveCapacitorModel(
   }
 
   const params = mergedParams(model, instanceParams);
+  requireFinite(instanceValue !== undefined ? instanceValue : params.CAP, 'Capacitor value');
+  requireFinite(params.SCALE, 'Capacitor SCALE');
+  requireFinite(params.M, 'Capacitor M');
   const m = multiplicity(params);
   const s = scale(params);
 
@@ -267,6 +277,9 @@ export function resolveInductorModel(
   }
 
   const params = mergedParams(model, instanceParams);
+  requireFinite(instanceValue !== undefined ? instanceValue : params.IND ?? params.L, 'Inductor value');
+  requireFinite(params.SCALE, 'Inductor SCALE');
+  requireFinite(params.M, 'Inductor M');
   const s = scale(params);
   const divisor = multiplicityDivisor(params);
 
