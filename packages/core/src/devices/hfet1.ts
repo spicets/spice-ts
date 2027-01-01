@@ -148,8 +148,9 @@ export class HFET1 implements DeviceModel {
       this.instance,
       ctx.gmin ?? DEVICE_GMIN,
     );
-    stampCapacitance(ctx, gate, source, evaluated.capGS);
-    stampCapacitance(ctx, gate, drain, evaluated.capGD);
+    const multiplier = this.instance.M ?? 1;
+    stampCapacitance(ctx, gate, source, multiplier * evaluated.capGS);
+    stampCapacitance(ctx, gate, drain, multiplier * evaluated.capGD);
   }
 
   stampAC(ctx: StampContext, _omega: number): void {
@@ -157,6 +158,9 @@ export class HFET1 implements DeviceModel {
   }
 
   stampTransientCharge(ctx: StampContext, integration: ChargeIntegration): void {
+    if ((this.instance.M ?? 1) !== 1) {
+      throw new UnsupportedModelParameterError(this.name, 'M', 'HFETA instance multiplicity is supported only for OP/DC/AC', { model: 'HFET1' });
+    }
     this.assertDefaultDepthForDynamics();
     const [drain, gate, source] = this.nodes;
     const vGS = voltage(ctx, gate) - voltage(ctx, source);
@@ -192,9 +196,6 @@ export class HFET1 implements DeviceModel {
   }
 
   private assertDefaultDepthForDynamics(): void {
-    if ((this.instance.M ?? 1) !== 1) {
-      throw new UnsupportedModelParameterError(this.name, 'M', 'HFETA instance multiplicity is supported only for OP/DC', { model: 'HFET1' });
-    }
     // The SPICE numeric parser rounds the decimal spelling of the default up one ULP.
     if (this.model.EPSI !== 12.244 * 8.85418e-12 && this.model.EPSI !== 1.0841057992e-10) {
       throw new UnsupportedModelParameterError(this.name, 'EPSI', 'Non-default HFETA permittivity is supported only for OP/DC', { model: 'HFET1' });

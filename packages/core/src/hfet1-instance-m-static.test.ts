@@ -122,7 +122,7 @@ describe('HFETA instance M static', () => {
     expect(result.warnings.some(warning => /too small/.test(warning.message))).toBe(false);
   });
 
-  it.each(['.tran 1n 2n', '.ac lin 2 1 2'])('rejects unsupported dynamic M for %s', async analysis => {
-    await expect(simulate(deck('3', '3', 'op').replace('\n.op\n', `\n${analysis}\n`))).rejects.toThrow(/multiplicity.*only for OP\/DC/i);
+  it('rejects unsupported transient M', async () => {
+    await expect(simulate(deck('3', '3', 'op').replace('\n.op\n', '\n.tran 1n 2n\n'))).rejects.toThrow(/multiplicity.*only for OP\/DC\/AC/i);
   });
 });
