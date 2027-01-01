@@ -68,6 +68,22 @@ M1 d g 0 power
     await expect(simulate(deck)).rejects.toBeInstanceOf(InvalidCircuitError);
   });
 
+  it('returns valid temperature sweep points when the original ambient is deferred', async () => {
+    const deck = `VDMOS deferred sweep
+Vd d 0 2
+Vg g 0 3
+M1 d g 0 power DTEMP=-310
+.model power VDMOSN (VTO=1 KP=0.1)
+.dc TEMP 100 200 100
+.end`;
+    const sweep = (await simulate(deck)).dcSweep!;
+    expect(Array.from(sweep.sweepValues)).toEqual([100, 200]);
+    for (const [index, temp] of [100, 200].entries()) {
+      const op = await simulate(deck.replace('.dc TEMP 100 200 100', `.options TEMP=${temp}\n.op`));
+      expect(sweep.current('Vd')[index]).toBeCloseTo(op.dc!.current('Vd'), 10);
+    }
+  });
+
   it('allows an offset invalid at nominal when actual ambient makes it valid', async () => {
     const deck = `VDMOS valid effective temperature
 Vd d 0 2
