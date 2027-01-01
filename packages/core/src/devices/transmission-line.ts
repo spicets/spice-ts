@@ -264,9 +264,9 @@ export class TransmissionLine implements DeviceModel {
     const t1 = first.time;
     const t2 = second.time;
     const t3 = third.time;
-    const w1 = (time - t2) * (time - t3) / ((t1 - t2) * (t1 - t3));
-    const w2 = (time - t1) * (time - t3) / ((t2 - t1) * (t2 - t3));
-    const w3 = (time - t1) * (time - t2) / ((t3 - t1) * (t3 - t2));
+    const w1 = ((time - t2) / (t1 - t2)) * ((time - t3) / (t1 - t3));
+    const w2 = ((time - t1) / (t2 - t1)) * ((time - t3) / (t2 - t3));
+    const w3 = ((time - t1) / (t3 - t1)) * ((time - t2) / (t3 - t2));
     return {
       time,
       port1Incoming: w1 * first.port1Incoming + w2 * second.port1Incoming + w3 * third.port1Incoming,
