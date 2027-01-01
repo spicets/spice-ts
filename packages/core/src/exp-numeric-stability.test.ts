@@ -28,12 +28,17 @@ describe('EXP numerical stability', () => {
     for (const value of values(wave, time)) relative(value, -Math.expm1(-(time - 1)));
   });
 
+  it('retains the exponentially small falling tail', () => {
+    const wave: ExpSource = { type: 'exp', v1: 0, v2: 1, td1: 0, tau1: 1, td2: 1, tau2: 1 };
+    for (const value of values(wave, 50)) relative(value, Math.exp(-49) * -Math.expm1(-1));
+  });
+
   it('interpolates opposite extreme endpoints without overflow', () => {
     const wave: ExpSource = { type: 'exp', v1: -1e308, v2: 1e308, td1: 0, tau1: 1, td2: 100, tau2: 1 };
     for (const time of [0.1, Math.LN2, 1, 100, 101, 110]) {
       const a = Math.exp(-time);
       const b = time <= 100 ? 1 : Math.exp(-(time - 100));
-      const expected = 1e308 * (b - a - a);
+      const expected = 1e308 * ((b - a) * 2 - 1);
       for (const value of values(wave, time)) {
         expect(Number.isFinite(value)).toBe(true);
         expect(Math.abs(value)).toBeLessThanOrEqual(1e308);
