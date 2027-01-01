@@ -1,4 +1,11 @@
+import { InvalidCircuitError } from '../errors.js';
 import type { DeviceModel, StampContext } from './device.js';
+
+function validateTemperature(name: string, label: string, celsius: number): void {
+  if (!Number.isFinite(celsius)) {
+    throw new InvalidCircuitError(`Resistor '${name}' ${label} must be finite`);
+  }
+}
 
 /** ngspice-47 resistor instance parameters beyond the nominal resistance. */
 export interface ResistorParameters {
@@ -71,6 +78,8 @@ export class Resistor implements DeviceModel {
     this.branches = branchIndex === undefined ? [] : [branchIndex];
     this.nominalResistance = resistance;
     if (parameters.warnings?.length) this.modelWarnings = parameters.warnings;
+    validateTemperature(this.name, 'nominal temperature', parameters.tnom ?? 27);
+    validateTemperature(this.name, 'effective temperature', this.getTemperature());
     this.applyTemperature();
   }
 
@@ -149,6 +158,8 @@ export class Resistor implements DeviceModel {
 
   /** Set the circuit temperature (°C); an instance `TEMP` still overrides it. */
   setTemperature(value: number): void {
+    const effective = this.parameters.temperature ?? value + (this.parameters.deltaTemperature ?? 0);
+    validateTemperature(this.name, 'effective temperature', effective);
     this.temperature = value;
     this.applyTemperature();
   }
