@@ -642,7 +642,7 @@ function sumIntegratedInputPower(
   }, 0);
 }
 
-function integratePowerLawInterval(
+export function integratePowerLawInterval(
   previousFrequency: number,
   frequency: number,
   powerDensity: number,
