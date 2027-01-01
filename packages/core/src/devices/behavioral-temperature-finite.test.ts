@@ -5,9 +5,15 @@ import { BehavioralCurrentSource, BehavioralVoltageSource } from './behavioral-s
 import type { StampContext } from './device.js';
 
 const expression = () => compileBehavioralExpression(parseBehavioralExpression('v(in)*v(in)+temper'));
+class CurrentSource extends BehavioralCurrentSource {
+  snapshot() { return [this.factor, ...this.gradient]; }
+}
+class VoltageSource extends BehavioralVoltageSource {
+  snapshot() { return [this.factor, ...this.gradient]; }
+}
 const make = (kind: 'current' | 'voltage', params: BehavioralInstanceParams = {}) => kind === 'current'
-  ? new BehavioralCurrentSource('B1', [0, -1, 1], expression(), params)
-  : new BehavioralVoltageSource('B1', [0, -1, 1], 0, expression(), params);
+  ? new CurrentSource('B1', [0, -1, 1], expression(), params)
+  : new VoltageSource('B1', [0, -1, 1], 0, expression(), params);
 
 function load(source: ReturnType<typeof make>) {
   const values = new Float64Array(12);
@@ -34,10 +40,12 @@ describe('behavioral source finite temperatures', () => {
         control.setTemperature(37);
         expect(load(source)).toBe(load(control));
         const previous = source.lastValue;
+        const snapshot = source.snapshot();
         expect(() => source.setTemperature(value)).toThrow(InvalidCircuitError);
         expect(() => source.setTemperature(value)).toThrowError(expect.objectContaining({ code: 'INVALID_CIRCUIT' }));
         expect(source.getTemperature()).toBe(37);
         expect(source.lastValue).toBe(previous);
+        expect(source.snapshot()).toEqual(snapshot);
         expect(load(source)).toBe(load(control));
         source.setTemperature(47);
         control.setTemperature(47);
@@ -58,6 +66,9 @@ describe('behavioral source finite temperatures', () => {
       const control = make(kind, { tc1: -1, reciproctc: true });
       expect(load(source)).toBe(load(control));
       expect(() => source.setTemperature(28)).toThrow(InvalidCircuitError);
+      const overflow = make(kind, { tc2: 1 });
+      expect(() => overflow.setTemperature(Number.MAX_VALUE)).toThrow(InvalidCircuitError);
+      expect(overflow.getTemperature()).toBe(27);
       expect(source.getTemperature()).toBe(27);
       expect(load(source)).toBe(load(control));
       source.setTemperature(29);

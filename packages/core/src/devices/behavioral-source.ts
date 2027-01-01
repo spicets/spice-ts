@@ -100,12 +100,19 @@ export abstract class BehavioralSource implements DeviceModel {
   }
 
   setTemperature(value: number): void {
-    this.environment.temperature = value;
     const { tc1 = 0, tc2 = 0, temp, dtemp = 0 } = this.params;
+    if (![value, tc1, tc2, dtemp, ...(temp === undefined ? [] : [temp])].every(Number.isFinite)) {
+      throw new InvalidCircuitError(`B-source '${this.name}': temperature parameters must be finite`);
+    }
     // asrctemp.c: an instance temp= replaces the circuit temperature and dtemp.
     const difference = (temp ?? value + dtemp) - NOMINAL_TEMPERATURE;
     const factor = 1 + tc1 * difference + tc2 * difference * difference;
-    this.factor = this.params.reciproctc ? 1 / factor : factor;
+    const effectiveFactor = this.params.reciproctc ? 1 / factor : factor;
+    if (!Number.isFinite(factor) || !Number.isFinite(effectiveFactor)) {
+      throw new InvalidCircuitError(`B-source '${this.name}': temperature factor must be finite`);
+    }
+    this.environment.temperature = value;
+    this.factor = effectiveFactor;
   }
 
   getTemperature(): number {
