@@ -24,6 +24,15 @@ describe('RF power-port amplitude', () => {
     expect(Math.abs(source.getVoltageAtTime(0) / expected - 1)).toBeLessThan(1e-14);
   });
 
+  it('evaluates a finite extreme frequency at zero and a quarter period', () => {
+    const source = new VoltageSource('V1', [0, -1, 1], 0, { type: 'dc', value: 0 }, {
+      number: 1, z0: 50, power: { watts: 0.001, frequency: 1e308 },
+    });
+    expect(source.getVoltageAtTime(0)).toBeCloseTo(Math.sqrt(0.2), 14);
+    expect(source.getVoltageAtTime(2.5e-309)).toBeCloseTo(0, 14);
+    expect(source.getVoltageAtTime(5e-309)).toBeCloseTo(-Math.sqrt(0.2), 14);
+  });
+
   it('keeps zero power and ordinary DC sources unchanged', () => {
     const port = new VoltageSource('V1', [0, -1, 1], 0, { type: 'dc', value: 7 }, {
       number: 1, z0: 50, power: { watts: 0, frequency: 1 },
