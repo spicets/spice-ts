@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../index.js';
 import { InvalidCircuitError, UnsupportedModelParameterError } from '../errors.js';
@@ -42,7 +41,7 @@ describe.each(models)('$name model validation', ({ name, level, resolve, mobilit
 
   it('rejects an overflow literal through the public netlist path', async () => {
     const deck = `overflow\nVD d 0 1\nVG g 0 2\nM1 d g 0 0 mod L=5u W=50u\n.model mod NMOS (LEVEL=${level} TOX=1e309)\n.op\n.end`;
-    await expect(simulate(deck)).rejects.toThrow();
+    await expect(simulate(deck)).rejects.toThrow(InvalidCircuitError);
   });
 
   it.each(['NMOS', 'PMOS'])('finite and default %s OP/DC controls', async polarity => {
@@ -52,8 +51,5 @@ describe.each(models)('$name model validation', ({ name, level, resolve, mobilit
     const result = await simulate(deck);
     const values = [result.dc!.voltage('d'), result.dc!.current('VD'), ...result.dcSweep!.sweepValues, ...result.dcSweep!.current('VD')];
     expect(values.every(Number.isFinite)).toBe(true);
-    if (process.env.BSIM_CONTROL_RECEIPTS === '1') {
-      console.log(`${name} ${polarity} ${createHash('sha256').update(new Uint8Array(new Float64Array(values).buffer)).digest('hex')} ${JSON.stringify(values)}`);
-    }
   });
 });
