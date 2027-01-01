@@ -43,6 +43,15 @@ describe('resistor constructor provenance (#3354)', () => {
     );
   });
 
+  it('preserves the originating MOS model error for an invalid generated resistor', () => {
+    const circuit = new Circuit();
+    circuit.addModel({ name: 'mod', type: 'NMOS', params: { LEVEL: 3, RSH: Infinity } });
+    circuit.addMOSFET('M1', 'd', 'g', '0', 'mod', { W: 10e-6, L: 2e-6 });
+    expect(() => circuit.compile()).toThrowError(expect.objectContaining({
+      code: 'INVALID_CIRCUIT', message: expect.stringContaining('RSH'),
+    }));
+  });
+
   it('retains the geometry-derived open circuit in ordinary simulation', async () => {
     const resistor = parseTitleless(deck).compile().devices.find(d => d.name === 'R1');
     expect(resistor).toBeInstanceOf(Resistor);

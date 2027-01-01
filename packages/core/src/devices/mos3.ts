@@ -169,6 +169,17 @@ const MODEL_PARAMETERS = new Set([
   'THETA', 'KAPPA', 'TNOM', 'KF', 'AF', 'NLEV',
 ]);
 
+export function validateMOS3ModelCoefficients(
+  name: string, params: Readonly<Record<string, number | undefined>>, level: 3 | 9,
+): void {
+  for (const key of MODEL_PARAMETERS) {
+    const value = params[key];
+    if (value !== undefined && !Number.isFinite(value)) {
+      throw new InvalidCircuitError(`MOSFET level ${level} model '${name}' coefficient ${key} must be finite (got ${value})`);
+    }
+  }
+}
+
 /**
  * Apply mos3set.c defaults and the model-level part of mos3temp.c (identical
  * in mos9). Throws the same fatal model errors ngspice reports (non-positive
@@ -180,12 +191,7 @@ export function resolveMOS3Model(
   polarity: number,
   level: 3 | 9 = 3,
 ): MOS3ModelParams {
-  for (const key of MODEL_PARAMETERS) {
-    const value = params[key];
-    if (value !== undefined && !Number.isFinite(value)) {
-      throw new InvalidCircuitError(`MOSFET level ${level} model '${name}' coefficient ${key} must be finite (got ${value})`);
-    }
-  }
+  validateMOS3ModelCoefficients(name, params, level);
   const tnom = (params.TNOM ?? 27) + CONSTCTOK;
   const vtnom = tnom * CONSTKOVERQ;
   const egfet1 = 1.16 - (7.02e-4 * tnom * tnom) / (tnom + 1108);
