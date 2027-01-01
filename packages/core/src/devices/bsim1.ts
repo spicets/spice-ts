@@ -79,7 +79,12 @@ export function resolveBSIM1Model(
         '', key, 'not a BSIM1 (b1par.c) model parameter', { modelName: name, model: 'BSIM1' },
       );
     }
-    if (value !== undefined) values[upper] = value;
+    if (value !== undefined) {
+      if (!Number.isFinite(value)) {
+        throw new InvalidCircuitError(`BSIM1 model '${name}': ${upper} must be finite (got ${value})`);
+      }
+      values[upper] = value;
+    }
   }
   const get = (key: string) => values[key] ?? 0;
   const tox = get('TOX');

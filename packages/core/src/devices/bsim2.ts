@@ -109,7 +109,12 @@ export function resolveBSIM2Model(
         '', key, 'not a BSIM2 (b2par.c) model parameter', { modelName: name, model: 'BSIM2' },
       );
     }
-    if (value !== undefined) values[upper] = value;
+    if (value !== undefined) {
+      if (!Number.isFinite(value)) {
+        throw new InvalidCircuitError(`BSIM2 model '${name}': ${upper} must be finite (got ${value})`);
+      }
+      values[upper] = value;
+    }
   }
   if (!(values.TOX > 0)) {
     throw new InvalidCircuitError(`BSIM2 model '${name}': TOX must be positive (got ${values.TOX})`);
