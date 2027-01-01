@@ -1,3 +1,4 @@
+import { InvalidCircuitError } from '../errors.js';
 import type { ACRHSContribution, DeviceModel, StampContext, TransientBreakpointSink } from './device.js';
 import type { SourceWaveform } from '../types.js';
 import { TransientNoiseContext, type NoiseHandle } from './transient-noise.js';
@@ -10,6 +11,7 @@ export class CurrentSource implements DeviceModel {
   readonly branches: number[] = [];
   readonly isNonlinear = false;
   private transientTimestep = 0;
+  private multiplierValue = 1;
   /** Transient TSTOP (ngspice CKTfinalTime), used by SFFM/AM frequency defaults. */
   private transientStopTime: number | undefined;
   /** Current at the last load: ngspice ISRCcurrent, the `@i[current]` readout (undefined before any load). */
@@ -38,8 +40,9 @@ export class CurrentSource implements DeviceModel {
     readonly nodes: number[],
     public waveform: SourceWaveform,
     noiseContext?: TransientNoiseContext,
-    public multiplier = 1,
+    multiplier = 1,
   ) {
+    this.multiplier = multiplier;
     if (waveform.type === 'trnoise' || waveform.type === 'trrandom') {
       const noise = (noiseContext ?? new TransientNoiseContext()).register('I', name, waveform);
       this.noise = noise;
@@ -63,6 +66,17 @@ export class CurrentSource implements DeviceModel {
         if (next !== undefined) breakpoints?.schedule(next);
       };
     }
+  }
+
+  get multiplier(): number {
+    return this.multiplierValue;
+  }
+
+  set multiplier(value: number) {
+    if (!Number.isFinite(value)) {
+      throw new InvalidCircuitError(`Current source '${this.name}' multiplier must be finite (got ${value})`);
+    }
+    this.multiplierValue = value;
   }
 
   stamp(ctx: StampContext): void {
