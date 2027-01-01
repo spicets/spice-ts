@@ -386,7 +386,12 @@ export function evaluatePwl(pwl: PWLSource, time: number): number {
     const right = points[i];
     if (time < right.time) {
       const fraction = (time - left.time) / (right.time - left.time);
-      return left.value + (right.value - left.value) * fraction;
+      const delta = right.value - left.value;
+      const value = left.value + delta * fraction;
+      if (!Number.isFinite(delta) && Number.isFinite(left.value) && Number.isFinite(right.value)) {
+        return (1 - fraction) * left.value + fraction * right.value;
+      }
+      return value;
     }
     left = right;
   }
