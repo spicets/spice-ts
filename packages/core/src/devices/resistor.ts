@@ -2,9 +2,8 @@ import { InvalidCircuitError } from '../errors.js';
 import type { DeviceModel, StampContext } from './device.js';
 
 function validateTemperature(name: string, label: string, celsius: number): void {
-  const kelvin = celsius + 273.15;
-  if (!Number.isFinite(kelvin) || kelvin <= 0) {
-    throw new InvalidCircuitError(`Resistor '${name}' ${label} must be finite and above absolute zero`);
+  if (!Number.isFinite(celsius)) {
+    throw new InvalidCircuitError(`Resistor '${name}' ${label} must be finite`);
   }
 }
 

@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { MNAAssembler } from '../mna/assembler.js';
 import { Resistor } from './resistor.js';
 
-const invalid = [NaN, Infinity, -Infinity, -273.15, -300];
+const invalid = [NaN, Infinity, -Infinity];
+
+it.each([-273.15, -300])('preserves finite temperature %s, including provisional DTEMP', temperature => {
+  const r = new Resistor('R1', [0, -1], 1000, undefined, { temperature, tnom: temperature });
+  expect(r.getTemperature()).toBe(temperature);
+  const provisional = new Resistor('R2', [0, -1], 1000, undefined, { deltaTemperature: temperature - 27 });
+  expect(provisional.getTemperature()).toBe(temperature);
+  provisional.setTemperature(temperature);
+  expect(provisional.getCircuitTemperature()).toBe(temperature);
+});
 
 function state(r: Resistor) {
   const dc = new MNAAssembler(1, 0);
@@ -24,7 +33,7 @@ describe('resistor effective temperature validation (#3324)', () => {
       .toThrowError(expect.objectContaining({ code: 'INVALID_CIRCUIT' }));
   });
 
-  it.each([NaN, Infinity, -Infinity, -300.15, -301])('rejects invalid initial DTEMP composition %s', deltaTemperature => {
+  it.each(invalid)('rejects invalid initial DTEMP composition %s', deltaTemperature => {
     expect(() => new Resistor('R1', [0, -1], 1000, undefined, { deltaTemperature }))
       .toThrowError(expect.objectContaining({ code: 'INVALID_CIRCUIT' }));
   });
@@ -44,13 +53,11 @@ describe('resistor effective temperature validation (#3324)', () => {
   });
 
   it('validates the composed DTEMP and preserves state on failure', () => {
-    expect(() => new Resistor('R1', [0, -1], 1000, undefined, { deltaTemperature: -301 }))
-      .toThrowError(expect.objectContaining({ code: 'INVALID_CIRCUIT' }));
     const r = new Resistor('R1', [0, -1], 1000, undefined, { deltaTemperature: 10 });
     r.setTemperature(30);
     expect(r.getTemperature()).toBe(40);
     const before = state(r);
-    expect(() => r.setTemperature(-283.15)).toThrowError(expect.objectContaining({ code: 'INVALID_CIRCUIT' }));
+    expect(() => r.setTemperature(Infinity)).toThrowError(expect.objectContaining({ code: 'INVALID_CIRCUIT' }));
     expect(state(r)).toEqual(before);
   });
 
