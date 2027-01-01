@@ -651,18 +651,30 @@ export function integratePowerLawInterval(
 ): number {
   const logFrequency = Math.log(frequency);
   const previousLogFrequency = Math.log(previousFrequency);
+  const relativeSpan = (frequency - previousFrequency) / previousFrequency;
+  const logRatio = Number.isFinite(relativeSpan) ? Math.log1p(relativeSpan) : logFrequency - previousLogFrequency;
   let exponent = (logPowerDensity - previousLogPowerDensity)
-    / (logFrequency - previousLogFrequency);
+    / (logRatio < 1e-6 ? logRatio : logFrequency - previousLogFrequency);
   if (Math.abs(exponent) < 1e-10) {
     return powerDensity * (frequency - previousFrequency);
   }
 
   const coefficient = Math.exp(logPowerDensity - exponent * logFrequency);
   exponent += 1;
-  if (Math.abs(exponent) < 1e-10) {
-    return coefficient * (logFrequency - previousLogFrequency);
+  const ordinary = Math.abs(exponent) < 1e-10
+    ? coefficient * (logFrequency - previousLogFrequency)
+    : coefficient * (Math.exp(exponent * logFrequency) - Math.exp(exponent * previousLogFrequency)) / exponent;
+  if (logRatio === 0 || (Number.isFinite(ordinary) && coefficient !== 0 && ordinary !== 0 && logRatio >= 1e-6)) {
+    return ordinary;
   }
-  return coefficient * (
-    Math.exp(exponent * logFrequency) - Math.exp(exponent * previousLogFrequency)
-  ) / exponent;
+
+  // Scale at the dominant endpoint so neither the coefficient nor powers overflow.
+  if (Math.abs(exponent) < 1e-10) {
+    return Math.exp(logPowerDensity + logFrequency + Math.log(logRatio));
+  }
+  const span = exponent * logRatio;
+  const anchor = span > 0
+    ? logPowerDensity + logFrequency
+    : previousLogPowerDensity + previousLogFrequency;
+  return Math.exp(anchor + Math.log(-Math.expm1(-Math.abs(span))) - Math.log(Math.abs(exponent)));
 }
