@@ -48,6 +48,20 @@ describe('current source DC finite validation (#3350)', () => {
     expect(ctx.stampB).not.toHaveBeenCalled();
   });
 
+  it('uses an explicit transient DC component only when selected', () => {
+    const waveform = { type: 'pulse', v1: 1, v2: 3, delay: 0, rise: 1, fall: 1, width: 2, period: 6, dc: 5 } as const;
+    const source = new CurrentSource('I1', [0, 1], waveform, undefined, 2);
+    source.stamp(context(1, true));
+    expect(source.lastCurrent).toBe(10);
+    source.stamp(context(1, false));
+    expect(source.lastCurrent).toBe(2);
+    source.waveform = { ...waveform, dc: Infinity };
+    const ctx = context(1, true);
+    expect(() => source.stamp(ctx)).toThrow(InvalidCircuitError);
+    expect(source.lastCurrent).toBe(2);
+    expect(ctx.stampB).not.toHaveBeenCalled();
+  });
+
   it.each([
     [{ type: 'dc', value: -3 }, 2, 0.5, -3],
     [{ type: 'dc', value: 0 }, 2, 1, 0],
