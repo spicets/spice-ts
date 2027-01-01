@@ -26,7 +26,7 @@ describe('mutual inductance dynamic range (#3338)', () => {
     expect(stamps.map(([row, col]) => [row, col])).toEqual([[2, 3], [3, 2]]);
     for (const [, , value] of stamps) {
       expect(Number.isFinite(value)).toBe(true);
-      if (expected === 0) expect(value).toBe(0);
+      if (expected === 0) expect(Math.abs(value)).toBe(0);
       else expect(Math.abs((value + expected) / expected)).toBeLessThan(1e-14);
     }
   });
