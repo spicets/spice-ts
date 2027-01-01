@@ -188,10 +188,13 @@ function resolveSweepTarget(
     const thermalDevices = devices.filter(device => device.setTemperature && device.getTemperature);
     // These devices' getTemperature includes instance TEMP/DTEMP. Restore CKTtemp,
     // not the effective instance temperature, to avoid applying DTEMP twice.
-    const original = thermalDevices.map(device => device.getCircuitTemperature?.() ?? device.getTemperature!());
+    const restore = thermalDevices.map(device => {
+      const original = device.getCircuitTemperature?.() ?? device.getTemperature!();
+      return device.captureTemperatureState?.() ?? (() => device.setTemperature!(original));
+    });
     return {
       set: value => thermalDevices.forEach(device => device.setTemperature!(value)),
-      restore: () => thermalDevices.forEach((device, index) => device.setTemperature!(original[index])),
+      restore: () => restore.forEach(restoreDevice => restoreDevice()),
     };
   }
   const matchingSources = devices.filter(
