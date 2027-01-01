@@ -33,19 +33,25 @@ describe('EXP numerical stability', () => {
     for (const value of values(wave, 50)) relative(value, Math.exp(-49) * -Math.expm1(-1));
   });
 
-  it('retains the tail when the rise exponent overflows', () => {
-    const wave: ExpSource = { type: 'exp', v1: 0, v2: 1e300, td1: 0, tau1: 1e-308, td2: 1, tau2: 1 };
-    for (const value of values(wave, 50)) relative(value, 1e300 * Math.exp(-49));
-  });
+  describe.each([
+    ['evaluator', (wave: ExpSource, time: number) => evaluateExp(wave, time)],
+    ['voltage source', (wave: ExpSource, time: number) => new VoltageSource('V1', [0, -1], 0, wave).getVoltageAtTime(time)],
+    ['current source', (wave: ExpSource, time: number) => new CurrentSource('I1', [0, -1], wave).getCurrentAtTime(time)],
+  ])('%s', (_name, evaluate) => {
+    it('retains the tail when the rise exponent overflows', () => {
+      const wave: ExpSource = { type: 'exp', v1: 0, v2: 1e300, td1: 0, tau1: 1e-308, td2: 1, tau2: 1 };
+      relative(evaluate(wave, 50), 1e300 * Math.exp(-49));
+    });
 
-  it('retains the tail when the fall exponent overflows', () => {
-    const wave: ExpSource = { type: 'exp', v1: 0, v2: 1e300, td1: 0, tau1: 1, td2: 1, tau2: 1e-308 };
-    for (const value of values(wave, 50)) relative(value, -1e300 * Math.exp(-50));
-  });
+    it('retains the tail when the fall exponent overflows', () => {
+      const wave: ExpSource = { type: 'exp', v1: 0, v2: 1e300, td1: 0, tau1: 1, td2: 1, tau2: 1e-308 };
+      relative(evaluate(wave, 50), -1e300 * Math.exp(-50));
+    });
 
-  it('returns the baseline when both exponents overflow', () => {
-    const wave: ExpSource = { type: 'exp', v1: 0, v2: 1e300, td1: 0, tau1: 1e-308, td2: 1, tau2: 1e-308 };
-    for (const value of values(wave, 50)) expect(value).toBe(0);
+    it('returns the baseline when both exponents overflow', () => {
+      const wave: ExpSource = { type: 'exp', v1: 0, v2: 1e300, td1: 0, tau1: 1e-308, td2: 1, tau2: 1e-308 };
+      expect(evaluate(wave, 50)).toBe(0);
+    });
   });
 
   it('interpolates opposite extreme endpoints without overflow', () => {

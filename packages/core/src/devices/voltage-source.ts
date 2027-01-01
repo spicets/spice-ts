@@ -452,8 +452,10 @@ export function evaluateExp(e: ExpSource, time: number, transientTimestep = 0): 
   const fallExponent = -(time - td2) / tau2;
   const fall = time <= td2 ? 0 : -Math.expm1(fallExponent);
   let towardV2 = -Math.expm1(riseExponent) - fall;
-  if (fall > 0.5 && Number.isFinite(riseExponent) && Number.isFinite(fallExponent)) {
-    towardV2 = fallExponent >= riseExponent
+  if (fall > 0.5 && riseExponent < Infinity && fallExponent < Infinity) {
+    towardV2 = riseExponent === -Infinity && fallExponent === -Infinity
+      ? 0
+      : fallExponent >= riseExponent
       ? Math.exp(fallExponent) * -Math.expm1(riseExponent - fallExponent)
       : Math.exp(riseExponent) * Math.expm1(fallExponent - riseExponent);
   }
