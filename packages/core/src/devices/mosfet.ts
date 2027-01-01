@@ -52,6 +52,12 @@ const MAX_EXP_ARG = 709;
 /** ngspice cktinit.c CKTdefaultMosW / CKTdefaultMosL, used when W or L is omitted. */
 const DEFAULT_MOS_WIDTH = 1e-4;
 const DEFAULT_MOS_LENGTH = 1e-4;
+const MODEL_COEFFICIENTS = [
+  'VTO', 'VT0', 'KP', 'KC', 'LAMBDA', 'LAMBDA0', 'GAMMA', 'PHI', 'LD',
+  'KF', 'AF', 'NLEV', 'TOX', 'UO', 'U0', 'NSUB', 'NSS', 'TPG', 'TNOM',
+  'CGDO', 'CGSO', 'CGBO', 'IS', 'JS', 'PB', 'MJ', 'MJSW', 'FC', 'CBD', 'CBS', 'CJ', 'CJSW',
+  'RD', 'RS', 'RSH',
+] as const;
 /** ngspice const.h CHARGE. */
 const ELECTRON_CHARGE = CHARGE;
 /** ngspice mos1temp.c permittivities 3.9 * eps0 (oxide) and 11.7 * eps0 (silicon), F/m. */
@@ -611,6 +617,12 @@ export class MOSFET implements DeviceModel {
     params: Partial<MOSFETParams> & Record<string, number>,
     circuitTemperature = NOMINAL_TEMPERATURE_C,
   ) {
+    for (const key of MODEL_COEFFICIENTS) {
+      const value = params[key];
+      if (value !== undefined && !Number.isFinite(value)) {
+        throw new InvalidCircuitError(`MOSFET '${name}' model coefficient ${key} must be finite (got ${value})`);
+      }
+    }
     this.stateStore = new MosfetStateStore([this]);
     this.suppliedParams = { ...params };
     const level = params.LEVEL ?? 1;
