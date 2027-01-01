@@ -39,6 +39,10 @@ export class VoltageSource implements DeviceModel {
     readonly port?: RFPort,
     noiseContext?: TransientNoiseContext,
   ) {
+    if ((waveform.type === 'dc' && !Number.isFinite(waveform.value))
+      || (waveform.type === 'ac' && waveform.dc !== undefined && !Number.isFinite(waveform.dc))) {
+      throw new InvalidCircuitError(`Voltage source '${name}' DC value must be finite`);
+    }
     this.branches = [branchIndex];
     if (waveform.type === 'trnoise' || waveform.type === 'trrandom') {
       const noise = (noiseContext ?? new TransientNoiseContext()).register('V', name, waveform);
@@ -156,12 +160,12 @@ export class VoltageSource implements DeviceModel {
     if (this.port?.power) {
       throw new InvalidCircuitError(`RF power port '${this.name}' has no sweepable DC value`);
     }
-    if (this.waveform.type === 'dc') {
-      this.waveform.value = value;
-      return;
-    }
-    if (this.waveform.type === 'ac') {
-      this.waveform.dc = value;
+    if (this.waveform.type === 'dc' || this.waveform.type === 'ac') {
+      if (!Number.isFinite(value)) {
+        throw new InvalidCircuitError(`Voltage source '${this.name}' DC value must be finite`);
+      }
+      if (this.waveform.type === 'dc') this.waveform.value = value;
+      else this.waveform.dc = value;
       return;
     }
     throw new InvalidCircuitError(`Voltage source '${this.name}' has no sweepable DC value`);
