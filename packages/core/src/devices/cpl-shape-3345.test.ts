@@ -37,6 +37,15 @@ describe.each(routes)('CPL %s input validation', (_name, run) => {
     }
   });
 
+  it('rejects missing matrix rows and cells', () => {
+    const missingRow = Array(2) as number[][];
+    missingRow[0] = [1, 2];
+    const missingCell = [[1, 2], new Array<number>(2)];
+    for (const matrix of [missingRow, missingCell]) {
+      rejects(() => run({ ...valid(), L: matrix }, 1));
+    }
+  });
+
   it.each([NaN, Infinity, -Infinity])('rejects nonfinite length %s', length => {
     rejects(() => run(valid(), length));
   });
