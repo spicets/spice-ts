@@ -47,6 +47,7 @@ async function pageDebuggerUrl(
   profileDirectory: string,
   child: ChildProcess,
   timeoutMs = 30_000,
+  pollIntervalMs = 50,
 ): Promise<string> {
   const deadline = performance.now() + timeoutMs;
   let stderr = '';
@@ -57,12 +58,21 @@ async function pageDebuggerUrl(
   let nextProbe = 0;
   const pending = new Set<Promise<void>>();
   const abort = new AbortController();
+  let announcementPending = false;
+  let wake: () => void = () => {};
+  let announcementReceived = new Promise<void>(resolve => { wake = resolve; });
   const onError = (error: Error) => { spawnError = error; };
   const onStderr = (data: Buffer) => {
     const combined = stderr + data.toString();
     const announcement = /DevTools listening on (ws:\/\/[^\s]+)\s/.exec(combined)?.[1];
     if (!announcedPort && announcement) {
-      try { announcedPort = new URL(announcement).port || undefined; } catch { /* Ignore malformed output. */ }
+      try {
+        announcedPort = new URL(announcement).port || undefined;
+        if (announcedPort) {
+          announcementPending = true;
+          wake();
+        }
+      } catch { /* Ignore malformed output. */ }
     }
     stderr = combined.slice(-4_096);
   };
@@ -96,7 +106,12 @@ async function pageDebuggerUrl(
           lastError = error;
         }
       }
-      await Promise.race([...pending, delay(Math.max(0, Math.min(50, deadline - performance.now())))]);
+      await Promise.race([...pending, announcementReceived, delay(Math.max(0, Math.min(pollIntervalMs, deadline - performance.now())))]);
+      if (announcementPending) {
+        nextProbe = 0;
+        announcementPending = false;
+      }
+      announcementReceived = new Promise<void>(resolve => { wake = resolve; });
     }
     throw new Error(`Chrome DevTools endpoint did not become ready within ${timeoutMs}ms: ${String(lastError)}\n${stderr}`);
   } finally {
@@ -219,6 +234,67 @@ describe('production browser step worker', () => {
       await terminateProcess(child);
       server.closeAllConnections();
       await new Promise<void>(resolveClose => server.close(() => resolveClose()));
+    }
+  });
+
+  it('wakes on a stderr announcement when the port file is absent', async () => {
+    const profileDirectory = await mkdtemp(join(tmpdir(), 'spice-ts-wake-browser-'));
+    temporaryDirectories.push(profileDirectory);
+    const server = createServer((_request, response) => {
+      response.end(JSON.stringify([{ type: 'page', webSocketDebuggerUrl: 'ws://example.test/wake-page' }]));
+    });
+    await new Promise<void>(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('No test server address');
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const ready = pageDebuggerUrl(profileDirectory, child, 1_000, 1_500);
+      timer = setTimeout(() => child.stderr?.emit('data', Buffer.from(
+        `DevTools listening on ws://127.0.0.1:${address.port}/devtools/browser/test\n`,
+      )), 100);
+      await expect(ready).resolves.toBe('ws://example.test/wake-page');
+    } finally {
+      clearTimeout(timer);
+      await terminateProcess(child);
+      server.closeAllConnections();
+      await new Promise<void>(resolveClose => server.close(() => resolveClose()));
+    }
+  });
+
+  it('immediately probes a newly announced port while an earlier probe is stalled', async () => {
+    const profileDirectory = await mkdtemp(join(tmpdir(), 'spice-ts-late-browser-'));
+    temporaryDirectories.push(profileDirectory);
+    const server = createServer((_request, response) => {
+      response.end(JSON.stringify([{ type: 'page', webSocketDebuggerUrl: 'ws://example.test/late-page' }]));
+    });
+    await new Promise<void>(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('No test server address');
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    const stalled = createServer(() => {
+      child.stderr?.emit('data', Buffer.from(
+        `DevTools listening on ws://127.0.0.1:${address.port}/devtools/browser/test\n`,
+      ));
+    });
+    await new Promise<void>(resolveListen => stalled.listen(0, '127.0.0.1', resolveListen));
+    try {
+      const stalledAddress = stalled.address();
+      if (!stalledAddress || typeof stalledAddress === 'string') throw new Error('No stalled server address');
+      await writeFile(join(profileDirectory, 'DevToolsActivePort'), `${stalledAddress.port}\n`);
+      await expect(pageDebuggerUrl(profileDirectory, child, 1_000)).resolves.toBe('ws://example.test/late-page');
+    } finally {
+      await terminateProcess(child);
+      stalled.closeAllConnections();
+      server.closeAllConnections();
+      await Promise.all([
+        new Promise<void>(resolveClose => stalled.close(() => resolveClose())),
+        new Promise<void>(resolveClose => server.close(() => resolveClose())),
+      ]);
     }
   });
 
