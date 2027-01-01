@@ -1,3 +1,4 @@
+import { InvalidCircuitError } from '../errors.js';
 import type { ChargeTruncation, DeviceModel, StampContext, TransientBreakpointSink } from './device.js';
 
 /** Port voltages and currents into the line: V1, I1, V2, I2 (used only with UIC). */
@@ -57,6 +58,18 @@ export class TransmissionLine implements DeviceModel {
     /** T-card ABS, in launched-wave slope units (V/s). */
     readonly absoluteTolerance = BREAKPOINT_ABSTOL,
   ) {
+    const inputs: Array<[string, number]> = [
+      ['impedance', impedance], ['delay', delay],
+      ['REL', relativeTolerance], ['ABS', absoluteTolerance],
+    ];
+    if (initialConditions) {
+      initialConditions.forEach((value, index) => inputs.push([`IC[${index}]`, value]));
+    }
+    for (const [field, value] of inputs) {
+      if (!Number.isFinite(value)) {
+        throw new InvalidCircuitError(`Transmission line '${name}' ${field} must be finite (got ${value})`);
+      }
+    }
     this.branches = [branch1, branch2];
   }
 
