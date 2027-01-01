@@ -3,6 +3,16 @@ import { SingularMatrixError, type MatrixVariableIdentity } from '../errors.js';
 import { amdOrdering } from './amd-ordering.js';
 import { columnSingletonsFirst, type PivotPreorder } from './column-singletons.js';
 
+// Smith's sums can overflow even when all inputs and the quotient are finite.
+function scaledDivision(a: number, b: number, c: number, d: number, ratio: number, realDominant: boolean): [number, number] {
+  a *= 0.5; b *= 0.5; c *= 0.5; d *= 0.5;
+  const denominator = realDominant ? c + d * ratio : d + c * ratio;
+  return [
+    (realDominant ? a + b * ratio : a * ratio + b) / denominator,
+    (realDominant ? b - a * ratio : b * ratio - a) / denominator,
+  ];
+}
+
 /** Column ordering applied once per topology by {@link ComplexSparseSolver.analyzePattern}. */
 export type ComplexColumnOrdering = 'amd' | 'natural';
 
@@ -502,8 +512,14 @@ export class ComplexSparseSolver {
             lTempOrigRows = this.lTempOrigRows;
           }
           lTempOrigRows[lp] = origRow;
-          lRe[lp] = (realDominant ? aRe + aIm * ratio : aRe * ratio + aIm) / denominator;
-          lIm[lp] = (realDominant ? aIm - aRe * ratio : aIm * ratio - aRe) / denominator;
+          const numeratorRe = realDominant ? aRe + aIm * ratio : aRe * ratio + aIm;
+          const numeratorIm = realDominant ? aIm - aRe * ratio : aIm * ratio - aRe;
+          if (Number.isFinite(denominator) && Number.isFinite(numeratorRe) && Number.isFinite(numeratorIm)) {
+            lRe[lp] = numeratorRe / denominator;
+            lIm[lp] = numeratorIm / denominator;
+          } else {
+            [lRe[lp], lIm[lp]] = scaledDivision(aRe, aIm, pivRe, pivIm, ratio, realDominant);
+          }
           lp++;
         }
       }
@@ -660,8 +676,14 @@ export class ComplexSparseSolver {
         if (aRe === 0 && aIm === 0) return false;
         xRe[row] = 0;
         xIm[row] = 0;
-        lRe[p] = (realDominant ? aRe + aIm * ratio : aRe * ratio + aIm) / denominator;
-        lIm[p] = (realDominant ? aIm - aRe * ratio : aIm * ratio - aRe) / denominator;
+        const numeratorRe = realDominant ? aRe + aIm * ratio : aRe * ratio + aIm;
+        const numeratorIm = realDominant ? aIm - aRe * ratio : aIm * ratio - aRe;
+        if (Number.isFinite(denominator) && Number.isFinite(numeratorRe) && Number.isFinite(numeratorIm)) {
+          lRe[p] = numeratorRe / denominator;
+          lIm[p] = numeratorIm / denominator;
+        } else {
+          [lRe[p], lIm[p]] = scaledDivision(aRe, aIm, pivRe, pivIm, ratio, realDominant);
+        }
         const mag = Math.abs(aRe) + Math.abs(aIm);
         if (mag > maxL) maxL = mag;
         if (p < rankEnd && mag > maxBefore) maxBefore = mag;
@@ -671,7 +693,14 @@ export class ComplexSparseSolver {
       if (nat === j) {
         // The preferred row was accepted: it must still pass.
         const maxMag = pivMag > maxL ? pivMag : maxL;
-        if (!(maxMag >= 1e-18) || !(pivMag > absThreshold && pivMag > relThreshold * maxMag)) return false;
+        if (!(maxMag >= 1e-18)) return false;
+        if (Number.isFinite(maxMag)) {
+          if (!(pivMag > absThreshold && pivMag > relThreshold * maxMag)) return false;
+        } else if (!(pivMag === Infinity && pivMag >= maxL && pivMag > maxBefore)) {
+          // Full factorization falls back to the first column maximum when
+          // ELEMENT_MAG overflows; reproduce that same decision on reuse.
+          return false;
+        }
       } else {
         // The column maximum was taken: it must still be the first maximum
         // in discovery order (L rows keep that order, and the pivot row came
@@ -753,8 +782,16 @@ export class ComplexSparseSolver {
       const realDominant = Math.abs(dRe) >= Math.abs(dIm);
       const ratio = realDominant ? dIm / dRe : dRe / dIm;
       const denominator = realDominant ? dRe + dIm * ratio : dIm + dRe * ratio;
-      const zRe = (realDominant ? yRe[j] + yIm[j] * ratio : yRe[j] * ratio + yIm[j]) / denominator;
-      const zIm = (realDominant ? yIm[j] - yRe[j] * ratio : yIm[j] * ratio - yRe[j]) / denominator;
+      const numeratorRe = realDominant ? yRe[j] + yIm[j] * ratio : yRe[j] * ratio + yIm[j];
+      const numeratorIm = realDominant ? yIm[j] - yRe[j] * ratio : yIm[j] * ratio - yRe[j];
+      let zRe: number;
+      let zIm: number;
+      if (Number.isFinite(denominator) && Number.isFinite(numeratorRe) && Number.isFinite(numeratorIm)) {
+        zRe = numeratorRe / denominator;
+        zIm = numeratorIm / denominator;
+      } else {
+        [zRe, zIm] = scaledDivision(yRe[j], yIm[j], dRe, dIm, ratio, realDominant);
+      }
       xRe[colPerm[j]] = zRe;
       xIm[colPerm[j]] = zIm;
 
