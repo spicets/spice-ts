@@ -24,6 +24,11 @@ describe('resistor effective temperature validation (#3324)', () => {
       .toThrowError(expect.objectContaining({ code: 'INVALID_CIRCUIT' }));
   });
 
+  it.each([NaN, Infinity, -Infinity, -300.15, -301])('rejects invalid initial DTEMP composition %s', deltaTemperature => {
+    expect(() => new Resistor('R1', [0, -1], 1000, undefined, { deltaTemperature }))
+      .toThrowError(expect.objectContaining({ code: 'INVALID_CIRCUIT' }));
+  });
+
   it.each(invalid)('rejects invalid updates atomically: %s', temperature => {
     const r = new Resistor('R1', [0, -1], 1000, undefined,
       { tc1: 0.001, tc2: 0.00001, acResistance: 2000, multiplier: 2, scale: 3 });
