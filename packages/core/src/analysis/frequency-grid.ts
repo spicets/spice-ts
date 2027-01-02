@@ -56,6 +56,14 @@ function logTolerance(delta: number, stop: number, reltol: number): number {
   return Number.isFinite(product) ? product * reltol : (stop * reltol) * delta;
 }
 
+function logLimit(stop: number, tolerance: number): number {
+  const limit = stop + tolerance;
+  if (Number.isFinite(stop) && tolerance > 0 && !Number.isFinite(limit)) {
+    throw new RangeError('Frequency sweep limit cannot be represented');
+  }
+  return limit;
+}
+
 function validateExtremeResolution(sweep: FrequencySweep, kind: FrequencySweepKind): void {
   const { startFreq, stopFreq, variation } = sweep;
   if (variation === 'lin' || !(startFreq > 0) || stopFreq <= startFreq
@@ -86,7 +94,7 @@ export function frequencyPointCount(
   if (sweep.variation === 'lin') return kind === 'sp' && sweep.points === 2 ? 1 : sweep.points;
   const { base, steps } = logStep(sweep);
   const tolerance = logTolerance(Math.pow(base, 1 / steps), sweep.stopFreq, relativeTolerance);
-  const limit = sweep.stopFreq + tolerance;
+  const limit = logLimit(sweep.stopFreq, tolerance);
   const span = logRatio(limit, sweep.startFreq) / Math.log(base);
   if (!Number.isFinite(span)) return 0;
   const intervals = Math.max(0, Math.floor(span * steps + 1e-12));
@@ -196,7 +204,7 @@ function forEachAcanFrequency(
 ): void {
   const { multiply, delta } = acanIncrement(sweep);
   const tolerance = multiply ? logTolerance(delta, sweep.stopFreq, relativeTolerance) : delta * relativeTolerance;
-  const limit = sweep.stopFreq + tolerance;
+  const limit = multiply ? logLimit(sweep.stopFreq, tolerance) : sweep.stopFreq + tolerance;
   if (!Number.isFinite(delta) || !Number.isFinite(limit)) return;
   if (multiply && !(sweep.startFreq > 0)) return;
   const extreme = multiply && !Number.isFinite(sweep.stopFreq / sweep.startFreq);
@@ -239,7 +247,8 @@ function acanPointCount(sweep: FrequencySweep, relativeTolerance: number): numbe
 
 function closedFormAcanPointCount(sweep: FrequencySweep, relativeTolerance: number): number {
   const { multiply, delta } = acanIncrement(sweep);
-  const stop = sweep.stopFreq + (multiply ? logTolerance(delta, sweep.stopFreq, relativeTolerance) : delta * relativeTolerance);
+  const tolerance = multiply ? logTolerance(delta, sweep.stopFreq, relativeTolerance) : delta * relativeTolerance;
+  const stop = multiply ? logLimit(sweep.stopFreq, tolerance) : sweep.stopFreq + tolerance;
   const span = multiply
     ? logRatio(stop, sweep.startFreq) / Math.log(delta)
     : (stop - sweep.startFreq) / delta;
