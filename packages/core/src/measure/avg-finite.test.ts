@@ -28,7 +28,9 @@ describe('finite AVG', () => {
     [[0, 1], [1e308, 1e308], 1e308],
     [[0, 1], [-1e308, -1e308], -1e308],
     [[0, 2], [9e307, 9e307], 9e307],
+    [[0, 3], [8e307, 8e307], 8e307],
     [[0, 1], [8e307, 1.2e308], 1e308],
+    [[0, 1, 3], [8e307, 1e308, 1.2e308], (3.1 / 3) * 1e308],
   ])('preserves finite average of %j on %j', (scale, values, expected) => {
     const result = getMeasure2(['tran', 'a', 'avg', 'v(out)'], plotOf(scale, values));
     expect(result.ok).toBe(true);

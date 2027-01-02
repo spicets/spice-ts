@@ -712,6 +712,7 @@ function measureMinMaxAvg(meas: Measure, plot: MeasurePlot, kind: 'avg' | 'min' 
   let previous = 0;
   let previousScale = 0;
   let span = 0;
+  let maxMagnitude = 0;
   for (let i = 0; i < d.re.length; i++) {
     const value = sample(meas, d, i, complex);
     scaleValue = scale.re[i];
@@ -721,6 +722,7 @@ function measureMinMaxAvg(meas: Measure, plot: MeasurePlot, kind: 'avg' | 'min' 
       if (scaleValue < meas.from) continue;
       if (meas.to !== 0 && scaleValue > meas.to) break;
     }
+    if (kind === 'avg') maxMagnitude = Math.max(maxMagnitude, Math.abs(value));
     if (!first) {
       first = true;
       if (kind === 'avg') {
@@ -752,6 +754,26 @@ function measureMinMaxAvg(meas: Measure, plot: MeasurePlot, kind: 'avg' | 'min' 
   }
   if (kind === 'avg') {
     meas.measured = mValue / (first ? span : 1);
+    if (!Number.isFinite(mValue) && Number.isFinite(maxMagnitude) && maxMagnitude > 0 && Number.isFinite(span) && span !== 0) {
+      // Normalize both amplitudes and widths before accumulating to avoid overflowing the area.
+      let normalized = 0;
+      let havePrevious = false;
+      for (let i = 0; i < d.re.length; i++) {
+        const x = scale.re[i];
+        if (dc) {
+          if (x < meas.from || x > meas.to) continue;
+        } else {
+          if (x < meas.from) continue;
+          if (meas.to !== 0 && x > meas.to) break;
+        }
+        const value = sample(meas, d, i, complex) / maxMagnitude;
+        if (havePrevious) normalized += (0.5 * value + 0.5 * previous) * ((x - previousScale) / span);
+        havePrevious = true;
+        previous = value;
+        previousScale = x;
+      }
+      meas.measured = normalized * maxMagnitude;
+    }
     meas.measuredAt = scaleValue;
   } else {
     meas.measured = mValue;
