@@ -480,7 +480,6 @@ export class Diode implements DeviceModel {
   }
 
   beginTransientNewton(): void {
-    if (this.suppliedParams.JTUN || this.suppliedParams.JTUNSW) throw new InvalidCircuitError('Transient diode tunneling is not supported');
     // ngspice MODEINITPRED copies CKTstate1 into CKTstate0, so a new or
     // retried timepoint limits against the accepted junction voltage.
     if (this.acceptedJunctionVoltage !== undefined) {
