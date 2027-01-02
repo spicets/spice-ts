@@ -530,10 +530,27 @@ const COMPLEX_FUNCTIONS: Record<string, (value: Complex) => Complex> = {
   sqrt: complexSqrt,
   sin: value => ({ re: Math.sin(value.re) * Math.cosh(value.im), im: Math.cos(value.re) * Math.sinh(value.im) }),
   cos: value => ({ re: Math.cos(value.re) * Math.cosh(value.im), im: -Math.sin(value.re) * Math.sinh(value.im) }),
-  tan: value => divide(COMPLEX_FUNCTIONS.sin(value), COMPLEX_FUNCTIONS.cos(value)),
+  tan: value => {
+    // Scale by exp(-2|im|) away from poles to avoid overflowing cosh/sinh.
+    if (Number.isFinite(value.re) && Number.isFinite(value.im) && Math.abs(value.im) >= 20) {
+      const e = Math.exp(-2 * Math.abs(value.im));
+      const sin = Math.sin(value.re), cos = Math.cos(value.re);
+      const denominator = 1 + 2 * e * (cos * cos - sin * sin) + e * e;
+      return { re: 4 * e * sin * cos / denominator, im: Math.sign(value.im) * (1 - e * e) / denominator };
+    }
+    return divide(COMPLEX_FUNCTIONS.sin(value), COMPLEX_FUNCTIONS.cos(value));
+  },
   sinh: value => ({ re: Math.sinh(value.re) * Math.cos(value.im), im: Math.cosh(value.re) * Math.sin(value.im) }),
   cosh: value => ({ re: Math.cosh(value.re) * Math.cos(value.im), im: Math.sinh(value.re) * Math.sin(value.im) }),
-  tanh: value => divide(COMPLEX_FUNCTIONS.sinh(value), COMPLEX_FUNCTIONS.cosh(value)),
+  tanh: value => {
+    if (Number.isFinite(value.re) && Number.isFinite(value.im) && Math.abs(value.re) >= 20) {
+      const e = Math.exp(-2 * Math.abs(value.re));
+      const sin = Math.sin(value.im), cos = Math.cos(value.im);
+      const denominator = 1 + 2 * e * (cos * cos - sin * sin) + e * e;
+      return { re: Math.sign(value.re) * (1 - e * e) / denominator, im: 4 * e * sin * cos / denominator };
+    }
+    return divide(COMPLEX_FUNCTIONS.sinh(value), COMPLEX_FUNCTIONS.cosh(value));
+  },
   // atan(z) = i/2 * ln((i + z) / (i - z))
   atan: value => multiply({ re: 0, im: 0.5 }, complexLog(divide(add(I, value), subtract(I, value)))),
   // asin(z) = -i ln(iz + sqrt(1 - z^2)), acos(z) = pi/2 - asin(z)
