@@ -2,6 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { frequencyGrid, frequencyPointCount, type FrequencySweepKind } from './frequency-grid.js';
 
 describe('extreme logarithmic frequency sweeps', () => {
+  it.each<FrequencySweepKind>(['ac', 'noise', 'sens', 'sp'])('rejects unrepresentable subnormal %s spacing', kind => {
+    for (const [variation, points] of [['dec', 10], ['dec', 4], ['oct', 10]] as const) {
+      const sweep = { variation, points, startFreq: Number.MIN_VALUE, stopFreq: 1e100 };
+      expect(() => frequencyPointCount(sweep, 0, kind)).toThrow(/frequency.*resolution/i);
+      expect(() => frequencyGrid(sweep, 0, kind)).toThrow(/frequency.*resolution/i);
+    }
+  });
+
+  it.each<FrequencySweepKind>(['ac', 'noise', 'sens', 'sp'])('retains representable subnormal %s spacing', kind => {
+    const sweep = { variation: 'dec' as const, points: 1, startFreq: Number.MIN_VALUE, stopFreq: 1e100 };
+    const grid = frequencyGrid(sweep, 0, kind);
+    expect(grid.length).toBe(frequencyPointCount(sweep, 0, kind));
+    expect(grid.length).toBeGreaterThan(400);
+    expect(grid.every((value, i) => Number.isFinite(value) && value > 0 && (i === 0 || value > grid[i - 1]))).toBe(true);
+  });
+
   it.each<FrequencySweepKind>(['ac', 'noise', 'sens', 'sp'])('retains a 400-decade %s grid', kind => {
     const sweep = { variation: 'dec' as const, points: 1, startFreq: 1e-200, stopFreq: 1e200 };
     const grid = frequencyGrid(sweep, 1e-12, kind);
