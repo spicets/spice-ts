@@ -49,7 +49,7 @@ describe('BSIM4 MOBMOD=2 quasi-static AC', () => {
     expect(count).toBe(120);
     expect(losses).toEqual([]);
   }, 120_000);
-  it.each(['tran', 'noise'])('retains %s rejection', analysis => {
+  it.each(['noise'])('retains %s rejection', analysis => {
     const device = new BSIM4('M', [0, 1, -1, -1], { version: '4.8.3', mobmod: 2 }, { l: 1e-6, w: 4e-6 }, 1);
     expect(() => device.assertAnalyses([analysis])).toThrow(UnsupportedModelParameterError);
   });

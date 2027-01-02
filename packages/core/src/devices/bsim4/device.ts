@@ -118,8 +118,12 @@ export class BSIM4 implements DeviceModel {
         && !((analysis === 'ac' && this.model.values.mobmod === 2) || ((analysis === 'ac' || analysis === 'tran') && (this.model.values.mobmod === 3
           && this.model.values.tempmod === 0 && this.model.values.permod === 1 && this.model.values.wpemod === 0
           && this.instance.values.rgatemod === 0 && this.instance.values.rbodymod === 0
-          && this.seriesResistance.every(r => r === 0) && this.model.values.rdsmod === 0)))) {
-        throw new UnsupportedModelParameterError(this.name, analysis, `MOBMOD=${this.model.values.mobmod} is supported only in OP/DC${this.model.values.mobmod === 2 ? '/AC' : this.model.values.mobmod === 3 ? '/baseline AC/tran' : ''}`, { model: 'BSIM4' });
+          && this.seriesResistance.every(r => r === 0) && this.model.values.rdsmod === 0)))
+        && !(analysis === 'tran' && this.model.values.mobmod === 2
+          && this.model.values.tempmod === 0 && this.model.values.permod === 1 && this.model.values.wpemod === 0
+          && this.model.values.capmod === 2 && this.instance.values.rgatemod === 0 && this.instance.values.rbodymod === 0
+          && this.seriesResistance.every(r => r === 0) && this.model.values.rdsmod === 0)) {
+        throw new UnsupportedModelParameterError(this.name, analysis, `MOBMOD=${this.model.values.mobmod} is supported only in OP/DC${this.model.values.mobmod === 2 ? '/AC and baseline transient' : this.model.values.mobmod === 3 ? '/baseline AC/tran' : ''}`, { model: 'BSIM4' });
       }
       if (analysis !== 'op' && analysis !== 'dc' && analysis !== 'ac' && (this.model.values.tempmod === 2 || this.model.values.tempmod === 3)) {
         throw new UnsupportedModelParameterError(this.name, analysis, `TEMPMOD=${this.model.values.tempmod} is supported only in OP/DC and quasi-static AC`, { model: 'BSIM4' });
