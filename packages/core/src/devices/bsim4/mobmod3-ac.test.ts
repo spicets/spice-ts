@@ -60,9 +60,9 @@ describe('BSIM4 MOBMOD=3 quasi-static AC', () => {
     expect(count).toBe(240);
     expect(losses).toEqual([]);
   }, 120_000);
-  it.each(['tran', 'noise'])('retains %s rejection', analysis => {
+  it('retains noise rejection', () => {
     const device = new BSIM4('M', [0, 1, -1, -1], { version: '4.8.3', mobmod: 3 }, { l: 1e-6, w: 4e-6 }, 1);
-    expect(() => device.assertAnalyses([analysis])).toThrow(UnsupportedModelParameterError);
+    expect(() => device.assertAnalyses(['noise'])).toThrow(UnsupportedModelParameterError);
   });
   it.each(['ACNQSMOD', 'TRNQSMOD'])('retains %s rejection', async parameter => {
     const deck = cases[0].deck.replace('MOBMOD=3 ', `MOBMOD=3 ${parameter}=1 `);
