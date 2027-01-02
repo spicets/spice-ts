@@ -1064,9 +1064,15 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
       return realVector('result', new Array<number>(count(arg, 'unitvec')).fill(1));
     case 'mean': {
       const length = arg.re.length;
-      const re = arg.re.reduce((sum, value) => sum + value, 0) / length;
+      const mean = (values: Float64Array): number => {
+        const sum = values.reduce((total, value) => total + value, 0);
+        if (Number.isFinite(sum) || !values.every(Number.isFinite)) return sum / length;
+        const scale = values.reduce((largest, value) => Math.max(largest, Math.abs(value)), 0);
+        return (values.reduce((total, value) => total + value / scale, 0) / length) * scale;
+      };
+      const re = mean(arg.re);
       if (!arg.im) return scalar(re);
-      return complexVector('result', [re], [arg.im.reduce((sum, value) => sum + value, 0) / length]);
+      return complexVector('result', [re], [mean(arg.im)]);
     }
     case 'maximum':
     case 'minimum': {
