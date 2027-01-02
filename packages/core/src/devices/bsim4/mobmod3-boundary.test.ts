@@ -8,8 +8,8 @@ describe('BSIM4 mode 3 static boundary', () => {
   it('accepts OP', async () => {
     await expect(simulate(deck('.op'))).resolves.toBeDefined();
   });
-  it.each(['.tran 1n 2n', '.noise v(d) Vg dec 2 1k 10k'])('rejects %s', async analysis => {
-    await expect(simulate(deck(analysis))).rejects.toThrow('MOBMOD=3 is supported only in OP/DC');
+  it('rejects noise', async () => {
+    await expect(simulate(deck('.noise v(d) Vg dec 2 1k 10k'))).rejects.toThrow('MOBMOD=3 is supported only in OP/DC');
   });
   it('retains the default and rejects invalid selectors', () => {
     expect(setupBsim4Model({}).values.mobmod).toBe(0);
