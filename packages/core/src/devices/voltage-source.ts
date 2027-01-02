@@ -544,9 +544,13 @@ export function evaluateAm(a: AmSource, time: number, stopTime: number | undefin
   // overflow, and enormous radian arguments lose the time-varying component.
   const modulationPhase = ((a.modulationPhase ?? 0) % 360) * Math.PI / 180;
   const carrierPhase = ((a.carrierPhase ?? 0) % 360) * Math.PI / 180;
-  return a.offset
-    + (a.carrierAmplitude + (a.modulationAmplitude ?? 1) * Math.sin(sourceAngle(modulationFrequency, t) + modulationPhase))
-    * Math.sin(sourceAngle(carrierFrequency, t) + carrierPhase);
+  const modulation = (a.modulationAmplitude ?? 1) * Math.sin(sourceAngle(modulationFrequency, t) + modulationPhase);
+  const envelope = a.carrierAmplitude + modulation;
+  const carrier = Math.sin(sourceAngle(carrierFrequency, t) + carrierPhase);
+  if (!Number.isFinite(envelope) && Number.isFinite(a.carrierAmplitude) && Number.isFinite(modulation)) {
+    return a.offset + (a.carrierAmplitude * carrier + modulation * carrier);
+  }
+  return a.offset + envelope * carrier;
 }
 
 /**
