@@ -96,6 +96,20 @@ describe('extreme logarithmic frequency sweeps', () => {
     expect(grid.every((value, i) => Number.isFinite(value) && value > 0 && (i === 0 || value > grid[i - 1]))).toBe(true);
   });
 
+  it('rejects a sensitivity sweep whose past-stop point overflows', () => {
+    const sweep = { variation: 'dec' as const, points: 51, startFreq: 1e-200, stopFreq: Number.MAX_VALUE };
+    expect(() => frequencyPointCount(sweep, 0, 'sens')).toThrow(/frequency.*represent/i);
+    expect(() => frequencyGrid(sweep, 0, 'sens')).toThrow(/frequency.*represent/i);
+  });
+
+  it('retains a finite sensitivity sweep near the maximum', () => {
+    const sweep = { variation: 'dec' as const, points: 1, startFreq: 1e-200, stopFreq: Number.MAX_VALUE };
+    const grid = frequencyGrid(sweep, 0, 'sens');
+    expect(frequencyPointCount(sweep, 0, 'sens')).toBe(509);
+    expect(grid).toHaveLength(509);
+    expect(grid.every((value, i) => Number.isFinite(value) && value > 0 && (i === 0 || value > grid[i - 1]))).toBe(true);
+  });
+
   it('includes the stretched AC endpoint at a tight tolerance near the finite maximum', () => {
     const sweep = { variation: 'dec' as const, points: 1, startFreq: 1e-200, stopFreq: 1e308 };
     const grid = frequencyGrid(sweep, 1e-14, 'ac');
