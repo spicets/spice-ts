@@ -40,6 +40,16 @@ describe('finite AVG', () => {
   });
 
   it.each([
+    [[0, 1, 2, 3, 4, 5, 6, 7, 8], [0, 1e308, 1e308, 0, -1e308, -1e308, 0, 1e-100, 0], 1.25e-101],
+    [[0, 1e-308, 2e-308, 1e308], [1e308, 1e308, 0, 0], 1.5e-308],
+  ])('preserves small contributions after overflow', (scale, values, expected) => {
+    const result = getMeasure2(['tran', 'a', 'avg', 'v(out)'], plotOf(scale, values));
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.error);
+    expect(Math.abs((result.value - expected) / expected)).toBeLessThan(1e-14);
+  });
+
+  it.each([
     [[0, 1], [2, 4], 3],
     [[0, 1], [-2, -4], -3],
     [[0, 1, 3], [0, 2, 4], 7 / 3],
