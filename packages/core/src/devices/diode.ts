@@ -374,7 +374,7 @@ export class Diode implements DeviceModel {
     if (((params.JTUN ?? 0) !== 0 || (params.JTUNSW ?? 0) !== 0) && ((params.LEVEL ?? 1) !== 1
       || instanceParams.THERMAL || (this.#seriesResistanceParams.RSW ?? 0) !== 0
       || (params.TT ?? 0) !== 0
-      || (((params.CJO ?? 0) !== 0 || (params.CJSW ?? 0) !== 0) && (params.RS ?? 0) !== 0))) {
+      || (((params.CJO ?? 0) !== 0 || (params.CJSW ?? 0) !== 0) && (this.#seriesResistanceParams.RS ?? 0) !== 0))) {
       throw new UnsupportedModelParameterError(name, params.JTUN ? 'JTUN' : 'JTUNSW', 'only nonthermal LEVEL=1 without RSW, diffusion charge, or depletion charge with RS is supported');
     }
     if (params.TLEV !== undefined && (params.LEVEL ?? 1) !== 1) {
