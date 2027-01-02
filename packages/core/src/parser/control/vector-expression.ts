@@ -1067,8 +1067,30 @@ function evaluateCall(node: Extract<ExpressionNode, { kind: 'call' }>, env: Expr
       const mean = (values: Float64Array): number => {
         const sum = values.reduce((total, value) => total + value, 0);
         if (Number.isFinite(sum) || !values.every(Number.isFinite)) return sum / length;
-        const scale = values.reduce((largest, value) => Math.max(largest, Math.abs(value)), 0);
-        return (values.reduce((total, value) => total + value / scale, 0) / length) * scale;
+        // Accumulate exactly in units of the smallest subnormal so cancellation
+        // cannot erase a residual, even when the ordinary sum overflows.
+        const bits = new DataView(new ArrayBuffer(8));
+        let total = 0n;
+        for (const value of values) {
+          bits.setFloat64(0, value);
+          const word = bits.getBigUint64(0);
+          const exponent = Number((word >> 52n) & 0x7ffn);
+          const fraction = word & 0xfffffffffffffn;
+          const magnitude = exponent === 0 ? fraction : (fraction | (1n << 52n)) << BigInt(exponent - 1);
+          total += word >> 63n ? -magnitude : magnitude;
+        }
+        if (total === 0n) return 0;
+        const negative = total < 0n;
+        const magnitude = negative ? -total : total;
+        const count = BigInt(length);
+        const integerMean = magnitude / count;
+        const shift = Math.max(0, integerMean.toString(2).length - 53);
+        const divisor = count << BigInt(shift);
+        let rounded = magnitude / divisor;
+        const remainder = magnitude % divisor;
+        if (remainder * 2n > divisor || (remainder * 2n === divisor && rounded % 2n !== 0n)) rounded++;
+        const result = Number(rounded) * 2 ** (shift - 1074);
+        return negative ? -result : result;
       };
       const re = mean(arg.re);
       if (!arg.im) return scalar(re);

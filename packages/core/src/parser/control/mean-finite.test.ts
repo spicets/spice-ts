@@ -100,6 +100,16 @@ quit
     close(complex.im![0], expected);
   });
 
+  it('rounds tiny residuals after overflowing cancellation', () => {
+    const high = [1e308, 1e308, -1e308, -1e308];
+    const tiny = Number.MIN_VALUE;
+    const result = evaluate(complexVector('v', [...high, tiny, tiny, tiny], [...high, -tiny, -tiny, -tiny]));
+    expect(result.re[0]).toBe(0);
+    expect(Object.is(result.im![0], -0)).toBe(true);
+    const subnormal = evaluate(realVector('v', [...high, tiny, tiny, tiny, tiny, tiny, tiny]));
+    expect(subnormal.re[0]).toBe(tiny);
+  });
+
   it('retains empty and nonfinite component semantics', () => {
     expect(evaluate(realVector('v', [])).re[0]).toBeNaN();
     expect(evaluate(realVector('v', [Infinity, 1])).re[0]).toBe(Infinity);
