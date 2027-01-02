@@ -654,11 +654,22 @@ function measureAt(meas: Measure, plot: MeasurePlot, at: number): string | undef
   for (let i = 0; i < d.re.length; i++) {
     const value = sample(meas, d, i, complex);
     const scaleValue = scale.re[i];
-    if (i > 0 && previousScale <= at && scaleValue >= at) {
-      meas.measured = previous + ((at - previousScale) * (value - previous)) / (scaleValue - previousScale);
-      return undefined;
-    } else if (dc && i > 0 && previousScale >= at && scaleValue <= at) {
-      meas.measured = previous + ((at - previousScale) * (value - previous)) / (scaleValue - previousScale);
+    if (i > 0 && ((previousScale <= at && scaleValue >= at)
+      || (dc && previousScale >= at && scaleValue <= at))) {
+      const offset = at - previousScale;
+      const span = scaleValue - previousScale;
+      const delta = value - previous;
+      const product = offset * delta;
+      meas.measured = previous + product / span;
+      if ((!Number.isFinite(offset) || !Number.isFinite(span) || !Number.isFinite(delta)
+        || !Number.isFinite(product) || !Number.isFinite(meas.measured))
+        && [at, previousScale, scaleValue, previous, value].every(Number.isFinite)
+        && previousScale !== scaleValue) {
+        const fraction = Number.isFinite(span)
+          ? offset / span
+          : (at / 2 - previousScale / 2) / (scaleValue / 2 - previousScale / 2);
+        meas.measured = (1 - fraction) * previous + fraction * value;
+      }
       return undefined;
     }
     previousScale = scaleValue;
