@@ -37,6 +37,14 @@ function logFrequency(start: number, base: number, exponent: number): number {
   return ((start * scale) * scale) * Math.pow(base, exponent - 2 * chunk);
 }
 
+function extremeDecIntervals(start: number, stop: number, steps: number, span: number): number {
+  const intervals = Math.floor(Math.abs(span / Math.LN10) * steps);
+  const next = intervals + 1;
+  // Log subtraction can round an almost integral span down. Compare the next
+  // nominal point directly, using finite factors, rather than rounding the span.
+  return logFrequency(start, 10, next / steps) <= stop ? next : intervals;
+}
+
 function logTolerance(delta: number, stop: number, reltol: number): number {
   const product = delta * stop;
   return Number.isFinite(product) ? product * reltol : (stop * reltol) * delta;
@@ -139,7 +147,9 @@ function acanIncrement(sweep: FrequencySweep): { multiply: boolean; delta: numbe
   }
   const ratio = stop / start;
   const span = logRatio(stop, start);
-  const intervals = Math.floor(Math.abs(Number.isFinite(ratio) ? Math.log10(ratio) : span / Math.LN10) * steps);
+  const intervals = Number.isFinite(ratio)
+    ? Math.floor(Math.abs(Math.log10(ratio)) * steps)
+    : extremeDecIntervals(start, stop, steps, span);
   return { multiply: true, delta: Math.exp(span / intervals) };
 }
 
@@ -163,7 +173,7 @@ function forEachAcanFrequency(
   const extreme = multiply && !Number.isFinite(sweep.stopFreq / sweep.startFreq);
   const span = extreme ? logRatio(sweep.stopFreq, sweep.startFreq) : 0;
   const intervals = extreme && sweep.variation === 'dec'
-    ? Math.floor(Math.abs(span / Math.LN10) * Math.max(1, sweep.points))
+    ? extremeDecIntervals(sweep.startFreq, sweep.stopFreq, Math.max(1, sweep.points), span)
     : 0;
   const logIncrement = extreme
     ? sweep.variation === 'oct' ? Math.LN2 / Math.max(1, sweep.points) : span / intervals
