@@ -465,6 +465,15 @@ function complexExp(value: Complex): Complex {
 }
 
 function complexSqrt(value: Complex): Complex {
+  if (Number.isFinite(value.re) && Number.isFinite(value.im)) {
+    const scale = Math.max(Math.abs(value.re), Math.abs(value.im));
+    if (scale === 0) return { re: 0, im: 0 };
+    const dominant = Math.sqrt(scale) * Math.sqrt(
+      (Math.hypot(value.re / scale, value.im / scale) + Math.abs(value.re) / scale) / 2,
+    );
+    if (value.re >= 0) return { re: dominant, im: value.im === 0 ? 0 : value.im / dominant / 2 };
+    return { re: Math.abs(value.im) / dominant / 2, im: Math.sign(value.im || 1) * dominant };
+  }
   const magnitude = Math.hypot(value.re, value.im);
   const re = Math.sqrt((magnitude + value.re) / 2);
   const im = Math.sign(value.im || 1) * Math.sqrt((magnitude - value.re) / 2);
