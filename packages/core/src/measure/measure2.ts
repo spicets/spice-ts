@@ -838,7 +838,7 @@ function measureRmsIntegral(meas: Measure, plot: MeasurePlot, kind: 'rms' | 'int
         xValue = meas.to;
       }
       x.push(xValue);
-      y.push(kind === 'rms' ? value * value : value);
+      y.push(value);
       toValue = xValue;
       break;
     }
@@ -851,9 +851,20 @@ function measureRmsIntegral(meas: Measure, plot: MeasurePlot, kind: 'rms' | 'int
       first = true;
     }
     x.push(xValue);
-    y.push(kind === 'rms' ? value * value : value);
+    y.push(value);
   }
   const size = x.length;
+  let rmsScale = 1;
+  if (kind === 'rms') {
+    let largest = 0;
+    for (const value of y) largest = Math.max(largest, Math.abs(value));
+    // Leave headroom for the quadrature weights while preserving ordinary arithmetic.
+    if (Number.isFinite(largest) && largest > 0 && (largest > 1e150 || largest < 1e-150)) rmsScale = largest;
+    for (let j = 0; j < y.length; j++) {
+      const value = y[j] / rmsScale;
+      y[j] = value * value;
+    }
+  }
   // width[] and y[] come from zero-filled allocations; reads past the data see 0.
   const width = (index: number): number => (index < size - 1 ? x[index + 1] - x[index] : 0);
   const at = (index: number): number => (index < size ? y[index] : 0);
@@ -877,7 +888,7 @@ function measureRmsIntegral(meas: Measure, plot: MeasurePlot, kind: 'rms' | 'int
   meas.from = meas.measuredAt;
   meas.to = toValue;
   meas.measured = kind === 'rms'
-    ? Math.sqrt((sum1 + sum2 + sum3) / (toValue - meas.measuredAt))
+    ? rmsScale * Math.sqrt((sum1 + sum2 + sum3) / (toValue - meas.measuredAt))
     : sum1 + sum2 + sum3;
   return undefined;
 }

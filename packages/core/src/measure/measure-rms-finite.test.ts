@@ -27,7 +27,7 @@ describe('finite RMS', () => {
     expectRelative(rms([0, 0.5, 1], [amplitude, amplitude, amplitude]), Math.abs(amplitude));
   });
 
-  it.each([1e200, 1e-200])('measures a deck at amplitude %s', async amplitude => {
+  it.each([2, 1e200, 1e-200])('measures a deck at amplitude %s', async amplitude => {
     const deck = ['Self-authored RMS regression', `v1 out 0 ${amplitude}`, 'r1 out 0 1k', '.tran 100u 2m', '.measure tran card rms v(out)', '.end'].join('\n');
     const result = await simulate(deck);
     expect(result.measurements?.[0]?.status).toBe('ok');
@@ -35,7 +35,15 @@ describe('finite RMS', () => {
   });
 
   it('uses interpolated endpoints and existing quadrature on a linear waveform', () => {
-    expectRelative(rms([0, 1, 2, 3, 4], [0, 1, 2, 3, 4], 0.5, 3.5), Math.sqrt(5.5));
+    expectRelative(rms([0, 1, 2, 3, 4], [0, 1, 2, 3, 4], 0.5, 3.5), Math.sqrt(5));
+  });
+
+  it.each([1, 1e200, 1e-200])('preserves Simpson 3/8 for a scaled linear waveform %s', scale => {
+    expectRelative(rms([0, 1 / 3, 2 / 3, 1], [0, scale, 2 * scale, 3 * scale]), Math.sqrt(3) * scale);
+  });
+
+  it.each([1e200, 1e-200])('preserves interpolated window quadrature at scale %s', scale => {
+    expectRelative(rms([0, 1, 2, 3, 4], [0, scale, 2 * scale, 3 * scale, 4 * scale], 0.5, 3.5), Math.sqrt(5) * scale);
   });
 
   it('uses the trapezoid path on unequal widths', () => {
