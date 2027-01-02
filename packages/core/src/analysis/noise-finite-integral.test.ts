@@ -21,6 +21,16 @@ describe('finite noise power-law interval integration', () => {
     expect(Math.abs(result / expected - 1)).toBeLessThan(1e-10);
   });
 
+  it('keeps a near-maximum narrow-interval integral finite', () => {
+    const result = integratePowerLawInterval(
+      1e250, 1.0000000000999999e250, 1.797694376678986e68,
+      157.16229126564625, 157.16229126559625,
+    );
+    const expected = 1.7976931348622667e308;
+    expect(Number.isFinite(result)).toBe(true);
+    expect(Math.abs(result / expected - 1)).toBeLessThan(1e-9);
+  });
+
   it('integrates inverse-frequency power at extreme scale', () => {
     const result = integratePowerLawInterval(1e200, 2e200, 1e-20, Math.log(2e-20), Math.log(1e-20));
     expect(Math.abs(result / (2e180 * Math.log(2)) - 1)).toBeLessThan(1e-10);
