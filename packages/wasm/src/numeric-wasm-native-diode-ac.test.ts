@@ -40,13 +40,13 @@ const fixtures = [
 ];
 
 describe('native diode WASM AC', () => {
-  it('rejects an unrepresentable frequency grid rather than returning empty traces', async () => {
+  it('enforces resource limits on a representable extreme frequency grid', async () => {
     const d = document();
     d.analyses = [{ type: 'ac', variation: 'dec', points: 5, startFreq: 1e-300, stopFreq: 1e300 }];
     const wasm = await createSpiceEngine({ backend: 'spice-ts-wasm' });
     try {
       for (const result of [await wasm.validate(request(d), { requestId: 'grid-validation' }), await wasm.simulate(request(d), { requestId: 'grid-simulation' })]) {
-        expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST', phase: 'validation' } });
+        expect(result).toMatchObject({ ok: false, error: { code: 'RESOURCE_LIMIT', phase: 'validation' } });
       }
     } finally { await wasm.close(); }
   });
