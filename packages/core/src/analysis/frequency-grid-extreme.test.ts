@@ -40,6 +40,14 @@ describe('extreme logarithmic frequency sweeps', () => {
       && frequency > 0 && (index === 0 || frequency > grid[index - 1]))).toBe(true);
   });
 
+  it('includes the stretched AC endpoint at a tight tolerance near the finite maximum', () => {
+    const sweep = { variation: 'dec' as const, points: 1, startFreq: 1e-200, stopFreq: 1e308 };
+    const grid = frequencyGrid(sweep, 1e-14, 'ac');
+    expect(frequencyPointCount(sweep, 1e-14, 'ac')).toBe(509);
+    expect(grid).toHaveLength(509);
+    expect(Math.abs(grid[508] / sweep.stopFreq - 1)).toBeLessThan(1e-12);
+  });
+
   it('sizes an oversized extreme sweep without allocating the grid', () => {
     const sweep = { variation: 'dec' as const, points: 100_000, startFreq: 1e-200, stopFreq: 1e200 };
     for (const kind of ['ac', 'noise', 'sens', 'sp'] as const) {
