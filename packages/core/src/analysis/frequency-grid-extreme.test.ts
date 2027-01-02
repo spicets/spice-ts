@@ -48,6 +48,17 @@ describe('extreme logarithmic frequency sweeps', () => {
     expect(Math.abs(grid[508] / sweep.stopFreq - 1)).toBeLessThan(1e-12);
   });
 
+  it('selects the correct stretched AC intervals near the finite maximum', () => {
+    const stopFreq = Number.MAX_VALUE;
+    const sweep = { variation: 'dec' as const, points: 1, startFreq: stopFreq * 1e-310, stopFreq };
+    const grid = frequencyGrid(sweep, 0, 'ac');
+    expect(frequencyPointCount(sweep, 0, 'ac')).toBe(311);
+    expect(grid).toHaveLength(311);
+    expect(Math.abs(grid[1] / (sweep.startFreq * 10) - 1)).toBeLessThan(1e-12);
+    expect(grid.every((value, i) => Number.isFinite(value) && value > 0 && (i === 0 || value > grid[i - 1]))).toBe(true);
+    expect(grid[310]).toBe(stopFreq);
+  });
+
   it.each<FrequencySweepKind>(['noise', 'sens', 'sp'])('keeps the finite maximum-range %s endpoint at zero tolerance', kind => {
     const stopFreq = Number.MAX_VALUE;
     const sweep = { variation: 'dec' as const, points: 1, startFreq: stopFreq * 1e-310, stopFreq };
