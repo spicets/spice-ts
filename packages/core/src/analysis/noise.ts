@@ -504,7 +504,11 @@ export function solveNoise(
       );
     }
     // ngspice-47 noisean.c: GainSqInv = 1 / MAX(|gain|^2, N_MINGAIN).
-    gainSquaredInverse.push(1 / Math.max(gain * gain, N_MINGAIN));
+    const gainSquared = gain * gain;
+    const inverseGain = 1 / gain;
+    gainSquaredInverse.push(Number.isFinite(gainSquared)
+      ? 1 / Math.max(gainSquared, N_MINGAIN)
+      : inverseGain * inverseGain);
 
     let outputPowerDensity = 0;
     for (let index = 0; index < noiseSources.length; index++) {
@@ -544,7 +548,9 @@ export function solveNoise(
 
     const outputDensity = Math.sqrt(outputPowerDensity);
     outputNoiseDensity.push(outputDensity);
-    inputNoiseDensity.push(outputDensity * Math.sqrt(gainSquaredInverse[gainSquaredInverse.length - 1]));
+    inputNoiseDensity.push(Number.isFinite(gainSquared)
+      ? outputDensity * Math.sqrt(gainSquaredInverse[gainSquaredInverse.length - 1])
+      : outputDensity / gain);
   }
 
   const integratedOutputNoise = hasIntegratedTotals
@@ -590,7 +596,10 @@ function differentialMagnitude(
   positive: number,
   negative: number,
 ): number {
-  return Math.sqrt(differentialMagnitudeSquared(real, imaginary, positive, negative));
+  const realDifference = (positive < 0 ? 0 : real[positive]) - (negative < 0 ? 0 : real[negative]);
+  const imaginaryDifference = (positive < 0 ? 0 : imaginary[positive])
+    - (negative < 0 ? 0 : imaginary[negative]);
+  return Math.hypot(realDifference, imaginaryDifference);
 }
 
 function differentialMagnitudeSquared(
