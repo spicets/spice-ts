@@ -70,10 +70,12 @@ export function frequencyPointCount(
   const span = logRatio(limit, sweep.startFreq) / Math.log(base);
   if (!Number.isFinite(span)) return 0;
   const intervals = Math.max(0, Math.floor(span * steps + 1e-12));
-  // In extreme ranges log subtraction can round an integral span down.
-  const next = intervals + 1;
-  return !Number.isFinite(limit / sweep.startFreq) && logFrequency(sweep.startFreq, base, next / steps) <= limit
-    ? next + 1 : intervals + 1;
+  if (!Number.isFinite(limit / sweep.startFreq)) {
+    // Log subtraction can round a span across either side of an integer boundary.
+    if (intervals > 0 && logFrequency(sweep.startFreq, base, intervals / steps) > limit) return intervals;
+    if (logFrequency(sweep.startFreq, base, (intervals + 1) / steps) <= limit) return intervals + 2;
+  }
+  return intervals + 1;
 }
 
 /**

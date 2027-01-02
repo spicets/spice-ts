@@ -47,6 +47,18 @@ describe('extreme logarithmic frequency sweeps', () => {
     expect(grid.every((value, i) => Number.isFinite(value) && value > 0 && (i === 0 || value > grid[i - 1]))).toBe(true);
   });
 
+  it.each<FrequencySweepKind>(['noise', 'sp'])('respects the extreme OCT stop boundary for %s', kind => {
+    const startFreq = 2 ** -1020;
+    for (const [stopFreq, count] of [[2 ** 400 * (1 - Number.EPSILON), 1420], [2 ** 400, 1421]]) {
+      const sweep = { variation: 'oct' as const, points: 1, startFreq, stopFreq };
+      const grid = frequencyGrid(sweep, 0, kind);
+      expect(frequencyPointCount(sweep, 0, kind)).toBe(count);
+      expect(grid).toHaveLength(count);
+      expect(grid[count - 1]).toBeLessThanOrEqual(stopFreq);
+      expect(grid[count - 1]).toBe(count === 1420 ? 2 ** 399 : 2 ** 400);
+    }
+  });
+
   it.each([1000, 2000])('avoids accumulated AC drift at %i points per decade', points => {
     const sweep = { variation: 'dec' as const, points, startFreq: 1e-200, stopFreq: 1e200 };
     const grid = frequencyGrid(sweep, 1e-12, 'ac');
