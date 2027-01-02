@@ -48,6 +48,18 @@ describe('extreme logarithmic frequency sweeps', () => {
     expect(Math.abs(grid[508] / sweep.stopFreq - 1)).toBeLessThan(1e-12);
   });
 
+  it.each<FrequencySweepKind>(['noise', 'sens', 'sp'])('keeps the finite maximum-range %s endpoint at zero tolerance', kind => {
+    const stopFreq = Number.MAX_VALUE;
+    const sweep = { variation: 'dec' as const, points: 1, startFreq: stopFreq * 1e-310, stopFreq };
+    const grid = frequencyGrid(sweep, 0, kind);
+    expect(frequencyPointCount(sweep, 0, kind)).toBe(311);
+    expect(grid).toHaveLength(311);
+    expect(grid.every((frequency, index) => Number.isFinite(frequency) && frequency > 0
+      && (index === 0 || frequency > grid[index - 1]))).toBe(true);
+    expect(grid[310]).toBeLessThanOrEqual(stopFreq);
+    expect(Math.abs(grid[310] / stopFreq - 1)).toBeLessThan(1e-12);
+  });
+
   it('sizes an oversized extreme sweep without allocating the grid', () => {
     const sweep = { variation: 'dec' as const, points: 100_000, startFreq: 1e-200, stopFreq: 1e200 };
     for (const kind of ['ac', 'noise', 'sens', 'sp'] as const) {
