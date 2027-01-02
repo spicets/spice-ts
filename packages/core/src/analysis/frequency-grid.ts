@@ -31,17 +31,23 @@ function logRatio(stop: number, start: number): number {
 function logFrequency(start: number, base: number, exponent: number): number {
   const factor = Math.pow(base, exponent);
   if (Number.isFinite(factor)) return start * factor;
-  // Scale in finite factors, avoiding both factor overflow and log/exp rounding at MAX_VALUE.
-  const chunk = Math.floor(exponent / 3);
-  const scale = Math.pow(base, chunk);
-  return ((start * scale) * scale) * Math.pow(base, exponent - 2 * chunk);
+  // Even the smallest positive double overflows beyond 2200 octaves.
+  if (!(exponent <= 2200)) return Number.POSITIVE_INFINITY;
+  // Split into finite factors to avoid an overflowing intermediate power.
+  let value = start;
+  let remaining = exponent;
+  while (remaining > 200) {
+    value *= Math.pow(base, 200);
+    remaining -= 200;
+  }
+  return value * Math.pow(base, remaining);
 }
 
 function extremeDecIntervals(start: number, stop: number, steps: number, span: number): number {
   const intervals = Math.floor(Math.abs(span / Math.LN10) * steps);
+  // Log subtraction can round across either side of an interval boundary.
+  if (intervals > 0 && logFrequency(start, 10, intervals / steps) > stop) return intervals - 1;
   const next = intervals + 1;
-  // Log subtraction can round an almost integral span down. Compare the next
-  // nominal point directly, using finite factors, rather than rounding the span.
   return logFrequency(start, 10, next / steps) <= stop ? next : intervals;
 }
 
