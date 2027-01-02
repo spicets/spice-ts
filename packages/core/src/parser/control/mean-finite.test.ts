@@ -90,6 +90,16 @@ quit
     close(values[2][0], 1e308);
   });
 
+  it.each([
+    [[1e308, 1e308, 1e307, -1e308, -1e308, -1e307], 0],
+    [[1e308, 1e308, -1e308, -1e308, 1e-100], 2e-101],
+  ])('preserves cancellation and residuals after overflow for %s', (values, expected) => {
+    close(evaluate(realVector('v', values)).re[0], expected);
+    const complex = evaluate(complexVector('v', values, values));
+    close(complex.re[0], expected);
+    close(complex.im![0], expected);
+  });
+
   it('retains empty and nonfinite component semantics', () => {
     expect(evaluate(realVector('v', [])).re[0]).toBeNaN();
     expect(evaluate(realVector('v', [Infinity, 1])).re[0]).toBe(Infinity);
