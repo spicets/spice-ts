@@ -65,6 +65,14 @@ describe('diode tunneling with depletion transient', () => {
     const deck = oracle.find(row => row.name === 'combined')!.deck.replace('.tran 0.1n 12n', '.ac lin 2 1k 2k');
     await expect(simulate(deck)).rejects.toBeInstanceOf(UnsupportedModelParameterError);
   });
+  for (const tunnel of ['JTUN', 'JTUNSW']) {
+    it(`rejects compiled depletion transient with ${tunnel} and original series resistance`, async () => {
+      const deck = oracle.find(row => row.name === 'baseline')!.deck
+        .replace('JTUN=0 JTUNSW=0', `${tunnel}=1e-6`)
+        .replace(' CJO=', ' RS=10 CJO=');
+      await expect(simulate(deck)).rejects.toBeInstanceOf(UnsupportedModelParameterError);
+    });
+  }
   it('conserves depletion charge with tunneling and resets accepted history', () => {
     const diode = new Diode('D1', [0, -1], { CJO: 2, M: 0, VJ: 1, JTUN: 1e-6 });
     let voltage = -1, conductance = 0, rhs = 0;
@@ -82,6 +90,9 @@ describe('diode tunneling with depletion transient', () => {
     };
     expect(run()).toBeCloseTo(-2, 12);
     diode.resetTransient();
+    voltage = -2; diode.stamp(ctx); conductance = 0; rhs = 0;
+    diode.stampTransientCharge(ctx, { method: 'euler', dt: 1 });
+    expect(conductance * voltage - rhs).toBeCloseTo(0, 12);
     expect(run()).toBeCloseTo(-2, 12);
   });
 });
