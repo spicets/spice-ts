@@ -664,7 +664,7 @@ export function integratePowerLawInterval(
   const ordinary = Math.abs(exponent) < 1e-10
     ? coefficient * (logFrequency - previousLogFrequency)
     : coefficient * (Math.exp(exponent * logFrequency) - Math.exp(exponent * previousLogFrequency)) / exponent;
-  if (logRatio === 0 || (Number.isFinite(ordinary) && coefficient !== 0 && ordinary !== 0 && logRatio >= 1e-6)) {
+  if (logRatio === 0 || (Number.isFinite(ordinary) && coefficient >= 2 ** -1022 && ordinary !== 0 && logRatio >= 1e-6)) {
     return ordinary;
   }
 
