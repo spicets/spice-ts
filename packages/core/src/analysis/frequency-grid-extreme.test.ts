@@ -29,6 +29,17 @@ describe('extreme logarithmic frequency sweeps', () => {
     if (kind !== 'sens') expect(Math.abs(grid[grid.length - 1] / sweep.stopFreq - 1)).toBeLessThan(1e-12);
   });
 
+  it.each([1000, 2000])('avoids accumulated AC drift at %i points per decade', points => {
+    const sweep = { variation: 'dec' as const, points, startFreq: 1e-200, stopFreq: 1e200 };
+    const grid = frequencyGrid(sweep, 1e-12, 'ac');
+    const expected = 400 * points + 1;
+    expect(frequencyPointCount(sweep, 1e-12, 'ac')).toBe(expected);
+    expect(grid).toHaveLength(expected);
+    expect(Math.abs(grid[grid.length - 1] / sweep.stopFreq - 1)).toBeLessThan(1e-12);
+    expect(grid.every((frequency, index) => Number.isFinite(frequency)
+      && frequency > 0 && (index === 0 || frequency > grid[index - 1]))).toBe(true);
+  });
+
   it('sizes an oversized extreme sweep without allocating the grid', () => {
     const sweep = { variation: 'dec' as const, points: 100_000, startFreq: 1e-200, stopFreq: 1e200 };
     for (const kind of ['ac', 'noise', 'sens', 'sp'] as const) {

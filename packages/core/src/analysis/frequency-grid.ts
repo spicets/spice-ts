@@ -156,10 +156,20 @@ function forEachAcanFrequency(
   const limit = sweep.stopFreq + tolerance;
   if (!Number.isFinite(delta) || !Number.isFinite(limit)) return;
   if (multiply && !(sweep.startFreq > 0)) return;
+  const extreme = multiply && !Number.isFinite(sweep.stopFreq / sweep.startFreq);
+  const span = extreme ? logRatio(sweep.stopFreq, sweep.startFreq) : 0;
+  const logIncrement = extreme
+    ? sweep.variation === 'oct'
+      ? Math.LN2 / Math.max(1, sweep.points)
+      : span / Math.floor(Math.abs(span / Math.LN10) * Math.max(1, sweep.points))
+    : 0;
+  let index = 0;
   for (let frequency = sweep.startFreq; frequency <= limit;) {
     if (!visit(frequency)) return;
     if (multiply ? delta === 1 : delta === 0) return;
-    const next = multiply ? frequency * delta : frequency + delta;
+    const next = extreme
+      ? Math.exp(Math.log(sweep.startFreq) + ++index * logIncrement)
+      : multiply ? frequency * delta : frequency + delta;
     if (next === frequency || next === 0) return;
     frequency = next;
   }
