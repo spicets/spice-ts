@@ -499,6 +499,14 @@ export function evaluateExp(e: ExpSource, time: number, transientTimestep = 0): 
   return e.v1 * towardV1 + e.v2 * towardV2;
 }
 
+function sourceAngle(frequency: number, time: number): number {
+  const angularFrequency = 2 * Math.PI * frequency;
+  if (Number.isFinite(angularFrequency)) return angularFrequency * time;
+  const cycles = frequency * time;
+  const angle = 2 * Math.PI * cycles;
+  return Number.isFinite(cycles) && !Number.isFinite(angle) ? 2 * Math.PI * (cycles % 1) : angle;
+}
+
 /**
  * Evaluate SFFM with ngspice-47 vsrcload.c/isrcload.c semantics, including
  * the value 0 (not VO) at and before TD, the `5/TSTOP` and `500/TSTOP`
@@ -515,7 +523,7 @@ export function evaluateSffm(s: SffmSource, time: number, stopTime: number | und
   const carrierPhase = ((s.carrierPhase ?? 0) % 360) * Math.PI / 180;
   const signalPhase = ((s.signalPhase ?? 0) % 360) * Math.PI / 180;
   return s.offset + s.amplitude * Math.sin(
-    (2 * Math.PI * carrier * t + carrierPhase) + index * Math.sin(2 * Math.PI * signal * t + signalPhase),
+    (sourceAngle(carrier, t) + carrierPhase) + index * Math.sin(sourceAngle(signal, t) + signalPhase),
   );
 }
 
@@ -534,8 +542,8 @@ export function evaluateAm(a: AmSource, time: number, stopTime: number | undefin
   const modulationPhase = ((a.modulationPhase ?? 0) % 360) * Math.PI / 180;
   const carrierPhase = ((a.carrierPhase ?? 0) % 360) * Math.PI / 180;
   return a.offset
-    + (a.carrierAmplitude + (a.modulationAmplitude ?? 1) * Math.sin(2 * Math.PI * modulationFrequency * t + modulationPhase))
-    * Math.sin(2 * Math.PI * carrierFrequency * t + carrierPhase);
+    + (a.carrierAmplitude + (a.modulationAmplitude ?? 1) * Math.sin(sourceAngle(modulationFrequency, t) + modulationPhase))
+    * Math.sin(sourceAngle(carrierFrequency, t) + carrierPhase);
 }
 
 /**
@@ -563,5 +571,5 @@ export function evaluateSin(s: SinSource, time: number): number {
   const phase = (s.phase ?? 0) % 360;
   const t = Math.max(0, time - delay);
   return s.offset + s.amplitude * Math.exp(-damping * t) *
-    Math.sin(2 * Math.PI * s.frequency * t + (phase * Math.PI) / 180);
+    Math.sin(sourceAngle(s.frequency, t) + (phase * Math.PI) / 180);
 }
