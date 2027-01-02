@@ -19,7 +19,7 @@ import { eventOutput } from './event-output.js';
 import { wrdataTable } from './wrdata-table.js';
 import type { FourierResult } from '../../results.js';
 import {
-  complexVector, formatVector, isTrue, realVector, renamed, scalar, type ControlVector,
+  complexVector, controlVectorTypes, formatVector, isTrue, realVector, renamed, scalar, type ControlVector,
 } from './vector.js';
 
 /** One analysis the script ran, with the plot ngspice would have created for it. */
@@ -508,8 +508,8 @@ class ControlInterpreter {
     if (!rawType || !names.length) {
       throw new ControlScriptError('settype needs a type and vectors', line.lineNumber, line.text);
     }
-    const type = rawType.toLowerCase();
-    if (type !== 'voltage' && type !== 'current' && type !== 'notype') {
+    const type = controlVectorTypes.find(candidate => candidate === rawType.toLowerCase());
+    if (!type) {
       throw new UnsupportedControlCommandError('settype', `vector type '${rawType}' is not supported`, line.lineNumber, line.text);
     }
     const vectors = names.map(name => this.measureVector(name) ?? this.vector(name, line));
