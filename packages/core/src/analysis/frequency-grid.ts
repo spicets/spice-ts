@@ -122,7 +122,13 @@ function sensitivityPointCount(sweep: FrequencySweep): number {
     ? logRatio(stop, sweep.startFreq) / Math.LOG2E
     : Number.isFinite(ratio) ? Math.log10(ratio) : logRatio(stop, sweep.startFreq) / Math.LN10;
   const count = Math.trunc(steps * periods + 1.01);
-  return Number.isFinite(count) ? Math.max(1, count) : 0;
+  if (!Number.isFinite(count)) return 0;
+  const result = Math.max(1, count);
+  if (Number.isFinite(sweep.startFreq) && Number.isFinite(sweep.stopFreq)
+      && !Number.isFinite(logFrequency(sweep.startFreq, base, (result - 1) / sweep.points))) {
+    throw new RangeError('Frequency sweep point cannot be represented');
+  }
+  return result;
 }
 
 /**

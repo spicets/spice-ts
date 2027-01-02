@@ -96,10 +96,11 @@ describe('extreme logarithmic frequency sweeps', () => {
     expect(grid.every((value, i) => Number.isFinite(value) && value > 0 && (i === 0 || value > grid[i - 1]))).toBe(true);
   });
 
-  it('rejects a sensitivity sweep whose past-stop point overflows', () => {
+  it.each(['count', 'grid'] as const)('rejects sensitivity %s when a past-stop point overflows', operation => {
     const sweep = { variation: 'dec' as const, points: 51, startFreq: 1e-200, stopFreq: Number.MAX_VALUE };
-    expect(() => frequencyPointCount(sweep, 0, 'sens')).toThrow(/frequency.*represent/i);
-    expect(() => frequencyGrid(sweep, 0, 'sens')).toThrow(/frequency.*represent/i);
+    const run = () => operation === 'count'
+      ? frequencyPointCount(sweep, 0, 'sens') : frequencyGrid(sweep, 0, 'sens');
+    expect(run).toThrow(/frequency.*represent/i);
   });
 
   it('retains a finite sensitivity sweep near the maximum', () => {
