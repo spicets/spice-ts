@@ -23,6 +23,21 @@ function logStep(sweep: FrequencySweep): LogStep {
   return { base: sweep.variation === 'oct' ? 2 : 10, steps: sweep.points };
 }
 
+function logRatio(stop: number, start: number): number {
+  const ratio = stop / start;
+  return Number.isFinite(ratio) && ratio > 0 ? Math.log(ratio) : Math.log(stop) - Math.log(start);
+}
+
+function logFrequency(start: number, base: number, exponent: number): number {
+  const factor = Math.pow(base, exponent);
+  return Number.isFinite(factor) ? start * factor : Math.exp(Math.log(start) + exponent * Math.log(base));
+}
+
+function logTolerance(delta: number, stop: number, reltol: number): number {
+  const product = delta * stop;
+  return Number.isFinite(product) ? product * reltol : (stop * reltol) * delta;
+}
+
 /**
  * Number of points in an ngspice `.ac`/`.noise`/`.sens` sweep: LIN is N total points, except
  * that `.ac` (acan.c) only steps when `N - 1 > 1`, so `.ac lin 2` is the single start point;
@@ -38,8 +53,8 @@ export function frequencyPointCount(
   if (kind === 'sens') return sensitivityPointCount(sweep);
   if (sweep.variation === 'lin') return kind === 'sp' && sweep.points === 2 ? 1 : sweep.points;
   const { base, steps } = logStep(sweep);
-  const tolerance = Math.pow(base, 1 / steps) * sweep.stopFreq * relativeTolerance;
-  const span = Math.log((sweep.stopFreq + tolerance) / sweep.startFreq) / Math.log(base);
+  const tolerance = logTolerance(Math.pow(base, 1 / steps), sweep.stopFreq, relativeTolerance);
+  const span = logRatio(sweep.stopFreq + tolerance, sweep.startFreq) / Math.log(base);
   return Number.isFinite(span) ? Math.max(0, Math.floor(span * steps + 1e-12)) + 1 : 0;
 }
 
@@ -54,9 +69,10 @@ function sensitivityPointCount(sweep: FrequencySweep): number {
   if (sweep.variation === 'lin') return steps;
   const base = sweep.variation === 'oct' ? 2 : 10;
   const stop = sweep.stopFreq > sweep.startFreq ? sweep.stopFreq : base * sweep.startFreq;
+  const ratio = stop / sweep.startFreq;
   const periods = sweep.variation === 'oct'
-    ? Math.log(stop / sweep.startFreq) / Math.LOG2E
-    : Math.log10(stop / sweep.startFreq);
+    ? logRatio(stop, sweep.startFreq) / Math.LOG2E
+    : Number.isFinite(ratio) ? Math.log10(ratio) : logRatio(stop, sweep.startFreq) / Math.LN10;
   const count = Math.trunc(steps * periods + 1.01);
   return Number.isFinite(count) ? Math.max(1, count) : 0;
 }
@@ -71,7 +87,7 @@ function sensitivityGrid(sweep: FrequencySweep): number[] {
   const count = sensitivityPointCount(sweep);
   if (sweep.variation !== 'lin') {
     const { base, steps } = logStep(sweep);
-    return Array.from({ length: count }, (_, index) => sweep.startFreq * Math.pow(base, index / steps));
+    return Array.from({ length: count }, (_, index) => logFrequency(sweep.startFreq, base, index / steps));
   }
   const step = (sweep.stopFreq - sweep.startFreq) / Math.max(1, sweep.points);
   const frequencies = [sweep.startFreq];
@@ -95,7 +111,7 @@ export function frequencyGrid(
       index === count - 1 ? sweep.stopFreq : sweep.startFreq + index * step);
   }
   const { base, steps } = logStep(sweep);
-  return Array.from({ length: count }, (_, index) => sweep.startFreq * Math.pow(base, index / steps));
+  return Array.from({ length: count }, (_, index) => logFrequency(sweep.startFreq, base, index / steps));
 }
 
 /** Sweeps longer than this are only sized for a pre-solve limit check, in closed form. */
@@ -117,8 +133,10 @@ function acanIncrement(sweep: FrequencySweep): { multiply: boolean; delta: numbe
   if (stop / 10 < start) {
     return { multiply: true, delta: stop === start ? 1 : Math.exp(Math.log(10) / steps) };
   }
-  const intervals = Math.floor(Math.abs(Math.log10(stop / start)) * steps);
-  return { multiply: true, delta: Math.exp(Math.log(stop / start) / intervals) };
+  const ratio = stop / start;
+  const span = logRatio(stop, start);
+  const intervals = Math.floor(Math.abs(Number.isFinite(ratio) ? Math.log10(ratio) : span / Math.LN10) * steps);
+  return { multiply: true, delta: Math.exp(span / intervals) };
 }
 
 /**
@@ -134,7 +152,7 @@ function forEachAcanFrequency(
   visit: (frequency: number) => boolean,
 ): void {
   const { multiply, delta } = acanIncrement(sweep);
-  const tolerance = multiply ? delta * sweep.stopFreq * relativeTolerance : delta * relativeTolerance;
+  const tolerance = multiply ? logTolerance(delta, sweep.stopFreq, relativeTolerance) : delta * relativeTolerance;
   const limit = sweep.stopFreq + tolerance;
   if (!Number.isFinite(delta) || !Number.isFinite(limit)) return;
   if (multiply && !(sweep.startFreq > 0)) return;
@@ -166,9 +184,9 @@ function acanPointCount(sweep: FrequencySweep, relativeTolerance: number): numbe
 
 function closedFormAcanPointCount(sweep: FrequencySweep, relativeTolerance: number): number {
   const { multiply, delta } = acanIncrement(sweep);
-  const stop = sweep.stopFreq + (multiply ? delta * sweep.stopFreq : delta) * relativeTolerance;
+  const stop = sweep.stopFreq + (multiply ? logTolerance(delta, sweep.stopFreq, relativeTolerance) : delta * relativeTolerance);
   const span = multiply
-    ? Math.log(stop / sweep.startFreq) / Math.log(delta)
+    ? logRatio(stop, sweep.startFreq) / Math.log(delta)
     : (stop - sweep.startFreq) / delta;
   return Number.isFinite(span) ? Math.max(0, Math.floor(span + 1e-12)) + 1 : 0;
 }
