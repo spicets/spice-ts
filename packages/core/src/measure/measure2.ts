@@ -691,6 +691,35 @@ function analysisScale(meas: Measure, plot: MeasurePlot): ControlVector | string
   return plot.vector('time') ?? `meas ${meas.analysis} ...  no such scale vector as time.`;
 }
 
+// Express a finite double as an integer in units of 2^-1074.
+function floatUnits(value: number, view: DataView): bigint {
+  view.setFloat64(0, value);
+  const bits = view.getBigUint64(0);
+  const exponent = Number((bits >> 52n) & 0x7ffn);
+  const fraction = bits & ((1n << 52n) - 1n);
+  const magnitude = exponent === 0 ? fraction : ((1n << 52n) | fraction) << BigInt(exponent - 1);
+  return bits >> 63n ? -magnitude : magnitude;
+}
+
+// Convert the exact trapezoid numerator divided by the span back to a double.
+function averageFromUnits(area: bigint, span: bigint): number {
+  if (area === 0n) return 0;
+  const negative = (area < 0n) !== (span < 0n);
+  const numerator = area < 0n ? -area : area;
+  const denominator = span < 0n ? -span : span;
+  const magnitude = numerator.toString(2).length - denominator.toString(2).length;
+  const shift = 54 - magnitude;
+  const quotient = shift >= 0
+    ? (numerator << BigInt(shift)) / denominator
+    : numerator / (denominator << BigInt(-shift));
+  const exponent = magnitude - 1075;
+  if (exponent > 1025) return negative ? -Infinity : Infinity;
+  if (exponent < -1076) return negative ? -0 : 0;
+  const firstExponent = Math.max(-1022, Math.min(1023, exponent));
+  const value = (Number(quotient) / 2 ** 54) * 2 ** firstExponent * 2 ** (exponent - firstExponent);
+  return negative ? -value : value;
+}
+
 /** measure_minMaxAvg, lines 767-967. */
 function measureMinMaxAvg(meas: Measure, plot: MeasurePlot, kind: 'avg' | 'min' | 'max'): string | undefined {
   meas.measured = NaN;
@@ -755,8 +784,11 @@ function measureMinMaxAvg(meas: Measure, plot: MeasurePlot, kind: 'avg' | 'min' 
   if (kind === 'avg') {
     meas.measured = mValue / (first ? span : 1);
     if (!Number.isFinite(mValue) && Number.isFinite(maxMagnitude) && maxMagnitude > 0 && Number.isFinite(span) && span !== 0) {
-      // Normalize both amplitudes and widths before accumulating to avoid overflowing the area.
-      let normalized = 0;
+      // Accumulate exact binary trapezoids so cancellation cannot erase small contributions.
+      const view = new DataView(new ArrayBuffer(8));
+      let area = 0n;
+      let priorValue = 0n;
+      let priorScale = 0n;
       let havePrevious = false;
       for (let i = 0; i < d.re.length; i++) {
         const x = scale.re[i];
@@ -766,13 +798,14 @@ function measureMinMaxAvg(meas: Measure, plot: MeasurePlot, kind: 'avg' | 'min' 
           if (x < meas.from) continue;
           if (meas.to !== 0 && x > meas.to) break;
         }
-        const value = sample(meas, d, i, complex) / maxMagnitude;
-        if (havePrevious) normalized += (0.5 * value + 0.5 * previous) * ((x - previousScale) / span);
+        const value = floatUnits(sample(meas, d, i, complex), view);
+        const xUnits = floatUnits(x, view);
+        if (havePrevious) area += (value + priorValue) * (xUnits - priorScale);
         havePrevious = true;
-        previous = value;
-        previousScale = x;
+        priorValue = value;
+        priorScale = xUnits;
       }
-      meas.measured = normalized * maxMagnitude;
+      meas.measured = averageFromUnits(area, floatUnits(span, view));
     }
     meas.measuredAt = scaleValue;
   } else {
