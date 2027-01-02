@@ -373,8 +373,9 @@ export class Diode implements DeviceModel {
     }
     if (((params.JTUN ?? 0) !== 0 || (params.JTUNSW ?? 0) !== 0) && ((params.LEVEL ?? 1) !== 1
       || instanceParams.THERMAL || (this.#seriesResistanceParams.RSW ?? 0) !== 0
-      || (params.CJO ?? 0) !== 0 || (params.CJSW ?? 0) !== 0 || (params.TT ?? 0) !== 0)) {
-      throw new UnsupportedModelParameterError(name, params.JTUN ? 'JTUN' : 'JTUNSW', 'only nonthermal LEVEL=1 without RSW or junction charge is supported');
+      || (params.TT ?? 0) !== 0
+      || (((params.CJO ?? 0) !== 0 || (params.CJSW ?? 0) !== 0) && (this.#seriesResistanceParams.RS ?? 0) !== 0))) {
+      throw new UnsupportedModelParameterError(name, params.JTUN ? 'JTUN' : 'JTUNSW', 'only nonthermal LEVEL=1 without RSW, diffusion charge, or depletion charge with RS is supported');
     }
     if (params.TLEV !== undefined && (params.LEVEL ?? 1) !== 1) {
       throw new UnsupportedModelParameterError(name, 'TLEV', 'only native LEVEL=1 is implemented');
@@ -849,6 +850,10 @@ export class Diode implements DeviceModel {
   }
 
   stampSmallSignal(ctx: StampContext): void {
+    if ((this.suppliedParams.JTUN || this.suppliedParams.JTUNSW)
+      && (this.suppliedParams.CJO || this.suppliedParams.CJSW)) {
+      throw new UnsupportedModelParameterError(this.name, this.suppliedParams.JTUN ? 'JTUN' : 'JTUNSW', 'AC tunneling with depletion charge is not supported');
+    }
     if ((this.suppliedParams.JTUN || this.suppliedParams.JTUNSW)
       && (this.hasExternalSeriesResistance || this.params.RS !== 0 || (this.seriesResistanceParams.RS ?? 0) !== 0)) {
       throw new InvalidCircuitError('AC diode tunneling with series resistance is not supported');

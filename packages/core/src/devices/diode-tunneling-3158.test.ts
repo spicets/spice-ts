@@ -90,6 +90,5 @@ D1 p 0 dm
   });
   it('rejects unsupported tunneling analyses and model combinations', async () => {
     expect(() => new Diode('D1', [0, -1], { JTUN: 1e-6, LEVEL: 2 })).toThrow();
-    expect(() => new Diode('D1', [0, -1], { JTUN: 1e-6, CJO: 1e-12 })).toThrow();
   });
 });

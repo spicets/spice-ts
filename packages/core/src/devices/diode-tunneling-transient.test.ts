@@ -53,7 +53,7 @@ describe('charge-free diode tunneling transient', () => {
     }
   });
   it('retains the unsupported model boundaries', () => {
-    for (const field of [{CJO: 1e-12}, {CJSW: 1e-12}, {TT: 1e-9}, {RSW: 1}, {LEVEL: 2}]) {
+    for (const field of [{TT: 1e-9}, {RSW: 1}, {LEVEL: 2}]) {
       expect(() => new Diode('D1', [0, -1], { JTUN: 1e-6, ...field })).toThrow();
       expect(() => new Diode('D1', [0, -1], { JTUNSW: 1e-6, ...field })).toThrow();
     }
