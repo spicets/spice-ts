@@ -415,9 +415,8 @@ function binary(op: BinaryOperator, left: ControlVector, right: ControlVector): 
     case '-': return combine(left, right, (a, b) => ({ re: a.re - b.re, im: a.im - b.im }));
     case '*': return combine(left, right, (a, b) => ({ re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re }));
     case '/': return combine(left, right, (a, b) => {
-      const denominator = b.re * b.re + b.im * b.im;
-      if (denominator === 0) throw new ExpressionError('divide by zero');
-      return { re: (a.re * b.re + a.im * b.im) / denominator, im: (a.im * b.re - a.re * b.im) / denominator };
+      if (b.re === 0 && b.im === 0) throw new ExpressionError('divide by zero');
+      return divide(a, b);
     });
     case '%': return combine(left, right, (a, b) => {
       if (a.im !== 0 || b.im !== 0) throw new ExpressionError("operator '%' needs real operands");
@@ -452,7 +451,38 @@ function multiply(a: Complex, b: Complex): Complex {
 
 function divide(a: Complex, b: Complex): Complex {
   const denominator = b.re * b.re + b.im * b.im;
-  return { re: (a.re * b.re + a.im * b.im) / denominator, im: (a.im * b.re - a.re * b.im) / denominator };
+  const maximum = Math.max(Math.abs(a.re), Math.abs(a.im), Math.abs(b.re), Math.abs(b.im));
+  const minimum = Math.min(...[a.re, a.im, b.re, b.im].filter(value => value !== 0).map(Math.abs));
+  if (!Number.isFinite(maximum) || maximum <= 1e140 && minimum >= 1e-140 || b.re === 0 && b.im === 0) {
+    return { re: (a.re * b.re + a.im * b.im) / denominator, im: (a.im * b.re - a.re * b.im) / denominator };
+  }
+
+  // Keep the exponent of each product separately so a small component is not
+  // lost when the other component is hundreds of orders of magnitude larger.
+  const product = (x: number, y: number): [number, number] => {
+    if (x === 0 || y === 0) return [x * y, -4096];
+    const ex = Math.max(-1022, Math.min(1023, Math.floor(Math.log2(Math.abs(x)))));
+    const ey = Math.max(-1022, Math.min(1023, Math.floor(Math.log2(Math.abs(y)))));
+    return [(x / 2 ** ex) * (y / 2 ** ey), ex + ey];
+  };
+  const sum = (x: [number, number], y: [number, number]): [number, number] => {
+    const exponent = Math.max(x[1], y[1]);
+    return [x[0] * 2 ** (x[1] - exponent) + y[0] * 2 ** (y[1] - exponent), exponent];
+  };
+  const [den, de] = sum(product(b.re, b.re), product(b.im, b.im));
+  const component = (x: [number, number], y: [number, number]): number => {
+    const [num, ne] = sum(x, y);
+    const exponent = ne - de;
+    const value = num / den;
+    if (value === 0) return value;
+    if (exponent > 1023) return value * 2 ** 1023 * 2 ** (exponent - 1023);
+    if (exponent < -1022) return value * 2 ** (exponent + 1022) * 2 ** -1022;
+    return value * 2 ** exponent;
+  };
+  return {
+    re: component(product(a.re, b.re), product(a.im, b.im)),
+    im: component(product(a.im, b.re), product(-a.re, b.im)),
+  };
 }
 
 function complexLog(value: Complex): Complex {
