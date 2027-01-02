@@ -45,6 +45,7 @@ import { evaluateMeasureCards, gettokWords, measuredAnalyses, measurePlot, type 
 import { measureCards } from './measure/registry.js';
 import { UnsupportedMeasureError } from './measure/errors.js';
 import { saveSelections } from './parser/save-registry.js';
+import { VDMOS } from './devices/vdmos.js';
 import { VoltageSource } from './devices/voltage-source.js';
 import { ParseError } from './errors.js';
 import { Resistor } from './devices/resistor.js';
@@ -196,6 +197,7 @@ export async function simulate(
       || (device instanceof MESA && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
       || (device instanceof HFET1 && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
       || (device instanceof MES && ['cd', 'cg', 'is', 'gm', 'gds'].includes(parameter))
+      || (device instanceof VDMOS && ['gm', 'gds'].includes(parameter))
       || (device instanceof MOS2 && ['gm', 'gds', 'gmbs'].includes(parameter))
       || (device instanceof CurrentSource && ['current', 'v'].includes(parameter)))) {
       // Unsupported selections historically remained metadata only.
@@ -320,6 +322,10 @@ function solveCompiledAnalyses(
       if (device instanceof HFET1 && !['op', 'dc'].includes(analysis.type)) {
         throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for HFETA ${analysis.type}`);
       }
+      if (device instanceof VDMOS && ['gm', 'gds'].includes(match[2].toLowerCase())
+        && (device.selfHeating || !['op', 'dc'].includes(analysis.type))) {
+        throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for VDMOS ${analysis.type}`);
+      }
       if (device instanceof MOS2 && ['gm', 'gds', 'gmbs'].includes(match[2].toLowerCase()) && !['op', 'dc'].includes(analysis.type)) {
         throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for MOS2 ${analysis.type}`);
       }
@@ -338,6 +344,7 @@ function solveCompiledAnalyses(
           const match = /^@([^[]+)\[([^\]]+)\]$/.exec(name);
           const device = match && compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1]);
           if (!(device instanceof JFET) && !(device instanceof MESA) && !(device instanceof MES) && !(device instanceof HFET1)
+            && !(device instanceof VDMOS && (match?.[2] === 'gm' || match?.[2] === 'gds'))
             && !(device instanceof MOS2 && (match?.[2] === 'gm' || match?.[2] === 'gds' || match?.[2] === 'gmbs'))
             && !(device instanceof Diode && match?.[2] === 'gd')
             && !(device instanceof CurrentSource && match?.[2] === 'v')) continue;
