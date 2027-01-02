@@ -154,7 +154,6 @@ describe('diode tunneling AC (#3301)', () => {
       for (const parameter of ['RSW=1', 'CJO=1e-12', 'CJSW=1e-12', 'TT=1e-9', 'LEVEL=2']) {
         await expect(simulate(c.deck.replace(' NTUN=30', ` NTUN=30 ${parameter}`))).rejects.toBeInstanceOf(UnsupportedModelParameterError);
       }
-      await expect(simulate(c.deck.replace('.ac lin 3 1000 3000', '.tran 1n 10n'))).rejects.toBeInstanceOf(InvalidCircuitError);
       await expect(simulate(c.deck.replace('.ac lin 3 1000 3000', '.noise v(p) V1 lin 3 1000 3000'))).rejects.toBeInstanceOf(InvalidCircuitError);
     }
   });

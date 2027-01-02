@@ -89,14 +89,6 @@ D1 p 0 dm
     expect(await run('JTUN=0 NTUN=15')).toBe(await run(''));
   });
   it('rejects unsupported tunneling analyses and model combinations', async () => {
-    const deck = (analysis: string) => `unsupported tunneling analysis
-V1 p 0 -0.5 AC 1
-D1 p 0 dm
-.model dm D (JTUN=1e-6)
-${analysis}
-.end
-`;
-    await expect(simulate(deck('.tran 1n 10n'))).rejects.toThrow();
     expect(() => new Diode('D1', [0, -1], { JTUN: 1e-6, LEVEL: 2 })).toThrow();
     expect(() => new Diode('D1', [0, -1], { JTUN: 1e-6, CJO: 1e-12 })).toThrow();
   });

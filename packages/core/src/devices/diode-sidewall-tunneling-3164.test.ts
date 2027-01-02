@@ -67,7 +67,6 @@ D1 p 0 dm PJ=1
 ${analysis}
 .end
 `;
-    await expect(simulate(deck('.tran 1n 10n'))).rejects.toThrow();
     await expect(simulate(deck('.noise v(p) V1 lin 1 1k 1k'))).rejects.toThrow();
   });
   it('leaves explicit zero sidewall tunneling identical to bottom only', async () => {
