@@ -56,6 +56,19 @@ function logTolerance(delta: number, stop: number, reltol: number): number {
   return Number.isFinite(product) ? product * reltol : (stop * reltol) * delta;
 }
 
+function validateExtremeResolution(sweep: FrequencySweep, kind: FrequencySweepKind): void {
+  const { startFreq, stopFreq, variation } = sweep;
+  if (variation === 'lin' || !(startFreq > 0) || stopFreq <= startFreq
+      || Number.isFinite(stopFreq / startFreq) || startFreq >= 2 ** -1022) return;
+  const { base, steps } = logStep(sweep);
+  const delta = kind === 'ac' ? acanIncrement(sweep).delta : Math.pow(base, 1 / steps);
+  // Require at least one subnormal quantum between ideal adjacent points. A smaller
+  // first gap can round to distinct values initially but produce duplicates later.
+  if (delta - 1 < Number.MIN_VALUE / startFreq) {
+    throw new RangeError('Frequency sweep resolution cannot be represented at the starting frequency');
+  }
+}
+
 /**
  * Number of points in an ngspice `.ac`/`.noise`/`.sens` sweep: LIN is N total points, except
  * that `.ac` (acan.c) only steps when `N - 1 > 1`, so `.ac lin 2` is the single start point;
@@ -67,6 +80,7 @@ export function frequencyPointCount(
   relativeTolerance: number,
   kind: FrequencySweepKind,
 ): number {
+  validateExtremeResolution(sweep, kind);
   if (kind === 'ac') return acanPointCount(sweep, relativeTolerance);
   if (kind === 'sens') return sensitivityPointCount(sweep);
   if (sweep.variation === 'lin') return kind === 'sp' && sweep.points === 2 ? 1 : sweep.points;
@@ -127,6 +141,7 @@ export function frequencyGrid(
   relativeTolerance: number,
   kind: FrequencySweepKind,
 ): number[] {
+  validateExtremeResolution(sweep, kind);
   if (kind === 'ac') return acanGrid(sweep, relativeTolerance);
   if (kind === 'sens') return sensitivityGrid(sweep);
   const count = frequencyPointCount(sweep, relativeTolerance, kind);
