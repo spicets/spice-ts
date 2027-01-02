@@ -428,7 +428,10 @@ export function evaluatePulse(pulse: PulseSource, time: number, transientTimeste
   const { v1, v2, rise, width, fall, period, delay } = effectivePulse(pulse, transientTimestep, stopTime);
   let t = time - delay;
   if (t > pulseTrainEnd(pulse)) return v1;
-  if (period > 0 && t > period) t -= period * Math.floor(t / period);
+  if (period > 0 && t > period) {
+    const cycles = Math.floor(t / period);
+    t = !Number.isFinite(cycles) && Number.isFinite(t) ? t % period : t - period * cycles;
+  }
   if (t <= 0 || t >= rise + width + fall) return v1;
   if (t < rise) {
     const fraction = t / rise;
