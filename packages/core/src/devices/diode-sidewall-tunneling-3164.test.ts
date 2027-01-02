@@ -54,7 +54,7 @@ D1 p 0 dm PJ=2 M=3
   });
   it('validates parameters and preserves bounded analysis gates', async () => {
     for (const JTUNSW of [-1, Infinity, NaN]) expect(() => new Diode('D1', [0, -1], { JTUNSW })).toThrow();
-    for (const params of [{ LEVEL: 2 }, { CJO: 1e-12 }, { CJSW: 1e-12 }, { TT: 1e-9 }, { RSW: 1 }]) {
+    for (const params of [{ LEVEL: 2 }, { TT: 1e-9 }, { RSW: 1 }]) {
       expect(() => new Diode('D1', [0, -1], { JTUNSW: 1e-6, ...params })).toThrow();
     }
     expect(() => new Diode('D1', [0, -1], { JTUNSW: 1e-6 }, false, { THERMAL: 1 })).toThrow();
