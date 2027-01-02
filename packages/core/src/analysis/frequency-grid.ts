@@ -66,8 +66,14 @@ export function frequencyPointCount(
   if (sweep.variation === 'lin') return kind === 'sp' && sweep.points === 2 ? 1 : sweep.points;
   const { base, steps } = logStep(sweep);
   const tolerance = logTolerance(Math.pow(base, 1 / steps), sweep.stopFreq, relativeTolerance);
-  const span = logRatio(sweep.stopFreq + tolerance, sweep.startFreq) / Math.log(base);
-  return Number.isFinite(span) ? Math.max(0, Math.floor(span * steps + 1e-12)) + 1 : 0;
+  const limit = sweep.stopFreq + tolerance;
+  const span = logRatio(limit, sweep.startFreq) / Math.log(base);
+  if (!Number.isFinite(span)) return 0;
+  const intervals = Math.max(0, Math.floor(span * steps + 1e-12));
+  // In extreme ranges log subtraction can round an integral span down.
+  const next = intervals + 1;
+  return !Number.isFinite(limit / sweep.startFreq) && logFrequency(sweep.startFreq, base, next / steps) <= limit
+    ? next + 1 : intervals + 1;
 }
 
 /**
