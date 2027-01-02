@@ -110,7 +110,7 @@ write complex.raw custom`));
   });
 
   it('does not elide unsupported or malformed settype in simple scripts', async () => {
-    await expect(simulate(deck('op\nsettype temperature v(in)'))).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTROL_COMMAND', command: 'settype' });
+    await expect(simulate(deck('op\nsettype unknown v(in)'))).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTROL_COMMAND', command: 'settype' });
     await expect(simulate(deck('op\nsettype voltage'))).rejects.toMatchObject({ code: 'CONTROL_SCRIPT_ERROR' });
   });
 

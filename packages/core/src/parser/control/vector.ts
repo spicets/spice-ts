@@ -5,11 +5,14 @@
  * independent variable: `time`, `frequency`, `v-sweep`). Scalars are vectors
  * of length 1.
  */
+export const controlVectorTypes = ['voltage', 'current', 'notype', 'temperature', 'temp-sweep', 'impedance', 'decibel', 'phase'] as const;
+export type ControlVectorType = typeof controlVectorTypes[number];
+
 export interface ControlVector {
   /** Vector name, lower-cased (ngspice names are case-insensitive). */
   name: string;
   /** Explicit control-language type for raw export. */
-  type?: 'voltage' | 'current' | 'notype';
+  type?: ControlVectorType;
   /** Real parts. */
   re: Float64Array;
   /** Imaginary parts, present only for complex vectors. */

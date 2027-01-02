@@ -143,7 +143,7 @@ settype temperature v(t)
 plot v(t)
 .endc`;
     expect(parse(netlist).analyses).toEqual([]);
-    await expect(simulate(netlist)).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTROL_COMMAND', command: 'settype' });
+    await expect(simulate(netlist)).rejects.toMatchObject({ code: 'CONTROL_SCRIPT_ERROR', context: 'settype temperature v(t)' });
   });
 
   it('treats bare run as a no-op next to control analyses (examples/osdi/hicuml0/vbic_out.sp)', () => {
