@@ -42,6 +42,13 @@ echo $&area
     expect(Math.abs(values[1] - 1)).toBeLessThan(1e-12);
   });
 
+  it('avoids overflow in the product and preserves subnormal endpoint contributions', () => {
+    const large = integrate([5e307, 5e307], [0, 2]).result;
+    expect(Math.abs(large.re[1] / 1e308 - 1)).toBeLessThan(1e-12);
+    const tiny = integrate([Number.MIN_VALUE, Number.MIN_VALUE], [0, 1e308]).result;
+    expect(tiny.re[1]).toBe(Number.MIN_VALUE * 1e308);
+  });
+
   it('retains nonuniform cumulative integration', () => {
     const { result } = integrate([1, 3, 5], [0, 1, 3]);
     expect(Array.from(result.re)).toEqual([0, 2, 10]);

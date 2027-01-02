@@ -679,7 +679,13 @@ function calculus(name: string, arg: ControlVector, scale: ControlVector | undef
   const result = new Float64Array(length);
   if (name === 'integ') {
     for (let i = 1; i < length; i++) {
-      result[i] = result[i - 1] + (arg.re[i] + arg.re[i - 1]) * (scale.re[i] - scale.re[i - 1]) / 2;
+      const sum = arg.re[i] + arg.re[i - 1];
+      const width = scale.re[i] - scale.re[i - 1];
+      const product = sum * width;
+      const area = Number.isFinite(product) ? product / 2
+        : Number.isFinite(sum) ? (sum / 2) * width
+          : (arg.re[i] / 2 + arg.re[i - 1] / 2) * width;
+      result[i] = result[i - 1] + area;
     }
   } else {
     // ngspice leaves the zero-initialized output untouched below degree+1
