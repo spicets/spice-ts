@@ -485,8 +485,18 @@ function divide(a: Complex, b: Complex): Complex {
   };
 }
 
+function logarithmicMagnitude(value: Complex, real: (value: number) => number): number {
+  const magnitude = Math.hypot(value.re, value.im);
+  const max = Math.max(Math.abs(value.re), Math.abs(value.im));
+  const min = Math.min(Math.abs(value.re), Math.abs(value.im));
+  if (Number.isFinite(max) && min > 0 && (magnitude === Infinity || magnitude < 2 ** -1022)) {
+    return real(max) + real(Math.hypot(1, min / max));
+  }
+  return real(magnitude);
+}
+
 function complexLog(value: Complex): Complex {
-  return { re: Math.log(Math.hypot(value.re, value.im)), im: Math.atan2(value.im, value.re) };
+  return { re: logarithmicMagnitude(value, Math.log), im: Math.atan2(value.im, value.re) };
 }
 
 function complexExp(value: Complex): Complex {
@@ -558,7 +568,7 @@ function evaluateLogarithm(arg: ControlVector, { errorName, real }: Logarithm): 
   return mapComplex(arg, value => {
     const magnitude = Math.hypot(value.re, value.im);
     if (magnitude === 0) return { re: clamped(0), im: 0 };
-    return { re: real(magnitude), im: Math.atan2(value.im, value.re) };
+    return { re: logarithmicMagnitude(value, real), im: Math.atan2(value.im, value.re) };
   });
 }
 
