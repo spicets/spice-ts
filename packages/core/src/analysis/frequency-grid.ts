@@ -30,7 +30,11 @@ function logRatio(stop: number, start: number): number {
 
 function logFrequency(start: number, base: number, exponent: number): number {
   const factor = Math.pow(base, exponent);
-  return Number.isFinite(factor) ? start * factor : Math.exp(Math.log(start) + exponent * Math.log(base));
+  if (Number.isFinite(factor)) return start * factor;
+  // Scale in finite factors, avoiding both factor overflow and log/exp rounding at MAX_VALUE.
+  const chunk = Math.floor(exponent / 3);
+  const scale = Math.pow(base, chunk);
+  return ((start * scale) * scale) * Math.pow(base, exponent - 2 * chunk);
 }
 
 function logTolerance(delta: number, stop: number, reltol: number): number {
