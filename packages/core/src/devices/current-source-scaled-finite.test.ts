@@ -43,6 +43,15 @@ describe('finite scaled current source DC loads', () => {
     expect(source.lastCurrent! / 2).toBeCloseTo(1, 14);
   });
 
+  it.each([NaN, Infinity, -Infinity])('rejects nonfinite source scale %s without mutation', scale => {
+    const source = new CurrentSource('I1', [0, 1], { type: 'dc', value: 0 });
+    source.stamp(context(1));
+    const ctx = context(scale);
+    expect(() => source.stamp(ctx)).toThrow(InvalidCircuitError);
+    expect(source.lastCurrent).toBe(0);
+    expect(ctx.stampB).not.toHaveBeenCalled();
+  });
+
   it('rejects a genuinely overflowing load without mutation', () => {
     const source = new CurrentSource('I1', [0, 1], { type: 'dc', value: 1 }, undefined, 1e308);
     source.stamp(context(1));
