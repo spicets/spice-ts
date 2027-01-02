@@ -21,7 +21,7 @@ import { VBIC, isVBICLevel, resolveVBICParams, vbicNodeCount } from './devices/v
 import { MOSFET } from './devices/mosfet.js';
 import { EKV26 } from './devices/ekv.js';
 import { MOS2, mos2SeriesResistances, resolveMOS2Model } from './devices/mos2.js';
-import { MOS3, mos3SeriesResistances, resolveMOS3Model } from './devices/mos3.js';
+import { MOS3, mos3SeriesResistances, resolveMOS3Model, validateMOS3ModelCoefficients } from './devices/mos3.js';
 import { MOS6, mos6SeriesResistances, resolveMOS6Model } from './devices/mos6.js';
 import { createBSIM1, resolveBSIM1Model } from './devices/bsim1.js';
 import { createBSIM2, resolveBSIM2Model } from './devices/bsim2.js';
@@ -1148,7 +1148,11 @@ export class Circuit {
       ? (descriptor.modelName && descriptor.type !== 'X' ? this._models.get(descriptor.modelName) : undefined)
       : this._models.get(name);
     if (!model) return `no top-level .model named '${name}'`;
-    model.params = { ...model.params, [parameter.toUpperCase()]: value };
+    const key = parameter.toUpperCase();
+    const params = { ...model.params };
+    delete params[key];
+    params[key] = value;
+    model.params = params;
     return undefined;
   }
 
@@ -2299,6 +2303,17 @@ export class Circuit {
     }
     const hasNMF = expandedDescriptors.some(desc =>
       desc.type === 'Z' && this._models.get(desc.modelName!)?.type === 'NMF');
+    const hasPMF = expandedDescriptors.some(desc =>
+      desc.type === 'Z' && this._models.get(desc.modelName!)?.type === 'PMF');
+    if (hasPMF) {
+      const unsupported = this._initialConditions.length > 0 ? 'initial conditions'
+        : this._analyses.some(analysis => analysis.type === 'dc'
+          && (analysis.source.toUpperCase() === 'TEMP' || analysis.secondary?.source.toUpperCase() === 'TEMP')) ? 'temperature sweep'
+        : requestedAnalysis === 'tran' ? 'tran'
+          : this._poleZeroAnalyses.length > 0 ? 'pz'
+            : this._analyses.find(analysis => analysis.type !== 'op' && analysis.type !== 'dc' && analysis.type !== 'ac')?.type;
+      if (unsupported) throw new InvalidCircuitError(`PMF supports only .op, .dc and .ac; ${unsupported} is unsupported`);
+    }
     if (this._analyses.some(analysis => analysis.type === 'sens' && analysis.mode === 'dc')) {
       const unsupported = expandedDescriptors.find(desc =>
         desc.type === 'Z' && this._models.get(desc.modelName!)?.type === 'NHFET');
@@ -2325,11 +2340,20 @@ export class Circuit {
       }
     }
     if (hasNMF) {
+      const boundedMesaSP = this._analyses.some(analysis => analysis.type === 'sp')
+        && expandedDescriptors.filter(desc =>
+          desc.type === 'Z' && this._models.get(desc.modelName!)?.type === 'NMF').every(desc => {
+          const model = this._models.get(desc.modelName!)!;
+          return resolveZModel(model, this._temperature, this._nominalTemperature).kind === 'mesa'
+            && Math.floor((model.params.LEVEL ?? 1) + 0.5) === 2
+            && (model.params.RD ?? 0) === 0 && (model.params.RS ?? 0) === 0 && (model.params.RG ?? 0) === 0;
+        });
       const unsupported = this._poleZeroAnalyses.length > 0
         ? 'pz'
         : this._analyses.find(analysis =>
           analysis.type !== 'op' && analysis.type !== 'dc' && analysis.type !== 'tran'
           && analysis.type !== 'ac' && analysis.type !== 'noise'
+          && !(analysis.type === 'sp' && boundedMesaSP)
           && !(analysis.type === 'sens' && analysis.mode === 'dc'))?.type;
       if (unsupported) {
         throw new InvalidCircuitError(
@@ -2355,13 +2379,14 @@ export class Circuit {
 
     const hasBoundedVBIC = expandedDescriptors.some(desc =>
       desc.type === 'Q' && isVBICLevel(this._models.get(desc.modelName!)?.params.LEVEL));
-    const quasiBJT = expandedDescriptors.find(desc => desc.type === 'Q'
+    for (const quasiBJT of expandedDescriptors.filter(desc => desc.type === 'Q'
       && !isVBICLevel(this._models.get(desc.modelName!)?.params.LEVEL)
-      && (this._models.get(desc.modelName!)?.params.RCO ?? 0) > 0);
-    if (quasiBJT) {
+      && (this._models.get(desc.modelName!)?.params.RCO ?? 0) > 0)) {
+      const qco = this._models.get(quasiBJT.modelName!)?.params.QCO ?? 0;
       const unsupported = this._poleZeroAnalyses.length > 0 ? 'pz'
         : this._analyses.find(analysis =>
-          analysis.type !== 'op' && analysis.type !== 'dc' && analysis.type !== 'ac')?.type;
+          analysis.type !== 'op' && analysis.type !== 'dc' && analysis.type !== 'ac'
+          && !(analysis.type === 'tran' && qco >= 0))?.type;
       if (unsupported) {
         throw new UnsupportedModelParameterError(quasiBJT.name, 'RCO',
           `BJT quasi-saturation supports only static op/dc; ${unsupported} is unsupported`);
@@ -2531,7 +2556,8 @@ export class Circuit {
             step.param === desc.name || step.param.toUpperCase() === 'TEMP');
           const bi = usesBranch ? branchIndex++ : undefined;
           if (bi !== undefined) branchNames.push(desc.name);
-          devices.push(new Resistor(desc.name, nodeIndices, resolved.resistance, bi, resolved.parameters));
+          const resistance = Number.isFinite(resolved.resistance) ? resolved.resistance : resolved;
+          devices.push(new Resistor(desc.name, nodeIndices, resistance, bi, resolved.parameters));
           break;
         }
         case 'V': {
@@ -2772,6 +2798,7 @@ export class Circuit {
               desc.params ?? {}, polarity);
             bsim4.assertAnalyses([
               ...this._analyses.map(analysis => analysis.type),
+              ...(requestedAnalysis ? [requestedAnalysis] : []),
               ...(this._poleZeroAnalyses.length > 0 ? ['pz'] : []),
             ]);
             devices.push(bsim4);
@@ -3135,6 +3162,10 @@ export class Circuit {
       const model = this._models.get(desc.modelName!);
       if (!model) throw new InvalidCircuitError(`LTRA '${desc.name}' references unknown model '${desc.modelName}'`);
       const resolved = resolveLtraModel(model);
+      if (resolved.specialCase === 'RG') {
+        const unsupported = this._analyses.find(analysis => !['op', 'dc', 'ac', 'tran'].includes(analysis.type));
+        if (unsupported) throw new InvalidCircuitError(`LTRA RG .${unsupported.type} analysis is unsupported`);
+      }
       if (resolved.specialCase === 'RC' && this._analyses.some(analysis => analysis.type === 'tran')) {
         throw new InvalidCircuitError('LTRA RC transient analysis is unsupported');
       }
@@ -3154,6 +3185,19 @@ export class Circuit {
 
   private expandPassiveParasitics(descriptors: DeviceDescriptor[]): DeviceDescriptor[] {
     const result: DeviceDescriptor[] = [];
+    const occupiedNodes = new Set(descriptors.flatMap(desc => {
+      if (desc.type !== 'A') return desc.nodes.map(node => node.toLowerCase());
+      const model = this._xspiceModels.get(desc.modelName!.toUpperCase());
+      const prepared = prepareXspiceInstance(
+        desc.xspice!, model?.pspiceSwitch ? undefined : model,
+        this._models.has(desc.modelName!) || model?.pspiceSwitch !== undefined, GROUND_NODE,
+      );
+      return [
+        ...prepared.nodes,
+        ...prepared.connections.flatMap(connection => connection.ports.flatMap(port =>
+          port.type === 'd' && port.positive !== undefined ? [port.positive] : [])),
+      ].map(node => node.toLowerCase());
+    }));
 
     for (const desc of descriptors) {
       if (desc.type === 'C') {
@@ -3477,7 +3521,13 @@ export class Circuit {
         if (model && (level === 8 || level === 49) && isSupportedBsim3Version(model.version)) {
           // BSIM3, every revision (b3set.c/b3v32set.c, acmMod = 0): RSH*NRD and RSH*NRS,
           // NRD = NRS = 1 square by default, in front of drain/source prime nodes (#691).
-          const series = bsim3SeriesResistances(desc.name, model.params, desc.params);
+          const series = bsim3SeriesResistances(desc.name, model.params, desc.params, model.version);
+          for (const terminal of ['drain', 'source'] as const) {
+            const prime = internalNodeName(desc.name, terminal);
+            if (series[terminal] !== 0 && occupiedNodes.has(prime.toLowerCase())) {
+              throw new InvalidCircuitError(`BSIM3 '${desc.name}' internal ${terminal} node '${prime}' collides with a circuit node; rename the circuit node`);
+            }
+          }
           let [drain, gate, source] = desc.nodes;
           const bulk = desc.nodes[3] ?? source;
           if (series.drain !== 0) {
@@ -3495,6 +3545,9 @@ export class Circuit {
         }
         if (model && (level === 3 || level === 9)) {
           // mos3set.c/mos9set.c: RD/RS (or RSH*NRD, RSH*NRS) in front of prime nodes, conductance M/R.
+          if (['RD', 'RS', 'RSH'].some(key => model.params[key] !== undefined && !Number.isFinite(model.params[key]))) {
+            validateMOS3ModelCoefficients(model.name, model.params, level);
+          }
           const series = mos3SeriesResistances(model.params, desc.params);
           let [drain, gate, source] = desc.nodes;
           const bulk = desc.nodes[3] ?? source;
@@ -3552,7 +3605,7 @@ export class Circuit {
         if (!model) throw new InvalidCircuitError(`Z-card '${desc.name}' references unknown model '${modelName}'`);
         const resolved = resolveZModel(model, this._temperature, this._nominalTemperature);
         const source = desc.zSource;
-        if (resolved.kind !== 'mes' && desc.params?.M !== undefined && source) {
+        if (resolved.kind === 'mesa' && desc.params?.M !== undefined && source) {
           throw new ParseError(`Unsupported Z-card instance parameter: 'M' for ${resolved.kind}`, source.line, source.context);
         }
         const expansion = expandZDevice(

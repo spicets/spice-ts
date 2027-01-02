@@ -32,7 +32,7 @@ export function buildACRHS(compiled: CompiledCircuit): ComplexACRHS {
     const contribution = device.getACExcitation?.();
     if (!contribution) continue;
 
-    const phase = (contribution.phase * Math.PI) / 180;
+    const phase = ((contribution.phase % 360) * Math.PI) / 180;
     const re = contribution.magnitude * Math.cos(phase);
     const im = contribution.magnitude * Math.sin(phase);
     if (contribution.kind === 'branch') {
@@ -185,15 +185,19 @@ export function solveAC(
     // Extract results
     for (let i = 0; i < nodeNames.length; i++) {
       const re = xReal[i], im = xImag[i];
+      const squared = re * re + im * im;
       voltageArrays.get(nodeNames[i])!.push({
-        magnitude: Math.sqrt(re * re + im * im),
+        magnitude: squared < 2.2250738585072014e-308 || !Number.isFinite(squared)
+          ? Math.hypot(re, im) : Math.sqrt(squared),
         phase: (Math.atan2(im, re) * 180) / Math.PI,
       });
     }
     for (let i = 0; i < branchNames.length; i++) {
       const re = xReal[nodeCount + i], im = xImag[nodeCount + i];
+      const squared = re * re + im * im;
       currentArrays.get(branchNames[i])!.push({
-        magnitude: Math.sqrt(re * re + im * im),
+        magnitude: squared < 2.2250738585072014e-308 || !Number.isFinite(squared)
+          ? Math.hypot(re, im) : Math.sqrt(squared),
         phase: (Math.atan2(im, re) * 180) / Math.PI,
       });
     }

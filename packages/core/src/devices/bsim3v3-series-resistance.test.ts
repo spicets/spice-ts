@@ -3,7 +3,6 @@ import { describe, it, expect } from 'vitest';
 import { simulate } from '../simulate.js';
 import { parse } from '../parser/index.js';
 import { Resistor } from './resistor.js';
-import { UnsupportedModelParameterError } from '../errors.js';
 
 const fixture = readFileSync(new URL(
   '../../../../benchmarks/corpus/corpus-f/fixtures/examples/tclspice/tcl-testbench4/example.cir', import.meta.url,
@@ -67,9 +66,7 @@ describe('BSIM3 RSH * NRD/NRS series resistance (#691)', () => {
     expect(parse(deck(bare, 'NRD=4 NRS=4')).compile().devices.some(d => d instanceof Resistor)).toBe(false);
   });
 
-  it('rejects ACM != 0, whose ACM resistances and defaults are not implemented', async () => {
-    const card = nmos.replace(/LEVEL\s*=\s*8/i, 'LEVEL=8 ACM=1');
-    await expect(simulate(deck(card, ''))).rejects.toBeInstanceOf(UnsupportedModelParameterError);
+  it('preserves explicit ACM=0', async () => {
     const explicitZero = nmos.replace(/LEVEL\s*=\s*8/i, 'LEVEL=8 ACM=0');
     const result = await simulate(deck(explicitZero, ''));
     expect(result.dc!.current('VD')).toBeCloseTo(-2.16714305378721e-02, 9);

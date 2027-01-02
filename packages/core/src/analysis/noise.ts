@@ -80,8 +80,12 @@ export function assertNoiseDevicesSupported(compiled: CompiledCircuit): void {
         throw new InvalidCircuitError(`.noise requires finite MES KF >= 0 and AF > 0 for '${device.name}'`);
       }
     } else if (device instanceof JFET) {
-      if (device.params.LEVEL !== 1) {
-        throw new InvalidCircuitError(`.noise only supports JFET level 1 for '${device.name}'`);
+      // Bounded JFET2 subset: default channel extensions and flicker exponent.
+      // All other model cards remain rejected until covered by native oracles.
+      const jfet2Parameters = new Set(['LEVEL', 'VTO', 'BETA', 'KF', 'AF', 'RD', 'RS']);
+      if (device.params.LEVEL === 2 && (device.params.KF !== 0 || device.params.AF !== 1
+        || Object.keys(device.sensitivityModel()).some(key => !jfet2Parameters.has(key)))) {
+        throw new InvalidCircuitError(`.noise does not support JFET level 2 flicker or channel extensions for '${device.name}'`);
       }
       if (device.params.RD !== 0 || device.params.RS !== 0) {
         throw new InvalidCircuitError(`.noise does not support JFET RD or RS for '${device.name}'`);
@@ -245,16 +249,20 @@ export function solveNoise(
           + (flicker === 0 ? 0 : flicker / Math.pow(frequency, resistor.flickerFrequencyExponent)),
       };
     });
-  // ngspice-47 jfetnoi.c: channel thermal and per-instance-current flicker.
+  // jfetnoi.c / jfet2noi.c use 2/3 |gm|. JFET2 uses circuit temperature.
   const jfetSources = devices
     .filter((device): device is JFET => device instanceof JFET)
     .flatMap(device => {
       const op = device.noiseOperatingPoint(dcSolution, options.deviceGmin);
-      return [{
+      const thermal = {
         positive: device.nodes[0], negative: device.nodes[2],
         currentPowerDensity: (_frequency: number) => 4 * BOLTZMANN_CONSTANT
-          * (op.temperatureC + CELSIUS_TO_KELVIN) * (2 / 3) * Math.abs(op.gm),
-      }, {
+          * (device.params.LEVEL === 2
+            ? (compiled.temperature ?? 27) + CELSIUS_TO_KELVIN
+            : op.temperatureC + CELSIUS_TO_KELVIN) * (2 / 3) * Math.abs(op.gm),
+      };
+      if (device.params.LEVEL === 2) return [thermal];
+      return [thermal, {
         positive: device.nodes[0], negative: device.nodes[2],
         currentPowerDensity: (frequency: number) => op.multiplier * device.params.KF
           * Math.pow(Math.max(Math.abs(op.cd), 1e-38), device.params.AF) / frequency,
@@ -634,7 +642,7 @@ function sumIntegratedInputPower(
   }, 0);
 }
 
-function integratePowerLawInterval(
+export function integratePowerLawInterval(
   previousFrequency: number,
   frequency: number,
   powerDensity: number,
@@ -643,18 +651,38 @@ function integratePowerLawInterval(
 ): number {
   const logFrequency = Math.log(frequency);
   const previousLogFrequency = Math.log(previousFrequency);
+  const relativeSpan = (frequency - previousFrequency) / previousFrequency;
+  const logRatio = Number.isFinite(relativeSpan) ? Math.log1p(relativeSpan) : logFrequency - previousLogFrequency;
   let exponent = (logPowerDensity - previousLogPowerDensity)
-    / (logFrequency - previousLogFrequency);
+    / (logRatio < 1e-6 ? logRatio : logFrequency - previousLogFrequency);
   if (Math.abs(exponent) < 1e-10) {
     return powerDensity * (frequency - previousFrequency);
   }
 
   const coefficient = Math.exp(logPowerDensity - exponent * logFrequency);
   exponent += 1;
-  if (Math.abs(exponent) < 1e-10) {
-    return coefficient * (logFrequency - previousLogFrequency);
+  const ordinary = Math.abs(exponent) < 1e-10
+    ? coefficient * (logFrequency - previousLogFrequency)
+    : coefficient * (Math.exp(exponent * logFrequency) - Math.exp(exponent * previousLogFrequency)) / exponent;
+  if (logRatio === 0 || (Number.isFinite(ordinary) && coefficient >= 2 ** -1022 && ordinary !== 0 && logRatio >= 1e-6)) {
+    return ordinary;
   }
-  return coefficient * (
-    Math.exp(exponent * logFrequency) - Math.exp(exponent * previousLogFrequency)
-  ) / exponent;
+
+  // For narrow intervals, avoid cancellation between large logarithms near MAX_VALUE.
+  const span = exponent * logRatio;
+  if (logRatio < 1e-6 && Math.abs(span) < 1) {
+    const shape = span === 0 ? 1 : -Math.expm1(-span) / span;
+    const width = (frequency - previousFrequency) * (logRatio / relativeSpan) * (1 + relativeSpan) * shape;
+    const result = Math.exp(logPowerDensity) * width;
+    if (Number.isFinite(result) && result !== 0) return result;
+  }
+
+  // Scale at the dominant endpoint so neither the coefficient nor powers overflow.
+  if (Math.abs(exponent) < 1e-10) {
+    return Math.exp(logPowerDensity + logFrequency + Math.log(logRatio));
+  }
+  const anchor = span > 0
+    ? logPowerDensity + logFrequency
+    : previousLogPowerDensity + previousLogFrequency;
+  return Math.exp(anchor + Math.log(-Math.expm1(-Math.abs(span))) - Math.log(Math.abs(exponent)));
 }

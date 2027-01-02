@@ -1,4 +1,5 @@
 import type { ModelParams } from '../types.js';
+import { InvalidCircuitError } from '../errors.js';
 
 /**
  * ngspice MES (Z-card, `NMF` LEVEL=1 or no LEVEL): the Statz et al. GaAs
@@ -14,6 +15,7 @@ import type { ModelParams } from '../types.js';
  */
 export interface MESModel {
   LEVEL: 1;
+  polarity: 1 | -1;
   VTO: number;
   ALPHA: number;
   BETA: number;
@@ -69,13 +71,16 @@ const E = Math.E;
 export const MES_JUNCTION_GMIN = 1e-12;
 
 export function resolveMESModel(model: ModelParams): MESModel {
-  // ngspice maps both nmf and nhfet cards at LEVEL 0/1 to MES (type NMF).
-  if (model.type !== 'NMF' && model.type !== 'NHFET') {
+  // ngspice maps NMF, PMF and NHFET cards at LEVEL 0/1 to MES.
+  if (model.type !== 'NMF' && model.type !== 'NHFET' && model.type !== 'PMF') {
     throw new Error(`Unsupported MES model type: '${model.type}'`);
   }
   for (const name of Object.keys(model.params)) {
     if (!MODEL_PARAMETERS.has(name)) {
       throw new Error(`Unsupported NMF level-1 model parameter: '${name}'`);
+    }
+    if (!Number.isFinite(model.params[name])) {
+      throw new InvalidCircuitError(`NMF level-1 model parameter ${name} must be finite`);
     }
   }
   const p = model.params;
@@ -84,6 +89,7 @@ export function resolveMESModel(model: ModelParams): MESModel {
   }
   const resolved: MESModel = {
     LEVEL: 1,
+    polarity: model.type === 'PMF' ? -1 : 1,
     VTO: p.VT0 ?? p.VTO ?? -2,
     ALPHA: p.ALPHA ?? 2,
     BETA: p.BETA ?? 2.5e-3,
@@ -103,12 +109,17 @@ export function resolveMESModel(model: ModelParams): MESModel {
     || !(resolved.ALPHA > 0) || !(resolved.PB > 0) || !(resolved.IS > 0)) {
     throw new Error('Invalid NMF level-1 model parameter value');
   }
+  const chargeScaleSquared = (1 / resolved.ALPHA) ** 2;
+  if (!Number.isFinite(chargeScaleSquared) || chargeScaleSquared === 0) {
+    throw new InvalidCircuitError('NMF level-1 ALPHA produces an unrepresentable intrinsic charge scale');
+  }
   return resolved;
 }
 
 export function resolveMESInstance(params: Record<string, number> = {}): MESInstanceParams {
   for (const name of Object.keys(params)) {
     if (name !== 'AREA' && name !== 'M' && name !== 'OFF') throw new Error(`Unsupported NMF level-1 instance parameter: '${name}'`);
+    if (!Number.isFinite(params[name])) throw new InvalidCircuitError(`NMF level-1 instance ${name} must be finite`);
   }
   const instance = { AREA: params.AREA ?? 1, M: params.M ?? 1, OFF: params.OFF !== undefined && params.OFF !== 0 };
   if (!(instance.AREA > 0)) throw new Error('NMF level-1 instance AREA must be positive');
@@ -116,10 +127,41 @@ export function resolveMESInstance(params: Record<string, number> = {}): MESInst
   return instance;
 }
 
+/** Scale a parameter in the original order unless that overflows prematurely. */
+function scaled(value: number, area: number, m: number): number {
+  const first = value * area;
+  if (Number.isFinite(first)) return first * m;
+  return value * m * area;
+}
+
+/** Validate all bias-independent instance scales before expanding series nodes. */
+export function validateMESScales(model: MESModel, instance: MESInstanceParams): void {
+  const { AREA: area } = instance;
+  const m = instance.M ?? 1;
+  for (const parameter of ['BETA', 'IS', 'CGS', 'CGD'] as const) {
+    if (!Number.isFinite(scaled(model[parameter], area, m))) {
+      throw new InvalidCircuitError(`NMF level-1 ${parameter} scaled by AREA and M must be finite`);
+    }
+  }
+  if (!Number.isFinite(scaled(model.IS, area, m) / VT0)) {
+    throw new InvalidCircuitError('NMF level-1 scaled IS produces nonfinite zero-bias gate conductance');
+  }
+}
+
 /** Series RD/RS of one instance: ngspice stamps conductance * AREA * M. */
 export function mesSeriesResistances(model: MESModel, instance: MESInstanceParams) {
+  validateMESScales(model, instance);
   const scale = instance.AREA * (instance.M ?? 1);
-  return { RD: model.RD / scale, RS: model.RS / scale };
+  const resistance = (value: number, name: string) => {
+    if (value === 0) return 0;
+    const result = Number.isFinite(scale) && scale !== 0
+      ? value / scale : (value / instance.AREA) / (instance.M ?? 1);
+    if (!Number.isFinite(result) || result <= 0 || !Number.isFinite(1 / result)) {
+      throw new InvalidCircuitError(`NMF level-1 ${name} scaled by AREA and M must produce finite nonzero resistance and conductance`);
+    }
+    return result;
+  };
+  return { RD: resistance(model.RD, 'RD'), RS: resistance(model.RS, 'RS') };
 }
 
 /** ngspice MESload gate diode (one junction). */
@@ -142,8 +184,8 @@ export function evaluateMES(
   gmin = MES_JUNCTION_GMIN,
 ): MESEvaluation {
   const m = instance.M ?? 1;
-  const beta = model.BETA * instance.AREA * m;
-  const csat = model.IS * instance.AREA * m;
+  const beta = scaled(model.BETA, instance.AREA, m);
+  const csat = scaled(model.IS, instance.AREA, m);
   const gs = gateJunction(vgs, csat, gmin * m);
   const gd = gateJunction(vgd, csat, gmin * m);
   const vds = vgs - vgd;
@@ -211,8 +253,8 @@ export function mesGateCharge(
   const phib = model.PB;
   const vcap = 1 / model.ALPHA;
   const vto = model.VTO;
-  const cgs = model.CGS * instance.AREA * (instance.M ?? 1);
-  const cgd = model.CGD * instance.AREA * (instance.M ?? 1);
+  const cgs = scaled(model.CGS, instance.AREA, instance.M ?? 1);
+  const cgd = scaled(model.CGD, instance.AREA, instance.M ?? 1);
   const veroot = Math.sqrt((vgs - vgd) * (vgs - vgd) + vcap * vcap);
   const veff1 = 0.5 * (vgs + vgd + veroot);
   const veff2 = veff1 - veroot;

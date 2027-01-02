@@ -1,3 +1,4 @@
+import { InvalidCircuitError } from '../errors.js';
 import type { DeviceModel, StampContext } from './device.js';
 
 export class CCVS implements DeviceModel {
@@ -12,6 +13,9 @@ export class CCVS implements DeviceModel {
     readonly branchIndex: number,
     readonly gain: number,
   ) {
+    if (!Number.isFinite(gain)) {
+      throw new InvalidCircuitError(`CCVS '${name}' gain must be finite (got ${gain})`);
+    }
     this.branches = [branchIndex];
   }
 

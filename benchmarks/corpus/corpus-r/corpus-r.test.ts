@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
-import { renderMarkdown } from './parity.js';
+import { checkGapLinks, checkSampleReceipt, renderMarkdown } from './parity.js';
+import { sampleParameters } from './oracle/sampled-parameters.js';
 import { PATHS } from './ingest.js';
 import { outcomeDigest } from '../corpus-f/outcomes.js';
 import { stageSeedPolicy } from '../corpus-f/seed-policy.js';
@@ -16,6 +17,22 @@ interface Circuit {
 }
 interface Source { key: string; revision: string; license: string; licensePath: string; licenseSha256: string; licenseTextPath: string; licenseTextSha256: string }
 const manifest = () => readFile(`${ROOT}/manifest.json`, 'utf8').then(JSON.parse) as Promise<{ sources: Source[]; circuits: Circuit[] }>;
+
+test('check rejects a gap link on a matched fixture', async () => {
+  const receipt = JSON.parse(await readFile(`${ROOT}/outcomes.json`, 'utf8'));
+  const fixture = receipt.fixtures.find((f: { outcome: string }) => f.outcome === 'matched');
+  assert.ok(fixture);
+  assert.throws(() => checkGapLinks({ fixtures: [fixture], gapLinks: { [fixture.id]: 'https://example.com/issue' } }),
+    new RegExp(`stale gap link: ${fixture.id}`));
+});
+
+test('gap links exclude all matched fixtures in the committed receipt', async () => {
+  const receipt = JSON.parse(await readFile(`${ROOT}/outcomes.json`, 'utf8'));
+  const links = JSON.parse(await readFile(`${ROOT}/gaps.json`, 'utf8'));
+  for (const f of receipt.fixtures.filter((row: { outcome: string }) => row.outcome === 'matched')) {
+    assert.ok(!Object.hasOwn(links, f.id), f.id);
+  }
+});
 
 test('corpus-r pins 13 novel GPL decks and retains licences and reconstructible upstream hashes', async () => {
   const m = await manifest();
@@ -114,10 +131,68 @@ test('corpus-r has no URL or content duplicates in earlier manifests', async () 
   }
 });
 
+test('statistical fixtures report verified samples or explicit unsupported errors', async () => {
+  const manifest = JSON.parse(await readFile(`${ROOT}/manifest.json`, 'utf8'));
+  const receipt = JSON.parse(await readFile(`${ROOT}/outcomes.json`, 'utf8'));
+  const markdown = await readFile(`${ROOT}/README.md`, 'utf8');
+  for (const circuit of manifest.circuits) {
+    const bytes = await readFile(circuit.localPath, 'utf8');
+    if (!/\b(?:agauss|gauss|aunif|unif|limit)\s*\(/i.test(bytes)) continue;
+    const row = receipt.fixtures.find((f: { id: string }) => f.id === circuit.id);
+    assert.ok(row.sampledParameters, `${circuit.id}: missing sampled parameters`);
+    if (row.sampledParameters.status === 'verified') {
+      assert.equal(row.sampledParameters.status, 'verified');
+      assert.equal(row.sampledParameters.equal, true);
+      assert.ok(markdown.includes(`${circuit.id}: sampled inputs verified equal`));
+    } else {
+      assert.equal(row.sampledParameters.status, 'unsupported');
+      assert.ok(row.sampledParameters.ngspiceError);
+      assert.ok(row.sampledParameters.spiceTsError);
+      assert.equal(row.sampledParameters.equal, undefined);
+      assert.ok(markdown.includes(`${circuit.id}: sampled-input equality is NOT established`));
+    }
+  }
+});
+
+test('rejects unsupported samples falsely marked verified', () => {
+  const measured = { status: 'unsupported', ngspiceError: 'ngspice failed', spiceTsError: 'spice-ts failed' } as const;
+  assert.throws(() => checkSampleReceipt('fixture', { status: 'verified', equal: true }, measured), /sampled parameter receipt drift/);
+});
+
+test('rejects missing, unknown, and divergent sampled parameter receipts', () => {
+  const measured = { status: 'verified', values: { '@m1[l]': { ngspice: 1, spiceTs: 1 } }, maxRelDelta: 0, equal: true } as const;
+  for (const recorded of [undefined, { status: 'unknown' }, { ...measured, values: {} },
+    { ...measured, values: { '@m1[l]': { ngspice: 1, spiceTs: 2 } } }, { ...measured, equal: false }]) {
+    assert.throws(() => checkSampleReceipt('fixture', recorded, measured), /sampled parameter receipt drift/);
+  }
+});
+
+test('all random function spellings trigger the same mapping rule', () => {
+  for (const name of ['agauss', 'gauss', 'aunif', 'unif', 'limit']) {
+    assert.throws(() => sampleParameters(Buffer.from(`title\n.param x=${name}(1,2,3)\n.end\n`)), /random expression cannot be mapped/);
+  }
+});
+
 test('corpus-r renders every fixture and fine-reference section reproducibly', async () => {
   const receipt = JSON.parse(await readFile(`${ROOT}/outcomes.json`, 'utf8'));
   const markdown = renderMarkdown(receipt);
   assert.equal(markdown, await readFile(`${ROOT}/README.md`, 'utf8'));
   for (const f of receipt.fixtures) assert.ok(markdown.includes(`| ${f.id} |`));
   assert.ok(!markdown.includes('undefined'));
+});
+
+test('grid sensitivity notes are generated for every row exceeding both diagnostic thresholds', async () => {
+  const receipt = JSON.parse(await readFile(`${ROOT}/outcomes.json`, 'utf8'));
+  const template = receipt.fixtures.find((f: { fineReference?: { status: string } }) => f.fineReference?.status === 'compared');
+  assert.ok(template);
+  receipt.fixtures = [
+    { ...template, id: 'high', fineReference: { ...template.fineReference, spiceTsVsFine: { worst: 0.02, signal: 'v(a)' }, ngspiceDefaultVsFine: { worst: 0.03, signal: 'v(a)' } } },
+    { ...template, id: 'unequal', fineReference: { ...template.fineReference, spiceTsVsFine: { worst: 0.02, signal: 'v(a)' }, ngspiceDefaultVsFine: { worst: 0.8, signal: 'v(a)' } } },
+    { ...template, id: 'low', fineReference: { ...template.fineReference, spiceTsVsFine: { worst: 0.01, signal: 'v(a)' }, ngspiceDefaultVsFine: { worst: 0.03, signal: 'v(a)' } } },
+  ];
+  const markdown = renderMarkdown(receipt);
+  assert.match(markdown, /high: both engines differ from the fine reference by more than 0\.01/);
+  assert.match(markdown, /unequal: both engines differ from the fine reference by more than 0\.01/);
+  assert.doesNotMatch(markdown, /similar amounts/);
+  assert.doesNotMatch(markdown, /low: both engines differ/);
 });

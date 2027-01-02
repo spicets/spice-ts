@@ -1,3 +1,4 @@
+import { InvalidCircuitError } from '../errors.js';
 import type { DeviceModel, StampContext } from './device.js';
 
 export class VCCS implements DeviceModel {
@@ -8,7 +9,11 @@ export class VCCS implements DeviceModel {
     readonly name: string,
     readonly nodes: number[],
     readonly gm: number,
-  ) {}
+  ) {
+    if (!Number.isFinite(gm)) {
+      throw new InvalidCircuitError(`VCCS '${name}' transconductance must be finite (got ${gm})`);
+    }
+  }
 
   stamp(ctx: StampContext): void {
     const [nOutP, nOutN, nCtrlP, nCtrlN] = this.nodes;

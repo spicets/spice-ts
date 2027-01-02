@@ -39,6 +39,10 @@ export class VoltageSource implements DeviceModel {
     readonly port?: RFPort,
     noiseContext?: TransientNoiseContext,
   ) {
+    if ((waveform.type === 'dc' && !Number.isFinite(waveform.value))
+      || (waveform.type === 'ac' && waveform.dc !== undefined && !Number.isFinite(waveform.dc))) {
+      throw new InvalidCircuitError(`Voltage source '${name}' DC value must be finite`);
+    }
     this.branches = [branchIndex];
     if (waveform.type === 'trnoise' || waveform.type === 'trrandom') {
       const noise = (noiseContext ?? new TransientNoiseContext()).register('V', name, waveform);
@@ -102,7 +106,11 @@ export class VoltageSource implements DeviceModel {
     const power = this.port?.power;
     if (power) {
       // ngspice-47 vsrctemp.c/vsrcload.c PORT: sqrt(4*pwr*z0) * cos(2*pi*freq*t).
-      return Math.sqrt(4 * power.watts * this.port!.z0) * Math.cos(2 * Math.PI * power.frequency * time);
+      const angularFrequency = 2 * Math.PI * power.frequency;
+      const phase = Number.isFinite(angularFrequency)
+        ? angularFrequency * time
+        : 2 * Math.PI * (power.frequency * time);
+      return (2 * Math.sqrt(power.watts) * Math.sqrt(this.port!.z0)) * Math.cos(phase);
     }
     switch (this.waveform.type) {
       case 'dc':
@@ -156,12 +164,12 @@ export class VoltageSource implements DeviceModel {
     if (this.port?.power) {
       throw new InvalidCircuitError(`RF power port '${this.name}' has no sweepable DC value`);
     }
-    if (this.waveform.type === 'dc') {
-      this.waveform.value = value;
-      return;
-    }
-    if (this.waveform.type === 'ac') {
-      this.waveform.dc = value;
+    if (this.waveform.type === 'dc' || this.waveform.type === 'ac') {
+      if (!Number.isFinite(value)) {
+        throw new InvalidCircuitError(`Voltage source '${this.name}' DC value must be finite`);
+      }
+      if (this.waveform.type === 'dc') this.waveform.value = value;
+      else this.waveform.dc = value;
       return;
     }
     throw new InvalidCircuitError(`Voltage source '${this.name}' has no sweepable DC value`);
@@ -382,7 +390,12 @@ export function evaluatePwl(pwl: PWLSource, time: number): number {
     const right = points[i];
     if (time < right.time) {
       const fraction = (time - left.time) / (right.time - left.time);
-      return left.value + (right.value - left.value) * fraction;
+      const delta = right.value - left.value;
+      const value = left.value + delta * fraction;
+      if (!Number.isFinite(delta) && Number.isFinite(left.value) && Number.isFinite(right.value)) {
+        return (1 - fraction) * left.value + fraction * right.value;
+      }
+      return value;
     }
     left = right;
   }
@@ -415,11 +428,29 @@ export function evaluatePulse(pulse: PulseSource, time: number, transientTimeste
   const { v1, v2, rise, width, fall, period, delay } = effectivePulse(pulse, transientTimestep, stopTime);
   let t = time - delay;
   if (t > pulseTrainEnd(pulse)) return v1;
-  if (period > 0 && t > period) t -= period * Math.floor(t / period);
+  if (period > 0 && t > period) {
+    const cycles = Math.floor(t / period);
+    t = !Number.isFinite(cycles) && Number.isFinite(t) ? t % period : t - period * cycles;
+  }
   if (t <= 0 || t >= rise + width + fall) return v1;
-  if (t < rise) return v1 + (v2 - v1) * t / rise;
+  if (t < rise) {
+    const fraction = t / rise;
+    const delta = v2 - v1;
+    const product = delta * t;
+    if (Number.isFinite(product) && (Math.abs(product) >= 2.2250738585072014e-308 || delta === 0)) {
+      return v1 + product / rise;
+    }
+    return Number.isFinite(delta) ? v1 + delta * fraction : (1 - fraction) * v1 + fraction * v2;
+  }
   if (t <= rise + width) return v2;
-  return v2 + (v1 - v2) * (t - rise - width) / fall;
+  const elapsed = t - rise - width;
+  const fraction = elapsed / fall;
+  const delta = v1 - v2;
+  const product = delta * elapsed;
+  if (Number.isFinite(product) && (Math.abs(product) >= 2.2250738585072014e-308 || delta === 0)) {
+    return v2 + product / fall;
+  }
+  return Number.isFinite(delta) ? v2 + delta * fraction : (1 - fraction) * v2 + fraction * v1;
 }
 
 /** Whether `value` is a given, nonzero coefficient (ngspice's `coeffs[i] != 0.0` defaults test). */
@@ -439,9 +470,44 @@ export function evaluateExp(e: ExpSource, time: number, transientTimestep = 0): 
   const td2 = nonzero(e.td2) ? e.td2 : td1 + transientTimestep;
   const tau2 = nonzero(e.tau2) ? e.tau2 : transientTimestep;
   if (time <= td1) return e.v1;
-  const rise = e.v1 + (e.v2 - e.v1) * (1 - Math.exp(-(time - td1) / tau1));
-  if (time <= td2) return rise;
-  return rise + (e.v1 - e.v2) * (1 - Math.exp(-(time - td2) / tau2));
+  const riseExponent = -(time - td1) / tau1;
+  const fallExponent = -(time - td2) / tau2;
+  const fall = time <= td2 ? 0 : -Math.expm1(fallExponent);
+  let towardV2 = -Math.expm1(riseExponent) - fall;
+  const delta = e.v2 - e.v1;
+  const tailExponent = Math.max(riseExponent, fallExponent);
+  if (fall > 0.5 && tailExponent < -700 && tailExponent > -Infinity) {
+    const scale = Math.exp(tailExponent / 2);
+    const difference = fallExponent >= riseExponent
+      ? -Math.expm1(riseExponent - fallExponent)
+      : Math.expm1(fallExponent - riseExponent);
+    const scaledDelta = Number.isFinite(delta)
+      ? (delta * scale) * scale
+      : (e.v2 * scale) * scale - (e.v1 * scale) * scale;
+    return e.v1 + scaledDelta * difference;
+  }
+  if (fall > 0.5 && riseExponent < Infinity && fallExponent < Infinity) {
+    towardV2 = riseExponent === -Infinity && fallExponent === -Infinity
+      ? 0
+      : fallExponent >= riseExponent
+      ? Math.exp(fallExponent) * -Math.expm1(riseExponent - fallExponent)
+      : Math.exp(riseExponent) * Math.expm1(fallExponent - riseExponent);
+  }
+  const towardV1 = Math.exp(riseExponent) + fall;
+  if (Number.isFinite(delta)) {
+    return Math.abs(towardV2) <= Math.abs(towardV1)
+      ? e.v1 + delta * towardV2
+      : e.v2 - delta * towardV1;
+  }
+  return e.v1 * towardV1 + e.v2 * towardV2;
+}
+
+function sourceAngle(frequency: number, time: number): number {
+  const angularFrequency = 2 * Math.PI * frequency;
+  if (Number.isFinite(angularFrequency)) return angularFrequency * time;
+  const cycles = frequency * time;
+  const angle = 2 * Math.PI * cycles;
+  return Number.isFinite(cycles) && !Number.isFinite(angle) ? 2 * Math.PI * (cycles % 1) : angle;
 }
 
 /**
@@ -457,10 +523,10 @@ export function evaluateSffm(s: SffmSource, time: number, stopTime: number | und
   let index = s.modulationIndex ?? 90;
   if (index > carrier / signal) index = carrier / signal;
   else if (index < 0) index = 0;
-  const carrierPhase = (s.carrierPhase ?? 0) * Math.PI / 180;
-  const signalPhase = (s.signalPhase ?? 0) * Math.PI / 180;
+  const carrierPhase = ((s.carrierPhase ?? 0) % 360) * Math.PI / 180;
+  const signalPhase = ((s.signalPhase ?? 0) % 360) * Math.PI / 180;
   return s.offset + s.amplitude * Math.sin(
-    (2 * Math.PI * carrier * t + carrierPhase) + index * Math.sin(2 * Math.PI * signal * t + signalPhase),
+    (sourceAngle(carrier, t) + carrierPhase) + index * Math.sin(sourceAngle(signal, t) + signalPhase),
   );
 }
 
@@ -478,9 +544,13 @@ export function evaluateAm(a: AmSource, time: number, stopTime: number | undefin
   // overflow, and enormous radian arguments lose the time-varying component.
   const modulationPhase = ((a.modulationPhase ?? 0) % 360) * Math.PI / 180;
   const carrierPhase = ((a.carrierPhase ?? 0) % 360) * Math.PI / 180;
-  return a.offset
-    + (a.carrierAmplitude + (a.modulationAmplitude ?? 1) * Math.sin(2 * Math.PI * modulationFrequency * t + modulationPhase))
-    * Math.sin(2 * Math.PI * carrierFrequency * t + carrierPhase);
+  const modulation = (a.modulationAmplitude ?? 1) * Math.sin(sourceAngle(modulationFrequency, t) + modulationPhase);
+  const envelope = a.carrierAmplitude + modulation;
+  const carrier = Math.sin(sourceAngle(carrierFrequency, t) + carrierPhase);
+  if (!Number.isFinite(envelope) && Number.isFinite(a.carrierAmplitude) && Number.isFinite(modulation)) {
+    return a.offset + (a.carrierAmplitude * carrier + modulation * carrier);
+  }
+  return a.offset + envelope * carrier;
 }
 
 /**
@@ -505,8 +575,8 @@ export function requireStopTimeForDefaults(name: string, waveform: SourceWavefor
 export function evaluateSin(s: SinSource, time: number): number {
   const delay = s.delay ?? 0;
   const damping = s.damping ?? 0;
-  const phase = s.phase ?? 0;
+  const phase = (s.phase ?? 0) % 360;
   const t = Math.max(0, time - delay);
   return s.offset + s.amplitude * Math.exp(-damping * t) *
-    Math.sin(2 * Math.PI * s.frequency * t + (phase * Math.PI) / 180);
+    Math.sin(sourceAngle(s.frequency, t) + (phase * Math.PI) / 180);
 }

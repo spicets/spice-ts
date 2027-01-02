@@ -1,0 +1,10 @@
+TLEV2 breakdown temperature sweep
+Vt a 0 -5
+Vz b 0 -5
+Dt a 0 dt
+Dz b 0 dz
+.model dt D(level=1 tlev=2 is=1e-14 bv=5 ibv=1m tcv=0.001)
+.model dz D(level=1 tlev=2 is=1e-14 bv=5 ibv=1m tcv=0)
+.dc temp -20 100 60
+.print dc v(a) v(b) i(vt) i(vz)
+.end

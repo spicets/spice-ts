@@ -7,6 +7,27 @@ on:
     branches: [main]
 
 jobs:
+  corpus-r-measured-samples:
+    # The pinned oracle was captured on macOS arm64.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install ngspice-47
+        run: |
+          brew install ngspice
+          ngspice --version | grep -q 'ngspice-47\b'
+      - run: pnpm -C packages/core build
+      - name: Measured corpus-r sampled input regressions
+        run: pnpm exec tsx --test benchmarks/corpus/corpus-r/seed-execution.test.ts
+
   agent-artifacts:
     runs-on: ubuntu-latest
     steps:
@@ -128,7 +149,7 @@ jobs:
       - name: Release plan and comparison policy (no timing)
         run: |
           git show-ref --verify --quiet refs/heads/main || git branch main origin/main
-          pnpm exec tsx --test benchmarks/release/then-vs-now.test.ts
+          pnpm exec tsx --test benchmarks/release/then-vs-now.test.ts benchmarks/release/phase-comparison.test.ts
 
       - name: Reference adapter and evidence checks (no simulator install)
         run: pnpm exec tsx --test benchmarks/reference/xyce.test.ts benchmarks/reference/compare.test.ts benchmarks/reference/ekv-static/evidence.test.ts
@@ -208,6 +229,9 @@ jobs:
             benchmarks/corpus/corpus-h/corpus-h.test.ts \
             benchmarks/corpus/corpus-h/triage-791.test.ts \
             benchmarks/corpus/corpus-i/corpus-i.test.ts \
+            benchmarks/corpus/corpus-f/seed-policy.test.ts \
+            benchmarks/corpus/corpus-r/corpus-r.test.ts \
+            benchmarks/corpus/corpus-r/r-12-oracle.test.ts \
             benchmarks/corpus/ngspice-bugs/ngspice-bugs.test.ts \
             benchmarks/results/issue-1049/option-audit.test.ts \
             benchmarks/results/issue-355/readme-losses.test.ts \

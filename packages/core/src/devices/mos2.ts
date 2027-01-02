@@ -140,6 +140,7 @@ export function mos2SeriesResistances(
   card: Readonly<Record<string, number | undefined>>,
   instance: Readonly<Record<string, number | undefined>> | undefined,
 ): { drain: number; source: number } {
+  validateMOS2ModelInputs(card);
   const m = instance?.M ?? 1;
   const sheet = card.RSH ?? 0;
   const resistance = (direct: number | undefined, squares: number): number => {
@@ -151,6 +152,22 @@ export function mos2SeriesResistances(
     drain: resistance(card.RD, instance?.NRD ?? 1),
     source: resistance(card.RS, instance?.NRS ?? 1),
   };
+}
+
+const MOS2_MODEL_INPUTS = [
+  'VTO', 'VT0', 'KP', 'GAMMA', 'PHI', 'LAMBDA', 'IS', 'JS', 'PB', 'CJ', 'CJSW',
+  'MJ', 'MJSW', 'FC', 'CBD', 'CBS', 'CGSO', 'CGDO', 'CGBO', 'LD', 'U0', 'UO',
+  'NSUB', 'DELTA', 'UEXP', 'UCRIT', 'VMAX', 'XJ', 'NEFF', 'NFS', 'TNOM', 'TOX',
+  'TPG', 'NSS', 'KF', 'AF', 'NLEV', 'RD', 'RS', 'RSH',
+] as const;
+
+function validateMOS2ModelInputs(params: Readonly<Record<string, number | undefined>>): void {
+  for (const name of MOS2_MODEL_INPUTS) {
+    const value = params[name];
+    if (value !== undefined && !Number.isFinite(value)) {
+      throw new InvalidCircuitError(`MOSFET level 2 model parameter ${name} must be finite`);
+    }
+  }
 }
 
 function given(params: Readonly<Record<string, number | undefined>>, ...names: string[]): number | undefined {
@@ -170,6 +187,7 @@ export function resolveMOS2Model(
   params: Readonly<Record<string, number | undefined>>,
   polarity: number,
 ): MOS2ModelParams {
+  validateMOS2ModelInputs(params);
   const tnom = (params.TNOM ?? 27) + CONSTCTOK;
   const vtnom = tnom * CONSTKOVERQ;
   const egfet1 = 1.16 - (7.02e-4 * tnom * tnom) / (tnom + 1108);
@@ -1162,6 +1180,11 @@ export class MOS2 implements DeviceModel {
     const cb = load.cbs + load.cbd;
     const cbhat = cb + load.gbd * delvbd + load.gbs * delvbs;
     return Math.abs(cbhat - cb) <= reltol * Math.max(Math.abs(cbhat), Math.abs(cb)) + abstol;
+  }
+
+  /** mos2ask.c returns the last loaded derivatives, which already include M. */
+  outputDerivative(parameter: 'gm' | 'gds' | 'gmbs'): number {
+    return this.lastLoad[parameter];
   }
 
   /** mos2noi.c reads the loaded gm and cd (including the drain bulk junction). */

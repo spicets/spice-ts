@@ -1,3 +1,4 @@
+import { InvalidCircuitError } from '../errors.js';
 import type { ChargeTruncation, DeviceModel, StampContext, TransientBreakpointSink } from './device.js';
 
 /** Port voltages and currents into the line: V1, I1, V2, I2 (used only with UIC). */
@@ -57,6 +58,18 @@ export class TransmissionLine implements DeviceModel {
     /** T-card ABS, in launched-wave slope units (V/s). */
     readonly absoluteTolerance = BREAKPOINT_ABSTOL,
   ) {
+    const inputs: Array<[string, number]> = [
+      ['impedance', impedance], ['delay', delay],
+      ['REL', relativeTolerance], ['ABS', absoluteTolerance],
+    ];
+    if (initialConditions) {
+      initialConditions.forEach((value, index) => inputs.push([`IC[${index}]`, value]));
+    }
+    for (const [field, value] of inputs) {
+      if (!Number.isFinite(value)) {
+        throw new InvalidCircuitError(`Transmission line '${name}' ${field} must be finite (got ${value})`);
+      }
+    }
     this.branches = [branch1, branch2];
   }
 
@@ -251,9 +264,9 @@ export class TransmissionLine implements DeviceModel {
     const t1 = first.time;
     const t2 = second.time;
     const t3 = third.time;
-    const w1 = (time - t2) * (time - t3) / ((t1 - t2) * (t1 - t3));
-    const w2 = (time - t1) * (time - t3) / ((t2 - t1) * (t2 - t3));
-    const w3 = (time - t1) * (time - t2) / ((t3 - t1) * (t3 - t2));
+    const w1 = ((time - t2) / (t1 - t2)) * ((time - t3) / (t1 - t3));
+    const w2 = ((time - t1) / (t2 - t1)) * ((time - t3) / (t2 - t3));
+    const w3 = ((time - t1) / (t3 - t1)) * ((time - t2) / (t3 - t2));
     return {
       time,
       port1Incoming: w1 * first.port1Incoming + w2 * second.port1Incoming + w3 * third.port1Incoming,

@@ -1,5 +1,6 @@
 import type { ModelParams } from '../types.js';
 import { accumulateDigits } from '../parser/tokenizer.js';
+import { InvalidCircuitError } from '../errors.js';
 
 // Model IF_REAL values use INPevaluate, not the tokenizer's RKM extension.
 // Scan each part once so even a malformed long value takes linear time.
@@ -68,20 +69,25 @@ export function parseVdmosModelCard(tokens: string[]): ModelParams {
   const pchan = declared === 'VDMOSP'
     || rest.some(token => token.toUpperCase() === 'PCHAN');
   const params: Record<string, number> = {};
+  // Reinsert repeated keys so alias resolution follows the last textual assignment.
   for (let i = 0; i < rest.length; i++) {
     const token = rest[i];
     const upper = token.toUpperCase();
     if (DROPPED_TOKEN_PREFIXES.some(prefix => upper.startsWith(prefix))) continue;
     const eqIdx = token.indexOf('=');
     if (eqIdx > 0) {
-      params[upper.substring(0, eqIdx)] = parseVdmosNumber(token.substring(eqIdx + 1));
+      const key = upper.substring(0, eqIdx);
+      delete params[key];
+      params[key] = parseVdmosNumber(token.substring(eqIdx + 1));
       continue;
     }
     const next = rest[i + 1];
     if (KNOWN_PARAMETERS.has(upper) || Object.hasOwn(ALIASES, upper)) {
+      delete params[upper];
       params[upper] = parseVdmosNumber(next ?? '');
       i++;
     } else if (next !== undefined && /^[+-]?(?:\d|\.\d)/.test(next)) {
+      delete params[upper];
       params[upper] = parseVdmosNumber(next);
       i++;
     }
@@ -200,6 +206,9 @@ export function resolveVdmosModel(card: ModelParams): { model: VdmosModel; warni
     if (!KNOWN_PARAMETERS.has(canonical)) {
       warnings.push(`${card.name}: unrecognized VDMOS model parameter '${key.toLowerCase()}' ignored`);
       continue;
+    }
+    if (!Number.isFinite(value)) {
+      throw new InvalidCircuitError(`VDMOS model '${card.name}': ${key} must be finite`);
     }
     raw[canonical] = value;
   }

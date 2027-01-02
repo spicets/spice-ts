@@ -161,6 +161,25 @@ function given(params: Readonly<Record<string, number | undefined>>, ...names: s
   return undefined;
 }
 
+const MODEL_PARAMETERS = new Set([
+  'LEVEL', 'VTO', 'VT0', 'KP', 'GAMMA', 'PHI', 'RD', 'RS', 'CBD', 'CBS',
+  'IS', 'PB', 'CGSO', 'CGDO', 'CGBO', 'RSH', 'CJ', 'MJ', 'CJSW', 'MJSW',
+  'JS', 'TOX', 'LD', 'XL', 'WD', 'XW', 'DELVTO', 'DELVT0', 'U0', 'UO',
+  'FC', 'NSUB', 'TPG', 'NSS', 'VMAX', 'XJ', 'NFS', 'ETA', 'DELTA',
+  'THETA', 'KAPPA', 'TNOM', 'KF', 'AF', 'NLEV',
+]);
+
+export function validateMOS3ModelCoefficients(
+  name: string, params: Readonly<Record<string, number | undefined>>, level: 3 | 9,
+): void {
+  for (const key of MODEL_PARAMETERS) {
+    const value = params[key];
+    if (value !== undefined && !Number.isFinite(value)) {
+      throw new InvalidCircuitError(`MOSFET level ${level} model '${name}' coefficient ${key} must be finite (got ${value})`);
+    }
+  }
+}
+
 /**
  * Apply mos3set.c defaults and the model-level part of mos3temp.c (identical
  * in mos9). Throws the same fatal model errors ngspice reports (non-positive
@@ -172,6 +191,7 @@ export function resolveMOS3Model(
   polarity: number,
   level: 3 | 9 = 3,
 ): MOS3ModelParams {
+  validateMOS3ModelCoefficients(name, params, level);
   const tnom = (params.TNOM ?? 27) + CONSTCTOK;
   const vtnom = tnom * CONSTKOVERQ;
   const egfet1 = 1.16 - (7.02e-4 * tnom * tnom) / (tnom + 1108);
@@ -227,13 +247,6 @@ export function resolveMOS3Model(
   // ngspice-47 mos3.c:114-157, mos3temp.c:41-114,214-339.
   // No extra UTE/XTI/TCV/TRD laws are part of MOS3. Do not silently accept
   // dialect extensions or unported fields when enabling circuit temperature.
-  const temperatureParameters = new Set([
-    'LEVEL', 'VTO', 'VT0', 'KP', 'GAMMA', 'PHI', 'RD', 'RS', 'CBD', 'CBS',
-    'IS', 'PB', 'CGSO', 'CGDO', 'CGBO', 'RSH', 'CJ', 'MJ', 'CJSW', 'MJSW',
-    'JS', 'TOX', 'LD', 'XL', 'WD', 'XW', 'DELVTO', 'DELVT0', 'U0', 'UO',
-    'FC', 'NSUB', 'TPG', 'NSS', 'VMAX', 'XJ', 'NFS', 'ETA', 'DELTA',
-    'THETA', 'KAPPA', 'TNOM', 'KF', 'AF', 'NLEV',
-  ]);
   return {
     level,
     polarity,
@@ -271,7 +284,7 @@ export function resolveMOS3Model(
     AF: params.AF ?? 1,
     NLEV: params.NLEV ?? 2,
     unsupportedTemperatureParameter: Object.keys(params).find(key => params[key] !== undefined
-      && !temperatureParameters.has(key)),
+      && !MODEL_PARAMETERS.has(key)),
     oxideCapFactor,
     alpha,
     coeffDepLayWidth,
@@ -442,6 +455,9 @@ export class MOS3 implements DeviceModel {
 
   setTemperature(value: number): void {
     const effective = this.instance.TEMP ?? value + (this.instance.DTEMP ?? 0);
+    if (!Number.isFinite(effective) || effective + CONSTCTOK <= 0) {
+      throw new InvalidCircuitError(`${this.name}: MOS${this.model.level} effective temperature must be finite and positive Kelvin (TEMP=${effective} C)`);
+    }
     if (effective !== this.model.TNOM - CONSTCTOK && this.model.unsupportedTemperatureParameter !== undefined) {
       throw new UnsupportedTemperatureError(this.name, effective, this.model.unsupportedTemperatureParameter);
     }

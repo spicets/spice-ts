@@ -10,10 +10,6 @@ import { VoltageSource } from '../devices/voltage-source.js';
 import { CurrentSource } from '../devices/current-source.js';
 import { ClassicBsimMosfet } from '../devices/bsim12-load.js';
 import { Resistor } from '../devices/resistor.js';
-import { MOS6 } from '../devices/mos6.js';
-import { MOS2 } from '../devices/mos2.js';
-import { MOSFET } from '../devices/mosfet.js';
-import { VBIC } from '../devices/vbic.js';
 import { NOMINAL_TEMPERATURE_C } from '../devices/junction-temperature.js';
 import { ConvergenceError, InvalidCircuitError, UnsupportedTemperatureError } from '../errors.js';
 import {
@@ -192,11 +188,13 @@ function resolveSweepTarget(
     const thermalDevices = devices.filter(device => device.setTemperature && device.getTemperature);
     // These devices' getTemperature includes instance TEMP/DTEMP. Restore CKTtemp,
     // not the effective instance temperature, to avoid applying DTEMP twice.
-    const original = thermalDevices.map(device => device instanceof Resistor || device instanceof MOS6 || device instanceof MOS2 || device instanceof MOSFET || device instanceof VBIC
-      ? device.getCircuitTemperature() : device.getTemperature!());
+    const restore = thermalDevices.map(device => {
+      const original = device.getCircuitTemperature?.() ?? device.getTemperature!();
+      return device.captureTemperatureState?.() ?? (() => device.setTemperature!(original));
+    });
     return {
       set: value => thermalDevices.forEach(device => device.setTemperature!(value)),
-      restore: () => thermalDevices.forEach((device, index) => device.setTemperature!(original[index])),
+      restore: () => restore.forEach(restoreDevice => restoreDevice()),
     };
   }
   const matchingSources = devices.filter(
@@ -216,10 +214,10 @@ function resolveSweepTarget(
   const source = matchingSources[0]!;
   if (source instanceof Resistor) {
     // Sweep the nominal instance value, retaining temperature, SCALE and M.
-    const resistance = source.getParameter();
+    const restore = source.captureParameterState();
     return {
       set: value => source.setParameter(value),
-      restore: () => source.setParameter(resistance),
+      restore,
     };
   }
   const waveform = source.waveform;

@@ -4,10 +4,13 @@ import {
 import { stampChargeBranch, stampChargeCurrent, TransientChargeState } from './charge-state.js';
 import {
   evaluateHFET1,
+  hfet1ConductanceScale,
+  hfet1LeakageScale,
+  hfet1SaturationScale,
   type HFET1InstanceParams,
   type HFET1Model,
 } from './hfet1-model.js';
-import { InvalidCircuitError } from '../errors.js';
+import { InvalidCircuitError, UnsupportedModelParameterError } from '../errors.js';
 
 export class HFET1 implements DeviceModel {
   readonly branches: number[] = [];
@@ -20,6 +23,7 @@ export class HFET1 implements DeviceModel {
    */
   readonly integratesTransientCharge = true;
   private readonly charges = new TransientChargeState(2);
+  private circuitTemperature = 27;
 
   constructor(
     readonly name: string,
@@ -28,6 +32,15 @@ export class HFET1 implements DeviceModel {
     readonly instance: HFET1InstanceParams,
     circuitTemperature = 27,
   ) {
+    for (const [density, density2] of [[model.JS1S, model.JS2S], [model.JS1D, model.JS2D]]) {
+      const primary = hfet1LeakageScale(density, instance);
+      if (!Number.isFinite(primary) || (primary !== 0 && !Number.isFinite(hfet1LeakageScale(density2, instance)))) {
+        throw new InvalidCircuitError(`${name}: HFET1 active leakage scale must be finite`);
+      }
+    }
+    if (!Number.isFinite(hfet1SaturationScale(model, instance))) {
+      throw new InvalidCircuitError(`${name}: HFET1 channel saturation scale must be finite`);
+    }
     this.setTemperature(circuitTemperature);
   }
 
@@ -37,15 +50,45 @@ export class HFET1 implements DeviceModel {
     if (!Number.isFinite(kelvin) || kelvin <= 0) {
       throw new InvalidCircuitError(`${this.name}: HFET1 temperature must be finite and above absolute zero`);
     }
+    const mobility = this.model.MU - this.model.KMU * (kelvin - 300.15);
+    if (!Number.isFinite(mobility) || mobility <= 0) {
+      throw new InvalidCircuitError(`${this.name}: HFET1 effective mobility must be finite and positive`);
+    }
+    if (!Number.isFinite(hfet1ConductanceScale(this.instance, mobility))) {
+      throw new InvalidCircuitError(`${this.name}: HFET1 channel conductance scale must be finite`);
+    }
+    const threshold = this.model.VTO - this.model.KVTO * (kelvin - 300.15);
+    const lambda = this.model.LAMBDA + this.model.KLAMBDA * (kelvin - 300.15);
+    if (!Number.isFinite(threshold) || !Number.isFinite(lambda)) {
+      throw new InvalidCircuitError(`${this.name}: HFET1 effective threshold and lambda must be finite`);
+    }
     this.instance.thermalVoltage = 1.380649e-23 * kelvin / 1.602176634e-19;
+    const n0 = this.model.EPSI * this.model.ETA * this.instance.thermalVoltage
+      / (2 * 1.602176634e-19 * (this.model.DI + this.model.DELTAD));
+    if (!Number.isFinite(n0) || n0 <= 0) {
+      throw new InvalidCircuitError(`${this.name}: HFET1 channel depth produces invalid carrier density`);
+    }
+    this.instance.effectiveMobility = mobility;
+    this.instance.effectiveThreshold = threshold;
+    this.instance.effectiveLambda = lambda;
+    this.circuitTemperature = celsius;
+  }
+
+  getTemperature(): number {
+    return this.instance.TEMP ?? (this.circuitTemperature + (this.instance.DTEMP ?? 0));
+  }
+
+  getCircuitTemperature(): number {
+    return this.circuitTemperature;
   }
 
   outputCurrents(solution: Float64Array, gmin = DEVICE_GMIN): { id: number; ig: number; is: number } {
     const [drain, gate, source] = this.nodes;
     const v = (node: number): number => node >= 0 ? solution[node] : 0;
     const point = evaluateHFET1(v(gate) - v(source), v(drain) - v(source), this.model, this.instance, gmin);
-    const id = point.drainCurrent - point.gateDrainCurrent;
-    const ig = point.gateSourceCurrent + point.gateDrainCurrent;
+    const multiplier = this.instance.M ?? 1;
+    const id = multiplier * (point.drainCurrent - point.gateDrainCurrent);
+    const ig = multiplier * (point.gateSourceCurrent + point.gateDrainCurrent);
     return { id, ig, is: -id - ig };
   }
 
@@ -53,7 +96,8 @@ export class HFET1 implements DeviceModel {
     const [drain, gate, source] = this.nodes;
     const v = (node: number): number => node >= 0 ? solution[node] : 0;
     const { gm, gds } = evaluateHFET1(v(gate) - v(source), v(drain) - v(source), this.model, this.instance, gmin);
-    return { gm, gds };
+    const multiplier = this.instance.M ?? 1;
+    return { gm: multiplier * gm, gds: multiplier * gds };
   }
 
   stamp(ctx: StampContext): void {
@@ -64,6 +108,7 @@ export class HFET1 implements DeviceModel {
     const vGS = vG - vS;
     const vDS = vD - vS;
     const evaluated = evaluateHFET1(vGS, vDS, this.model, this.instance, ctx.gmin ?? DEVICE_GMIN);
+    const multiplier = this.instance.M ?? 1;
     const equivalentDrainCurrent = evaluated.drainCurrent
       - evaluated.gm * vGS - evaluated.gds * vDS;
 
@@ -72,28 +117,29 @@ export class HFET1 implements DeviceModel {
       drain,
       gate,
       source,
-      evaluated.gm,
-      evaluated.gds,
-      equivalentDrainCurrent,
+      multiplier * evaluated.gm,
+      multiplier * evaluated.gds,
+      multiplier * equivalentDrainCurrent,
     );
     stampJunction(
       ctx,
       gate,
       source,
-      evaluated.gateSourceConductance,
-      evaluated.gateSourceCurrent - evaluated.gateSourceConductance * vGS,
+      multiplier * evaluated.gateSourceConductance,
+      multiplier * (evaluated.gateSourceCurrent - evaluated.gateSourceConductance * vGS),
     );
     const vGD = vGS - vDS;
     stampJunction(
       ctx,
       gate,
       drain,
-      evaluated.gateDrainConductance,
-      evaluated.gateDrainCurrent - evaluated.gateDrainConductance * vGD,
+      multiplier * evaluated.gateDrainConductance,
+      multiplier * (evaluated.gateDrainCurrent - evaluated.gateDrainConductance * vGD),
     );
   }
 
   stampDynamic(ctx: StampContext): void {
+    this.assertDefaultDepthForDynamics();
     const [drain, gate, source] = this.nodes;
     const evaluated = evaluateHFET1(
       voltage(ctx, gate) - voltage(ctx, source),
@@ -102,8 +148,9 @@ export class HFET1 implements DeviceModel {
       this.instance,
       ctx.gmin ?? DEVICE_GMIN,
     );
-    stampCapacitance(ctx, gate, source, evaluated.capGS);
-    stampCapacitance(ctx, gate, drain, evaluated.capGD);
+    const multiplier = this.instance.M ?? 1;
+    stampCapacitance(ctx, gate, source, multiplier * evaluated.capGS);
+    stampCapacitance(ctx, gate, drain, multiplier * evaluated.capGD);
   }
 
   stampAC(ctx: StampContext, _omega: number): void {
@@ -111,6 +158,10 @@ export class HFET1 implements DeviceModel {
   }
 
   stampTransientCharge(ctx: StampContext, integration: ChargeIntegration): void {
+    if ((this.instance.M ?? 1) !== 1) {
+      throw new UnsupportedModelParameterError(this.name, 'M', 'HFETA instance multiplicity is supported only for OP/DC/AC', { model: 'HFET1' });
+    }
+    this.assertDefaultDepthForDynamics();
     const [drain, gate, source] = this.nodes;
     const vGS = voltage(ctx, gate) - voltage(ctx, source);
     const vGD = voltage(ctx, gate) - voltage(ctx, drain);
@@ -142,6 +193,16 @@ export class HFET1 implements DeviceModel {
 
   resetTransient(): void {
     this.charges.reset();
+  }
+
+  private assertDefaultDepthForDynamics(): void {
+    // The SPICE numeric parser rounds the decimal spelling of the default up one ULP.
+    if (this.model.EPSI !== 12.244 * 8.85418e-12 && this.model.EPSI !== 1.0841057992e-10) {
+      throw new UnsupportedModelParameterError(this.name, 'EPSI', 'Non-default HFETA permittivity is supported only for OP/DC', { model: 'HFET1' });
+    }
+    if (this.model.DI !== 0.04e-6 || this.model.DELTAD !== 4.5e-9) {
+      throw new UnsupportedModelParameterError(this.name, 'DI/DELTAD', 'Non-default HFETA channel depth is supported only for OP/DC', { model: 'HFET1' });
+    }
   }
 
   /** ngspice HFETAtrunc: qgs and qgd. */

@@ -415,9 +415,8 @@ function binary(op: BinaryOperator, left: ControlVector, right: ControlVector): 
     case '-': return combine(left, right, (a, b) => ({ re: a.re - b.re, im: a.im - b.im }));
     case '*': return combine(left, right, (a, b) => ({ re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re }));
     case '/': return combine(left, right, (a, b) => {
-      const denominator = b.re * b.re + b.im * b.im;
-      if (denominator === 0) throw new ExpressionError('divide by zero');
-      return { re: (a.re * b.re + a.im * b.im) / denominator, im: (a.im * b.re - a.re * b.im) / denominator };
+      if (b.re === 0 && b.im === 0) throw new ExpressionError('divide by zero');
+      return divide(a, b);
     });
     case '%': return combine(left, right, (a, b) => {
       if (a.im !== 0 || b.im !== 0) throw new ExpressionError("operator '%' needs real operands");
@@ -452,11 +451,52 @@ function multiply(a: Complex, b: Complex): Complex {
 
 function divide(a: Complex, b: Complex): Complex {
   const denominator = b.re * b.re + b.im * b.im;
-  return { re: (a.re * b.re + a.im * b.im) / denominator, im: (a.im * b.re - a.re * b.im) / denominator };
+  const maximum = Math.max(Math.abs(a.re), Math.abs(a.im), Math.abs(b.re), Math.abs(b.im));
+  const minimum = Math.min(...[a.re, a.im, b.re, b.im].filter(value => value !== 0).map(Math.abs));
+  if (!Number.isFinite(maximum) || maximum <= 1e140 && minimum >= 1e-140 || b.re === 0 && b.im === 0) {
+    return { re: (a.re * b.re + a.im * b.im) / denominator, im: (a.im * b.re - a.re * b.im) / denominator };
+  }
+
+  // Keep the exponent of each product separately so a small component is not
+  // lost when the other component is hundreds of orders of magnitude larger.
+  const product = (x: number, y: number): [number, number] => {
+    if (x === 0 || y === 0) return [x * y, -4096];
+    const ex = Math.max(-1022, Math.min(1023, Math.floor(Math.log2(Math.abs(x)))));
+    const ey = Math.max(-1022, Math.min(1023, Math.floor(Math.log2(Math.abs(y)))));
+    return [(x / 2 ** ex) * (y / 2 ** ey), ex + ey];
+  };
+  const sum = (x: [number, number], y: [number, number]): [number, number] => {
+    const exponent = Math.max(x[1], y[1]);
+    return [x[0] * 2 ** (x[1] - exponent) + y[0] * 2 ** (y[1] - exponent), exponent];
+  };
+  const [den, de] = sum(product(b.re, b.re), product(b.im, b.im));
+  const component = (x: [number, number], y: [number, number]): number => {
+    const [num, ne] = sum(x, y);
+    const exponent = ne - de;
+    const value = num / den;
+    if (value === 0) return value;
+    if (exponent > 1023) return value * 2 ** 1023 * 2 ** (exponent - 1023);
+    if (exponent < -1022) return value * 2 ** (exponent + 1022) * 2 ** -1022;
+    return value * 2 ** exponent;
+  };
+  return {
+    re: component(product(a.re, b.re), product(a.im, b.im)),
+    im: component(product(a.im, b.re), product(-a.re, b.im)),
+  };
+}
+
+function logarithmicMagnitude(value: Complex, real: (value: number) => number): number {
+  const magnitude = Math.hypot(value.re, value.im);
+  const max = Math.max(Math.abs(value.re), Math.abs(value.im));
+  const min = Math.min(Math.abs(value.re), Math.abs(value.im));
+  if (Number.isFinite(max) && min > 0 && (magnitude === Infinity || magnitude < 2 ** -1022)) {
+    return real(max) + real(Math.hypot(1, min / max));
+  }
+  return real(magnitude);
 }
 
 function complexLog(value: Complex): Complex {
-  return { re: Math.log(Math.hypot(value.re, value.im)), im: Math.atan2(value.im, value.re) };
+  return { re: logarithmicMagnitude(value, Math.log), im: Math.atan2(value.im, value.re) };
 }
 
 function complexExp(value: Complex): Complex {
@@ -465,6 +505,15 @@ function complexExp(value: Complex): Complex {
 }
 
 function complexSqrt(value: Complex): Complex {
+  if (Number.isFinite(value.re) && Number.isFinite(value.im)) {
+    const scale = Math.max(Math.abs(value.re), Math.abs(value.im));
+    if (scale === 0) return { re: 0, im: 0 };
+    const dominant = Math.sqrt(scale) * Math.sqrt(
+      (Math.hypot(value.re / scale, value.im / scale) + Math.abs(value.re) / scale) / 2,
+    );
+    if (value.re >= 0) return { re: dominant, im: value.im === 0 ? 0 : value.im / dominant / 2 };
+    return { re: Math.abs(value.im) / dominant / 2, im: Math.sign(value.im || 1) * dominant };
+  }
   const magnitude = Math.hypot(value.re, value.im);
   const re = Math.sqrt((magnitude + value.re) / 2);
   const im = Math.sign(value.im || 1) * Math.sqrt((magnitude - value.re) / 2);
@@ -481,10 +530,27 @@ const COMPLEX_FUNCTIONS: Record<string, (value: Complex) => Complex> = {
   sqrt: complexSqrt,
   sin: value => ({ re: Math.sin(value.re) * Math.cosh(value.im), im: Math.cos(value.re) * Math.sinh(value.im) }),
   cos: value => ({ re: Math.cos(value.re) * Math.cosh(value.im), im: -Math.sin(value.re) * Math.sinh(value.im) }),
-  tan: value => divide(COMPLEX_FUNCTIONS.sin(value), COMPLEX_FUNCTIONS.cos(value)),
+  tan: value => {
+    // Scale by exp(-2|im|) away from poles to avoid overflowing cosh/sinh.
+    if (Number.isFinite(value.re) && Number.isFinite(value.im) && Math.abs(value.im) >= 20) {
+      const e = Math.exp(-2 * Math.abs(value.im));
+      const sin = Math.sin(value.re), cos = Math.cos(value.re);
+      const denominator = 1 + 2 * e * (cos * cos - sin * sin) + e * e;
+      return { re: 4 * e * sin * cos / denominator, im: Math.sign(value.im) * (1 - e * e) / denominator };
+    }
+    return divide(COMPLEX_FUNCTIONS.sin(value), COMPLEX_FUNCTIONS.cos(value));
+  },
   sinh: value => ({ re: Math.sinh(value.re) * Math.cos(value.im), im: Math.cosh(value.re) * Math.sin(value.im) }),
   cosh: value => ({ re: Math.cosh(value.re) * Math.cos(value.im), im: Math.sinh(value.re) * Math.sin(value.im) }),
-  tanh: value => divide(COMPLEX_FUNCTIONS.sinh(value), COMPLEX_FUNCTIONS.cosh(value)),
+  tanh: value => {
+    if (Number.isFinite(value.re) && Number.isFinite(value.im) && Math.abs(value.re) >= 20) {
+      const e = Math.exp(-2 * Math.abs(value.re));
+      const sin = Math.sin(value.im), cos = Math.cos(value.im);
+      const denominator = 1 + 2 * e * (cos * cos - sin * sin) + e * e;
+      return { re: Math.sign(value.re) * (1 - e * e) / denominator, im: 4 * e * sin * cos / denominator };
+    }
+    return divide(COMPLEX_FUNCTIONS.sinh(value), COMPLEX_FUNCTIONS.cosh(value));
+  },
   // atan(z) = i/2 * ln((i + z) / (i - z))
   atan: value => multiply({ re: 0, im: 0.5 }, complexLog(divide(add(I, value), subtract(I, value)))),
   // asin(z) = -i ln(iz + sqrt(1 - z^2)), acos(z) = pi/2 - asin(z)
@@ -528,7 +594,7 @@ function evaluateLogarithm(arg: ControlVector, { errorName, real }: Logarithm): 
   return mapComplex(arg, value => {
     const magnitude = Math.hypot(value.re, value.im);
     if (magnitude === 0) return { re: clamped(0), im: 0 };
-    return { re: real(magnitude), im: Math.atan2(value.im, value.re) };
+    return { re: logarithmicMagnitude(value, real), im: Math.atan2(value.im, value.re) };
   });
 }
 
@@ -574,13 +640,20 @@ function vectorStatistic(name: 'avg' | 'stddev', arg: ControlVector): ControlVec
     }
   }
   if (name === 'avg') return im ? complexVector('result', re, im, arg.scale) : realVector('result', re, arg.scale);
+  let scale = 0;
+  for (let i = 0; i < length; i++) {
+    scale = Math.max(scale, Math.abs(arg.re[i] - re[length - 1]),
+      arg.im ? Math.abs(arg.im[i] - im![length - 1]) : 0);
+  }
+  if (!Number.isFinite(scale)) return scalar(scale);
+  if (scale === 0) return scalar(Math.sqrt(0 / (length - 1)));
   let variance = 0;
   for (let i = 0; i < length; i++) {
-    const a = arg.re[i] - re[length - 1];
-    const b = arg.im ? arg.im[i] - im![length - 1] : 0;
+    const a = (arg.re[i] - re[length - 1]) / scale;
+    const b = arg.im ? (arg.im[i] - im![length - 1]) / scale : 0;
     variance += a * a + b * b;
   }
-  return scalar(Math.sqrt(variance / (length - 1)));
+  return scalar(scale * Math.sqrt(variance / (length - 1)));
 }
 
 function mapComplex(vector: ControlVector, operation: (value: Complex) => Complex): ControlVector {

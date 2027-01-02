@@ -1,5 +1,27 @@
 # Benchmark sources
 
+## VDMOS alias precedence (#3208)
+
+[`fixtures/issue-3208/`](fixtures/issue-3208/README.md) contains 24 original
+project-authored decks and their generator under the [MIT licence](../LICENSE).
+The README documents their provenance and ngspice-47 oracle reproduction.
+
+## BJT ITF temperature coefficients (#3193)
+
+The original MIT-licensed decks, generator and ngspice-47 oracle are documented
+in [`bjt-titf-oracle.md`](../packages/core/src/devices/bjt-titf-oracle.md).
+The reference source and its Modified BSD licence are linked there.
+
+## BSIM3 ACM=1 static junctions (#3190)
+
+[`bsim3-acm1-3190/`](bsim3-acm1-3190/README.md) contains self-authored decks
+and a generator under the [repository MIT licence](../LICENSE). The oracle uses
+ngspice-47 on the same decks at 27 °C. Reference implementation sources include
+[`devsup.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/devsup.c)
+and [`b3ld.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim3/b3ld.c),
+under the [ngspice Modified BSD licence](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/COPYING).
+The local README records the other source links and reproduction commands.
+
 ## Switch thermal noise temperature (#2551)
 
 The inline decks in `packages/core/src/analysis/switch-noise-temperature.test.ts`
@@ -302,6 +324,20 @@ The committed receipt is consumed and hash-checked by the WASM MOS1 tests.
 This is bounded MOS1 OP evidence, not a general parity or speed claim.
 
 
+## Diode TLEV=2 temperature law (#3149)
+
+`benchmarks/diode-tlev2/native-sweep.cir`, `native-breakdown.cir`, and
+`transient-oracle.cir` are project-authored MIT fixtures. The generated OP and
+AC decks in `benchmarks/diode-tlev2/compare.ts` and the comparator itself are
+also project-authored under the repository's MIT license. No third-party
+netlists are copied. The temperature law follows ngspice-47's BSD-3-Clause
+[`diotemp.c`](https://github.com/imr/ngspice/blob/ngspice-47/src/spicelib/devices/dio/diotemp.c).
+From the repository root, run `pnpm build`, then
+`spice-heavy pnpm exec tsx benchmarks/diode-tlev2/compare.ts` with ngspice-47
+on PATH. Run the separate transient reference with
+`ngspice -b benchmarks/diode-tlev2/transient-oracle.cir`; its sample mapping is
+documented in `benchmarks/diode-tlev2/README.md`.
+
 ## Diode junction temperature laws (#1533)
 
 `benchmarks/diode-temperature/generate.py` generates original project-authored
@@ -352,6 +388,26 @@ through an isolated ngspice initialization file. Temporary outputs are removed.
 
 
 
+## BJT quasi-saturation transient, QCO=0 (#3125)
+
+`packages/core/src/devices/fixtures/bjt-quasisat-tran-3125/` contains four
+original project-authored MIT netlists and ngspice-47 oracle data; no upstream
+netlists are copied. Source equations and licence are cited under #1499 below.
+The fixture generator captures identical-byte ngspice-47 raw data. The test
+compares native-time voltages and source currents using the corpus floors and
+1% peak-normalized error limit.
+
+## BJT quasi-saturation transient, positive QCO (#3128)
+
+`packages/core/src/devices/fixtures/bjt-quasisat-tran-3128/` contains four
+original project-authored MIT netlists derived from #3125 and ngspice-47 oracle
+data. `spice-heavy pnpm exec tsx benchmarks/bjt-quasisat-tran-3128-generate.ts`
+runs identical netlist bytes in ngspice. Source equations and licence are cited
+under #1499; the raw epi-charge equations are in
+[`bjtload.c`](https://github.com/ngspice/ngspice/blob/ngspice-47/src/spicelib/devices/bjt/bjtload.c)
+(ngspice Modified BSD). The paired test uses 1% peak-normalized error with
+voltage floor 1e-4 V and current floor 1e-10 A at native timepoints.
+
 ## Static BJT quasi-saturation (#1499)
 
 `packages/core/src/devices/fixtures/bjt-quasisat-1499.json` contains original
@@ -375,7 +431,7 @@ The paired test documents the `spice-heavy ngspice -b` export commands and
 compares identical circuit/model/analysis directives for QCO=0/nonzero in
 forward-active/quasi-saturation, NPN and PNP (the latter with AREA=2, M=3).
 Acceptance is maximum relative magnitude error <=1e-5 and phase error <=1e-3
-degrees across every frequency. Transient epi-charge integration is not supported.
+degrees across every frequency.
 
 ## Lossless transmission-line IC with UIC (#1497)
 
@@ -3045,6 +3101,8 @@ Seven transient decks, five DC device sweeps and one noise deck. Selected by dev
 
 Pinned per-file URLs, original/committed SHA256, licence hashes and static selection are in [corpus-r/SOURCES.md](corpus/corpus-r/SOURCES.md) and [manifest.json](corpus/corpus-r/manifest.json). Every outcome and full metrics are published in [README.md](corpus/corpus-r/README.md) and [outcomes.json](corpus/corpus-r/outcomes.json). The original 100-fixture aggregate is unchanged, as requested in #1777.
 
+Statistical input receipts compare sampled instance parameters using two ngspice-47 probes and the spice-ts parse/compile API. For the inserted seed=1, r-12's sampled parameters agree; r-13 retains its explicit seed and fails before parameter evaluation in both engines, so sampled-input equality is not established. Existing explicit seeds remain unchanged. The per-fixture status and errors are retained in the receipt; waveform parity alone does not establish sampled-input equality.
+
 ## BSIM1/BSIM2 circuit temperature (#1821)
 
 - Source: original project-authored decks, generator and test-consumed oracle vectors in [fixtures/issue-1821](fixtures/issue-1821/), MIT under the repository licence. No third-party netlists copied.
@@ -3171,3 +3229,31 @@ deck bytes. See the fixture README for commands, fixed tolerances and errors.
 
 - Self-authored ideal V/I source and one-ohm load decks are generated in `packages/core/src/parser/pulse-xs-2741.test.ts`, MIT under the repository licence. No third-party netlists are copied.
 - Reference is ngspice-47, BSD-3-Clause: [`vsrcload.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/vsrc/vsrcload.c), [`isrcload.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/isrc/isrcload.c), and [`vsrcacct.c`](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/vsrc/vsrcacct.c). Decks are identical; native XS is set in `.spiceinit`, not by a netlist `.options` card, and spice-ts is configured separately. These are correctness probes, not speed or hardware claims.
+
+## BSIM4 gate-sidewall trap-assisted junction leakage (#3145)
+
+- Self-authored MIT decks, generator, native vectors and per-signal losses: [bsim4-gate-sidewall-tat](bsim4-gate-sidewall-tat/README.md).
+- Reference: ngspice-47 pinned at a80f6e3e95d51534905b1f23410a951802666656, [b4temp.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4temp.c) and [b4ld.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4ld.c), BSIM4 ECL-2.0 and existing model notices.
+- Regenerate twice with `spice-heavy python3 benchmarks/bsim4-gate-sidewall-tat/generate.py`. Identical input hashes and all saved OP/DC current and voltage vectors are checked. No speed claim.
+
+## BSIM4 MOBMOD=1 static mobility (#3189)
+
+- Self-authored MIT decks and generator in `packages/core/src/devices/bsim4/__fixtures__/mobmod1`. Deck bytes are hashed and used unchanged except for native-only extra `.save` vector selection. No third-party decks copied.
+- Reference: ngspice-47, BSIM4 ECL-2.0, [b4ld.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4ld.c), [b4set.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4set.c), [b4temp.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4temp.c). Reproduce with `spice-heavy python3 packages/core/src/devices/bsim4/__fixtures__/mobmod1/generate.py --check`.
+
+- Before: unsupported. After: 24 OP/DC cases, 672 terminal-current samples, maximum/RMS absolute error 1.3011e-18/2.6952e-19 A and relative error 1/0.3536 (near-zero body current); 504 derivative samples max/RMS absolute error 3.9032e-18/4.5788e-19 S and relative error 1.7897e-14/1.6389e-15. All samples pass 1e-12 absolute plus 2e-5 relative. No speed claim.
+
+## BSIM4 MOBMOD=3 static mobility (#3214)
+
+- Self-authored MIT decks and generator in `packages/core/src/devices/bsim4/__fixtures__/mobmod3`; only native extra `.save` vector selection is added for ngspice.
+- Reference: ngspice-47 commit `a80f6e3e95d51534905b1f23410a951802666656`, BSIM4 ECL-2.0, [b4temp.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4temp.c#L1604-L1647) and [b4ld.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/bsim4/b4ld.c#L1565-L1589). Reproduce with `spice-heavy python3 packages/core/src/devices/bsim4/__fixtures__/mobmod3/generate.py --check`.
+
+## BSIM3 ACM12 quasi-static AC (#3266)
+
+- Self-authored [MIT](https://opensource.org/license/mit) netlists and native vectors are in `packages/core/src/devices/bsim3v3-acm12-ac-3266.json`; the generator is `packages/core/src/devices/bsim3v3-acm12-ac-3266-reference.ts`. The identical deck bytes are hashed and used by both engines.
+- Reference: ngspice-47 commit `a80f6e3e95d51534905b1f23410a951802666656`, [devsup.c](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/src/spicelib/devices/devsup.c), modified BSD, see [COPYING](https://github.com/ngspice/ngspice/blob/a80f6e3e95d51534905b1f23410a951802666656/COPYING). Regenerate twice-per-deck with `spice-heavy pnpm exec tsx packages/core/src/devices/bsim3v3-acm12-ac-3266-reference.ts`. Zero-series quasi-static subset only; no corpus or performance claim.
+
+## BSIM3 NQSMOD AC (#3133)
+
+- Four project-authored MIT netlists in [bsim3-nqs-ac/decks.ts](bsim3-nqs-ac/decks.ts); no third-party netlists copied. The same deck bytes are used for spice-ts and the ngspice-47 reference, with SHA-256 hashes and complex samples in [ngspice.json](bsim3-nqs-ac/ngspice.json).
+- Reference implementation: ngspice-47 [b3acld.c](https://github.com/ngspice/ngspice/blob/ngspice-47/src/spicelib/devices/bsim3/b3acld.c), modified BSD, see [COPYING](https://github.com/ngspice/ngspice/blob/ngspice-47/COPYING). Regenerate with `spice-heavy pnpm exec tsx benchmarks/bsim3-nqs-ac/reference.ts`; [README](bsim3-nqs-ac/README.md) records methodology, results and limits.

@@ -30,7 +30,19 @@ export function ngspiceFourier(
       sine += data[i] * Math.sin(angle);
       cosine += data[i] * Math.cos(angle);
     }
-    const magnitude = harmonic === 0 ? cosine / data.length : Math.hypot(2 * sine / data.length, 2 * cosine / data.length);
+    let magnitude = harmonic === 0 ? cosine / data.length : Math.hypot(2 * sine / data.length, 2 * cosine / data.length);
+    if (!Number.isFinite(sine) || !Number.isFinite(cosine) || (harmonic !== 0 && !Number.isFinite(magnitude))) {
+      let scale = 0;
+      for (const value of data) scale = Math.max(scale, Math.abs(value));
+      sine = 0;
+      cosine = 0;
+      for (let i = 0; i < data.length; i++) {
+        const angle = harmonic * 2 * Math.PI * periods * i / data.length;
+        sine += (data[i] / scale) * Math.sin(angle);
+        cosine += (data[i] / scale) * Math.cos(angle);
+      }
+      magnitude = harmonic === 0 ? (cosine / data.length) * scale : (Math.hypot(sine / data.length, cosine / data.length) * 2) * scale;
+    }
     const phase = harmonic === 0 ? 0 : Math.atan2(cosine, sine) * 180 / Math.PI;
     const normalizedMagnitude = harmonic === 0 ? 0 : magnitude / (harmonic === 1 ? magnitude : harmonics[1].magnitude);
     const normalizedPhase = harmonic < 2 ? 0 : phase - harmonics[1].phase;

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
+import { cpus, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { bounded, prepareAdapter, summarize } from './then-vs-now.js';
@@ -40,7 +40,87 @@ export function validateResult(execution: unknown, expected: string): string {
   return actual;
 }
 
+const M2_WORKLOADS = [
+  ['resistor-mesh-op', 100, 'op'], ['resistor-mesh-op', 1000, 'op'],
+  ['rc-ladder-tran', 1000, 'tran'], ['cmos-inverter-chain-tran', 100, 'tran'],
+] as const;
+export function* m2Schedule() {
+  for (let round = 0; round < 9; round++) for (let index = 0; index < M2_WORKLOADS.length; index++) {
+    for (const name of rotatedOrder(round)) {
+      yield { round, workload: (index + round) % M2_WORKLOADS.length, name };
+    }
+  }
+}
+const PHASES = ['importMs', 'parseMs', 'simulateMs', 'mapMs'] as const;
+const ENGINES = ['baseline', 'candidate', 'candidate-with-tsx'] as const;
+type Sample = { round: number; runtimeMs: number; wallMs: number; phases: Record<string, number>; hash: string };
+type M2Row = { id: string; deckSha256: string; samples: Record<string, Sample[]> };
+
+export function summarizeM2(rows: M2Row[]) {
+  const ids = M2_WORKLOADS.map(([name, size]) => `${name}-${size}`);
+  if (!Array.isArray(rows) || rows.length !== 4 || new Set(rows.map(row => row.id)).size !== 4 || ids.some(id => !rows.some(row => row.id === id))) {
+    throw Error('expected four unique M2 workloads');
+  }
+  const summary = ids.map(id => {
+    const row = rows.find(value => value.id === id)!;
+    if (!/^[a-f0-9]{64}$/.test(row.deckSha256)) throw Error(`${id}: invalid deck hash`);
+    const metrics = Object.fromEntries(ENGINES.map(engine => {
+      const samples = row.samples?.[engine];
+      if (!Array.isArray(samples) || samples.length !== 9 || new Set(samples.map(sample => sample.round)).size !== 9 || samples.some(sample => !Number.isInteger(sample.round) || sample.round < 1 || sample.round > 9)) throw Error(`${id}: invalid ${engine} samples`);
+      if (samples.some(sample => !/^[a-f0-9]{64}$/.test(sample.hash)) || new Set(samples.map(sample => sample.hash)).size !== 1) throw Error(`${id}: unstable ${engine} result hashes`);
+      if (samples.some(sample => [sample.runtimeMs, sample.wallMs, ...PHASES.map(phase => sample.phases?.[phase])].some(value => !Number.isFinite(value) || value < 0))) throw Error(`${id}: invalid ${engine} phase or timing`);
+      return [engine, { wallMs: statistics(samples.map(sample => sample.wallMs)), runtimeMs: statistics(samples.map(sample => sample.runtimeMs)), phases: Object.fromEntries(PHASES.map(phase => [phase, statistics(samples.map(sample => sample.phases[phase]))])) }];
+    }));
+    const baseline = metrics.baseline.wallMs.median;
+    const candidate = metrics.candidate.wallMs.median;
+    if (!(baseline > 0)) throw Error(`${id}: invalid baseline median`);
+    return { id, metrics, candidateBaselineWallRatio: candidate / baseline, slower: candidate > baseline };
+  });
+  return { summary, allColdWallMediansAtMostBaseline: summary.every(row => !row.slower) };
+}
+
+async function runM2(baseline: string, output: string) {
+  const baselineRoot = resolve(baseline);
+  const manifest = JSON.parse(readFileSync(join(baselineRoot, 'package.json'), 'utf8'));
+  if (manifest.name !== '@spice-ts/core' || manifest.version !== '0.4.0') throw Error('expected npm baseline @spice-ts/core 0.4.0');
+  const lock = JSON.parse(readFileSync(resolve(baselineRoot, '../../../package-lock.json'), 'utf8'));
+  const locked = Object.entries(lock.packages as Record<string, { version?: string; integrity?: string }>).filter(([key, value]) => key.endsWith('node_modules/@spice-ts/core') && value.version === '0.4.0');
+  if (locked.length !== 1 || !locked[0][1].integrity) throw Error('expected exactly one locked npm core 0.4.0 with integrity');
+  const dir = mkdtempSync(join(tmpdir(), 'release-m2-phases-'));
+  try {
+    const entries = normalizePackages(baselineRoot, resolve('packages/core'), dir);
+    const adapter = prepareAdapter(dir);
+    const require = createRequire(import.meta.url);
+    const loader = require.resolve('tsx');
+    const rows = M2_WORKLOADS.map(([name, size, analysis]) => {
+      const generated = m2Netlist(name, size);
+      const input = Buffer.from(generated.netlist.replace(/\.end\s*$/, `.save v(${generated.probe})\n.end\n`));
+      const id = `${name}-${size}`;
+      return { id, input, probe: generated.probe, actualNodes: generated.actualNodes, deckSha256: hash(input), circuit: { id, localPath: `${id}.cir`, analyses: [analysis] } as ClassicCircuit, samples: { baseline: [], candidate: [], 'candidate-with-tsx': [] } as Record<string, Sample[]> };
+    });
+    for (const { round, workload, name } of m2Schedule()) {
+      const row = rows[workload];
+      const engine = name === 'baseline' ? 'baseline' : 'candidate';
+      const receipt = bounded({ input: row.input, circuit: row.circuit, engine, coreModule: pathToFileURL(entries[engine]).href, phases: true }, dir, 120000, adapter, name === 'tsx' ? loader : undefined);
+      if (receipt.execution.status !== 'success' || !receipt.phases) throw Error(`${row.id} ${name} failed: ${receipt.execution.error ?? 'missing phases'}`);
+      row.samples[name === 'tsx' ? 'candidate-with-tsx' : name].push({ round: round + 1, runtimeMs: receipt.runtimeMs, wallMs: receipt.wallMs, phases: { ...receipt.phases }, hash: hash(JSON.stringify(receipt.execution)) });
+    }
+    const resultRows = rows.map(({ id, deckSha256, probe, actualNodes, samples }) => ({ id, deckSha256, probe, actualNodes, samples }));
+    const footprints = Object.fromEntries(await Promise.all((['baseline', 'candidate'] as const).map(async name => [name, (await measureImportFootprint(entries[name], resolve(entries[name], '../..'))).loadedModuleSourceBytes])));
+    const sha = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' });
+    if (sha.status !== 0) throw Error('could not resolve head');
+    const report = { head: sha.stdout.trim(), dirty: spawnSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).stdout.trim() !== '', nodeVersion: process.version, pnpmVersion: spawnSync('pnpm', ['--version'], { encoding: 'utf8' }).stdout.trim(), platform: process.platform, arch: process.arch, cpu: cpus()[0]?.model, tsxVersion: JSON.parse(readFileSync(require.resolve('tsx/package.json'), 'utf8')).version, baseline: { version: manifest.version, integrity: locked[0][1].integrity }, candidate: { version: JSON.parse(readFileSync(resolve('packages/core/package.json'), 'utf8')).version }, footprints, method: 'shared-host provisional; nine rotated fresh processes, identical deck and normalized ESM layouts; tsx is candidate with loader', rows: resultRows, ...summarizeM2(resultRows) };
+    writeFileSync(resolve(output), JSON.stringify(report, null, 2) + '\n');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
 async function main() {
+  if (process.argv[2] === '--m2' && process.argv.length === 5) return runM2(process.argv[3], process.argv[4]);
+  if (process.argv[2] === '--m2-check' && process.argv.length === 4) {
+    const report = JSON.parse(readFileSync(resolve(process.argv[3]), 'utf8'));
+    console.log(JSON.stringify(summarizeM2(report.rows), null, 2));
+    return;
+  }
   const baseline = process.argv[2];
   const output = process.argv[3];
   if (!baseline || !output || process.argv.length !== 4) throw Error('usage: phase-comparison.ts <npm core package root> <output.json>');

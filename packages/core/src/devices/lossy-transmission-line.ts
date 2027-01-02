@@ -1,4 +1,4 @@
-import type { DeviceModel, StampContext, TransientBreakpointSink } from './device.js';
+import { DEVICE_GMIN, type DeviceModel, type StampContext, type TransientBreakpointSink } from './device.js';
 import {
   linInterp,
   quadInterp,
@@ -105,7 +105,11 @@ export class LossyTransmissionLine implements DeviceModel {
     let yi: number;
     let lr: number;
     let li: number;
-    if (specialCase === 'LC') {
+    if (specialCase === 'RG') {
+      yr = Math.sqrt(this.model.conductancePerLength / r);
+      yi = li = 0;
+      lr = Math.sqrt(r * this.model.conductancePerLength);
+    } else if (specialCase === 'LC') {
       yr = this.model.admittance;
       yi = lr = 0;
       li = Math.sqrt(l * c) * omega;
@@ -159,7 +163,24 @@ export class LossyTransmissionLine implements DeviceModel {
     this.stampNodePair(ctx, p1, n1, b1, 1);
     this.stampNodePair(ctx, p2, n2, b2, 1);
 
-    if (ctx.dt === 0) {
+    if (ctx.dt === 0 || model.specialCase === 'RG') {
+      if (model.specialCase === 'RG') {
+        const r = model.resistancePerLength;
+        const g = model.conductancePerLength;
+        const x = model.length * Math.sqrt(r * g);
+        const ch = Math.cosh(x);
+        const sh = Math.sinh(x);
+        const factor = 1 + (ctx.gmin ?? DEVICE_GMIN);
+        const series = g <= 1e-10 ? model.length * r : sh * Math.sqrt(r / g);
+        const leakage = r <= 1e-10 ? model.length * g : sh * Math.sqrt(g / r);
+        this.stampVoltageRow(ctx, b1, p1, n1, 1);
+        this.stampVoltageRow(ctx, b1, p2, n2, -ch);
+        ctx.stampG(b1, b2, factor * series);
+        this.stampVoltageRow(ctx, b2, p2, n2, -factor * leakage);
+        ctx.stampG(b2, b1, 1);
+        ctx.stampG(b2, b2, ch);
+        return;
+      }
       // ltraload.c MODEDC for LC/RLC: a series resistance R*LEN between the
       // ports, i1 + i2 = 0.
       ctx.stampG(b1, b1, 1);
@@ -189,6 +210,7 @@ export class LossyTransmissionLine implements DeviceModel {
   }
 
   acceptTransientStep(ctx: StampContext, breakpoints?: TransientBreakpointSink): void {
+    if (this.model.specialCase === 'RG') return;
     const [p1, n1, p2, n2] = this.nodes;
     const voltage = (positive: number, negative: number): number =>
       (positive >= 0 ? ctx.getVoltage(positive) : 0) - (negative >= 0 ? ctx.getVoltage(negative) : 0);
@@ -258,6 +280,7 @@ export class LossyTransmissionLine implements DeviceModel {
    */
   truncateTransientStep(ctx: StampContext): number {
     const model = this.model;
+    if (model.specialCase === 'RG') return Infinity;
     let step = Infinity;
     if (model.stepLimit) {
       // ltratrun.c:37-39: STEPLIMIT (the ltraset.c default) bounds every

@@ -30,13 +30,13 @@ D1 n 0 DM
 .control
 run
 let count = length(@r1[i])
-let error = vecmax(abs(@r1[i] + @i1[current] + @b1[i] + @d1[id] + @v1[i]))
+let error = vecmax(abs(@r1[i] + @i1[current] + @b1[i] + @d1[id] + i(v1)))
 echo count $&count
 echo error $&error
 .endc
 .end`);
     const vectors = result.dcSweep!.deviceVectors;
-    expect([...vectors.keys()].sort()).toEqual(['@b1[i]', '@d1[id]', '@i1[current]', '@r1[i]', '@v1[i]']);
+    expect([...vectors.keys()].sort()).toEqual(['@b1[i]', '@d1[id]', '@i1[current]', '@r1[i]']);
     expect([...vectors.get('@r1[i]')!]).toEqual([0, 0.0001, 0.0002]);
     for (const values of vectors.values()) expect(values).toHaveLength(3);
     expect(result.control!.output[0]).toBe('count 3');
@@ -98,7 +98,7 @@ echo count $&count
 
   it('honors API overrides and rejects unimplemented analysis saving explicitly', async () => {
     const deck = 'api flags\nV1 n 0 0\nR1 n 0 1k\n.dc v1 0 2 1\n.end';
-    expect((await simulate(deck, { savecurrents: true })).dcSweep!.deviceVectors.size).toBe(2);
+    expect((await simulate(deck, { savecurrents: true })).dcSweep!.deviceVectors.size).toBe(1);
     expect((await simulate(deck.replace('V1', '.option savecurrents\nV1'), { savecurrents: false }))
       .dcSweep!.deviceVectors.size).toBe(0);
     await expect(simulate(deck.replace('.dc v1 0 2 1', '.op'), { savecurrents: true }))

@@ -340,6 +340,9 @@ function getH3(h: MutableCoefficients): void {
 export function computeTxlCoefficients(
   R: number, inductance: number, G: number, C: number, length: number,
 ): TxlCoefficients {
+  if (![R, inductance, G, C, length].every(Number.isFinite)) {
+    throw txlError('R/L/G/C and length must be finite');
+  }
   const L = Math.max(inductance, 1e-12);
   if (length === 0) throw txlError('transmission line of zero length');
   const h: MutableCoefficients = {
@@ -357,7 +360,7 @@ export function computeTxlCoefficients(
   };
   if (R / L < 5.0e5 && G < 1.0e-2) {
     const sqtCdL = Math.sqrt(C / L);
-    return {
+    const coefficients: TxlCoefficients = {
       lossless: true,
       ifImg: false,
       taul: Math.sqrt(C * L) * length * 1.0e12,
@@ -367,6 +370,12 @@ export function computeTxlCoefficients(
       h3Aten: sqtCdL,
       h1c: h.h1c, h1x: h.h1x, h2c: h.h2c, h2x: h.h2x, h3c: h.h3c, h3x: h.h3x,
     };
+    const finite = [coefficients.taul, coefficients.sqtCdL, coefficients.h1C, coefficients.h2Aten,
+      coefficients.h3Aten, ...h.h1c, ...h.h1x, ...h.h2c, ...h.h2x, ...h.h3c, ...h.h3x];
+    if (!finite.every(Number.isFinite)) {
+      throw txlError('the lossless approximation of this R/L/G/C line is not finite');
+    }
+    return coefficients;
   }
 
   // main_pade

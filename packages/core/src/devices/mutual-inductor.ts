@@ -20,7 +20,7 @@ export class MutualInductor implements DeviceModel {
   }
 
   stampDynamic(ctx: StampContext): void {
-    const mutual = this.coupling * Math.sqrt(this.indA.inductance * this.indB.inductance);
+    const mutual = this.coupling * (Math.sqrt(this.indA.inductance) * Math.sqrt(this.indB.inductance));
     const branchA = ctx.numNodes + this.indA.branchIndex;
     const branchB = ctx.numNodes + this.indB.branchIndex;
     // Match Inductor's -L branch-equation convention.

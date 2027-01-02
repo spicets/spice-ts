@@ -1,4 +1,12 @@
+import { InvalidCircuitError } from '../errors.js';
 import type { DeviceModel, StampContext } from './device.js';
+import { resolvedGeometryResistance, type ResolvedResistor } from './resistor-model.js';
+
+function validateFinite(name: string, label: string, value: number): void {
+  if (!Number.isFinite(value)) {
+    throw new InvalidCircuitError(`Resistor '${name}' ${label} must be finite`);
+  }
+}
 
 /** ngspice-47 resistor instance parameters beyond the nominal resistance. */
 export interface ResistorParameters {
@@ -62,15 +70,24 @@ export class Resistor implements DeviceModel {
   constructor(
     readonly name: string,
     readonly nodes: number[],
-    resistance: number,
+    resistance: number | ResolvedResistor,
     readonly branchIndex?: number,
     parameters: ResistorParameters = {},
   ) {
+    const nominal = typeof resistance === 'number' ? resistance : resolvedGeometryResistance(resistance);
+    if (nominal === undefined || (typeof resistance === 'number' && !Number.isFinite(nominal))) {
+      throw new InvalidCircuitError(`Resistor '${name}' resistance must be finite`);
+    }
     // Own copy: `.sens` perturbs the instance M and SCALE in place.
     this.parameters = { ...parameters };
     this.branches = branchIndex === undefined ? [] : [branchIndex];
-    this.nominalResistance = resistance;
+    this.nominalResistance = nominal;
     if (parameters.warnings?.length) this.modelWarnings = parameters.warnings;
+    validateFinite(this.name, 'multiplier', parameters.multiplier ?? 1);
+    validateFinite(this.name, 'scale', parameters.scale ?? 1);
+    if (parameters.acResistance !== undefined) validateFinite(this.name, 'AC resistance', parameters.acResistance);
+    validateFinite(this.name, 'nominal temperature', parameters.tnom ?? 27);
+    validateFinite(this.name, 'effective temperature', this.getTemperature());
     this.applyTemperature();
   }
 
@@ -80,6 +97,7 @@ export class Resistor implements DeviceModel {
   }
 
   set conductance(value: number) {
+    validateFinite(this.name, 'conductance', value);
     this.conductanceValue = value;
     conductanceRevision++;
   }
@@ -114,11 +132,13 @@ export class Resistor implements DeviceModel {
   }
 
   setAcResistance(value: number): void {
+    validateFinite(this.name, 'AC resistance', value);
     this.parameters.acResistance = value;
     this.applyTemperature();
   }
 
   setParameter(value: number): void {
+    validateFinite(this.name, 'resistance', value);
     this.nominalResistance = value;
     this.applyTemperature();
   }
@@ -127,12 +147,22 @@ export class Resistor implements DeviceModel {
     return this.nominalResistance;
   }
 
+  /** Capture the accepted nominal value, including geometry-derived infinity. */
+  captureParameterState(): () => void {
+    const nominal = this.nominalResistance;
+    return () => {
+      this.nominalResistance = nominal;
+      this.applyTemperature();
+    };
+  }
+
   /** Instance parallel multiplier `M` (ngspice RESm). */
   get multiplier(): number {
     return this.parameters.multiplier ?? 1;
   }
 
   setMultiplier(value: number): void {
+    validateFinite(this.name, 'multiplier', value);
     this.parameters.multiplier = value;
     this.applyTemperature();
   }
@@ -143,12 +173,15 @@ export class Resistor implements DeviceModel {
   }
 
   setScale(value: number): void {
+    validateFinite(this.name, 'scale', value);
     this.parameters.scale = value;
     this.applyTemperature();
   }
 
   /** Set the circuit temperature (°C); an instance `TEMP` still overrides it. */
   setTemperature(value: number): void {
+    const effective = this.parameters.temperature ?? value + (this.parameters.deltaTemperature ?? 0);
+    validateFinite(this.name, 'effective temperature', effective);
     this.temperature = value;
     this.applyTemperature();
   }
@@ -176,7 +209,8 @@ export class Resistor implements DeviceModel {
       ? Math.pow(1.01, tce * delta)
       : ((tc2 * delta) + tc1) * delta + 1;
     this.resistance = this.nominalResistance * factor * scale / multiplier;
-    this.conductance = multiplier / (this.nominalResistance * factor * scale);
+    this.conductanceValue = multiplier / (this.nominalResistance * factor * scale);
+    conductanceRevision++;
     this.acConductance = acResistance === undefined
       ? undefined
       : multiplier / (acResistance * factor * scale);

@@ -24,6 +24,7 @@ import { JFET } from './devices/jfet.js';
 import { MESA } from './devices/mesa.js';
 import { HFET1 } from './devices/hfet1.js';
 import { MES } from './devices/mes.js';
+import { MOS2 } from './devices/mos2.js';
 import { solveDCSweep } from './analysis/dc-sweep.js';
 import { solveStep, generateStepValues, resolveStepTarget } from './analysis/step.js';
 import type { StepStreamEvent, StepAnalysis } from './types.js';
@@ -45,6 +46,7 @@ import { measureCards } from './measure/registry.js';
 import { UnsupportedMeasureError } from './measure/errors.js';
 import { saveSelections } from './parser/save-registry.js';
 import { VDMOS } from './devices/vdmos.js';
+import { VoltageSource } from './devices/voltage-source.js';
 import { ParseError } from './errors.js';
 import { Resistor } from './devices/resistor.js';
 import { Inductor } from './devices/inductor.js';
@@ -190,12 +192,14 @@ export async function simulate(
     if (!device || !((device instanceof Resistor && ['i', 'p'].includes(parameter))
       || (device instanceof Diode && parameter === 'gd')
       || (device instanceof Inductor && parameter === 'i')
-      || (device instanceof JFET && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
+      || (device instanceof VoltageSource && parameter === 'i')
+      || (device instanceof JFET && ['id', 'ig', 'is', 'igd', 'gm', 'gds'].includes(parameter))
       || (device instanceof MESA && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
       || (device instanceof HFET1 && ['id', 'ig', 'is', 'gm', 'gds'].includes(parameter))
       || (device instanceof MES && ['cd', 'cg', 'is', 'gm', 'gds'].includes(parameter))
       || (device instanceof VDMOS && ['gm', 'gds'].includes(parameter))
-      || (device instanceof CurrentSource && parameter === 'current'))) {
+      || (device instanceof MOS2 && ['gm', 'gds', 'gmbs'].includes(parameter))
+      || (device instanceof CurrentSource && ['current', 'v'].includes(parameter)))) {
       // Unsupported selections historically remained metadata only.
       return [];
     }
@@ -284,7 +288,6 @@ function solveCompiledAnalyses(
   onFinalDcPoint?: (solution: Float64Array, deviceGmin: number) => void,
 ): SimulationResult {
   const result: SimulationResult = { warnings, convergence };
-  savedDeviceVectors = savedCurrentVectors({ devices: compiled.devices, simulationOptions: options }, savedDeviceVectors);
   if (retainRuns && compiled.analyses.length + compiled.poleZeroAnalyses.length >= 2) result.analyses = [];
   const measure = (analysis: AnalysisDirective, run: SimulationResult): void => {
     if (measures.length === 0) return;
@@ -298,8 +301,12 @@ function solveCompiledAnalyses(
   };
 
   for (const analysis of compiled.analyses) {
-    for (const name of savedDeviceVectors) {
-      const match = /^@([^[]+)\[(id|ig|is|gm|gds)\]$/i.exec(name);
+    const analysisSavedDeviceVectors = savedCurrentVectors(
+      { devices: compiled.devices, simulationOptions: options }, savedDeviceVectors,
+      compiled.analyses.length > 0 && compiled.analyses.every(item => item.type === 'dc'), analysis.type === 'dc',
+    );
+    for (const name of analysisSavedDeviceVectors) {
+      const match = /^@([^[]+)\[(id|ig|is|igd|gm|gds|gmbs)\]$/i.exec(name);
       if (!match) continue;
       const device = compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1].toLowerCase());
       if (device instanceof JFET && (!['op', 'dc'].includes(analysis.type)
@@ -319,6 +326,9 @@ function solveCompiledAnalyses(
         && (device.selfHeating || !['op', 'dc'].includes(analysis.type))) {
         throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for VDMOS ${analysis.type}`);
       }
+      if (device instanceof MOS2 && ['gm', 'gds', 'gmbs'].includes(match[2].toLowerCase()) && !['op', 'dc'].includes(analysis.type)) {
+        throw new InvalidCircuitError(`Unsupported saved device vector '${name}' for MOS2 ${analysis.type}`);
+      }
     }
     const run: SimulationResult = result.analyses ? { warnings: [] } : result;
     if (options.savecurrents && !['dc', 'tran'].includes(analysis.type)) {
@@ -330,12 +340,14 @@ function solveCompiledAnalyses(
         const { result: dcResult, assembler } = solveDCOperatingPoint(
           compiled, opts, undefined, convergence, 'operating-point', guard,
         );
-        for (const name of savedDeviceVectors) {
+        for (const name of analysisSavedDeviceVectors) {
           const match = /^@([^[]+)\[([^\]]+)\]$/.exec(name);
           const device = match && compiled.devices.find(candidate => candidate.name.toLowerCase() === match[1]);
           if (!(device instanceof JFET) && !(device instanceof MESA) && !(device instanceof MES) && !(device instanceof HFET1)
             && !(device instanceof VDMOS && (match?.[2] === 'gm' || match?.[2] === 'gds'))
-            && !(device instanceof Diode && match?.[2] === 'gd')) continue;
+            && !(device instanceof MOS2 && (match?.[2] === 'gm' || match?.[2] === 'gds' || match?.[2] === 'gmbs'))
+            && !(device instanceof Diode && match?.[2] === 'gd')
+            && !(device instanceof CurrentSource && match?.[2] === 'v')) continue;
           const values = deviceOutputVector({ devices: compiled.devices, solution: assembler.solution,
             nodeCount: compiled.nodeCount, deviceGmin: opts.deviceGmin, jfetDc: true }, match![1], match![2]);
           if (values) dcResult.deviceVectors.set(name, Float64Array.from(values));
@@ -346,7 +358,7 @@ function solveCompiledAnalyses(
       }
       case 'dc': {
         const opts = resolveOptions(options);
-        result.dcSweep = run.dcSweep = solveDCSweep(compiled, analysis, opts, convergence, guard, savedDeviceVectors,
+        result.dcSweep = run.dcSweep = solveDCSweep(compiled, analysis, opts, convergence, guard, analysisSavedDeviceVectors,
           onFinalDcPoint && (solution => onFinalDcPoint(solution, opts.deviceGmin)));
         measure(analysis, run);
         break;
@@ -369,7 +381,7 @@ function solveCompiledAnalyses(
             const checked = evaluateMeasureCards(completionCards, 'tran', plot, new Map(measureValues));
             return checked.length === completionCards.length && checked.every(value => value.status === 'ok');
           },
-          savedDeviceVectors,
+          analysisSavedDeviceVectors,
         );
         evaluateFourierCards(circuit, result.transient, warnings);
         measure(analysis, run);
@@ -1083,7 +1095,7 @@ function* streamAC(
     for (let i = 0; i < nodeNames.length; i++) {
       const re = xReal[i], im = xImag[i];
       voltages.set(nodeNames[i], {
-        magnitude: Math.sqrt(re * re + im * im),
+        magnitude: Math.hypot(re, im),
         phase: (Math.atan2(im, re) * 180) / Math.PI,
       });
     }
@@ -1091,7 +1103,7 @@ function* streamAC(
     for (let i = 0; i < branchNames.length; i++) {
       const re = xReal[nodeCount + i], im = xImag[nodeCount + i];
       currents.set(branchNames[i], {
-        magnitude: Math.sqrt(re * re + im * im),
+        magnitude: Math.hypot(re, im),
         phase: (Math.atan2(im, re) * 180) / Math.PI,
       });
     }

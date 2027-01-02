@@ -32,6 +32,7 @@ import { runCorners, cornersProperties, cornersOutputSchemas } from './corners.j
 import { runMonteCarlo, monteCarloProperties } from './monte-carlo.js';
 import { acMetrics, acMetricsArgs, acMetricsOutputSchema, acMetricsProperties } from './ac-metrics.js';
 import { tranMetrics, tranMetricsArgs, tranMetricsOutputSchemas, tranMetricsProperties } from './tran-metrics.js';
+import { tranHistogram, histogramArgs, histogramProperties, histogramOutputSchema } from './tran-histogram.js';
 import { powerMetrics, powerMetricsArgs, powerMetricsProperties, powerMetricsOutputSchema, powerMetricsErrorSchema, powerPlan } from './power-metrics.js';
 import { fourierMetrics, fourierArgs, fourierOutputSchemas, fourierProperties } from './fourier.js';
 import { noiseMetrics, noiseMetricsArgs, noiseMetricsOutputSchema, noiseMetricsProperties } from './noise-metrics.js';
@@ -394,6 +395,12 @@ export const MCP_TOOLS = Object.freeze([
       properties: { ...requestInputSchema.properties, ...powerMetricsProperties },
     },
     outputSchema: { type: 'object', oneOf: [powerMetricsOutputSchema, powerMetricsErrorSchema, toolFailureOutputSchema], $defs: commonSchemaV1.$defs },
+  },
+  {
+    name: 'spice_tran_histogram',
+    description: 'Integrate time occupancy of piecewise-linear transient amplitude bins. Bins include their left boundary; the final bin includes its right boundary. Constant values on internal edges belong to the bin on the right. Underflow and overflow are included.',
+    inputSchema: { ...requestInputSchema, required: ['request', 'signal', 'edges'], properties: { ...requestInputSchema.properties, ...histogramProperties } },
+    outputSchema: { type: 'object', oneOf: [histogramOutputSchema, tranMetricsOutputSchemas[2], toolFailureOutputSchema], $defs: commonSchemaV1.$defs },
   },
   {
     name: 'spice_tran_metrics',
@@ -833,12 +840,13 @@ async function executeToolWithStore(
     }
     if (name === 'spice_simulation_read') return success(streamStore.read(streamReadArgs(args)));
     if (name === 'spice_simulation_cancel') return success(streamStore.cancel(streamCancelArgs(args)));
-    if (name !== 'spice_validate' && name !== 'spice_simulate' && name !== 'spice_measure' && name !== 'spice_dc_metrics' && name !== 'spice_ac_metrics' && name !== 'spice_tran_metrics' && name !== 'spice_fourier' && name !== 'spice_pz_metrics' && name !== 'spice_noise_metrics' && name !== 'spice_disto_metrics' && name !== 'spice_simulation_start') {
+    if (name !== 'spice_validate' && name !== 'spice_simulate' && name !== 'spice_measure' && name !== 'spice_dc_metrics' && name !== 'spice_ac_metrics' && name !== 'spice_tran_metrics' && name !== 'spice_tran_histogram' && name !== 'spice_fourier' && name !== 'spice_pz_metrics' && name !== 'spice_noise_metrics' && name !== 'spice_disto_metrics' && name !== 'spice_simulation_start') {
       return failure(apiError('INVALID_REQUEST', 'Unknown tool', 'transport', {}));
     }
 
     const selectors = name === 'spice_ac_metrics' ? acMetricsArgs(args) : undefined;
     const tranSelectors = name === 'spice_tran_metrics' ? tranMetricsArgs(args) : undefined;
+    const histogramSelectors = name === 'spice_tran_histogram' ? histogramArgs(args) : undefined;
     const fourierSelectors = name === 'spice_fourier' ? fourierArgs(args) : undefined;
     const noiseSelectors = name === 'spice_noise_metrics' ? noiseMetricsArgs(args) : undefined;
     const distoSelector = name === 'spice_disto_metrics' ? distoOutput(args) : undefined;
@@ -927,8 +935,8 @@ async function executeToolWithStore(
         enforceMaximum('maxSerializedResultBytes', effective.maxSerializedResultBytes, Buffer.byteLength(JSON.stringify(measured)), 'transport');
         return success(measured, diagnostics);
       }
-      if (selectors || tranSelectors || fourierSelectors) {
-        const metrics = fourierSelectors ? fourierMetrics(result, fourierSelectors) : tranSelectors ? tranMetrics(result, tranSelectors) : acMetrics(result, selectors!);
+      if (selectors || tranSelectors || fourierSelectors || histogramSelectors) {
+        const metrics = histogramSelectors ? tranHistogram(result, histogramSelectors) : fourierSelectors ? fourierMetrics(result, fourierSelectors) : tranSelectors ? tranMetrics(result, tranSelectors) : acMetrics(result, selectors!);
         enforceMaximum('maxSerializedResultBytes', effective.maxSerializedResultBytes, Buffer.byteLength(JSON.stringify(metrics)), 'transport');
         return { ...success(metrics, diagnostics), ...('error' in metrics ? { isError: true } : {}) };
       }

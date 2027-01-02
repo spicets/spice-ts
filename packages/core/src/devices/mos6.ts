@@ -152,6 +152,19 @@ export function resolveMOS6Model(
   params: Readonly<Record<string, number | undefined>>,
   polarity: number,
 ): MOS6ModelParams {
+  // mos6temp.c covers these standard fields, not dialect-specific UTE/TCV/XTI laws.
+  const temperatureParameters = new Set([
+    'LEVEL', 'VTO', 'VT0', 'KV', 'NV', 'KC', 'NC', 'GAMMA', 'GAMMA1', 'SIGMA',
+    'PHI', 'LAMBDA', 'LAMBDA0', 'LAMBDA1', 'IS', 'JS', 'PB', 'CJ', 'CJSW',
+    'MJ', 'MJSW', 'FC', 'CBD', 'CBS', 'CGSO', 'CGDO', 'CGBO', 'LD', 'TNOM',
+    'TOX', 'U0', 'UO', 'NSUB', 'TPG', 'NSS', 'RD', 'RS', 'RSH',
+  ]);
+  for (const key of temperatureParameters) {
+    const value = params[key];
+    if (value !== undefined && !Number.isFinite(value)) {
+      throw new InvalidCircuitError(`MOSFET level 6 model '${name}' coefficient ${key} must be finite (got ${value})`);
+    }
+  }
   const tnom = (params.TNOM ?? 27) + CONSTCTOK;
   const vtnom = tnom * CONSTKOVERQ;
   const egfet1 = 1.16 - (7.02e-4 * tnom * tnom) / (tnom + 1108);
@@ -203,13 +216,6 @@ export function resolveMOS6Model(
     }
   }
 
-  // mos6temp.c covers these standard fields, not dialect-specific UTE/TCV/XTI laws.
-  const temperatureParameters = new Set([
-    'LEVEL', 'VTO', 'VT0', 'KV', 'NV', 'KC', 'NC', 'GAMMA', 'GAMMA1', 'SIGMA',
-    'PHI', 'LAMBDA', 'LAMBDA0', 'LAMBDA1', 'IS', 'JS', 'PB', 'CJ', 'CJSW',
-    'MJ', 'MJSW', 'FC', 'CBD', 'CBS', 'CGSO', 'CGDO', 'CGBO', 'LD', 'TNOM',
-    'TOX', 'U0', 'UO', 'NSUB', 'TPG', 'NSS', 'RD', 'RS', 'RSH',
-  ]);
   return {
     polarity,
     unsupportedTemperatureParameter: Object.keys(params).find(key => params[key] !== undefined
