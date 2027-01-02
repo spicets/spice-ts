@@ -640,13 +640,20 @@ function vectorStatistic(name: 'avg' | 'stddev', arg: ControlVector): ControlVec
     }
   }
   if (name === 'avg') return im ? complexVector('result', re, im, arg.scale) : realVector('result', re, arg.scale);
+  let scale = 0;
+  for (let i = 0; i < length; i++) {
+    scale = Math.max(scale, Math.abs(arg.re[i] - re[length - 1]),
+      arg.im ? Math.abs(arg.im[i] - im![length - 1]) : 0);
+  }
+  if (!Number.isFinite(scale)) return scalar(scale);
+  if (scale === 0) return scalar(Math.sqrt(0 / (length - 1)));
   let variance = 0;
   for (let i = 0; i < length; i++) {
-    const a = arg.re[i] - re[length - 1];
-    const b = arg.im ? arg.im[i] - im![length - 1] : 0;
+    const a = (arg.re[i] - re[length - 1]) / scale;
+    const b = arg.im ? (arg.im[i] - im![length - 1]) / scale : 0;
     variance += a * a + b * b;
   }
-  return scalar(Math.sqrt(variance / (length - 1)));
+  return scalar(scale * Math.sqrt(variance / (length - 1)));
 }
 
 function mapComplex(vector: ControlVector, operation: (value: Complex) => Complex): ControlVector {
