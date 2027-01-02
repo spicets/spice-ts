@@ -127,8 +127,8 @@ export function preprocessBsim4(
   const ASiso = T0 * size.weffCJ, ASsha = DMCG * size.weffCJ;
   // b4temp.c:1956-2040. PERMOD=1 subtraction applies only to GIVEN positive perimeter.
   const gateEdge = size.weffCJ * here.nf;
-  here.Pseff = Math.max(0, instanceSetup.given.has('ps') ? (here.ps === 0 ? 0 : here.ps - gateEdge) : nuEndS * PSiso + nuIntS * PSsha);
-  here.Pdeff = Math.max(0, instanceSetup.given.has('pd') ? (here.pd === 0 ? 0 : here.pd - gateEdge) : nuEndD * PSiso + nuIntD * PSsha);
+  here.Pseff = Math.max(0, instanceSetup.given.has('ps') ? (here.ps === 0 ? 0 : here.ps - (model.permod === 1 ? gateEdge : 0)) : nuEndS * PSiso + nuIntS * PSsha);
+  here.Pdeff = Math.max(0, instanceSetup.given.has('pd') ? (here.pd === 0 ? 0 : here.pd - (model.permod === 1 ? gateEdge : 0)) : nuEndD * PSiso + nuIntD * PSsha);
   here.Aseff = Math.max(0, instanceSetup.given.has('as') ? here.as : nuEndS * ASiso + nuIntS * ASsha);
   here.Adeff = Math.max(0, instanceSetup.given.has('ad') ? here.ad : nuEndD * ASiso + nuIntD * ASsha);
   // b4temp.c:2068-2071,2099-2102. No prime-node resistance network in baseline.

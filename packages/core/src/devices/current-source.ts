@@ -1,3 +1,4 @@
+import { InvalidCircuitError } from '../errors.js';
 import type { ACRHSContribution, DeviceModel, StampContext, TransientBreakpointSink } from './device.js';
 import type { SourceWaveform } from '../types.js';
 import { TransientNoiseContext, type NoiseHandle } from './transient-noise.js';
@@ -10,6 +11,7 @@ export class CurrentSource implements DeviceModel {
   readonly branches: number[] = [];
   readonly isNonlinear = false;
   private transientTimestep = 0;
+  private multiplierValue = 1;
   /** Transient TSTOP (ngspice CKTfinalTime), used by SFFM/AM frequency defaults. */
   private transientStopTime: number | undefined;
   /** Current at the last load: ngspice ISRCcurrent, the `@i[current]` readout (undefined before any load). */
@@ -38,8 +40,13 @@ export class CurrentSource implements DeviceModel {
     readonly nodes: number[],
     public waveform: SourceWaveform,
     noiseContext?: TransientNoiseContext,
-    public multiplier = 1,
+    multiplier = 1,
   ) {
+    this.multiplier = multiplier;
+    const dc = waveform.type === 'dc' ? waveform.value : waveform.type === 'ac' ? waveform.dc : undefined;
+    if (dc !== undefined && !Number.isFinite(dc)) {
+      throw new InvalidCircuitError(`Current source '${name}' DC value must be finite (got ${dc})`);
+    }
     if (waveform.type === 'trnoise' || waveform.type === 'trrandom') {
       const noise = (noiseContext ?? new TransientNoiseContext()).register('I', name, waveform);
       this.noise = noise;
@@ -65,9 +72,34 @@ export class CurrentSource implements DeviceModel {
     }
   }
 
+  get multiplier(): number {
+    return this.multiplierValue;
+  }
+
+  set multiplier(value: number) {
+    if (!Number.isFinite(value)) {
+      throw new InvalidCircuitError(`Current source '${this.name}' multiplier must be finite (got ${value})`);
+    }
+    this.multiplierValue = value;
+  }
+
   stamp(ctx: StampContext): void {
     const [nPlus, nMinus] = this.nodes;
-    const current = this.multiplier * this.getValue(ctx) * ctx.sourceScale;
+    const value = this.getValue(ctx);
+    const scale = ctx.sourceScale;
+    const dcLoad = this.waveform.type === 'dc' || this.waveform.type === 'ac'
+      || (ctx.useDcSourceValue && this.waveform.dc !== undefined);
+    const product = this.multiplier * value;
+    let current = product * scale;
+    if (dcLoad && Number.isFinite(value) && Number.isFinite(scale)
+      && (!Number.isFinite(product) || (product === 0 && this.multiplier !== 0 && value !== 0 && Math.abs(scale) > 1))) {
+      // Pair the smallest and largest factors first to avoid an avoidable overflow or underflow.
+      const factors = [this.multiplier, value, scale].sort((a, b) => Math.abs(a) - Math.abs(b));
+      current = (factors[0] * factors[2]) * factors[1];
+    }
+    if (dcLoad && !Number.isFinite(current)) {
+      throw new InvalidCircuitError(`Current source '${this.name}' DC load must be finite (got ${current})`);
+    }
     this.lastCurrent = current;
 
     // SPICE defines positive current from the first node to the second.

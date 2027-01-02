@@ -28,7 +28,7 @@ import type { Bsim4ModelValues, Bsim4ModelParameter } from './params.js';
 import type { Bsim4InstanceValues } from './instance-params.js';
 import { applyLod } from './lod.js';
 export type Bsim4TemperatureModel = Bsim4ModelValues & Record<'DjctGateSidewallTempSatCurDensity' | 'DjctSidewallTempSatCurDensity' | 'DjctTempSatCurDensity' | 'Eg0' | 'PhiBD' | 'PhiBS' | 'PhiBSWD' | 'PhiBSWGD' | 'PhiBSWGS' | 'PhiBSWS' | 'SjctGateSidewallTempSatCurDensity' | 'SjctSidewallTempSatCurDensity' | 'SjctTempSatCurDensity' | 'coxe' | 'coxp' | 'factor1' | 'vcrit' | 'vtm' | 'vtm0', number>;
-export type Bsim4Size = Record<'Aechvb' | 'AechvbEdgeD' | 'AechvbEdgeS' | 'Bechvb' | 'BechvbEdge' | 'ToxRatio' | 'ToxRatioEdge' | 'Xdep0' | 'a0' | 'a1' | 'a2' | 'abulkCVfactor' | 'acde' | 'agidl' | 'agisl' | 'ags' | 'aigbacc' | 'aigbinv' | 'aigc' | 'aigd' | 'aigs' | 'aigsd' | 'alpha0' | 'alpha1' | 'at' | 'b0' | 'b1' | 'beta0' | 'bgidl' | 'bgisl' | 'bigbacc' | 'bigbinv' | 'bigc' | 'bigd' | 'bigs' | 'bigsd' | 'cdep0' | 'cdsc' | 'cdscb' | 'cdscd' | 'cf' | 'cgbo' | 'cgdl' | 'cgdo' | 'cgidl' | 'cgisl' | 'cgsl' | 'cgso' | 'cigbacc' | 'cigbinv' | 'cigc' | 'cigd' | 'cigs' | 'cigsd' | 'cit' | 'ckappad' | 'ckappas' | 'clc' | 'cle' | 'delta' | 'dl' | 'dlc' | 'drout' | 'dsub' | 'dvt0' | 'dvt0w' | 'dvt1' | 'dvt1w' | 'dvt2' | 'dvt2w' | 'dvtp0' | 'dvtp1' | 'dvtp2' | 'dvtp2factor' | 'dvtp3' | 'dvtp4' | 'dvtp5' | 'dw' | 'dwb' | 'dwc' | 'dwg' | 'dwj' | 'egidl' | 'egisl' | 'eigbinv' | 'eta0' | 'etab' | 'eu' | 'fgidl' | 'fgisl' | 'fprout' | 'gamma1' | 'gamma2' | 'k1' | 'k1ox' | 'k2' | 'k2we' | 'k3' | 'k3b' | 'keta' | 'ketac' | 'kgidl' | 'kgisl' | 'kt1' | 'kt1l' | 'kt2' | 'ku0we' | 'kvth0we' | 'lambda' | 'lc' | 'ldeb' | 'leff' | 'leffCV' | 'litl' | 'lp' | 'lpe0' | 'lpeb' | 'minv' | 'minvcv' | 'moin' | 'mstar' | 'mstarcv' | 'ndep' | 'nfactor' | 'ngate' | 'nigbacc' | 'nigbinv' | 'nigc' | 'noff' | 'nsd' | 'nsub' | 'ntox' | 'pclm' | 'pdibl1' | 'pdibl2' | 'pdiblb' | 'pdits' | 'pditsd' | 'phi' | 'phin' | 'phis3' | 'pigcd' | 'poxedge' | 'prt' | 'prwb' | 'prwg' | 'pscbe1' | 'pscbe2' | 'pvag' | 'rds0' | 'rdsw' | 'rdswmin' | 'rdw' | 'rgidl' | 'rgisl' | 'rsw' | 'sqrtPhi' | 'sqrtXdep0' | 'teta0' | 'tfactor' | 'theta0vb0' | 'thetaRout' | 'tnfactor' | 'tvfbsdoff' | 'tvoff' | 'tvoffcv' | 'u0' | 'u0temp' | 'ua' | 'ua1' | 'ub' | 'ub1' | 'uc' | 'uc1' | 'ucs' | 'ucste' | 'ud' | 'ud1' | 'up' | 'ute' | 'vbi' | 'vbm' | 'vbx' | 'vfb' | 'vfbcv' | 'vfbsd' | 'vfbsdoff' | 'vfbzbfactor' | 'voff' | 'voffcbn' | 'voffcv' | 'vsat' | 'vsattemp' | 'vth0' | 'vtl' | 'w0' | 'weff' | 'weffCJ' | 'weffCV' | 'wr' | 'xj' | 'xn' | 'xrcrg1' | 'xrcrg2' | 'xt', number>;
+export type Bsim4Size = Record<'Aechvb' | 'AechvbEdgeD' | 'AechvbEdgeS' | 'Bechvb' | 'BechvbEdge' | 'ToxRatio' | 'ToxRatioEdge' | 'VgsteffVth' | 'Xdep0' | 'a0' | 'a1' | 'a2' | 'abulkCVfactor' | 'acde' | 'agidl' | 'agisl' | 'ags' | 'aigbacc' | 'aigbinv' | 'aigc' | 'aigd' | 'aigs' | 'aigsd' | 'alpha0' | 'alpha1' | 'at' | 'b0' | 'b1' | 'beta0' | 'bgidl' | 'bgisl' | 'bigbacc' | 'bigbinv' | 'bigc' | 'bigd' | 'bigs' | 'bigsd' | 'cdep0' | 'cdsc' | 'cdscb' | 'cdscd' | 'cf' | 'cgbo' | 'cgdl' | 'cgdo' | 'cgidl' | 'cgisl' | 'cgsl' | 'cgso' | 'cigbacc' | 'cigbinv' | 'cigc' | 'cigd' | 'cigs' | 'cigsd' | 'cit' | 'ckappad' | 'ckappas' | 'clc' | 'cle' | 'delta' | 'dl' | 'dlc' | 'drout' | 'dsub' | 'dvt0' | 'dvt0w' | 'dvt1' | 'dvt1w' | 'dvt2' | 'dvt2w' | 'dvtp0' | 'dvtp1' | 'dvtp2' | 'dvtp2factor' | 'dvtp3' | 'dvtp4' | 'dvtp5' | 'dw' | 'dwb' | 'dwc' | 'dwg' | 'dwj' | 'egidl' | 'egisl' | 'eigbinv' | 'eta0' | 'etab' | 'eu' | 'fgidl' | 'fgisl' | 'fprout' | 'gamma1' | 'gamma2' | 'k1' | 'k1ox' | 'k2' | 'k2we' | 'k3' | 'k3b' | 'keta' | 'ketac' | 'kgidl' | 'kgisl' | 'kt1' | 'kt1l' | 'kt2' | 'ku0we' | 'kvth0we' | 'lambda' | 'lc' | 'ldeb' | 'leff' | 'leffCV' | 'litl' | 'lp' | 'lpe0' | 'lpeb' | 'minv' | 'minvcv' | 'moin' | 'mstar' | 'mstarcv' | 'ndep' | 'nfactor' | 'ngate' | 'nigbacc' | 'nigbinv' | 'nigc' | 'noff' | 'nsd' | 'nsub' | 'ntox' | 'pclm' | 'pdibl1' | 'pdibl2' | 'pdiblb' | 'pdits' | 'pditsd' | 'phi' | 'phin' | 'phis3' | 'pigcd' | 'poxedge' | 'prt' | 'prwb' | 'prwg' | 'pscbe1' | 'pscbe2' | 'pvag' | 'rds0' | 'rdsw' | 'rdswmin' | 'rdw' | 'rgidl' | 'rgisl' | 'rsw' | 'sqrtPhi' | 'sqrtXdep0' | 'teta0' | 'tfactor' | 'theta0vb0' | 'thetaRout' | 'tnfactor' | 'tvfbsdoff' | 'tvoff' | 'tvoffcv' | 'u0' | 'u0temp' | 'ua' | 'ua1' | 'ub' | 'ub1' | 'uc' | 'uc1' | 'ucs' | 'ucste' | 'ud' | 'ud1' | 'up' | 'ute' | 'vbi' | 'vbm' | 'vbx' | 'vfb' | 'vfbcv' | 'vfbsd' | 'vfbsdoff' | 'vfbzbfactor' | 'voff' | 'voffcbn' | 'voffcv' | 'vsat' | 'vsattemp' | 'vth0' | 'vtl' | 'w0' | 'weff' | 'weffCJ' | 'weffCV' | 'wr' | 'xj' | 'xn' | 'xrcrg1' | 'xrcrg2' | 'xt', number>;
 export type Bsim4TemperatureInstance = { -readonly [K in keyof Bsim4InstanceValues]: Bsim4InstanceValues[K] } & Record<'coxp' | 'eta0' | 'k2' | 'k2ox' | 'toxp' | 'u0temp' | 'vbsc' | 'vfb' | 'vfbzb' | 'vsattemp' | 'vtfbphi1' | 'vtfbphi2' | 'vth0', number>;
 const KboQ = 8.617087e-5, EPS0 = 8.85418e-12, EPSSI = 1.03594e-10;
 const PI = 3.141592654, Charge_q = 1.60219e-19;
@@ -45,7 +45,7 @@ export function applyTemperature(
   here: Bsim4TemperatureInstance, pParam: Bsim4Size, Temp: number,
 ): void {
   let T0 = 0, T1 = 0, T2 = 0, T3 = 0, T4 = 0, T5 = 0, T8 = 0, T9 = 0, T10 = 0;
-  let tmp = 0, tmp1 = 0, tmp2 = 0, Lnew = 0, Wnew = 0;
+  let tmp = 0, tmp1 = 0, tmp2 = 0, tmp3 = 0, lt1 = 0, Theta0 = 0, n0 = 0, Lnew = 0, Wnew = 0;
   let Tnom = 0, TRatio = 0, Vtm0 = 0, Eg0 = 0, Eg = 0, ni = 0;
   let epsrox = 0, toxe = 0, epssub = 0, Inv_L = 0, Inv_W = 0, Inv_LW = 0, PowWeffWr = 0;
   const delTemp = Temp - model.tnom;
@@ -1288,6 +1288,52 @@ export function applyTemperature(
   pParam.vfbzbfactor = - T8 - T9 + pParam.k3 * T4 + T5
   - pParam.phi - pParam.k1 * pParam.sqrtPhi;
 
+  // b4temp.c:1604-1647
+  /*Calculate VgsteffVth for mobMod=3*/
+  if(model.mobmod==3)
+  { /*Calculate n @ Vbs=Vds=0*/
+  lt1 = model.factor1* pParam.sqrtXdep0;
+  T0 = pParam.dvt1 * pParam.leff / lt1;
+  if (T0 < EXP_THRESHOLD)
+  {
+  T1 = Math.exp(T0);
+  T2 = T1 - 1.0;
+  T3 = T2 * T2;
+  T4 = T3 + 2.0 * T1 * MIN_EXP;
+  Theta0 = T1 / T4;
+  }
+  else
+  Theta0 = 1.0 / (MAX_EXP - 2.0);
+
+  tmp1 = epssub / pParam.Xdep0;
+  tmp2 = pParam.nfactor * tmp1;
+  tmp3 = (tmp2 + pParam.cdsc * Theta0 + pParam.cit) / model.coxe;
+  if (tmp3 >= -0.5)
+  n0 = 1.0 + tmp3;
+  else
+  {
+  T0 = 1.0 / (3.0 + 8.0 * tmp3);
+  n0 = (1.0 + 3.0 * tmp3) * T0;
+  }
+
+  T0 = n0 * model.vtm;
+  T1 = pParam.voffcbn;
+  T2 = T1/T0;
+  if (T2 < -EXP_THRESHOLD)
+  {   T3 = model.coxe * MIN_EXP / pParam.cdep0;
+  T4 = pParam.mstar + T3 * n0;
+  }
+  else if (T2 > EXP_THRESHOLD)
+  {   T3 = model.coxe * MAX_EXP / pParam.cdep0;
+  T4 = pParam.mstar + T3 * n0;
+  }
+  else
+  {  T3 = Math.exp(T2)* model.coxe / pParam.cdep0;
+  T4 = pParam.mstar + T3 * n0;
+  }
+  pParam.VgsteffVth = T0 * Math.log(2.0)/T4;
+  }
+
   // b4temp.c:1649-1652
   /* New DITS term added in 4.7 */
   T0 = -pParam.dvtp3 * Math.log(pParam.leff);
@@ -1302,6 +1348,13 @@ export function applyTemperature(
   here.k2 = pParam.k2;
 
   applyLod(model, here, pParam, Temp, Lnew, Wnew);
+
+  if (model.wpemod === 1) {
+    const sceff = Math.max(0, here.sca) + model.web * Math.max(0, here.scb) + model.wec * Math.max(0, here.scc);
+    here.vth0 += pParam.kvth0we * sceff;
+    here.k2 += pParam.k2we * sceff;
+    // ngspice-47 overwrites the KU0WE mobility correction below.
+  }
 
   // b4temp.c:1758-1794
   /* adding delvto  */

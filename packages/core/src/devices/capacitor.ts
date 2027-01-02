@@ -1,3 +1,4 @@
+import { InvalidCircuitError } from '../errors.js';
 import type { DeviceModel, StampContext } from './device.js';
 
 /**
@@ -29,6 +30,9 @@ export class Capacitor implements DeviceModel {
     /** Instance `SCALE` factor (ngspice CAPscale), already folded into both values. */
     readonly scale: number = 1,
   ) {
+    if (ic !== undefined && !Number.isFinite(ic)) {
+      throw new InvalidCircuitError(`Capacitor '${name}' initial condition must be finite (got ${ic})`);
+    }
     this.capacitance = capacitance;
   }
 
@@ -37,6 +41,9 @@ export class Capacitor implements DeviceModel {
   }
 
   set capacitance(value: number) {
+    if (!Number.isFinite(value)) {
+      throw new InvalidCircuitError(`Capacitor '${this.name}' capacitance must be finite (got ${value})`);
+    }
     this.capacitanceValue = value;
     capacitanceRevision++;
   }

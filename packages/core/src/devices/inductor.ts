@@ -1,14 +1,16 @@
+import { InvalidCircuitError } from '../errors.js';
 import type { DeviceModel, StampContext } from './device.js';
 
 export class Inductor implements DeviceModel {
   readonly branches: number[];
   readonly isNonlinear = false;
+  private _inductance!: number;
 
   constructor(
     readonly name: string,
     readonly nodes: number[],
     readonly branchIndex: number,
-    public inductance: number,
+    inductance: number,
     readonly ic?: number,
     /** One element's inductance before the instance m (ngspice INDinduct). */
     readonly unitInductance: number = inductance,
@@ -17,7 +19,22 @@ export class Inductor implements DeviceModel {
     /** Instance `SCALE` factor (ngspice INDscale), already folded into both values. */
     readonly scale: number = 1,
   ) {
+    if (ic !== undefined && !Number.isFinite(ic)) {
+      throw new InvalidCircuitError(`Inductor '${name}' initial condition must be finite (got ${ic})`);
+    }
+    this.inductance = inductance;
     this.branches = [branchIndex];
+  }
+
+  get inductance(): number {
+    return this._inductance;
+  }
+
+  set inductance(value: number) {
+    if (!Number.isFinite(value)) {
+      throw new InvalidCircuitError(`Inductor '${this.name}' inductance must be finite (got ${value})`);
+    }
+    this._inductance = value;
   }
 
   setParameter(value: number): void {

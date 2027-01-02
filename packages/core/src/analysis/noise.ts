@@ -642,7 +642,7 @@ function sumIntegratedInputPower(
   }, 0);
 }
 
-function integratePowerLawInterval(
+export function integratePowerLawInterval(
   previousFrequency: number,
   frequency: number,
   powerDensity: number,
@@ -651,18 +651,38 @@ function integratePowerLawInterval(
 ): number {
   const logFrequency = Math.log(frequency);
   const previousLogFrequency = Math.log(previousFrequency);
+  const relativeSpan = (frequency - previousFrequency) / previousFrequency;
+  const logRatio = Number.isFinite(relativeSpan) ? Math.log1p(relativeSpan) : logFrequency - previousLogFrequency;
   let exponent = (logPowerDensity - previousLogPowerDensity)
-    / (logFrequency - previousLogFrequency);
+    / (logRatio < 1e-6 ? logRatio : logFrequency - previousLogFrequency);
   if (Math.abs(exponent) < 1e-10) {
     return powerDensity * (frequency - previousFrequency);
   }
 
   const coefficient = Math.exp(logPowerDensity - exponent * logFrequency);
   exponent += 1;
-  if (Math.abs(exponent) < 1e-10) {
-    return coefficient * (logFrequency - previousLogFrequency);
+  const ordinary = Math.abs(exponent) < 1e-10
+    ? coefficient * (logFrequency - previousLogFrequency)
+    : coefficient * (Math.exp(exponent * logFrequency) - Math.exp(exponent * previousLogFrequency)) / exponent;
+  if (logRatio === 0 || (Number.isFinite(ordinary) && coefficient >= 2 ** -1022 && ordinary !== 0 && logRatio >= 1e-6)) {
+    return ordinary;
   }
-  return coefficient * (
-    Math.exp(exponent * logFrequency) - Math.exp(exponent * previousLogFrequency)
-  ) / exponent;
+
+  // For narrow intervals, avoid cancellation between large logarithms near MAX_VALUE.
+  const span = exponent * logRatio;
+  if (logRatio < 1e-6 && Math.abs(span) < 1) {
+    const shape = span === 0 ? 1 : -Math.expm1(-span) / span;
+    const width = (frequency - previousFrequency) * (logRatio / relativeSpan) * (1 + relativeSpan) * shape;
+    const result = Math.exp(logPowerDensity) * width;
+    if (Number.isFinite(result) && result !== 0) return result;
+  }
+
+  // Scale at the dominant endpoint so neither the coefficient nor powers overflow.
+  if (Math.abs(exponent) < 1e-10) {
+    return Math.exp(logPowerDensity + logFrequency + Math.log(logRatio));
+  }
+  const anchor = span > 0
+    ? logPowerDensity + logFrequency
+    : previousLogPowerDensity + previousLogFrequency;
+  return Math.exp(anchor + Math.log(-Math.expm1(-Math.abs(span))) - Math.log(Math.abs(exponent)));
 }

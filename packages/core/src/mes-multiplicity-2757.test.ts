@@ -133,7 +133,7 @@ describe('MES multiplicity #2757', () => {
   it.each(['m=0', 'm=-1', 'm=1e999', 'm=NaN', 'm=1 m=2'])('rejects invalid %s with line context', async instance => {
     await expect(simulate(deck(instance))).rejects.toMatchObject({ code: 'PARSE_ERROR', line: 4, context: `Z1 d g 0 mod ${instance}` });
   });
-  it.each(['NMF level=2', 'NMF level=3', 'NHFET level=5'])('does not allow M for %s', async model => {
+  it.each(['NMF level=2', 'NMF level=3'])('does not apply MES M to %s', async model => {
     const input = deck('m=2').replace('NMF (level=1 vto=-2 beta=2.5m rd=10 rs=10 cgs=1p cgd=0.3p)', model);
     await expect(simulate(input)).rejects.toMatchObject({ code: 'PARSE_ERROR', line: 4, context: 'Z1 d g 0 mod m=2', message: expect.stringMatching(/instance parameter.*M/) });
   });

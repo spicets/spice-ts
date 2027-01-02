@@ -92,7 +92,12 @@ export class LinearReactiveTruncation {
       flux[index] = inductors[index].inductance * solution[nodeCount + inductors[index].branchIndex];
     }
     for (const { mutual, a, b } of this.couplings) {
-      const m = mutual.coupling * Math.sqrt(mutual.indA.inductance * mutual.indB.inductance);
+      const product = mutual.indA.inductance * mutual.indB.inductance;
+      // Preserve ordinary-scale rounding while avoiding underflow, including subnormal products.
+      const geometricMean = product >= 2.2250738585072014e-308 && Number.isFinite(product)
+        ? Math.sqrt(product)
+        : Math.sqrt(mutual.indA.inductance) * Math.sqrt(mutual.indB.inductance);
+      const m = mutual.coupling * geometricMean;
       flux[a] += m * solution[nodeCount + mutual.indB.branchIndex];
       flux[b] += m * solution[nodeCount + mutual.indA.branchIndex];
     }

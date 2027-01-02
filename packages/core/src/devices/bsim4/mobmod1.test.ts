@@ -43,6 +43,6 @@ M1 d g s b DUT L=1u W=4u
   });
   it('keeps the default identical to explicit MOBMOD=0 and rejects other modes', () => {
     expect(setupBsim4Model({}).values).toEqual(setupBsim4Model({ mobmod: 0 }).values);
-    for (const mobmod of [-1, 3, 4, 5, 6, 7]) expect(() => setupBsim4Model({ mobmod })).toThrow();
+    for (const mobmod of [-1, 6, 7]) expect(() => setupBsim4Model({ mobmod })).toThrow();
   });
 });

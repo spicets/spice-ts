@@ -110,7 +110,14 @@ export class VDMOS implements DeviceModel {
   readonly instance: VdmosInstanceParams;
   private circuitTemperature = 27;
   private readonly thermal: boolean;
-  private temp!: VdmosTemperatureState;
+  private tempState?: VdmosTemperatureState;
+  private get temp(): VdmosTemperatureState {
+    if (!this.tempState) this.applyTemperature();
+    return this.tempState!;
+  }
+  private set temp(value: VdmosTemperatureState) {
+    this.tempState = value;
+  }
   private readonly nominal: { pbo: number; jctCap: number; xfc: number; f2: number; f3: number };
   private thermalTemperatures?: {
     celsius: number;
@@ -183,22 +190,45 @@ export class VDMOS implements DeviceModel {
       f2: Math.exp((1 + diode.m) * xfc),
       f3: 1 - diode.fc * (1 + diode.m),
     };
-    this.applyTemperature();
+    // The circuit temperature arrives after construction, so defer an invalid
+    // nominal+DTEMP combination until the actual temperature or a load.
+    if (this.thermal || this.validTemperature(this.circuitTemperature)) this.applyTemperature();
     this.storesCharge = model.cgs !== 0 || model.cgdmin !== 0 || model.cgdmax !== 0
       || model.diode.cjo !== 0 || model.diode.tt !== 0 || (this.thermal && model.cthj !== 0);
   }
 
   setTemperature(value: number): void {
+    if (!this.thermal && !this.validTemperature(value)) {
+      throw new InvalidCircuitError(`VDMOS '${this.name}' effective temperature must be finite and above absolute zero`);
+    }
     this.circuitTemperature = value;
     this.applyTemperature();
+  }
+
+  private validTemperature(circuitTemperature: number): boolean {
+    const kelvin = this.instance.TEMP !== undefined ? this.instance.TEMP + CONSTCTOK
+      : circuitTemperature + CONSTCTOK + this.instance.DTEMP;
+    return Number.isFinite(kelvin) && kelvin > 0;
   }
 
   getTemperature(): number {
     return this.circuitTemperature;
   }
 
+  captureTemperatureState(): () => void {
+    const circuitTemperature = this.circuitTemperature;
+    const tempState = this.tempState;
+    return () => {
+      this.circuitTemperature = circuitTemperature;
+      this.tempState = tempState;
+    };
+  }
+
   /** vdmostemp.c VDMOStemp + VDMOStempUpdate, including absolute Tj in Celsius. */
   private applyTemperature(junctionTemperature?: number): void {
+    if (!this.thermal && !this.validTemperature(this.circuitTemperature)) {
+      throw new InvalidCircuitError(`VDMOS '${this.name}' effective temperature must be finite and above absolute zero`);
+    }
     const model = this.model;
     const diode = model.diode;
     const m = this.instance.M;
@@ -207,7 +237,7 @@ export class VDMOS implements DeviceModel {
       : this.circuitTemperature + CONSTCTOK + this.instance.DTEMP;
     // Electrical, charge and saved-vector loads often use the same Tj.
     // The model/instance parameters are fixed for this compiled device.
-    if (this.temp?.temp === temp) return;
+    if (this.tempState?.temp === temp) return;
     const tnom = model.tnom;
 
     const { pbo, xfc } = this.nominal;

@@ -358,13 +358,24 @@ function inverse(matrix: Matrix): Matrix {
   for (let col = 0; col < n; col++) {
     let pivot = col;
     for (let r = col + 1; r < n; r++) {
-      if (modulusSquared(work[r][col]) > modulusSquared(work[pivot][col])) pivot = r;
+      if (Math.hypot(work[r][col].real, work[r][col].imaginary) > Math.hypot(work[pivot][col].real, work[pivot][col].imaginary)) pivot = r;
     }
-    if (modulusSquared(work[pivot][col]) === 0) {
+    if (work[pivot][col].real === 0 && work[pivot][col].imaginary === 0) {
       throw new InvalidCircuitError('.sp port matrix is singular');
     }
     [work[col], work[pivot]] = [work[pivot], work[col]];
-    const scale = divide({ real: 1, imaginary: 0 }, work[col][col]);
+    const value = work[col][col];
+    const squared = modulusSquared(value);
+    let scale: ComplexValue;
+    if (squared >= 2.2250738585072014e-308 && Number.isFinite(squared)) {
+      scale = divide({ real: 1, imaginary: 0 }, value);
+    } else {
+      const magnitude = Math.max(Math.abs(value.real), Math.abs(value.imaginary));
+      const real = value.real / magnitude;
+      const imaginary = value.imaginary / magnitude;
+      const denominator = real * real + imaginary * imaginary;
+      scale = { real: (real / denominator) / magnitude, imaginary: (-imaginary / denominator) / magnitude };
+    }
     work[col] = work[col].map(value => mul(value, scale));
     for (let r = 0; r < n; r++) {
       if (r === col) continue;

@@ -18,7 +18,7 @@ export interface ParsedLossyTransmissionLine {
 }
 
 const LTRA_NUMERIC_PARAMETERS = new Set([
-  'R', 'L', 'G', 'C', 'LEN', 'REL', 'COMPACTREL', 'COMPACTABS',
+  'R', 'L', 'G', 'C', 'LEN', 'REL', 'ABS', 'COMPACTREL', 'COMPACTABS',
 ]);
 const LTRA_FLAG_PARAMETERS = new Set([
   'STEPLIMIT', 'NOSTEPLIMIT', 'NOCONTROL', 'NOPRINT', 'QUADINTERP',
@@ -109,6 +109,7 @@ export function parseLtraModelCard(tokens: string[], lineNumber: number): ModelP
     try {
       const parsed = modelNumber(value);
       if (!Number.isFinite(parsed)) throw new Error('Nonfinite LTRA model parameter');
+      if (key === 'ABS' && parsed < 0) throw new Error('Negative LTRA ABS');
       params[key] = parsed;
     } catch {
       throw new ParseError(`Invalid value '${value}' for LTRA model parameter: '${key}'`, lineNumber, tokens.join(' '));

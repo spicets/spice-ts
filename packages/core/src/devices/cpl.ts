@@ -111,7 +111,20 @@ export class CplSetup {
   readonly SIV: { poly: Float64Array | null; c0: number }[][];
 
   constructor(matrices: CplMatrices, length: number) {
-    const dim = matrices.R.length;
+    const dim = matrices.R?.length;
+    if (!Array.isArray(matrices.R) || dim === 0) throw cplError('model matrices must be nonempty and square');
+    if (!Number.isFinite(length)) throw cplError('length must be finite');
+    for (const name of ['R', 'L', 'G', 'C'] as const) {
+      const matrix = matrices[name];
+      if (!Array.isArray(matrix) || matrix.length !== dim) throw cplError(`model matrix ${name} must be ${dim} by ${dim}`);
+      for (let i = 0; i < dim; i++) {
+        const row = matrix[i];
+        if (!Array.isArray(row) || row.length !== dim) throw cplError(`model matrix ${name} must be ${dim} by ${dim}`);
+        for (let j = 0; j < dim; j++) {
+          if (!Number.isFinite(row[j])) throw cplError(`model matrix ${name} has a non-finite value`);
+        }
+      }
+    }
     this.dim = dim;
     this.length = length;
     this.R = square(dim);
@@ -754,6 +767,7 @@ export function cplMatricesFromUpperTriangles(
   lines: number,
   vectors: { R: readonly number[]; L: readonly number[]; G: readonly number[]; C: readonly number[] },
 ): CplMatrices {
+  if (!Number.isInteger(lines) || lines <= 0) throw cplError('line count must be a positive integer');
   const expected = lines * (lines + 1) / 2;
   for (const [name, values] of Object.entries(vectors)) {
     if (values.length !== expected) {

@@ -390,6 +390,12 @@ export function withNetlistOptions<T extends SimulationOptions>(netlist: Simulat
 }
 
 export function resolveOptions(opts?: SimulationOptions, stopTime?: number): ResolvedOptions {
+  for (const name of ['abstol', 'vntol', 'reltol', 'trtol', 'chgtol'] as const) {
+    const value = opts?.[name];
+    if (value !== undefined && !Number.isFinite(value)) {
+      throw new InvalidCircuitError(`SimulationOptions.${name} must be finite`);
+    }
+  }
   if (opts?.xmu !== undefined && !Number.isFinite(opts.xmu)) {
     throw new InvalidCircuitError('SimulationOptions.xmu must be finite');
   }

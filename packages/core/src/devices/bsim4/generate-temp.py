@@ -10,14 +10,14 @@ from pathlib import Path
 
 SHA = 'a80f6e3e95d51534905b1f23410a951802666656'
 # No cache/list allocation, charge-only capacitance, inactive material/stress,
-# MOBMOD=3, body/gate network, DIOMOD=0/2 or trap-assisted junction paths.
+# body/gate network, DIOMOD=0/2 or trap-assisted junction paths.
 RANGES = [(97, 142), (169, 171), (177, 177), (179, 196), (200, 213),
           (224, 227), (231, 276), (332, 369), (372, 388),
           (454, 476), (485, 485), (494, 494), (503, 503), (512, 512),
           (522, 1183), (1185, 1246), (1269, 1288), (1290, 1299),
           (1301, 1314), (1324, 1348), (1359, 1373), (1376, 1379), (1401, 1405),
           (1410, 1412), (1415, 1417),
-          (1420, 1499), (1501, 1572), (1649, 1652), (1697, 1701),
+          (1420, 1499), (1501, 1572), (1604, 1647), (1649, 1652), (1697, 1701),
           (1758, 1794), (2393, 2394)]
 
 
@@ -102,7 +102,7 @@ export function applyTemperature(
   here: Bsim4TemperatureInstance, pParam: Bsim4Size, Temp: number,
 ): void {
   let T0 = 0, T1 = 0, T2 = 0, T3 = 0, T4 = 0, T5 = 0, T8 = 0, T9 = 0, T10 = 0;
-  let tmp = 0, tmp1 = 0, tmp2 = 0, Lnew = 0, Wnew = 0;
+  let tmp = 0, tmp1 = 0, tmp2 = 0, tmp3 = 0, lt1 = 0, Theta0 = 0, n0 = 0, Lnew = 0, Wnew = 0;
   let Tnom = 0, TRatio = 0, Vtm0 = 0, Eg0 = 0, Eg = 0, ni = 0;
   let epsrox = 0, toxe = 0, epssub = 0, Inv_L = 0, Inv_W = 0, Inv_LW = 0, PowWeffWr = 0;
   const delTemp = Temp - model.tnom;

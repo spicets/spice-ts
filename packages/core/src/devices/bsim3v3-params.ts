@@ -22,7 +22,7 @@
  * the DC evaluator reads like b3ld.c.
  */
 
-import { UnsupportedModelParameterError } from '../errors.js';
+import { InvalidCircuitError, UnsupportedModelParameterError } from '../errors.js';
 
 /** b3temp.c / b3ld.c physical constants. */
 export const EPSOX = 3.453133e-11;
@@ -113,7 +113,7 @@ const ALIASES: Readonly<Record<string, string>> = {
  * card values. Binned l/w/p coefficients default to 0 and are not listed.
  */
 const FIXED_DEFAULTS: Readonly<Record<string, number>> = {
-  mobmod: 1, binunit: 1, capmod: 3, acm: 0, xpart: 0,
+  mobmod: 1, binunit: 1, capmod: 3, acm: 0, calcacm: 0, xpart: 0,
   tox: 150.0e-10,
   cdsc: 2.4e-4, cdscb: 0, cdscd: 0, cit: 0, nfactor: 1, xj: 0.15e-6,
   vsat: 8.0e4, at: 3.3e4, a0: 1.0, ags: 0, a1: 0, a2: 1.0, keta: -0.047,
@@ -132,7 +132,7 @@ const FIXED_DEFAULTS: Readonly<Record<string, number>> = {
   tcj: 0, tpb: 0, tcjsw: 0, tpbsw: 0, tcjswg: 0, tpbswg: 0,
   lint: 0, ll: 0, lln: 1.0, lw: 0, lwn: 1.0, lwl: 0, lmin: 0, lmax: 1.0,
   wint: 0, wl: 0, wln: 1.0, ww: 0, wwn: 1.0, wwl: 0, wmin: 0, wmax: 1.0,
-  xl: 0, xw: 0, rsh: 0, wmlt: 1,
+  xl: 0, xw: 0, rsh: 0, wmlt: 1, hdif: 0,
   cj: 5.0e-4, cjsw: 5.0e-10, js: 1.0e-4, jsw: 0, pb: 1.0, pbsw: 1.0,
   mj: 0.5, mjsw: 0.33, nj: 1.0, xti: 3.0,
 };
@@ -188,6 +188,9 @@ export function resolveBsim3Model(
   }
   const supplied: Record<string, number> = {};
   for (const [key, value] of Object.entries(card)) {
+    if (!Number.isFinite(value)) {
+      throw new InvalidCircuitError(`BSIM3 model parameter ${key} must be finite (got ${value})`);
+    }
     const lower = key.toLowerCase();
     const name = ALIASES[lower] ?? lower;
     supplied[name] = value;
@@ -280,7 +283,7 @@ export function resolveBsim3Model(
 export interface BSIM3v3InstanceParams {
   W?: number; L?: number;
   AS?: number; AD?: number; PS?: number; PD?: number;
-  DELVTO?: number; MULU0?: number; M?: number;
+  DELVTO?: number; MULU0?: number; M?: number; GEO?: number;
 }
 
 /**
@@ -294,6 +297,10 @@ export interface BSIM3Size {
 /** Instance parameter lookup accepting the parser's upper-case keys. */
 function instanceValue(inst: Readonly<Record<string, number | undefined>>, name: string): number | undefined {
   return inst[name] ?? inst[name.toLowerCase()];
+}
+
+export function bsim3InstanceGeo(inst: BSIM3v3InstanceParams | Readonly<Record<string, number | undefined>>): number {
+  return Object.entries(inst).find(([key]) => key.toUpperCase() === 'GEO')?.[1] ?? 0;
 }
 
 /**
@@ -480,6 +487,30 @@ export function computeBsim3Size(
     const current = perimeter * model.values.wmlt * model.jctTempSatCurDensity
       + perimeter * model.jctSidewallTempSatCurDensity;
     p.sourceSatCurrent = p.drainSatCurrent = current > 0 ? current : 1e-14;
+  } else if (model.values.acm === 12 && model.values.calcacm === 0) {
+    const current = (area: number, perimeter: number): number => {
+      const value = area * model.jctTempSatCurDensity + perimeter * model.jctSidewallTempSatCurDensity;
+      return value > 0 ? value : 1e-14;
+    };
+    p.sourceSatCurrent = current(p.sourceArea, p.sourcePerimeter);
+    p.drainSatCurrent = current(p.drainArea, p.drainPerimeter);
+  } else if (model.values.acm === 2 || model.values.acm === 3 || model.values.acm === 12) {
+    const { wmlt, xw, hdif } = model.values;
+    const width = W * wmlt + xw;
+    const geo = bsim3InstanceGeo(inst);
+    const current = (areaKey: string, perimeterKey: string, outer: boolean): number => {
+      const defaultArea = (outer ? 2 : 1) * hdif * wmlt * width;
+      const defaultPerimeter = model.values.acm !== 3
+        ? 4 * hdif * wmlt + 2 * width
+        : outer ? 4 * hdif * wmlt + width : 2 * hdif * wmlt;
+      const area = instanceValue(inst, areaKey);
+      const perimeter = instanceValue(inst, perimeterKey);
+      const value = (area === undefined ? defaultArea : area * wmlt * wmlt) * model.jctTempSatCurDensity
+        + (perimeter === undefined ? defaultPerimeter : perimeter * wmlt) * model.jctSidewallTempSatCurDensity;
+      return value > 0 ? value : 1e-14;
+    };
+    p.sourceSatCurrent = current('AS', 'PS', model.values.acm !== 3 || geo === 0 || geo === 1);
+    p.drainSatCurrent = current('AD', 'PD', model.values.acm !== 3 || geo === 0 || geo === 2);
   } else {
     p.sourceSatCurrent = sourceTempSatCurrent;
     p.drainSatCurrent = drainTempSatCurrent;
@@ -517,20 +548,38 @@ function saturationCurrent(model: BSIM3Model, area: number, perimeter: number): 
  * RSH * NRS, and a prime node exists only when one is non-zero. b3ld.c stamps
  * `m * drainConductance`, so the parallel multiplier divides the resistance.
  * A non-positive product gives no conductance in b3temp.c and, here, no
- * resistor. ACM=1 on LEVEL=8 is accepted only when all explicit and sheet
- * resistances are zero; other ACM modes remain unsupported.
+ * resistor. LEVEL=8 ACM=1 uses devsup.c ACM_SourceDrainResistances with
+ * NRD/NRS defaulting to zero. ACM=2 uses HDIF for omitted squares.
  */
 export function bsim3SeriesResistances(
   deviceName: string,
   card: Readonly<Record<string, number>>,
   inst: Readonly<Record<string, number | undefined>> | undefined,
+  version?: string,
 ): { drain: number; source: number } {
   const lookup = (record: Readonly<Record<string, number | undefined>>, key: string): number | undefined => {
     for (const [k, v] of Object.entries(record)) if (k.toLowerCase() === key) return v;
     return undefined;
   };
   const acmMod = lookup(card, 'acm') ?? 0;
-  if (acmMod === 1 && lookup(card, 'level') === 8
+  const instance = inst ?? {};
+  const m = lookup(instance, 'm') ?? 1;
+  if ((acmMod === 1 || acmMod === 2) && lookup(card, 'level') === 8 && (version === undefined || version === '3.3.0')) {
+    const width = (lookup(instance, 'w') ?? 5e-6) * (lookup(card, 'wmlt') ?? 1) + (lookup(card, 'xw') ?? 0);
+    const length = (lookup(card, 'ld') ?? 0) + (lookup(card, 'ldif') ?? 0);
+    const rsh = lookup(card, 'rsh') ?? 0;
+    const resistance = (r: string, rc: string, squares: string): number => {
+      const givenSquares = lookup(instance, squares);
+      const sheetSquares = givenSquares ?? (acmMod === 2 ? (lookup(card, 'hdif') ?? 0) * (lookup(card, 'wmlt') ?? 1) / width : 0);
+      const value = length / width * (lookup(card, r) ?? 0) + rsh * sheetSquares + (lookup(card, rc) ?? 0);
+      if (acmMod === 2 && value < 0) {
+        throw new UnsupportedModelParameterError(deviceName, 'ACM', `ACM=2 negative ${r === 'rd' ? 'drain' : 'source'} series resistance is not supported`, { model: 'BSIM3' });
+      }
+      return value > 0 ? value / m : 0;
+    };
+    return { drain: resistance('rd', 'rdc', 'nrd'), source: resistance('rs', 'rsc', 'nrs') };
+  }
+  if ((acmMod === 1 || acmMod === 2 || acmMod === 3 || acmMod === 12) && lookup(card, 'level') === 8
       && ['rd', 'rs', 'rdc', 'rsc', 'rsh'].every(key => (lookup(card, key) ?? 0) === 0)) {
     return { drain: 0, source: 0 };
   }
@@ -542,9 +591,7 @@ export function bsim3SeriesResistances(
       { model: 'BSIM3' },
     );
   }
-  const instance = inst ?? {};
   const sheetResistance = lookup(card, 'rsh') ?? 0;
-  const m = lookup(instance, 'm') ?? 1;
   const resistance = (squares: number): number => {
     const value = sheetResistance * squares;
     return value > 0 ? value / m : 0;

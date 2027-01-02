@@ -43,16 +43,13 @@ describe('BSIM3 ACM1 static junction geometry', () => {
     const result = await simulate(deck);
     expect(Math.abs(result.dc!.current('VS') - 3.153839723541965e-6)).toBeLessThan(1e-12 + 2e-5 * 3.153839723541965e-6);
   });
-  it.each(['.ac lin 2 1k 2k', '.tran 1n 2n'])('rejects unsupported %s analysis', async analysis => {
+  it.each(['.tran 1n 2n'])('rejects unsupported %s analysis', async analysis => {
     await expect(simulate(deck.replace('.op', analysis))).rejects.toThrow(/ACM/);
   });
   it('rejects the older revision', async () => {
     await expect(simulate(deck.replace('3.3.0', '3.2.4'))).rejects.toThrow(/ACM/);
   });
-  it.each(['RD=1', 'RS=1', 'RDC=1', 'RSC=1', 'RSH=1'])('rejects nonzero %s', async parameter => {
-    await expect(simulate(deck.replace('RSH=0)', `RSH=0 ${parameter})`))).rejects.toBeInstanceOf(UnsupportedModelParameterError);
-  });
-  it.each(['ACM=2', 'ACM=11', 'ACM=-1'])('rejects %s', async parameter => {
+  it.each(['ACM=11', 'ACM=-1'])('rejects %s', async parameter => {
     await expect(simulate(deck.replace('ACM=1', parameter))).rejects.toBeInstanceOf(UnsupportedModelParameterError);
   });
   it('uses native geometry rather than explicit AD/AS/PD/PS', () => {

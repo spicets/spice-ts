@@ -38,7 +38,7 @@ export interface ResolvedLtraModel {
   maxSafeStep: number;
   /** REL: relative slope change of an outgoing wave that sets a breakpoint (ngspice LTRAreltol, default 1). */
   breakpointReltol: number;
-  /** Absolute slope change for the same rule (ngspice LTRAabstol; ABS stays unsupported, so always 1). */
+  /** ABS: absolute slope change for the same rule (ngspice LTRAabstol, default 1). */
   breakpointAbstol: number;
   /** Circuit RELTOL and ABSTOL for the LTRAaccept steady-waveform check. */
   circuitReltol: number;
@@ -108,6 +108,7 @@ export function resolveLtraModel(
   const length = requireFinite(model.params, 'LEN', value => value > 0);
   // ltraset.c: REL defaults to 1. It steers the LTRAaccept breakpoints.
   const breakpointReltol = optionalNonNegative(model.params, 'REL') ?? 1;
+  const breakpointAbstol = optionalNonNegative(model.params, 'ABS') ?? 1;
   // ltraset.c:75-77 keeps NOCONTROL unless FULLCONTROL/HALFCONTROL is given.
   // The LTRAlteCalculate truncation-error control and its TRUNCNR Newton
   // search (ltratrun.c:129-186) are not ported.
@@ -154,7 +155,7 @@ export function resolveLtraModel(
     intH3dash,
     maxSafeStep,
     breakpointReltol,
-    breakpointAbstol: 1,
+    breakpointAbstol,
     circuitReltol: tolerances.reltol,
     circuitAbstol: tolerances.abstol,
     // ltraset.c:73-74: anything but NOSTEPLIMIT is STEPLIMIT.

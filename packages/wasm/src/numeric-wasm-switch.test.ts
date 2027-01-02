@@ -74,12 +74,26 @@ describe('bounded voltage-controlled SW WASM OP/DC', () => {
 
   it.each(['.op', '.dc V1 0 2 1'].flatMap(analysis =>
     ['RON', 'ROFF'].flatMap(parameter =>
-      ['0', '1e-999', '1e-308mil', '1e309'].map(value => ({ analysis, parameter, value }))),
+      ['0', '1e-999', '1e-308mil'].map(value => ({ analysis, parameter, value }))),
   ))('rejects invalid resolved $parameter=$value for $analysis', async ({ analysis, parameter, value }) => {
     const wasm = await createSpiceEngine({ backend: 'spice-ts-wasm' });
     try {
       const control = parameter === 'RON' ? 2 : 0;
       const source = `${circuit(control, 0.2, '', `VT=1 VH=0.2 ${parameter}=${value}`)}\n${analysis}`;
+      expect(await wasm.simulate(request(source), { requestId: 'switch-resistance' }))
+        .toMatchObject({ ok: false, error: {
+          code: 'INVALID_CIRCUIT', phase: 'compile',
+        } });
+    } finally { await wasm.close(); }
+  });
+
+  it.each(['.op', '.dc V1 0 2 1'].flatMap(analysis =>
+    ['RON', 'ROFF'].map(parameter => ({ analysis, parameter })),
+  ))('rejects unsupported $parameter=1e309 for $analysis', async ({ analysis, parameter }) => {
+    const wasm = await createSpiceEngine({ backend: 'spice-ts-wasm' });
+    try {
+      const control = parameter === 'RON' ? 2 : 0;
+      const source = `${circuit(control, 0.2, '', `VT=1 VH=0.2 ${parameter}=1e309`)}\n${analysis}`;
       expect(await wasm.simulate(request(source), { requestId: 'switch-resistance' }))
         .toMatchObject({ ok: false, error: {
           code: 'UNSUPPORTED_FEATURE', phase: 'validation', details: { feature: 'switch-model-parameter' },

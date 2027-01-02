@@ -1,0 +1,1286 @@
+{
+  "engine": "ngspice-47",
+  "source": "a80f6e3e95d51534905b1f23410a951802666656",
+  "cases": [
+    {
+      "name": "1-2-1-combined",
+      "deck": "* 1-2-1-combined authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=2u M=1\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RS=220 RDC=17 RSC=31 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        -1.36140408211021e-10,
+        0.0,
+        6.360356910541063e-09,
+        -6.22421650281416e-09
+      ],
+      "sweepDeck": "* 1-2-1-combined authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=2u M=1\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RS=220 RDC=17 RSC=31 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD 0.1 0.5 0.2\n.end",
+      "sweep": [
+        {
+          "voltage": 0.1,
+          "currents": [
+            -1.055239705452675e-17,
+            0.0,
+            6.360356909982661e-09,
+            -6.360356899546275e-09
+          ]
+        },
+        {
+          "voltage": 0.3,
+          "currents": [
+            -1.361404082110213e-10,
+            0.0,
+            6.360356910541069e-09,
+            -6.224216502814165e-09
+          ]
+        },
+        {
+          "voltage": 0.5,
+          "currents": [
+            -1.36399985107502e-10,
+            0.0,
+            6.360356910954962e-09,
+            -6.223956925675055e-09
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1-2-1-drain",
+      "deck": "* 1-2-1-drain authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=2u M=1\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RDC=17 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        -1.36140408476986e-10,
+        0.0,
+        6.360509804851491e-09,
+        -6.2243693971243e-09
+      ],
+      "sweepDeck": "* 1-2-1-drain authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=2u M=1\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RDC=17 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD 0.1 0.5 0.2\n.end",
+      "sweep": [
+        {
+          "voltage": 0.1,
+          "currents": [
+            -1.068796501121233e-17,
+            0.0,
+            6.360509804293063e-09,
+            -6.3605097938564e-09
+          ]
+        },
+        {
+          "voltage": 0.3,
+          "currents": [
+            -1.361404076096244e-10,
+            0.0,
+            6.360509804851489e-09,
+            -6.224369397124301e-09
+          ]
+        },
+        {
+          "voltage": 0.5,
+          "currents": [
+            -1.363999850567676e-10,
+            0.0,
+            6.360509805265409e-09,
+            -6.2241098199852e-09
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1-2-1-source",
+      "deck": "* 1-2-1-source authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=2u M=1\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RS=220 RSC=31 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        -1.36140407750433e-10,
+        0.0,
+        6.360356910541064e-09,
+        -6.22421650279064e-09
+      ],
+      "sweepDeck": "* 1-2-1-source authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=2u M=1\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RS=220 RSC=31 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD 0.1 0.5 0.2\n.end",
+      "sweep": [
+        {
+          "voltage": 0.1,
+          "currents": [
+            -1.043639184107758e-17,
+            0.0,
+            6.360356909982661e-09,
+            -6.360356899546274e-09
+          ]
+        },
+        {
+          "voltage": 0.3,
+          "currents": [
+            -1.361404077504325e-10,
+            0.0,
+            6.360356910541066e-09,
+            -6.224216502790637e-09
+          ]
+        },
+        {
+          "voltage": 0.5,
+          "currents": [
+            -1.363999852870462e-10,
+            0.0,
+            6.360356910954961e-09,
+            -6.223956925667919e-09
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1-2-1-sheet",
+      "deck": "* 1-2-1-sheet authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=2u M=1\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        -1.36140407750721e-10,
+        0.0,
+        6.360509804851494e-09,
+        -6.22436939710077e-09
+      ],
+      "sweepDeck": "* 1-2-1-sheet authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=2u M=1\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD 0.1 0.5 0.2\n.end",
+      "sweep": [
+        {
+          "voltage": 0.1,
+          "currents": [
+            -1.043666780920944e-17,
+            0.0,
+            6.360509804293065e-09,
+            -6.360509793856397e-09
+          ]
+        },
+        {
+          "voltage": 0.3,
+          "currents": [
+            -1.361404077507209e-10,
+            0.0,
+            6.360509804851494e-09,
+            -6.224369397100773e-09
+          ]
+        },
+        {
+          "voltage": 0.5,
+          "currents": [
+            -1.363999852873453e-10,
+            0.0,
+            6.360509805265411e-09,
+            -6.224109819978065e-09
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1-2-3-combined",
+      "deck": "* 1-2-3-combined authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=2u M=3 NRD=2 NRS=0.5\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RS=220 RDC=17 RSC=31 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        -4.08421222981776e-10,
+        0.0,
+        1.908096290220552e-08,
+        -1.86725416791465e-08
+      ],
+      "sweepDeck": "* 1-2-3-combined authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=2u M=3 NRD=2 NRS=0.5\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RS=220 RDC=17 RSC=31 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD 0.1 0.5 0.2\n.end",
+      "sweep": [
+        {
+          "voltage": 0.1,
+          "currents": [
+            -3.118974005620673e-17,
+            0.0,
+            1.908096290053031e-08,
+            -1.908096286922137e-08
+          ]
+        },
+        {
+          "voltage": 0.3,
+          "currents": [
+            -4.084212229817763e-10,
+            0.0,
+            1.908096290220551e-08,
+            -1.867254167914646e-08
+          ]
+        },
+        {
+          "voltage": 0.5,
+          "currents": [
+            -4.09199955372532e-10,
+            0.0,
+            1.908096290344719e-08,
+            -1.867176294764455e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1-2-3-drain",
+      "deck": "* 1-2-3-drain authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=2u M=3 NRD=2 NRS=0.5\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RDC=17 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        -4.08421223696235e-10,
+        0.0,
+        1.908152941455448e-08,
+        -1.86731081913729e-08
+      ],
+      "sweepDeck": "* 1-2-3-drain authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=2u M=3 NRD=2 NRS=0.5\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RDC=17 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD 0.1 0.5 0.2\n.end",
+      "sweep": [
+        {
+          "voltage": 0.1,
+          "currents": [
+            -3.2063895033637e-17,
+            0.0,
+            1.90815294128792e-08,
+            -1.90815293815692e-08
+          ]
+        },
+        {
+          "voltage": 0.3,
+          "currents": [
+            -4.08421223696235e-10,
+            0.0,
+            1.908152941455447e-08,
+            -1.86731081913729e-08
+          ]
+        },
+        {
+          "voltage": 0.5,
+          "currents": [
+            -4.091999586397499e-10,
+            0.0,
+            1.908152941579623e-08,
+            -1.867232945995561e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1-2-3-source",
+      "deck": "* 1-2-3-source authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=2u M=3 NRD=2 NRS=0.5\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RS=220 RSC=31 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        -4.08421223251298e-10,
+        0.0,
+        1.90810707316232e-08,
+        -1.86726495083719e-08
+      ],
+      "sweepDeck": "* 1-2-3-source authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=2u M=3 NRD=2 NRS=0.5\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RS=220 RSC=31 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD 0.1 0.5 0.2\n.end",
+      "sweep": [
+        {
+          "voltage": 0.1,
+          "currents": [
+            -3.130917521304e-17,
+            0.0,
+            1.908107072994798e-08,
+            -1.908107069863881e-08
+          ]
+        },
+        {
+          "voltage": 0.3,
+          "currents": [
+            -4.084212232512975e-10,
+            0.0,
+            1.90810707316232e-08,
+            -1.867264950837191e-08
+          ]
+        },
+        {
+          "voltage": 0.5,
+          "currents": [
+            -4.091999558611384e-10,
+            0.0,
+            1.908107073286489e-08,
+            -1.867187077700376e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1-2-3-sheet",
+      "deck": "* 1-2-3-sheet authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=2u M=3 NRD=2 NRS=0.5\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        -4.08421223369038e-10,
+        0.0,
+        1.908142157741473e-08,
+        -1.86730003542842e-08
+      ],
+      "sweepDeck": "* 1-2-3-sheet authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=2u M=3 NRD=2 NRS=0.5\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD 0.1 0.5 0.2\n.end",
+      "sweep": [
+        {
+          "voltage": 0.1,
+          "currents": [
+            -3.060630452781747e-17,
+            0.0,
+            1.908142157573945e-08,
+            -1.908142154442965e-08
+          ]
+        },
+        {
+          "voltage": 0.3,
+          "currents": [
+            -4.084212233690376e-10,
+            0.0,
+            1.90814215774147e-08,
+            -1.867300035428421e-08
+          ]
+        },
+        {
+          "voltage": 0.5,
+          "currents": [
+            -4.091999554015994e-10,
+            0.0,
+            1.908142157865644e-08,
+            -1.867222162283149e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1-5-1-combined",
+      "deck": "* 1-5-1-combined authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=5u M=1\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RS=220 RDC=17 RSC=31 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        -3.28056475064825e-10,
+        0.0,
+        1.533937472676515e-08,
+        -1.50113182537358e-08
+      ],
+      "sweepDeck": "* 1-5-1-combined authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=5u M=1\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RS=220 RDC=17 RSC=31 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD 0.1 0.5 0.2\n.end",
+      "sweep": [
+        {
+          "voltage": 0.1,
+          "currents": [
+            -2.102203311409956e-16,
+            0.0,
+            1.533937471538757e-08,
+            -1.533937450466707e-08
+          ]
+        },
+        {
+          "voltage": 0.3,
+          "currents": [
+            -3.28056473310039e-10,
+            0.0,
+            1.533937472676514e-08,
+            -1.501131825373579e-08
+          ]
+        },
+        {
+          "voltage": 0.5,
+          "currents": [
+            -3.284001684912594e-10,
+            0.0,
+            1.53393747352115e-08,
+            -1.501097456767602e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1-5-1-drain",
+      "deck": "* 1-5-1-drain authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=5u M=1\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RDC=17 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        -3.28056471934298e-10,
+        0.0,
+        1.533991207787827e-08,
+        -1.50118556048405e-08
+      ],
+      "sweepDeck": "* 1-5-1-drain authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=5u M=1\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RDC=17 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD 0.1 0.5 0.2\n.end",
+      "sweep": [
+        {
+          "voltage": 0.1,
+          "currents": [
+            -2.106841723911642e-16,
+            0.0,
+            1.533991206649992e-08,
+            -1.533991185577139e-08
+          ]
+        },
+        {
+          "voltage": 0.3,
+          "currents": [
+            -3.280564719342976e-10,
+            0.0,
+            1.533991207787826e-08,
+            -1.501185560484051e-08
+          ]
+        },
+        {
+          "voltage": 0.5,
+          "currents": [
+            -3.28400168170262e-10,
+            0.0,
+            1.533991208632523e-08,
+            -1.501151191878104e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1-5-1-source",
+      "deck": "* 1-5-1-source authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=5u M=1\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RS=220 RSC=31 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        -3.28056473097407e-10,
+        0.0,
+        1.533937472676515e-08,
+        -1.50113182536677e-08
+      ],
+      "sweepDeck": "* 1-5-1-source authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=5u M=1\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RS=220 RSC=31 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD 0.1 0.5 0.2\n.end",
+      "sweep": [
+        {
+          "voltage": 0.1,
+          "currents": [
+            -2.107205795441752e-16,
+            0.0,
+            1.533937471538757e-08,
+            -1.533937450466699e-08
+          ]
+        },
+        {
+          "voltage": 0.3,
+          "currents": [
+            -3.280564730974065e-10,
+            0.0,
+            1.533937472676514e-08,
+            -1.501131825366774e-08
+          ]
+        },
+        {
+          "voltage": 0.5,
+          "currents": [
+            -3.284001675458903e-10,
+            0.0,
+            1.53393747352115e-08,
+            -1.50109745676656e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1-5-1-sheet",
+      "deck": "* 1-5-1-sheet authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=5u M=1\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        -3.28056473105811e-10,
+        0.0,
+        1.533991207787826e-08,
+        -1.50118556047725e-08
+      ],
+      "sweepDeck": "* 1-5-1-sheet authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=5u M=1\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD 0.1 0.5 0.2\n.end",
+      "sweep": [
+        {
+          "voltage": 0.1,
+          "currents": [
+            -2.107286155624671e-16,
+            0.0,
+            1.533991206649992e-08,
+            -1.533991185577131e-08
+          ]
+        },
+        {
+          "voltage": 0.3,
+          "currents": [
+            -3.280564731058111e-10,
+            0.0,
+            1.533991207787826e-08,
+            -1.501185560477245e-08
+          ]
+        },
+        {
+          "voltage": 0.5,
+          "currents": [
+            -3.284001675546105e-10,
+            0.0,
+            1.533991208632524e-08,
+            -1.501151191877061e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1-5-3-combined",
+      "deck": "* 1-5-3-combined authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=5u M=3 NRD=2 NRS=0.5\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RS=220 RDC=17 RSC=31 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        -9.84169418054304e-10,
+        0.0,
+        4.601749701394139e-08,
+        -4.5033327595444e-08
+      ],
+      "sweepDeck": "* 1-5-3-combined authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=5u M=3 NRD=2 NRS=0.5\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RS=220 RDC=17 RSC=31 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD 0.1 0.5 0.2\n.end",
+      "sweep": [
+        {
+          "voltage": 0.1,
+          "currents": [
+            -6.324076875881073e-16,
+            0.0,
+            4.601749697980956e-08,
+            -4.601749634765818e-08
+          ]
+        },
+        {
+          "voltage": 0.3,
+          "currents": [
+            -9.84169418054304e-10,
+            0.0,
+            4.601749701394134e-08,
+            -4.503332759544395e-08
+          ]
+        },
+        {
+          "voltage": 0.5,
+          "currents": [
+            -9.85200502022969e-10,
+            0.0,
+            4.601749703927973e-08,
+            -4.503229653677237e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1-5-3-drain",
+      "deck": "* 1-5-3-drain authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=5u M=3 NRD=2 NRS=0.5\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RDC=17 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        -9.84169417537616e-10,
+        0.0,
+        4.601973623363481e-08,
+        -4.50355668145215e-08
+      ],
+      "sweepDeck": "* 1-5-3-drain authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=5u M=3 NRD=2 NRS=0.5\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RDC=17 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD 0.1 0.5 0.2\n.end",
+      "sweep": [
+        {
+          "voltage": 0.1,
+          "currents": [
+            -6.316188363044985e-16,
+            0.0,
+            4.601973619949973e-08,
+            -4.601973556731418e-08
+          ]
+        },
+        {
+          "voltage": 0.3,
+          "currents": [
+            -9.841694175376163e-10,
+            0.0,
+            4.60197362336348e-08,
+            -4.503556681452153e-08
+          ]
+        },
+        {
+          "voltage": 0.5,
+          "currents": [
+            -9.852005045107859e-10,
+            0.0,
+            4.601973625897568e-08,
+            -4.503453575634311e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1-5-3-source",
+      "deck": "* 1-5-3-source authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=5u M=3 NRD=2 NRS=0.5\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RS=220 RSC=31 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        -9.8416941929222e-10,
+        0.0,
+        4.601812418029542e-08,
+        -4.50339547610032e-08
+      ],
+      "sweepDeck": "* 1-5-3-source authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=5u M=3 NRD=2 NRS=0.5\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RS=220 RSC=31 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD 0.1 0.5 0.2\n.end",
+      "sweep": [
+        {
+          "voltage": 0.1,
+          "currents": [
+            -6.321617376812679e-16,
+            0.0,
+            4.60181241461627e-08,
+            -4.601812351400095e-08
+          ]
+        },
+        {
+          "voltage": 0.3,
+          "currents": [
+            -9.841694192922196e-10,
+            0.0,
+            4.601812418029542e-08,
+            -4.503395476100323e-08
+          ]
+        },
+        {
+          "voltage": 0.5,
+          "currents": [
+            -9.852005026376705e-10,
+            0.0,
+            4.601812420563449e-08,
+            -4.50329237029968e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1-5-3-sheet",
+      "deck": "* 1-5-3-sheet authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=5u M=3 NRD=2 NRS=0.5\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        -9.84169420635099e-10,
+        0.0,
+        4.601910900182931e-08,
+        -4.50349395831025e-08
+      ],
+      "sweepDeck": "* 1-5-3-sheet authored MIT ACM1\nVD d 0 0.3\nVG g 0 0.9\nVS s 0 0\nVB b 0 0.1\nM1 d g s b MOD L=1u W=5u M=3 NRD=2 NRS=0.5\n.model MOD NMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD 0.1 0.5 0.2\n.end",
+      "sweep": [
+        {
+          "voltage": 0.1,
+          "currents": [
+            -6.329022953869648e-16,
+            0.0,
+            4.601910896769517e-08,
+            -4.601910833551942e-08
+          ]
+        },
+        {
+          "voltage": 0.3,
+          "currents": [
+            -9.841694187847267e-10,
+            0.0,
+            4.601910900182931e-08,
+            -4.503493958310256e-08
+          ]
+        },
+        {
+          "voltage": 0.5,
+          "currents": [
+            -9.852005045107859e-10,
+            0.0,
+            4.601910902716954e-08,
+            -4.503390852460476e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-1-2-1-combined",
+      "deck": "* -1-2-1-combined authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=2u M=1\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RS=220 RDC=17 RSC=31 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        1.361404018419128e-10,
+        0.0,
+        -6.36035690354746e-09,
+        6.224216502814333e-09
+      ],
+      "sweepDeck": "* -1-2-1-combined authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=2u M=1\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RS=220 RDC=17 RSC=31 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD -0.1 -0.5 -0.2\n.end",
+      "sweep": [
+        {
+          "voltage": -0.1,
+          "currents": [
+            3.387150031144479e-18,
+            0.0,
+            -6.360356903419407e-09,
+            6.36035689954643e-09
+          ]
+        },
+        {
+          "voltage": -0.3,
+          "currents": [
+            1.361404018419128e-10,
+            0.0,
+            -6.360356903547454e-09,
+            6.224216502814333e-09
+          ]
+        },
+        {
+          "voltage": -0.5,
+          "currents": [
+            1.363999766153574e-10,
+            0.0,
+            -6.360356903629265e-09,
+            6.223956925675232e-09
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-1-2-1-drain",
+      "deck": "* -1-2-1-drain authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=2u M=1\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RDC=17 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        1.361404006707305e-10,
+        0.0,
+        -6.36050979785752e-09,
+        6.2243693971243e-09
+      ],
+      "sweepDeck": "* -1-2-1-drain authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=2u M=1\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RDC=17 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD -0.1 -0.5 -0.2\n.end",
+      "sweep": [
+        {
+          "voltage": -0.1,
+          "currents": [
+            3.749071107305106e-18,
+            0.0,
+            -6.360509797729472e-09,
+            6.360509793856399e-09
+          ]
+        },
+        {
+          "voltage": -0.3,
+          "currents": [
+            1.361404006707305e-10,
+            0.0,
+            -6.360509797857522e-09,
+            6.224369397124301e-09
+          ]
+        },
+        {
+          "voltage": -0.5,
+          "currents": [
+            1.363999781178737e-10,
+            0.0,
+            -6.360509797939343e-09,
+            6.2241098199852e-09
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-1-2-1-source",
+      "deck": "* -1-2-1-source authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=2u M=1\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RS=220 RSC=31 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        1.361404007566467e-10,
+        0.0,
+        -6.36035690354745e-09,
+        6.224216502790808e-09
+      ],
+      "sweepDeck": "* -1-2-1-source authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=2u M=1\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RS=220 RSC=31 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD -0.1 -0.5 -0.2\n.end",
+      "sweep": [
+        {
+          "voltage": -0.1,
+          "currents": [
+            3.872977447687128e-18,
+            0.0,
+            -6.360356903419407e-09,
+            6.36035689954643e-09
+          ]
+        },
+        {
+          "voltage": -0.3,
+          "currents": [
+            1.361404007566467e-10,
+            0.0,
+            -6.360356903547454e-09,
+            6.224216502790806e-09
+          ]
+        },
+        {
+          "voltage": -0.5,
+          "currents": [
+            1.36399977961172e-10,
+            0.0,
+            -6.360356903629267e-09,
+            6.223956925668095e-09
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-1-2-1-sheet",
+      "deck": "* -1-2-1-sheet authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=2u M=1\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        1.361404007567515e-10,
+        0.0,
+        -6.36050979785752e-09,
+        6.224369397100773e-09
+      ],
+      "sweepDeck": "* -1-2-1-sheet authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=2u M=1\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD -0.1 -0.5 -0.2\n.end",
+      "sweep": [
+        {
+          "voltage": -0.1,
+          "currents": [
+            3.873079583813263e-18,
+            0.0,
+            -6.360509797729473e-09,
+            6.360509793856397e-09
+          ]
+        },
+        {
+          "voltage": -0.3,
+          "currents": [
+            1.361404007567515e-10,
+            0.0,
+            -6.360509797857524e-09,
+            6.224369397100773e-09
+          ]
+        },
+        {
+          "voltage": -0.5,
+          "currents": [
+            1.363999779612788e-10,
+            0.0,
+            -6.360509797939343e-09,
+            6.224109819978065e-09
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-1-2-3-combined",
+      "deck": "* -1-2-3-combined authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=2u M=3 NRD=2 NRS=0.5\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RS=220 RDC=17 RSC=31 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        4.084212007451886e-10,
+        0.0,
+        -1.90809628812249e-08,
+        1.867254167914708e-08
+      ],
+      "sweepDeck": "* -1-2-3-combined authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=2u M=3 NRD=2 NRS=0.5\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RS=220 RDC=17 RSC=31 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD -0.1 -0.5 -0.2\n.end",
+      "sweep": [
+        {
+          "voltage": -0.1,
+          "currents": [
+            1.158643251618937e-17,
+            0.0,
+            -1.90809628808408e-08,
+            1.908096286922195e-08
+          ]
+        },
+        {
+          "voltage": -0.3,
+          "currents": [
+            4.084212007451886e-10,
+            0.0,
+            -1.90809628812249e-08,
+            1.867254167914708e-08
+          ]
+        },
+        {
+          "voltage": -0.5,
+          "currents": [
+            4.091999331359444e-10,
+            0.0,
+            -1.908096288147034e-08,
+            1.86717629476452e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-1-2-3-drain",
+      "deck": "* -1-2-3-drain authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=2u M=3 NRD=2 NRS=0.5\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RDC=17 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        4.084212028795533e-10,
+        0.0,
+        -1.90815293935726e-08,
+        1.86731081913729e-08
+      ],
+      "sweepDeck": "* -1-2-3-drain authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=2u M=3 NRD=2 NRS=0.5\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RDC=17 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD -0.1 -0.5 -0.2\n.end",
+      "sweep": [
+        {
+          "voltage": -0.1,
+          "currents": [
+            1.037985158392692e-17,
+            0.0,
+            -1.908152939318841e-08,
+            1.90815293815692e-08
+          ]
+        },
+        {
+          "voltage": -0.3,
+          "currents": [
+            4.084212028795533e-10,
+            0.0,
+            -1.908152939357256e-08,
+            1.86731081913729e-08
+          ]
+        },
+        {
+          "voltage": -0.5,
+          "currents": [
+            4.091999343536212e-10,
+            0.0,
+            -1.908152939381803e-08,
+            1.867232945995561e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-1-2-3-source",
+      "deck": "* -1-2-3-source authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=2u M=3 NRD=2 NRS=0.5\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RS=220 RSC=31 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        4.084212022699402e-10,
+        0.0,
+        -1.90810707106424e-08,
+        1.867264950837242e-08
+      ],
+      "sweepDeck": "* -1-2-3-source authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=2u M=3 NRD=2 NRS=0.5\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RS=220 RSC=31 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD -0.1 -0.5 -0.2\n.end",
+      "sweep": [
+        {
+          "voltage": -0.1,
+          "currents": [
+            1.161893238442042e-17,
+            0.0,
+            -1.908107071025822e-08,
+            1.908107069863929e-08
+          ]
+        },
+        {
+          "voltage": -0.3,
+          "currents": [
+            4.084212022699402e-10,
+            0.0,
+            -1.908107071064238e-08,
+            1.867264950837242e-08
+          ]
+        },
+        {
+          "voltage": -0.5,
+          "currents": [
+            4.091999338835159e-10,
+            0.0,
+            -1.90810707108878e-08,
+            1.867187077700427e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-1-2-3-sheet",
+      "deck": "* -1-2-3-sheet authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=2u M=3 NRD=2 NRS=0.5\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        4.084212048653205e-10,
+        0.0,
+        -1.90814215564331e-08,
+        1.867300035428432e-08
+      ],
+      "sweepDeck": "* -1-2-3-sheet authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=2u M=3 NRD=2 NRS=0.5\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD -0.1 -0.5 -0.2\n.end",
+      "sweep": [
+        {
+          "voltage": -0.1,
+          "currents": [
+            1.210258745073152e-17,
+            0.0,
+            -1.908142155604892e-08,
+            1.908142154442975e-08
+          ]
+        },
+        {
+          "voltage": -0.3,
+          "currents": [
+            4.084212030149488e-10,
+            0.0,
+            -1.908142155643305e-08,
+            1.867300035428434e-08
+          ]
+        },
+        {
+          "voltage": -0.5,
+          "currents": [
+            4.091999331971389e-10,
+            0.0,
+            -1.908142155667851e-08,
+            1.867222162283161e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-1-5-1-combined",
+      "deck": "* -1-5-1-combined authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=5u M=1\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RS=220 RDC=17 RSC=31 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        3.280563329271739e-10,
+        0.0,
+        -1.53393745854724e-08,
+        1.501131825374073e-08
+      ],
+      "sweepDeck": "* -1-5-1-combined authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=5u M=1\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RS=220 RDC=17 RSC=31 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD -0.1 -0.5 -0.2\n.end",
+      "sweep": [
+        {
+          "voltage": -0.1,
+          "currents": [
+            7.861139510698028e-17,
+            0.0,
+            -1.533937458286555e-08,
+            1.533937450467167e-08
+          ]
+        },
+        {
+          "voltage": -0.3,
+          "currents": [
+            3.28056331172388e-10,
+            0.0,
+            -1.533937458547238e-08,
+            1.501131825374074e-08
+          ]
+        },
+        {
+          "voltage": -0.5,
+          "currents": [
+            3.284000193344652e-10,
+            0.0,
+            -1.53393745871447e-08,
+            1.501097456768121e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-1-5-1-drain",
+      "deck": "* -1-5-1-drain authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=5u M=1\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RDC=17 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        3.28056331421696e-10,
+        0.0,
+        -1.53399119365752e-08,
+        1.50118556048405e-08
+      ],
+      "sweepDeck": "* -1-5-1-drain authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=5u M=1\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RDC=17 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD -0.1 -0.5 -0.2\n.end",
+      "sweep": [
+        {
+          "voltage": -0.1,
+          "currents": [
+            7.841150734793269e-17,
+            0.0,
+            -1.533991193396819e-08,
+            1.533991185577133e-08
+          ]
+        },
+        {
+          "voltage": -0.3,
+          "currents": [
+            3.28056331421696e-10,
+            0.0,
+            -1.53399119365752e-08,
+            1.501185560484051e-08
+          ]
+        },
+        {
+          "voltage": -0.5,
+          "currents": [
+            3.28400018984043e-10,
+            0.0,
+            -1.533991193824763e-08,
+            1.501151191878104e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-1-5-1-source",
+      "deck": "* -1-5-1-source authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=5u M=1\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RS=220 RSC=31 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        3.280563317997009e-10,
+        0.0,
+        -1.53393745854724e-08,
+        1.501131825367268e-08
+      ],
+      "sweepDeck": "* -1-5-1-source authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=5u M=1\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RS=220 RSC=31 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD -0.1 -0.5 -0.2\n.end",
+      "sweep": [
+        {
+          "voltage": -0.1,
+          "currents": [
+            7.819391152986155e-17,
+            0.0,
+            -1.533937458286556e-08,
+            1.533937450467163e-08
+          ]
+        },
+        {
+          "voltage": -0.3,
+          "currents": [
+            3.280563317997009e-10,
+            0.0,
+            -1.533937458547237e-08,
+            1.501131825367268e-08
+          ]
+        },
+        {
+          "voltage": -0.5,
+          "currents": [
+            3.28400019473899e-10,
+            0.0,
+            -1.53393745871447e-08,
+            1.501097456767079e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-1-5-1-sheet",
+      "deck": "* -1-5-1-sheet authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=5u M=1\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        3.280563318027518e-10,
+        0.0,
+        -1.53399119365752e-08,
+        1.501185560477245e-08
+      ],
+      "sweepDeck": "* -1-5-1-sheet authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=5u M=1\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD -0.1 -0.5 -0.2\n.end",
+      "sweep": [
+        {
+          "voltage": -0.1,
+          "currents": [
+            7.819688507872755e-17,
+            0.0,
+            -1.533991193396819e-08,
+            1.533991185577131e-08
+          ]
+        },
+        {
+          "voltage": -0.3,
+          "currents": [
+            3.280563318027518e-10,
+            0.0,
+            -1.53399119365752e-08,
+            1.501185560477245e-08
+          ]
+        },
+        {
+          "voltage": -0.5,
+          "currents": [
+            3.284000194770122e-10,
+            0.0,
+            -1.533991193824764e-08,
+            1.501151191877061e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-1-5-3-combined",
+      "deck": "* -1-5-3-combined authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=5u M=3 NRD=2 NRS=0.5\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RS=220 RDC=17 RSC=31 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        9.841689949918768e-10,
+        0.0,
+        -4.60174965900751e-08,
+        4.503332759546462e-08
+      ],
+      "sweepDeck": "* -1-5-3-combined authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=5u M=3 NRD=2 NRS=0.5\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RS=220 RDC=17 RSC=31 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD -0.1 -0.5 -0.2\n.end",
+      "sweep": [
+        {
+          "voltage": -0.1,
+          "currents": [
+            2.346742405819534e-16,
+            0.0,
+            -4.601749658225483e-08,
+            4.601749634767688e-08
+          ]
+        },
+        {
+          "voltage": -0.3,
+          "currents": [
+            9.841689936227425e-10,
+            0.0,
+            -4.601749659007515e-08,
+            4.503332759546461e-08
+          ]
+        },
+        {
+          "voltage": -0.5,
+          "currents": [
+            9.852000611617989e-10,
+            0.0,
+            -4.601749659509195e-08,
+            4.503229653679398e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-1-5-3-drain",
+      "deck": "* -1-5-3-drain authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=5u M=3 NRD=2 NRS=0.5\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RDC=17 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        9.841689977345351e-10,
+        0.0,
+        -4.60197358097256e-08,
+        4.503556681452151e-08
+      ],
+      "sweepDeck": "* -1-5-3-drain authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=5u M=3 NRD=2 NRS=0.5\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RD=120 RDC=17 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD -0.1 -0.5 -0.2\n.end",
+      "sweep": [
+        {
+          "voltage": -0.1,
+          "currents": [
+            2.361018837817864e-16,
+            0.0,
+            -4.601973580190456e-08,
+            4.601973556731402e-08
+          ]
+        },
+        {
+          "voltage": -0.3,
+          "currents": [
+            9.841689907956412e-10,
+            0.0,
+            -4.60197358097256e-08,
+            4.503556681452153e-08
+          ]
+        },
+        {
+          "voltage": -0.5,
+          "currents": [
+            9.852000534826821e-10,
+            0.0,
+            -4.60197358147429e-08,
+            4.503453575634311e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-1-5-3-source",
+      "deck": "* -1-5-3-source authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=5u M=3 NRD=2 NRS=0.5\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RS=220 RSC=31 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        9.841689953991025e-10,
+        0.0,
+        -4.60181237564171e-08,
+        4.503395476101803e-08
+      ],
+      "sweepDeck": "* -1-5-3-source authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=5u M=3 NRD=2 NRS=0.5\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RS=220 RSC=31 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD -0.1 -0.5 -0.2\n.end",
+      "sweep": [
+        {
+          "voltage": -0.1,
+          "currents": [
+            2.345817338451221e-16,
+            0.0,
+            -4.601812374859664e-08,
+            4.60181235140149e-08
+          ]
+        },
+        {
+          "voltage": -0.3,
+          "currents": [
+            9.841689953991025e-10,
+            0.0,
+            -4.601812375641714e-08,
+            4.503395476101805e-08
+          ]
+        },
+        {
+          "voltage": -0.5,
+          "currents": [
+            9.852000584216971e-10,
+            0.0,
+            -4.601812376143409e-08,
+            4.503292370301233e-08
+          ]
+        }
+      ]
+    },
+    {
+      "name": "-1-5-3-sheet",
+      "deck": "* -1-5-3-sheet authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=5u M=3 NRD=2 NRS=0.5\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.op\n.end",
+      "currents": [
+        9.841689968999775e-10,
+        0.0,
+        -4.60191085779321e-08,
+        4.50349395831083e-08
+      ],
+      "sweepDeck": "* -1-5-3-sheet authored MIT ACM1\nVD d 0 -0.3\nVG g 0 -0.9\nVS s 0 0\nVB b 0 -0.1\nM1 d g s b MOD L=1u W=5u M=3 NRD=2 NRS=0.5\n.model MOD PMOS (LEVEL=8 VERSION=3.3.0 ACM=1 RSH=45 LD=0.2u LDIF=0.3u WMLT=0.8 XW=0.1u)\n.temp 27\n.dc VD -0.1 -0.5 -0.2\n.end",
+      "sweep": [
+        {
+          "voltage": -0.1,
+          "currents": [
+            2.350723782296171e-16,
+            0.0,
+            -4.601910857011128e-08,
+            4.601910833552441e-08
+          ]
+        },
+        {
+          "voltage": -0.3,
+          "currents": [
+            9.841689950496057e-10,
+            0.0,
+            -4.601910857793213e-08,
+            4.503493958310832e-08
+          ]
+        },
+        {
+          "voltage": -0.5,
+          "currents": [
+            9.85200060421576e-10,
+            0.0,
+            -4.601910858294925e-08,
+            4.503390852461078e-08
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -2,10 +2,10 @@ import type {
   ChargeIntegration, ChargeTruncation, DeviceModel, StampContext,
 } from './device.js';
 import { DEVICE_GMIN } from './device.js';
-import { UnsupportedModelParameterError } from '../errors.js';
+import { InvalidCircuitError, UnsupportedModelParameterError } from '../errors.js';
 import { stampChargeCurrent, TransientChargeState } from './charge-state.js';
 import type { BSIM3Model, BSIM3Size, BSIM3v3InstanceParams } from './bsim3v3-params.js';
-import { BSIM3_REVISION, CONST_VT0, computeBsim3Size, resolveBsim3Model, NOMINAL_TEMPERATURE_K } from './bsim3v3-params.js';
+import { BSIM3_REVISION, CONST_VT0, bsim3InstanceGeo, computeBsim3Size, resolveBsim3Model, NOMINAL_TEMPERATURE_K } from './bsim3v3-params.js';
 import { fetlim, limvds, pnjlim, stepScale } from './devsup.js';
 
 /** ngspice const.h CONSTCtoK. */
@@ -85,8 +85,34 @@ export class BSIM3v3 implements DeviceModel {
   ) {
     this.polarity = polarity;
     [this.model, this.size, this.chargeInputs] = this.temperatureDependent(NOMINAL_TEMPERATURE_K);
-    if (this.model.values.acm === 1 && this.model.revision !== BSIM3_REVISION.V330) {
-      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1 is only supported for BSIM3 3.3', { model: 'BSIM3' });
+    if ((this.model.values.acm === 1 || this.model.values.acm === 2 || this.model.values.acm === 3 || this.model.values.acm === 12) && this.model.revision !== BSIM3_REVISION.V330) {
+      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1/2/3/12 is only supported for BSIM3 3.3', { model: 'BSIM3' });
+    }
+    if (this.model.values.acm === 3) {
+      if (version !== undefined && version !== '3.3.0') {
+        throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=3 requires VERSION=3.3.0', { model: 'BSIM3' });
+      }
+      const geo = bsim3InstanceGeo(instanceParams);
+      if (!Number.isInteger(geo) || geo < 0 || geo > 3) {
+        throw new UnsupportedModelParameterError(this.name, 'GEO', 'ACM=3 supports GEO=0 through 3', { model: 'BSIM3' });
+      }
+    }
+    if (this.model.values.acm === 12) {
+      if (version !== undefined && version !== '3.3.0') {
+        throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=12 requires VERSION=3.3.0', { model: 'BSIM3' });
+      }
+      if (this.model.values.calcacm !== 0 && this.model.values.calcacm !== 1) {
+        throw new UnsupportedModelParameterError(this.name, 'CALCACM', 'ACM=12 requires CALCACM=0 or 1', { model: 'BSIM3' });
+      }
+      for (const [key, value] of Object.entries(instanceParams)) {
+        if (['AD', 'AS', 'PD', 'PS'].includes(key.toUpperCase()) && (!Number.isFinite(value) || value < 0)) {
+          throw new UnsupportedModelParameterError(this.name, key, 'ACM=12 requires nonnegative finite geometry', { model: 'BSIM3' });
+        }
+      }
+      const { wmlt, hdif, xw } = this.model.values;
+      if (!Number.isFinite(wmlt) || wmlt <= 0 || !Number.isFinite(hdif) || hdif < 0 || !Number.isFinite(xw) || !Number.isFinite(this.size.width * wmlt + xw) || this.size.width * wmlt + xw <= 0) {
+        throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=12 requires valid junction geometry', { model: 'BSIM3' });
+      }
     }
     this.nonQuasiStatic = effectiveSelector(modelParams, instanceParams as Record<string, number>, 'nqsmod') === 1;
     this.acNonQuasiStatic = this.model.revision >= BSIM3_REVISION.V330
@@ -107,7 +133,25 @@ export class BSIM3v3 implements DeviceModel {
     } catch (error) {
       throw new RangeError(`BSIM3 '${this.name}': ${(error as Error).message}`);
     }
-    return [model, size, chargeParams(model, size)];
+    const cp = chargeParams(model, size, this.instanceParams as Record<string, number>);
+    if (model.values.acm !== 3) return [model, size, cp];
+    // ngspice-47 devsup.c ACM_junctionCapacitances, case 3. GEO selects
+    // outer or shared diffusion independently for the physical terminals.
+    const { wmlt, xw, hdif, cj, cjsw, cjswg, tcj, tcjsw } = model.values;
+    const width = size.width * wmlt + xw;
+    const geo = bsim3InstanceGeo(this.instanceParams);
+    const value = (key: string) => Object.entries(this.instanceParams).find(([name]) => name.toUpperCase() === key)?.[1];
+    const junction = (areaKey: string, perimeterKey: string, outer: boolean) => {
+      const area = value(areaKey);
+      const perimeter = value(perimeterKey);
+      const a = area === undefined ? (outer ? 2 : 1) * hdif * wmlt * width : area * wmlt * wmlt;
+      const p = perimeter === undefined ? (outer ? 4 * hdif * wmlt + width : 2 * hdif * wmlt) : perimeter * wmlt;
+      return [a * cj * Math.max(0, 1 + tcj * (model.temp - model.tnom)),
+        p * cjsw * Math.max(0, 1 + tcjsw * (model.temp - model.tnom)), width * cjswg];
+    };
+    const [czbd, czbdsw, czbdswg] = junction('AD', 'PD', geo === 0 || geo === 2);
+    const [czbs, czbssw, czbsswg] = junction('AS', 'PS', geo === 0 || geo === 1);
+    return [model, size, { ...cp, czbd, czbdsw, czbdswg, czbs, czbssw, czbsswg }];
   }
 
   /**
@@ -154,8 +198,13 @@ export class BSIM3v3 implements DeviceModel {
 
   /** Circuit temperature in degrees Celsius (`.options TEMP=`): reruns b3temp.c at it. */
   setTemperature(celsius: number): void {
+    const kelvin = celsius + CTOK;
+    if (!Number.isFinite(celsius) || !Number.isFinite(kelvin) || kelvin <= 0) {
+      throw new InvalidCircuitError(`BSIM3 '${this.name}' circuit temperature must be finite and above absolute zero (got ${celsius} C)`);
+    }
+    const [model, size, chargeInputs] = this.temperatureDependent(kelvin);
     this.temperature = celsius;
-    [this.model, this.size, this.chargeInputs] = this.temperatureDependent(celsius + CTOK);
+    [this.model, this.size, this.chargeInputs] = [model, size, chargeInputs];
     this.lastVon = this.polarity * this.size.instVth0;
     this.lastDC.valid = false;
     this.chargeKey.valid = false;
@@ -291,16 +340,16 @@ export class BSIM3v3 implements DeviceModel {
     }
   }
 
-  /** Transient-NQS AC and frequency-dependent noise remain outside this port. */
+  /** Noise and unsupported AC combinations remain outside this port. */
   assertQuasiStaticSmallSignal(allowAcNqs = true): void {
-    if (this.model.values.acm === 1) {
-      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1 is supported only for OP/DC', { model: 'BSIM3' });
+    if ((this.model.values.acm === 1 || this.model.values.acm === 2 || this.model.values.acm === 3 || this.model.values.acm === 12) && (!allowAcNqs || this.nonQuasiStatic || this.acNonQuasiStatic)) {
+      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1/2/3/12 supports only quasi-static AC and OP/DC', { model: 'BSIM3' });
     }
-    if (this.nonQuasiStatic) {
-      throw new UnsupportedModelParameterError(this.name, 'NQSMOD', 'BSIM3 NQS AC/noise charge stamps are not implemented', { model: 'BSIM3' });
+    if (this.nonQuasiStatic && (!allowAcNqs || this.acNonQuasiStatic || this.model.revision < BSIM3_REVISION.V330)) {
+      throw new UnsupportedModelParameterError(this.name, 'NQSMOD', 'BSIM3 NQS charge dynamics are not implemented for this analysis or model combination', { model: 'BSIM3' });
     }
     if (!allowAcNqs && this.acNonQuasiStatic) {
-      throw new UnsupportedModelParameterError(this.name, 'ACNQSMOD', 'BSIM3 AC NQS noise transfer is not implemented', { model: 'BSIM3' });
+      throw new UnsupportedModelParameterError(this.name, 'ACNQSMOD', 'BSIM3 AC NQS transfer is not implemented for this analysis', { model: 'BSIM3' });
     }
   }
 
@@ -320,17 +369,45 @@ export class BSIM3v3 implements DeviceModel {
     }
   }
 
-  stampAC(ctx: StampContext, _omega: number): void {
+  stampAC(ctx: StampContext, omega: number): void {
     this.stampDynamic(ctx);
+    if (this.frequencyDependent) this.stampFrequencyConductance(ctx, omega);
   }
 
   get frequencyDependent(): boolean {
-    return this.acNonQuasiStatic;
+    return this.acNonQuasiStatic || this.nonQuasiStatic;
   }
 
-  /** ngspice-47 b3acld.c:50-100: H=1/(1+j*omega*taunet), added to the QS stamp. */
+  /** ngspice-47 b3acld.c charge-node Schur complement and ACNQSMOD transfer. */
   stampFrequencyConductance(ctx: StampContext, omega: number): void {
     this.assertQuasiStaticSmallSignal();
+    if (this.nonQuasiStatic) {
+      // At DC qdef=0. Eliminating the native qNode gives
+      // i_relax = j*omega*rate/(rate + j*omega) * d(qcheq)/dV.
+      // This delays charge only, unlike ACNQSMOD's delayed channel current.
+      const tc = this.evaluateCharges(ctx);
+      const ic = tc.intrinsic;
+      const equilibrium = -(ic.qgate + ic.qbulk);
+      const rate = this.relaxationRate(equilibrium);
+      const forward = this.terminalVoltages(node => node >= 0 ? ctx.getVoltage(node) : 0)[1] >= 0;
+      const small = Math.abs(equilibrium) <= 1e-5 * this.chargeInputs.coxWL;
+      const effective = small ? (this.chargeInputs.xpart < 0.5 ? 0.4 : this.chargeInputs.xpart > 0.5 ? 0 : 0.5) : ic.qdrn / equilibrium;
+      const partition = forward ? effective : 1 - effective;
+      const [d, g, s, b] = this.nodes;
+      const controls = [forward ? d : s, g, forward ? s : d, b];
+      const q = [-(ic.cgdb + ic.cbdb), -(ic.cggb + ic.cbgb), -(ic.cgsb + ic.cbsb),
+        ic.cgdb + ic.cbdb + ic.cggb + ic.cbgb + ic.cgsb + ic.cbsb];
+      const factor = rate / (rate * rate + omega * omega);
+      for (let col = 0; col < 4; col++) {
+        for (const [row, weight] of [[g, -1], [d, partition], [s, 1 - partition]]) {
+          if (row < 0 || controls[col] < 0) continue;
+          const value = this.multiplier * weight * q[col] * factor;
+          ctx.stampG(row, controls[col], value * omega * omega);
+          ctx.stampC(row, controls[col], value * rate);
+        }
+      }
+      return;
+    }
     if (!this.acNonQuasiStatic) return;
     const [vgs, vds, vbs] = this.terminalVoltages(node => node >= 0 ? ctx.getVoltage(node) : 0);
     const forward = vds >= 0;
@@ -377,8 +454,8 @@ export class BSIM3v3 implements DeviceModel {
    * CKTag[0] times the charge Jacobian (the gc**b terms).
    */
   stampTransientCharge(ctx: StampContext, integration: ChargeIntegration): void {
-    if (this.model.values.acm === 1) {
-      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1 is supported only for OP/DC', { model: 'BSIM3' });
+    if (this.model.values.acm === 1 || this.model.values.acm === 2 || this.model.values.acm === 3 || this.model.values.acm === 12) {
+      throw new UnsupportedModelParameterError(this.name, 'ACM', 'ACM=1/2/3/12 is supported only for OP/DC', { model: 'BSIM3' });
     }
     const tc = this.evaluateCharges(ctx);
     const charges = this.charges;

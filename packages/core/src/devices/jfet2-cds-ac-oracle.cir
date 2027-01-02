@@ -1,0 +1,9 @@
+JFET2 CDS AC oracle, self-authored MIT
+Vdd supply 0 5
+Rload supply d 1k
+Vg g 0 DC -1 AC 1
+Vs s 0 0
+J1 d g s jm AREA=1 M=1
+.model jm NJF LEVEL=2 CDS=1p RD=10 RS=20
+.ac lin 3 1k 1Meg
+.end
