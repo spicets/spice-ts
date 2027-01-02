@@ -668,11 +668,19 @@ export function integratePowerLawInterval(
     return ordinary;
   }
 
+  // For narrow intervals, avoid cancellation between large logarithms near MAX_VALUE.
+  const span = exponent * logRatio;
+  if (logRatio < 1e-6 && Math.abs(span) < 1) {
+    const shape = span === 0 ? 1 : -Math.expm1(-span) / span;
+    const width = (frequency - previousFrequency) * (logRatio / relativeSpan) * (1 + relativeSpan) * shape;
+    const result = Math.exp(logPowerDensity) * width;
+    if (Number.isFinite(result) && result !== 0) return result;
+  }
+
   // Scale at the dominant endpoint so neither the coefficient nor powers overflow.
   if (Math.abs(exponent) < 1e-10) {
     return Math.exp(logPowerDensity + logFrequency + Math.log(logRatio));
   }
-  const span = exponent * logRatio;
   const anchor = span > 0
     ? logPowerDensity + logFrequency
     : previousLogPowerDensity + previousLogFrequency;
